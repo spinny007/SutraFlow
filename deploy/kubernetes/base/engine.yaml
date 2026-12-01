@@ -35,7 +35,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: engine
-          image: ghcr.io/spinny007/sutraflow:2.1.8
+          image: ghcr.io/spinny007/sutraflow:2.1.9
           envFrom:
             - configMapRef: { name: sutraflow }
             - secretRef: { name: sutraflow }
@@ -44,6 +44,11 @@ spec:
             # Each engine's name in the Admin Console: the pod's name.
             - name: SUTRA_ENGINE_ID
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            # Node memory: about 70 % of the memory limit below, since Node needs memory outside its heap too.
+            # Change both with the limit. SUTRA_MEMORY_MB tells the engine the value it was started with; its
+            # memory tables may use 25 % of it (Cache memory). The engine warns when this is too large.
+            - { name: NODE_OPTIONS, value: "--max-old-space-size=1408" }
+            - { name: SUTRA_MEMORY_MB, value: "1408" }
           ports:
             - { name: admin, containerPort: 4800 }
             - { name: http, containerPort: 8080 }

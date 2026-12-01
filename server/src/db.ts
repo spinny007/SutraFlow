@@ -407,6 +407,9 @@ function migrate(d = getDb()) {
   // 2.1.1: each engine's memory (heap used and limit, process, machine) and a memory change waiting for a restart.
   add('engines', 'memory', 'memory text');
   add('engines', 'restart_requested', 'restart_requested integer not null default 0');
+  // 2.1.9: health colours and back-pressure (health.ts).
+  add('engines', 'health', 'health text');
+  add('engines', 'paused', 'paused integer not null default 0');
   add('users', 'kind', "kind text not null default 'user'");
   add('users', 'display_name', 'display_name text');
   add('users', 'email', 'email text');

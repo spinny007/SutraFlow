@@ -221,3 +221,11 @@ button.c-tile:not(:disabled):hover { border-color: var(--edge); }
 .c-origin.is-deployed { color: #2e9e6a; }
 .c-echart { width: 100%; }
 .c-who { color: inherit; text-decoration: none; } .c-who:hover strong { text-decoration: underline; }
+
+/* 2.1.9: field groups in tuning forms, health colours */
+.c-fieldgroup { grid-column: 1 / -1; margin: 14px 0 2px; font-size: 13px; font-weight: 700; color: var(--ink, inherit); }
+.c-kpirow > td { background: color-mix(in srgb, var(--line) 25%, var(--card)); }
+.c-kpis { margin: 4px 0; }
+.c-warnings { border-left: 4px solid var(--warn); }
+.c-warn-line { margin: 4px 0; overflow-wrap: anywhere; }
+.c-num { width: 7em; }

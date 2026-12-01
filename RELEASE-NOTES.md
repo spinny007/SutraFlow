@@ -1,19 +1,94 @@
-# SutraFlow 2.1.8 release notes
+# SutraFlow 2.1.9 release notes
 
-Prepared 2026-11-08. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-11-11. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.1.8-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.1.8-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.1.8-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.1.8-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
+| `sutraflow-2.1.9-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.1.9-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.1.9-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.1.9-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
 
 Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.1.8 makes the project boundary hold: a person granted one project can no longer read, use, change or watch another project's secrets, connections, schemas or runs, and no project role can start a program on the server unless an administrator allowed it. It closes every finding of the 2.1.7 security audit. It also lets AI assistants build Sutras through the studio's own MCP server, gives each person a profile with their own API tokens, and adds moderation, language and an answer cache to the AI guard.
+2.1.9 keeps engines healthy under load. Memory tables now share a part of each engine's own memory instead of a fixed size, an engine short of memory stops taking new work until it recovers, and the Admin Console shows every engine's health in green, amber and red with levels an administrator sets.
 
 ## In short
+
+- **Cache memory follows the engine**: all the memory tables of an engine together use at most its *cache memory*, by default 25 % of its Node memory, so it follows Node memory without anyone changing it. An administrator may set another share (5 to 50 %) or a fixed size, for every engine or one (Engines, Tuning); a value set by hand is never changed by SutraFlow. It is a ceiling, not a reservation: runs use what the tables leave. A project uses at most half of it unless it has its own limit.
+- **Real memory, not data size**: memory tables count *estimated memory*, about twice the size of their data (measured on typical rows), plus indexes. The Memory tables page shows both.
+- **Indexed fields**: a memory table can index the fields it is queried by; Memory Query with an equal match on one of them reads only the matching rows (many times faster on 100,000 rows), with the same results.
+- **Health colours in the Admin Console**: each engine shows *Good*, *Strained* or *Critical* from its worst KPI: Node memory (amber from 60 %, red from 75 %), cache memory, CPU, event loop delay, database connections, heartbeat and free disk; the cluster adds the oldest waiting step, gateway errors and answer time, and the certificate. Levels are server-wide, an engine may have its own, and alerts use the same levels. The Engines page shows each KPI; Overview colours its tiles. The designer is not changed.
+- **Back-pressure**: an engine at 80 % of its Node memory (two measurements in a row) stops claiming new steps and its leader's listeners stop fetching; it resumes below 70 %. Steps already running finish. While it is red, memory tables do not grow and memory-only tables give up their least recently used rows. Every value is set by the administrator, for all engines or one, and the pause is in the log, on the Engines page and in an alert.
+- **Services when every engine is paused**: REST, SOAP and MCP calls that wait for a reply answer at once with 503 and `Retry-After: 10`, and a new WebSocket connection is refused, without writing a run (*refuse*, the default). *queue* keeps the old behaviour. `/ready` answers 503 on a paused engine while another one takes work, so load balancers send requests elsewhere.
+- **Containers**: an engine reads its container's memory limit and warns, with a suggested value, when Node memory is too large for it. It changes nothing. The Kubernetes templates set `NODE_OPTIONS=--max-old-space-size` beside the limit.
+- **Config files**: a server config file now holds `engines`: engine tuning (cache memory and back-pressure among it) and status levels for all engines, applied where none are saved and listed otherwise.
+- **Command line and metrics**: `sutra engines health`, `sutra engines levels`, new `sutra engines tune` flags, and Prometheus gauges for engine memory, cache, CPU, taking work and status.
+
+## Install and upgrade
+
+Install as for 2.1.8. Upgrade from 2.1.0 to 2.1.8: unpack 2.1.9 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds the columns `engines.health` and `engines.paused`, and the settings `health.levels` and `health.levels.engines` when levels are changed.
+
+**What changes for you:**
+- **Engine memory limit of memory tables.** A limit saved before 2.1.9 on the Memory tables page is kept as *Cache memory (fixed)* in Engines, Tuning, so it does not change. The old default of 2,048 MB is not carried over: the 25 % share applies. Projects keep the limits you saved; others may use half of the cache memory.
+- **Tables already above the cache memory** keep working; the Engines page and `sutra engines health` name the largest. Loads and Set Memory that make them bigger are refused until you give the engines more cache or Node memory, or load fewer rows.
+- **Back-pressure is on.** Engines that run near their Node memory may now pause; give them more Node memory, or change or switch off back-pressure in Engines, Tuning.
+- **Clients of request/reply services** may get 503 with `Retry-After` when every engine is paused. Choose *queue* in Engines, Tuning (*Services when every engine is paused*) to keep the old behaviour.
+- **Containers**: the image starts Node directly, so `ENGINE_MEMORY_MB` does not apply there. Set `NODE_OPTIONS=--max-old-space-size=<MB>` and `SUTRA_MEMORY_MB=<MB>` to about 70 % of the container's limit (2 GB: 1,408). The Kubernetes templates do; the Compose files show it as a comment.
+- **API callers**: `PUT /api/console/memory-quotas` keeps only the engine's record limit (its memory is the cache memory) and answers 400 for a project above the cache memory; `GET` adds `warnings`. New `GET /api/console/health`, `GET` and `PUT /api/console/health/levels` and `PUT /api/console/health/levels/:id`. Two alert rule kinds: *Engine health* and *Taking no work*.
+
+## Fixes in 2.1.9
+
+| Seen | Cause | Now |
+|---|---|---|
+| An engine with 1 GB of Node memory could fill it with memory tables and stop | The memory tables' engine limit was a fixed 2,048 MB, whatever the engine's memory | The limit is a share of the engine's own Node memory (25 % by default) |
+| Memory tables used about twice the memory the Memory tables page showed | Their size was the size of their JSON text | They count estimated memory, about twice the data plus indexes, and the page shows both |
+| One project's memory tables could take all of an engine's cache | Projects without their own limit had none below the engine's | A project uses at most half of the cache memory unless it has its own limit |
+| An engine short of memory kept taking new steps until Node ran out of memory | Nothing looked at memory before claiming work | Back-pressure stops claiming at 80 % and resumes below 70 % |
+| Request/reply calls waited until their timeout when no engine could take work, then a run still ran later | The gateway always wrote the run | With every engine paused it answers 503 with Retry-After at once and writes no run (*refuse*) |
+| In a container, Node memory set with `ENGINE_MEMORY_MB` had no effect | The image starts Node without the launcher | The templates set `NODE_OPTIONS`, and the engine warns when Node memory does not fit its container |
+| Memory Query on a big memory table was slow | It checked every row | Indexed fields read only the matching rows |
+| An engine's state was only alive or stopped | There was no measure of load | Health colours from KPIs, with levels an administrator sets |
+
+## What is new in 2.1.9
+
+### Engine health
+
+- **KPIs and default levels** (amber / red): Node memory 60 / 75 %, cache memory 80 / 95 %, CPU of one core 70 / 90 %, event loop delay (p99) 100 / 500 ms, database connections 70 / 90 %, heartbeat 2 / 3 beats, free disk below 20 / 10 %; for the cluster the oldest waiting step 1 / 5 min, gateway 5xx 1 / 5 % and answer time (p95) 1,000 / 2,000 ms over 10 minutes from 20 requests, certificate within 30 / 14 days.
+- **Levels**: Server, Runtime, *Status levels* (or at the bottom of Engines) for the server; an engine's own on the Engines page. Saved as settings, applied at once, audited, Server settings permission. `sutra engines levels --kpi memory --amber 65 --red 80 [--engine <id>]`, `--set memory=60:75,cpu=70:90`, `--reset`.
+- **Never colour alone**: the word and the value that set it are shown (*Strained: Node memory 64 %*).
+- **Alerts**: *Engine health* (an engine red, or amber, for N minutes; default red for 2) and *Taking no work* (paused for N minutes; default 10).
+- **Metrics**: `sutra_engine_memory_mb{of}`, `sutra_engine_cache_mb{of}`, `sutra_engine_cache_table_mb{table}`, `sutra_engine_cpu_percent`, `sutra_engine_taking_work`, `sutra_engine_status{kpi}`.
+
+### Cache memory and memory tables
+
+- **Engines, Tuning, Cache memory**: *Cache memory (share)* 5 to 50 % (default 25) and *Cache memory (fixed)* in MB (0 = use the share; at most half of Node memory). `sutra engines tune --cache-percent 20` or `--cache-mb 512`, for all engines or `--engine <id>`.
+- **When full**: a table at its own limit drops its least recently used rows as before; when all tables together would pass the cache memory, a load or Set Memory that grows them fails with a message on the step's error port. Making a table smaller is always allowed. Failsafe copies read back from the database are not refused.
+- **Warnings** on the Memory tables and Engines pages when the tables' limits add up to more than the cache memory, when tables already use more, and when engines on one machine may use more Node memory than it has.
+- **Indexed fields**: comma-separated field names on a memory table; the index is kept current by every change, refresh, expiry and change from another engine, and is counted in the table's memory.
+
+### Back-pressure
+
+- **Engines, Tuning, Back-pressure**: on/off, *Stop taking work at* (80 %), *Resume at* (70 %, must be lower), *Also stop at event loop delay* (0 = memory only), *Not ready while paused* (*when another engine takes work* or *never*), and for the cluster *Services when every engine is paused* (*refuse* or *queue*). `sutra engines tune --pressure on --pressure-stop 85 --pressure-resume 70 --pressure-loop-ms 0 --pressure-not-ready never --pressure-gateway queue`.
+- **While paused**: no new durable steps are claimed (in-memory runs continue), the leader's folder, mailbox, queue and Drive listeners stop fetching, schedules still queue their runs. SutraFlow never restarts or kills an engine on its own.
+
+### Smaller changes
+
+- **Admin Console**: Engines shows the cluster's colour with what set it (a cluster KPI such as gateway errors can make it Critical while every engine is good), a Status column with each engine's KPIs, *takes work* or *takes no new work* with the reason, cache memory used, cluster tiles and warnings; Overview colours its Engines, Work queue and Gateway tiles; Tuning groups its fields under headings; Memory tables shows data and estimated memory and *Engine and project limits*.
+- **Containers**: the engine reads cgroup v2 or v1 limits and warns when Node memory is above 75 % of the container's memory; the Kubernetes engine (2 GiB) and studio (1 GiB) templates set Node memory to 1,408 and 704 MB.
+- **Documentation**: a new Administration Guide chapter *Engine health and back-pressure*, *Memory in a container*, upgrade notes for 2.1.9; the user guide's Memory tables chapter gains *Indexed fields* and *How much memory*, and *What is new in 2.1.9*.
+
+## 2.1.9 release gate
+
+- New tests: `memory219` (cache share, estimated memory, project half, upgrade of a saved limit, refusal and release under pressure), `memindex219` (indexes kept current, same results), `health219` (KPIs, levels, colours, metrics, the Engine health alert, permissions), `backpressure219` (pause and resume, REST and MCP refusal, in-memory Sutras, *queue*, `/ready`, listeners, settings, audit, alert; SOAP and WebSocket use the same check) and `container219` (cgroup v2 and v1, suggestions, warning text).
+- Full suite (SQLite, local services): 671 passed, 36 skipped, 2 failed: the README test count (corrected) and one file inside the PGlite run, which passed alone; the PGlite run then passed on its own. Real PostgreSQL and MySQL tests, the Docker CI simulation and the 4800 upgrade wait for those servers and Docker to be running.
+- Not in 2.1.9, as planned: one budget for all caches, large step outputs moved to payloads, and the memory-pressure soak.
+
+## Previous release: 2.1.8
+
+2.1.8 makes the project boundary hold: a person granted one project can no longer read, use, change or watch another project's secrets, connections, schemas or runs, and no project role can start a program on the server unless an administrator allowed it. It closes every finding of the 2.1.7 security audit. It also lets AI assistants build Sutras through the studio's own MCP server, gives each person a profile with their own API tokens, and adds moderation, language and an answer cache to the AI guard.
+
+### In short
 
 - **Security: project boundaries** (the seven audit findings and five review findings below): server environment variables only when an administrator allows them, never the server's own; a Secret property only for its own project's secret; AI command lines found on upgrade wait for approval; links and junctions cannot lead out of a folder; secrets only through the project's own Secret properties; programs on the server (AI command-line tools, MCP servers started by a command) only when an administrator allows them; one project per request, and create never overwrites; design previews and live run events show only the caller's projects; the rest of the API checked for the same mistakes; patched `glob` and `minimatch`.
 - **Build Sutras with an AI assistant**: a new MCP server at `/mcp/studio` on the admin port. GitHub Copilot, Claude Code, Antigravity, Cursor and other MCP clients read projects, activities, connections and properties (never secret values), create and change Sutra drafts (a change is shown as a difference and saved only when confirmed), run the design check and test runs, and hand releases over. It never deploys without the plan id a person approved. Every call is in the audit log, marked *generated*.
@@ -23,7 +98,7 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 - **Admin Console charts**: the legend of the Overview charts no longer sits on the time labels, midnight reads *8 Nov* instead of a bare *8*, and an empty chart says *No activity in this period*.
 - **Documentation**: MCP has its own part in the user guide, with new chapters *Connecting AI assistants over MCP*, *My profile: password and API tokens* and *What is new in 2.1.8*; the guides were reread and the dense or machine-like passages rewritten in plain words; "(2.1.x)" tags that only said when something arrived were removed.
 
-## Security
+### Security
 
 The 2.1.7 security audit (8 November 2026, revision `1238f52`) found six ways a signed-in person could cross a project boundary or start a program, and one dependency advisory. All are fixed, each with tests that try the attack and expect a refusal.
 
@@ -49,7 +124,7 @@ A review of the 2.1.8 build found five more gaps before release. All are fixed, 
 
 The rest of the API was checked for the same mistakes. Fixed as well: `POST /api/soap/describe` (another project's WSDL, connections and profiles, and files on the server by path), `POST /api/flows/validate`, `POST /api/packages/test` and `/open`, the Admin Console's memory tables, agent conversations and alerts, `GET /api/server`, and gateway policies reading secrets outside their project. A route table test fails when a new route without a project is added without a reviewed reason.
 
-## Install and upgrade
+### Install and upgrade
 
 Install as for 2.1.7. Upgrade from 2.1.0 to 2.1.7: unpack 2.1.8 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds the table `guard_cache`, the column `secrets.project_id`, and the settings `aiCliPolicy`, `personalTokens` and `envBindings`, made on upgrade. Secrets stored from a project's Secret property are marked as that project's.
 
@@ -62,7 +137,7 @@ Install as for 2.1.7. Upgrade from 2.1.0 to 2.1.7: unpack 2.1.8 in a folder of i
 - **API callers**: `POST /api/resources` and `POST /api/schemas` answer 409 for an id that exists (they used to replace it); `POST /api/schemas` needs `project_id`; a request naming two different projects answers 400; `POST /api/design/schemas`, `POST /api/flows/validate` and `POST /api/soap/describe` need `projectId`; `GET /api/secrets` without `projectId` needs the Secrets permission; new `GET`/`PUT /api/env-bindings`; `PUT /api/ai/cli-policy` takes `approve` and `dismiss`.
 - **Personal API tokens are on.** People can make their own tokens from the first start. Switch them off on the Users page (*Personal tokens: on/off*) if your organisation does not want them.
 
-## Fixes in 2.1.8
+### Fixes in 2.1.8
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -83,9 +158,9 @@ Install as for 2.1.7. Upgrade from 2.1.0 to 2.1.7: unpack 2.1.8 in a folder of i
 | The RabbitMQ, ActiveMQ and Kafka REST samples, and the secure Kafka, RabbitMQ and ActiveMQ sample connections, failed with "the selected stored secret is not behind a Secret property" | Their password and client key fields named a vault secret through a plain text property | The samples add Secret project properties (such as `RABBITMQ_HTTP_PASSWORD_SECRET`) and pick them; store the password in the vault under the same name |
 | The user guide mixed up the studio MCP server with the AI tool activities of the AI palette | The MCP chapters did not say which part is built with the palette | The MCP part now separates three things: your Sutras as tools on the gateway (AI palette), tools of other MCP servers used by your Sutras, and the built-in studio server, which has no palette activities |
 
-## What is new in 2.1.8
+### What is new in 2.1.8
 
-### The studio MCP server
+#### The studio MCP server
 
 - **Address**: `/mcp/studio` on the admin port, for example `http://127.0.0.1:4800/mcp/studio`. Signed in with a Bearer token only (a person's own token, a system account's token or the admin token); a browser session is refused, so a web page cannot use someone's sign-in.
 - **15 tools**. To learn (View): `list_projects`, `list_sutras`, `get_sutra`, `list_activities`, `list_connections`, `list_properties`, `list_schemas`, `list_samples`, `get_run`, `check_sutra`. To build (Design): `create_sutra` (always a draft), `change_sutra` (first a difference and a change id, then saved only when confirmed with that id), `test_sutra` (a design-time test run with each step's input, output and log). To hand over (Deploy): `check_release` and `deploy_release`, which needs the plan id a person approved.
@@ -93,7 +168,7 @@ Install as for 2.1.7. Upgrade from 2.1.0 to 2.1.7: unpack 2.1.8 in a folder of i
 - **Audit**: each call is recorded as *MCP studio* and the tool's name, with the client *mcp*; changes are marked *generated*. Test runs started this way are design runs with the client *mcp*.
 - **Connect**: `claude mcp add --transport http sutraflow http://127.0.0.1:4800/mcp/studio --header "Authorization: Bearer <token>"`; VS Code (Copilot), Antigravity and Cursor take the same address and header. The user guide's MCP part explains each.
 
-### My profile and personal API tokens
+#### My profile and personal API tokens
 
 - **My profile**: in the designer (select your name at the top) and in the Admin Console (*You*, *My profile*): name, e-mail, what you may do on each project, *Change password* (not shown for single sign-on), and *My API tokens*.
 - **Tokens**: a name, an expiry of 30, 60 or 90 days, at most 20 per person, shown once and stored only as a hash. *Renew* (when expired or within 7 days) replaces a token with a new value, same name and period. A token cannot make or renew tokens or change the password.
@@ -101,21 +176,21 @@ Install as for 2.1.7. Upgrade from 2.1.0 to 2.1.7: unpack 2.1.8 in a folder of i
 - **Administrators**: the Users page lists a person's tokens with *Revoke*, and *Personal tokens: on/off* switches them off for the whole server (the tokens that exist stop working until it is switched on again). System accounts are not affected.
 - **API**: `GET` and `POST /api/access/me/tokens`, `POST /api/access/me/tokens/:id/renew`, `DELETE /api/access/me/tokens/:id`, `GET` and `PUT /api/access/personal-tokens`.
 
-### AI guard
+#### AI guard
 
 - **Moderation**: categories with a threshold each; *Warn only* categories let the text through with a warning on the run. *Also ask a model* adds the model's score.
 - **Language**: the language of the text (`en`, `hi` ...); *Translate to* translates it with the guard's model.
 - **Answer cache**: one guard looks the question up (a hit leaves by the new *cached* port), another stores the answer for a set time. Cached per person by default; callers without an identity get no cache.
 - **Sample** *AI agent: order desk* now checks moderation (harassment only warns) and language.
 
-### Smaller changes
+#### Smaller changes
 
 - **Logging**: project option *Hide personal data in logs and run history*; the data steps pass on is unchanged.
 - **Designer**: a field that depends on a list field (such as the guard's Checks) appears when any chosen value matches.
 - **Samples**: Azure Data Factory, Databricks, Twitch, Discord, Telegram, the broker REST samples and the secure broker connections add a Secret project property instead of naming a secret directly.
 - **Documentation**: the user guide's new MCP part and chapters; the guides reread and rewritten where they were dense; the architecture page on the studio MCP server, personal tokens, the AI guard and one project per request.
 
-## 2.1.8 release gate
+### 2.1.8 release gate
 
 - The audit's attacks are covered by the new tests (`secrets218`, `aicli218`, `project218`, `events218`, `sweep218`) and refused. So are the review's (`secrets218`, `aicli218`, `confine218`, `guard218`, `project218`).
 - Full suite with the local and remote outside services: 721 passed, 3 skipped (Kafka, left out on purpose, and the image build without Docker); the two failures were the README test count, since corrected. RabbitMQ, ActiveMQ and their REST APIs passed after the broker samples moved to Secret properties.

@@ -23,11 +23,14 @@
 # Put a load balancer in front of the engines' gateway ports and point its health check at /ready.
 # For production, use a managed PostgreSQL (set SUTRA_DB) and remove the postgres service.
 x-engine: &engine
-  image: ${SUTRA_IMAGE:-sutraflow}:${SUTRA_VERSION:?set SUTRA_VERSION, e.g. 2.1.8}
+  image: ${SUTRA_IMAGE:-sutraflow}:${SUTRA_VERSION:?set SUTRA_VERSION, e.g. 2.1.9}
   depends_on:
     postgres: { condition: service_healthy }
   environment: &engine-env
     SUTRA_MODE: engine
+    # With a memory limit, set Node memory to about 70 % of it (2 GB: --max-old-space-size=1408):
+    # NODE_OPTIONS: --max-old-space-size=1408
+    # SUTRA_MEMORY_MB: "1408"
     SUTRA_DB: ${SUTRA_DB:-postgres://sutra:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/sutra}
     SUTRA_ADMIN_TOKEN: ${SUTRA_ADMIN_TOKEN:?set SUTRA_ADMIN_TOKEN}
     SUTRA_MASTER_KEY: ${SUTRA_MASTER_KEY:?set SUTRA_MASTER_KEY}

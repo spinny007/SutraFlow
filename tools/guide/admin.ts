@@ -52,7 +52,7 @@ export const ADMIN_ONLY_CHAPTERS: Chapter[] = [
     html: `
 <p>A server's settings and its projects' connections can be kept in Git as a config file (YAML or JSON) and put on any server with one command. This lets the team that runs servers set up test and production the same way, from a pipeline.</p>
 <table class="t"><thead><tr><th>Part</th><th>Holds</th></tr></thead><tbody>
-<tr><td><code>server</code></td><td>Engine properties, roles, system accounts (without tokens), connections shared by all projects, gateway options, firewall, trusted proxies, script and release policies, gateway plans and apps (without keys), alert channels and rules, server knowledge bases and their grants</td></tr>
+<tr><td><code>server</code></td><td>Engine properties, roles, system accounts (without tokens), connections shared by all projects, gateway options, firewall, trusted proxies, script and release policies, gateway plans and apps (without keys), alert channels and rules, server knowledge bases and their grants, and <code>engines</code>: engine tuning and status levels for all engines (an engine's own values stay in the Admin Console, since engine ids differ between servers)</td></tr>
 <tr><td><code>projects</code></td><td>Each project's properties, logging and connections</td></tr>
 </tbody></table>
 <p>People are never in a config file: they come from single sign-on or the Admin Console. Single sign-on and certificates are set on each server.</p>
@@ -62,7 +62,7 @@ sutra config check config/sutraflow.yaml --env config/env/prod.yaml             
 sutra config apply config/sutraflow.yaml --env config/env/prod.yaml --checklist checklist.md</pre>
 <ul>
 <li><strong>Apply creates only what is missing.</strong> Everything to create is created together: if one item cannot be created (an unknown kind, a connection naming one that does not exist, a Sutra not deployed yet), the apply stops with an error and <em>nothing</em> is created.</li>
-<li><strong>What is already there is never changed.</strong> It is listed in the checklist (name, type, where it points, the fields with other values) for a person to check by hand. <code>--checklist</code> writes it as Markdown.</li>
+<li><strong>What is already there is never changed.</strong> Engine tuning and status levels count as there once any value is saved on the server. It is listed in the checklist (name, type, where it points, the fields with other values) for a person to check by hand. <code>--checklist</code> writes it as Markdown.</li>
 <li><strong>Check</strong> runs the same steps and then undoes them, so it finds every error an apply would. Use it in pull requests.</li>
 <li>In a terminal, apply shows what it will create and asks first; <code>--yes</code> skips the question in pipelines. Each item created is written to the audit log.</li>
 <li>Permissions follow what the file holds: Deploy on its projects, Users and roles for roles and system accounts, Gateway for plans, apps and the firewall, Alerts for alerts, Server settings for the rest.</li>
@@ -108,7 +108,7 @@ projects:
 <p>This chapter is for administrators and DevOps engineers who have not used Docker before. It explains the words, what is inside the SutraFlow image and what is not, how to make the image, and the handful of commands you need every day. The chapters after it use these words.</p>
 <p class="h">The words</p>
 <table class="t"><thead><tr><th>Word</th><th>What it is</th><th>For SutraFlow</th></tr></thead><tbody>
-<tr><td><b>Image</b></td><td>A program packed with everything it needs to run (here Node.js 24 and the SutraFlow program), as one read-only file. It has a name and a tag, the version.</td><td><code>sutraflow:2.1.8</code>, or <code>ghcr.io/spinny007/sutraflow:2.1.8</code>. One image per SutraFlow version.</td></tr>
+<tr><td><b>Image</b></td><td>A program packed with everything it needs to run (here Node.js 24 and the SutraFlow program), as one read-only file. It has a name and a tag, the version.</td><td><code>sutraflow:2.1.9</code>, or <code>ghcr.io/spinny007/sutraflow:2.1.9</code>. One image per SutraFlow version.</td></tr>
 <tr><td><b>Container</b></td><td>A running copy of an image, like a process. It can be stopped, removed and made again from the image at any time.</td><td>Each studio or engine is one container. Many containers can run from the same image.</td></tr>
 <tr><td><b>Volume</b></td><td>A folder Docker keeps outside the container. It survives when the container is removed and made again.</td><td>Mounted at <code>/data</code>: logs and work files, and the SQLite database and <code>master.key</code> when there is no PostgreSQL.</td></tr>
 <tr><td><b>Environment variables</b></td><td>Settings given to a container when it starts.</td><td><code>SUTRA_MODE</code>, <code>SUTRA_DB</code>, <code>SUTRA_MASTER_KEY</code>, <code>SUTRA_ADMIN_TOKEN</code>, <code>SUTRA_ENGINE_ID</code></td></tr>
@@ -123,29 +123,29 @@ projects:
 <table class="t"><thead><tr><th>In the image</th><th>Not in the image (it stays per environment)</th></tr></thead><tbody>
 <tr><td>The SutraFlow program (studio, engine, gateway, Admin Console, the <code>sutra</code> command), Node.js 24, the guides, the samples</td><td>Your projects and Sutras, connections, properties, secrets, people, runs: all in the <strong>database</strong>. Releases come with <code>sutra deploy</code>, settings with <code>sutra config apply</code>.</td></tr>
 </tbody></table>
-<p><strong>The image is the same for every project and every environment.</strong> You never build an image per project, per application or per environment. Development, test and production run the same <code>sutraflow:2.1.8</code>; what differs is the database each one points at, its master key, and the releases and settings deployed into it.</p>
+<p><strong>The image is the same for every project and every environment.</strong> You never build an image per project, per application or per environment. Development, test and production run the same <code>sutraflow:2.1.9</code>; what differs is the database each one points at, its master key, and the releases and settings deployed into it.</p>
 <table class="t"><thead><tr><th>When this changes</th><th>New image?</th><th>What to do instead</th></tr></thead><tbody>
 <tr><td>A new Sutra, or a new version of one</td><td>No</td><td>Deploy a release (<a href="#ch-add-application">Adding an application</a>)</td></tr>
 <tr><td>A new project (application)</td><td>No</td><td>Deploy its release; apply its config file</td></tr>
 <tr><td>A connection, property or secret</td><td>No</td><td><code>sutra config apply</code>, or the Admin Console</td></tr>
 <tr><td>Number of engines</td><td>No</td><td>Start more containers from the same image</td></tr>
 <tr><td>A new SutraFlow version</td><td>Yes: its tag</td><td>Pull or build <code>sutraflow:&lt;new version&gt;</code>, then upgrade (below)</td></tr>
-<tr><td>Your company's CA certificates, fonts, an extra tool</td><td>Optional</td><td>Mount them as files, or build your own image <code>FROM sutraflow:2.1.8</code></td></tr>
+<tr><td>Your company's CA certificates, fonts, an extra tool</td><td>Optional</td><td>Mount them as files, or build your own image <code>FROM sutraflow:2.1.9</code></td></tr>
 </tbody></table>
 <p class="h">Making the image</p>
 <p>Pick one. They give the same image.</p>
 <table class="t"><thead><tr><th>Way</th><th>Commands</th><th>When</th></tr></thead><tbody>
-<tr><td><b>Pull the official one</b></td><td><code>docker pull ghcr.io/spinny007/sutraflow:2.1.8</code></td><td>The server can reach GitHub. Signed; <code>deploy/docker/README.md</code> has the <code>cosign verify</code> command.</td></tr>
-<tr><td><b>Build from a release package</b></td><td>Unpack <code>sutraflow-2.1.8-linux.tar.gz</code> (or the Windows zip), then in that folder <code>bin/sutraflow image build</code> (Windows: <code>bin\\sutraflow.cmd image build</code>)</td><td>No registry, or your own build. Needs Docker only, no npm or internet beyond the base image. Makes <code>sutraflow:2.1.8</code>.</td></tr>
-<tr><td><b>Build from the source folder</b></td><td><code>docker build -t sutraflow:2.1.8 .</code> in the SutraFlow repository (or <code>sutraflow image build</code>)</td><td>Developers of SutraFlow itself, and the release pipeline.</td></tr>
-<tr><td><b>Carry it to a server without internet</b></td><td><code>sutraflow image save sutraflow-2.1.8.tar</code>, copy the file, then on the server <code>docker load -i sutraflow-2.1.8.tar</code></td><td>Closed networks.</td></tr>
-<tr><td><b>Put it in your registry</b></td><td><code>docker tag sutraflow:2.1.8 registry.example.com/sutraflow:2.1.8</code> then <code>docker push registry.example.com/sutraflow:2.1.8</code></td><td>Kubernetes and other servers pull from there; set the name in the overlay's <code>images:</code> or in <code>.env</code> (<code>SUTRA_IMAGE</code>).</td></tr>
+<tr><td><b>Pull the official one</b></td><td><code>docker pull ghcr.io/spinny007/sutraflow:2.1.9</code></td><td>The server can reach GitHub. Signed; <code>deploy/docker/README.md</code> has the <code>cosign verify</code> command.</td></tr>
+<tr><td><b>Build from a release package</b></td><td>Unpack <code>sutraflow-2.1.9-linux.tar.gz</code> (or the Windows zip), then in that folder <code>bin/sutraflow image build</code> (Windows: <code>bin\\sutraflow.cmd image build</code>)</td><td>No registry, or your own build. Needs Docker only, no npm or internet beyond the base image. Makes <code>sutraflow:2.1.9</code>.</td></tr>
+<tr><td><b>Build from the source folder</b></td><td><code>docker build -t sutraflow:2.1.9 .</code> in the SutraFlow repository (or <code>sutraflow image build</code>)</td><td>Developers of SutraFlow itself, and the release pipeline.</td></tr>
+<tr><td><b>Carry it to a server without internet</b></td><td><code>sutraflow image save sutraflow-2.1.9.tar</code>, copy the file, then on the server <code>docker load -i sutraflow-2.1.9.tar</code></td><td>Closed networks.</td></tr>
+<tr><td><b>Put it in your registry</b></td><td><code>docker tag sutraflow:2.1.9 registry.example.com/sutraflow:2.1.9</code> then <code>docker push registry.example.com/sutraflow:2.1.9</code></td><td>Kubernetes and other servers pull from there; set the name in the overlay's <code>images:</code> or in <code>.env</code> (<code>SUTRA_IMAGE</code>).</td></tr>
 </tbody></table>
 <p>On Windows, Docker Desktop runs Linux containers inside WSL 2: install it, start it once, and the commands above work in PowerShell. On a Linux server, install Docker Engine from your distribution or docker.com.</p>
 <p class="h">Your first container, on your own machine</p>
 <ol>
 <li>Make the image (above) and check it is there: <code>docker images sutraflow</code>.</li>
-<li>Start a studio with a volume for its data:<br><code>docker run -d --name sutra-studio -p 4800:4800 -p 8080:8080 -v sutra-studio:/data -e SUTRA_ADMIN_TOKEN=&lt;a long random text&gt; sutraflow:2.1.8</code></li>
+<li>Start a studio with a volume for its data:<br><code>docker run -d --name sutra-studio -p 4800:4800 -p 8080:8080 -v sutra-studio:/data -e SUTRA_ADMIN_TOKEN=&lt;a long random text&gt; sutraflow:2.1.9</code></li>
 <li>Open <code>http://localhost:4800</code>. The first visit creates the administrator, as with the web installer.</li>
 <li>Design and run a Sutra as usual. Its REST services answer on <code>http://localhost:8080</code>.</li>
 <li>Stop it with <code>docker stop sutra-studio</code> (it drains: running steps finish first) and start it again with <code>docker start sutra-studio</code>. The data is in the <code>sutra-studio</code> volume, so <code>docker rm</code> and a new <code>docker run</code> with the same volume keep everything.</li>
@@ -158,7 +158,7 @@ projects:
 </ol>
 [[img:docker-remove-old|An image built earlier on this machine, removed before pulling the official one.]]
 <ol start="2">
-<li><strong>Pull the image.</strong> It is public: no sign-in.<br><code>docker pull ghcr.io/spinny007/sutraflow:2.1.8</code></li>
+<li><strong>Pull the image.</strong> It is public: no sign-in.<br><code>docker pull ghcr.io/spinny007/sutraflow:2.1.9</code></li>
 </ol>
 [[img:docker-pull|The official image pulled from GitHub (GHCR).]]
 <ol start="3">
@@ -295,7 +295,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p>Engines of different versions must not run on one database: the new version changes the database for its own program. So a version upgrade is <em>stop all, then start all</em>, not a rolling update:</p>
 <ol>
 <li>Back up the database (<code>pg_dump -Fc</code>, or your managed service's snapshot) and keep the master key safe.</li>
-<li>Make or pull the new image, for example <code>sutraflow:2.1.8</code>.</li>
+<li>Make or pull the new image, for example <code>sutraflow:2.1.9</code>.</li>
 <li>Stop every engine and the studio: <code>docker compose stop</code>, or in Kubernetes <code>kubectl -n sutraflow-prod scale deploy/sutraflow-engine --replicas=0</code> (and the studio, if any).</li>
 <li>Change the tag: <code>SUTRA_VERSION</code> in <code>.env</code>, or <code>newTag</code> in the overlay's <code>kustomization.yaml</code>.</li>
 <li>Start: <code>docker compose up -d</code>, or <code>kubectl apply -k deploy/kubernetes/overlays/prod</code> (which also sets the replicas back). The first engine to start makes the database changes; the others wait for it.</li>
@@ -457,9 +457,9 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
     html: `
 <p>SutraFlow runs from one image: studio, engine or both, chosen with <code>SUTRA_MODE</code>. The image is the same for every environment; settings come from environment variables and config files, and releases from <code>sutra deploy</code>.</p>
 <table class="t"><thead><tr><th>Image from</th><th>How</th></tr></thead><tbody>
-<tr><td>The official registry</td><td><code>ghcr.io/spinny007/sutraflow:2.1.8</code> (also <code>2.1</code> and <code>latest</code>), for amd64 and arm64. It is signed with cosign (keyless) and carries an SBOM and provenance. <code>deploy/docker/README.md</code> gives the verify command.</td></tr>
-<tr><td>Your registry</td><td>Copy the official image, or build on it: <code>FROM ghcr.io/spinny007/sutraflow:2.1.8</code></td></tr>
-<tr><td>A site without internet</td><td><code>sutraflow image build</code> in the release package (no npm needed), <code>sutraflow image save sutraflow-2.1.8.tar</code>, then <code>docker load -i</code> on the server</td></tr>
+<tr><td>The official registry</td><td><code>ghcr.io/spinny007/sutraflow:2.1.9</code> (also <code>2.1</code> and <code>latest</code>), for amd64 and arm64. It is signed with cosign (keyless) and carries an SBOM and provenance. <code>deploy/docker/README.md</code> gives the verify command.</td></tr>
+<tr><td>Your registry</td><td>Copy the official image, or build on it: <code>FROM ghcr.io/spinny007/sutraflow:2.1.9</code></td></tr>
+<tr><td>A site without internet</td><td><code>sutraflow image build</code> in the release package (no npm needed), <code>sutraflow image save sutraflow-2.1.9.tar</code>, then <code>docker load -i</code> on the server</td></tr>
 </tbody></table>
 <p>The container runs as an ordinary user (uid 1000) and keeps its data in <code>/data</code>. It answers <code>/health</code> (alive) and <code>/ready</code> (ready for work, not while draining) on port 4800. When stopped it drains, so running steps finish first: give it 45 to 60 seconds.</p>
 <p class="h">Docker</p>
@@ -474,6 +474,14 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 </ul>
 <pre>kubectl -n sutraflow-test create secret generic sutraflow --from-literal=SUTRA_ADMIN_TOKEN=... --from-literal=SUTRA_MASTER_KEY=... --from-literal=SUTRA_DB=postgres://...
 kubectl apply -k deploy/kubernetes/overlays/test</pre>
+<p class="h">Memory in a container</p>
+<p>Node memory is the engine's heap; Node needs memory outside it too (buffers, code, threads). Set it to about 70 % of the container's memory limit. In a container the image starts Node directly, so set <code>NODE_OPTIONS=--max-old-space-size=&lt;MB&gt;</code> and <code>SUTRA_MEMORY_MB</code> to the same number (the engine then knows the value it was started with); <code>ENGINE_MEMORY_MB</code> is for the <code>sutraflow</code> launcher. An engine reads its container's limit (cgroup v2 or v1) and, when Node memory is above about 75 % of it, warns in its start log, on the Engines page and in <code>sutra engines health</code>, with a suggested value. It never changes anything: you decide. The Kubernetes templates set both beside the container limit (2 GiB: 1,408 MB), and the Docker Compose files show them as a comment.</p>
+<table class="t"><thead><tr><th>Container memory limit</th><th>Node memory (--max-old-space-size)</th><th>Cache memory at 25 %</th></tr></thead><tbody>
+<tr><td>1 GB</td><td>704 MB</td><td>176 MB</td></tr>
+<tr><td>2 GB</td><td>1,408 MB</td><td>352 MB</td></tr>
+<tr><td>4 GB</td><td>2,816 MB</td><td>704 MB</td></tr>
+<tr><td>8 GB</td><td>5,696 MB</td><td>1,424 MB</td></tr>
+</tbody></table>
 <p>Engines in a cluster share one PostgreSQL database and one master key; back the key up. Behind an Ingress, put the controller's address range in <code>server.gateway.trustedProxies</code> in the config file, so callers' addresses are read correctly. Project files that every engine must see need a shared (ReadWriteMany) volume at <code>/data/files</code>.</p>`,
   },
   {
@@ -630,7 +638,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <p class="h">Samples in scripts</p>
 <p>The install file's <code>"samples": true</code> adds the sample Sutras (default <code>false</code>: leave it off for production). The upgrade file takes <code>"samples"</code>: <code>keep</code> (default), <code>add</code> (when there are none), <code>remove</code> (the samples and their <code>sample_</code> data) or <code>refresh</code> (remove, then add the new version's). They run after the data has been compared, so a sample connection that cannot be reached does not undo the upgrade: it is reported, its sample data stays, and <code>sutraflow samples remove</code> can be run again.</p>
 <pre># Upgrade a production server and make sure no samples are left (Linux)
-cd /opt/releases/sutraflow-2.1.8
+cd /opt/releases/sutraflow-2.1.9
 cat > upgrade.json &lt;&lt;'JSON'
 { "from": "/opt/sutraflow", "backupDir": "/backups/sutraflow", "samples": "remove", "start": true }
 JSON
@@ -682,14 +690,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
     id: 'upgrade', title: 'Upgrading',
     html: `
 <p>Unpack the new release <em>beside</em> the installation (a folder of its own, never over it) and run <code>bin/sutraflow upgrade</code> from the new folder (Windows: <code>bin\\sutraflow.cmd upgrade</code>). The installer opens on the Upgrade pages. It upgrades installations of 2.1.0 or later; an older one is upgraded by hand (below).</p>
-<p class="h">Example: a Laragon installation from 2.1.7 to 2.1.8</p>
+<p class="h">Example: a Laragon installation from 2.1.8 to 2.1.9</p>
 <p>SutraFlow runs from <code>C:\\laragon\\www\\sutra</code> (studio on 4810, data in <code>C:\\laragon\\data\\sutraflow</code>, PostgreSQL). The new release goes into a folder of its own; the installation is never unzipped over.</p>
 <ol>
-<li>Unpack <code>sutraflow-2.1.8-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-2.1.8</code>.</li>
+<li>Unpack <code>sutraflow-2.1.9-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-2.1.9</code>.</li>
 <li>From that folder run <code>bin\\sutraflow.cmd upgrade</code>. The upgrade pages open in the browser.</li>
-<li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.7, its PostgreSQL database and data folder.</li>
-<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.7-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>.</li>
-<li>When <strong>Done</strong> says 2.1.7 to 2.1.8, SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-2.1.8</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
+<li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.8, its PostgreSQL database and data folder.</li>
+<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.8-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>.</li>
+<li>When <strong>Done</strong> says 2.1.8 to 2.1.9, SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-2.1.9</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
 </ol>
 <p>Apache, a terminal or Explorer open in <code>C:\\laragon\\www\\sutra</code> can stay open. Unzipping over the installation yourself is the manual way below: it has no backup and no way back of its own.</p>
 <p class="h">Deployed Sutras and work in flight</p>
@@ -700,6 +708,13 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>The stop is graceful: running steps finish first.</li>
 <li>Waiting work (approvals, timers, queued runs, steps waiting to retry, runs waiting for a connection) is kept in the database and taken up by the new version when it starts.</li>
 <li>During the upgrade the gateway does not answer: callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade every engine's folder before starting any (below).</li>
+</ul>
+<p class="h">Upgrading to 2.1.9: memory tables and engine health</p>
+<ul>
+<li>The memory tables of an engine now share its <em>cache memory</em>, by default 25 % of its Node memory. An engine memory limit saved before 2.1.9 (Operate, Memory tables) is kept as the engines' <em>Cache memory (fixed)</em> in Engines, Tuning, so nothing changes for it; the old default of 2,048 MB is not carried over and the share applies. Project limits you saved stay; projects without one may use half of the cache memory.</li>
+<li>Memory figures are now estimated memory, about twice the data. If the tables already loaded are above the cache memory, the Engines page and <code>sutra engines health</code> warn and name the largest tables. They keep working; only loads and Set Memory that make them bigger are refused. Give the engines more cache memory or Node memory, or load fewer rows.</li>
+<li>Back-pressure is on by default: an engine at 80 % of its Node memory stops taking new steps until it is below 70 %. See <a href="#ch-engine-health">Engine health and back-pressure</a> to change the levels or switch it off.</li>
+<li>In a container, give Node its memory with <code>NODE_OPTIONS=--max-old-space-size</code> beside the container limit; see <em>Memory in a container</em> in <a href="#ch-containers">Containers and Kubernetes</a>.</li>
 </ul>
 <p class="h">Engines and the cluster after installing</p>
 <p>The upgrade keeps every engine and cluster setting as it is. They are changed at any time, without upgrading, in the Admin Console:</p>
@@ -889,7 +904,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
     html: `
 <table class="t"><thead><tr><th>Endpoint</th><th>Purpose</th></tr></thead><tbody>
 <tr><td><code>GET /health</code></td><td>Liveness: the process answers</td></tr>
-<tr><td><code>GET /ready</code></td><td>Readiness: storage answers, packages are deployed, the gateway listens, not draining; 503 with reasons otherwise. The health check for load balancers</td></tr>
+<tr><td><code>GET /ready</code></td><td>Readiness: storage answers, packages are deployed, the gateway listens, not draining, and (with back-pressure) not taking no work while another engine does; 503 with reasons otherwise. The health check for load balancers</td></tr>
 <tr><td><code>GET /metrics</code></td><td>Prometheus text, per engine; protect it with <code>SUTRA_METRICS_TOKEN</code></td></tr>
 </tbody></table>
 <p class="h">Metrics</p>
@@ -899,6 +914,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <li><code>sutra_gateway_requests_total{kind,status}</code>, <code>sutra_gateway_request_duration_seconds</code></li>
 <li><code>sutra_tasks{status}</code>, <code>sutra_engine_running_steps</code>, <code>sutra_engine_workers</code>, <code>sutra_engine_leader</code>, <code>sutra_engines_alive</code>, <code>sutra_listeners{state}</code>, <code>sutra_info{version,mode,engine}</code></li>
 <li>PostgreSQL pool: <code>sutra_db_pool_connections</code>, <code>sutra_db_pool_waiting</code>, <code>sutra_db_pool_acquire_ms</code>, <code>sutra_db_transaction_ms</code>; <code>sutra_event_loop_delay_ms</code></li>
+<li>Engine health: <code>sutra_engine_memory_mb{of=used|limit}</code>, <code>sutra_engine_cache_mb{of=used|share}</code>, <code>sutra_engine_cache_table_mb{table}</code>, <code>sutra_engine_cpu_percent</code>, <code>sutra_engine_taking_work</code> (1, or 0 while back-pressure pauses the engine) and <code>sutra_engine_status{kpi}</code> (0 green, 1 amber, 2 red; <code>kpi="engine"</code> is the engine's colour). See <a href="#ch-engine-health">Engine health and back-pressure</a>.</li>
 </ul>
 <p class="h">Traces and logs</p>
 <ul>
@@ -923,10 +939,63 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <p>Alerts that tell people when something goes wrong (failed runs, slow runs, gateway errors, engines down, work waiting, certificates ending) are set in the Admin Console: <a href="#ch-console">Alerts</a>.</p>`,
   },
   {
+    id: 'engine-health', title: 'Engine health and back-pressure',
+    html: `
+<p>Every engine measures itself each second and shows a colour in the Admin Console: <strong>Good</strong> (green), <strong>Strained</strong> (amber) or <strong>Critical</strong> (red). The colour is the engine's worst KPI at its <em>status levels</em>. Colour is never the only sign: the word and the value that set it are shown too (<em>Strained: Node memory 64 %</em>). Health is part of the Admin Console only; the designer shows none.</p>
+<p class="h">Where to see it</p>
+<ul>
+<li><strong>Engines</strong>: each engine's status, whether it takes work, its cache memory used, and <em>KPIs</em> to see every figure with its levels. Tiles at the top show the cluster's colour with what set it (for example <em>Gateway errors 7 % (critical)</em> while every engine is good), the engines per colour, and the cluster KPIs. <code>sutra engines health</code> starts with the same line. Warnings below them say when the memory tables' limits add up to more than the cache memory, when engines on one machine may use more Node memory than it has, or when Node memory is too large for a container.</li>
+<li><strong>Overview</strong>: the Engines, Work queue and Gateway tiles take the same colours.</li>
+<li><code>sutra engines health</code> shows the same from a command line, starting with the cluster's colour and why; <code>/metrics</code> has <code>sutra_engine_status</code>.</li>
+</ul>
+<p class="h">KPIs and their default levels</p>
+<table class="t"><thead><tr><th>KPI</th><th>Amber from</th><th>Red from</th><th>Of</th></tr></thead><tbody>
+<tr><td>Node memory used, of its limit</td><td>60 %</td><td>75 %</td><td>each engine</td></tr>
+<tr><td>Cache memory used (memory tables), of the cache memory</td><td>80 %</td><td>95 %</td><td>each engine</td></tr>
+<tr><td>CPU of the engine process, of one core</td><td>70 %</td><td>90 %</td><td>each engine</td></tr>
+<tr><td>Event loop delay (99th percentile, 10 s)</td><td>100 ms</td><td>500 ms</td><td>each engine</td></tr>
+<tr><td>Database connections in use, of the pool</td><td>70 %</td><td>90 %</td><td>each engine (PostgreSQL, MySQL)</td></tr>
+<tr><td>Heartbeat age</td><td>2 heartbeats</td><td>3 (counted as stopped)</td><td>each engine</td></tr>
+<tr><td>Free disk in the data folder</td><td>below 20 %</td><td>below 10 %</td><td>each engine</td></tr>
+<tr><td>Oldest step waiting in the queue</td><td>1 min</td><td>5 min</td><td>the cluster</td></tr>
+<tr><td>Gateway 5xx answers (10 min, from 20 requests)</td><td>1 %</td><td>5 %</td><td>the cluster</td></tr>
+<tr><td>Gateway answer time (95th percentile, 10 min)</td><td>1,000 ms</td><td>2,000 ms</td><td>the cluster</td></tr>
+<tr><td>Gateway certificate</td><td>ends within 30 days</td><td>ends within 14 days</td><td>the cluster</td></tr>
+</tbody></table>
+<p><strong>Status levels</strong> (Admin Console, Server, Runtime; or at the bottom of Engines) change any level for the whole server. On the Engines page an engine may get its own levels, for example a small engine whose memory runs higher; an engine without its own levels uses the server's. Changes apply at once, also to figures shown already, and need the Server settings permission. From a command line: <code>sutra engines levels --kpi memory --amber 65 --red 80</code>, or <code>--engine &lt;id&gt;</code> for one engine.</p>
+<p class="h">Cache memory</p>
+<p>Memory tables of an engine together use at most its <em>cache memory</em>: by default 25 % of its Node memory (<code>ENGINE_MEMORY_MB</code> or <code>STUDIO_MEMORY_MB</code> with the launcher, <code>NODE_OPTIONS=--max-old-space-size</code> in a container), so set the engine's memory once and the cache follows. Engines, Tuning sets another share (<em>Cache memory (share)</em>, 5 to 50 %) or a fixed size (<em>Cache memory (fixed)</em>), for all engines or one; <code>sutra engines tune --cache-percent 20</code> or <code>--cache-mb 512</code>. A value you set is kept: SutraFlow never changes it. A fixed size above half of an engine's Node memory is refused. The cache memory is a ceiling, not a reservation: runs use what the tables leave. A project may use half of it unless you give the project its own limit (Operate, Memory tables).</p>
+<p class="h">Back-pressure</p>
+<p>When an engine's Node memory reaches <em>Stop taking work at</em> (80 % by default, two measurements in a row), it stops claiming new steps; other engines take them. Steps already running finish, and runs in memory go on. When memory falls below <em>Resume at</em> (70 %), it claims steps again. The pause and the resume are in the engine's log with the value that caused them, and the Engines page shows <em>takes no new work</em> with the reason. While paused:</p>
+<ul>
+<li>Folder, mailbox, queue and Drive listeners of the leader stop fetching; messages and files wait where they are and are taken after the resume. Schedules still add their runs to the queue.</li>
+<li>While the engine is red, memory tables do not grow and memory-only tables give up their least recently used rows.</li>
+<li>SutraFlow never restarts or kills an engine on its own. A long pause raises the <em>Taking no work</em> alert; you decide (more memory, another engine, a drain).</li>
+</ul>
+<table class="t"><thead><tr><th>Setting (Engines, Tuning)</th><th>Default</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Back-pressure</td><td>on</td><td>Off: the engine takes work whatever its memory</td></tr>
+<tr><td>Stop taking work at / Resume at</td><td>80 % / 70 %</td><td>Node memory in use, of its limit. Resume at must be lower</td></tr>
+<tr><td>Also stop at event loop delay</td><td>0 (memory only)</td><td>Also pause while the event loop delay is above this many ms</td></tr>
+<tr><td>Not ready while paused</td><td>when another engine takes work</td><td><code>/ready</code> answers 503 while the engine is paused, so a load balancer or Kubernetes sends requests to other engines; only while another engine takes work, so every engine is never out of service. <em>never</em> keeps it ready</td></tr>
+<tr><td>Services when every engine is paused</td><td>refuse</td><td>See below. For the whole cluster</td></tr>
+</tbody></table>
+<p>Every change applies within a heartbeat without a restart and is in the audit log. From a command line: <code>sutra engines tune --pressure on --pressure-stop 85 --pressure-resume 70 --pressure-not-ready never --pressure-gateway queue</code>.</p>
+<p class="h">REST, SOAP, MCP and WebSocket services under back-pressure</p>
+<ul>
+<li>While <em>another</em> engine takes work, nothing changes for callers: the gateway that received the request writes its run, another engine runs it, and the reply reaches the caller as usual, only a little later.</li>
+<li>When <strong>every</strong> engine is paused, with <em>refuse</em> (the default) a service that waits for a reply answers at once with <strong>503</strong> and <code>Retry-After: 10</code>: a SOAP fault for SOAP, a JSON-RPC error (code -32000) for an MCP tool call, and a refused upgrade for a new WebSocket connection. No run is written, so a client that retries makes no second run. With <em>queue</em> the request waits in the queue as before; a pause longer than the reply wait gives the caller 504 while its run still runs later.</li>
+<li>A Sutra that runs in memory runs only on the engine that received the request, so a paused engine answers its requests with 503 even while other engines take work (with <em>refuse</em>). Put engines behind a load balancer that uses <code>/ready</code>, so requests go to engines that take work.</li>
+<li>WebSocket connections already open stay open. <code>/health</code>, <code>/ready</code>, <code>/metrics</code>, the Admin Console, sign-in and the Approval Center are always served.</li>
+</ul>
+<p class="h">Alerts</p>
+<p>Two alert rule kinds use the same levels, so colours and alerts never disagree: <strong>Engine health</strong> (an engine red, or amber, for at least N minutes; default red for 2 minutes) and <strong>Taking no work</strong> (an engine paused longer than N minutes; default 10). A stopped engine is the <em>Engines</em> rule's.</p>
+[[tip:Sizing|Give an engine enough Node memory for its runs plus its cache memory, and leave room for the system. If an engine is often amber on memory, give it more Node memory (Engines, Tuning, then Restart) or add an engine; lowering the cache memory helps when its memory tables are the reason (the Engines page shows cache used).]]`,
+  },
+  {
     id: 'admin-trouble', title: 'Troubleshooting servers',
     html: `
 <table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
-<tr><td>Upgrade: "It already runs 2.1.8, the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
+<tr><td>Upgrade: "It already runs 2.1.9, the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
 <tr><td>Install from an unpacked package does not ask for a folder</td><td>Install puts SutraFlow in the folder the package was unpacked to. To bring an existing installation to the package's files, use <em>Upgrade</em> (or <em>Reinstall</em> for the same version) and give that installation's folder.</td></tr>
 <tr><td>PowerShell: "The term 'sutraflow' is not recognized"</td><td>PowerShell runs nothing from the current folder by its name alone: in <code>bin</code> type <code>.\\sutraflow.cmd</code>, or from the SutraFlow folder <code>bin\\sutraflow.cmd</code> (<a href="#ch-launcher">The sutraflow command</a>).</td></tr>
 <tr><td>The installer says SutraFlow is already installed in this folder</td><td>It locked itself after the install (<code>data/install.lock</code>). To bring another installation up to this version, choose Upgrade; to install again here, <code>sutraflow install --reset</code> first.</td></tr>

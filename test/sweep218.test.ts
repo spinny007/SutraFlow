@@ -89,6 +89,8 @@ const REVIEWED: Record<string, string> = {
   'GET /api/console/overview': 'figures filtered by the caller\'s projects (console.ts)',
   'GET /api/console/apps': 'filtered by the caller\'s projects (console.ts)',
   'GET /api/console/tuning': 'engine values only',
+  'GET /api/console/health': 'engine and cluster figures, no project data; memory table names only with Server settings (console.ts)',
+  'GET /api/console/health/levels': 'the status levels of the server and its engines',
   'GET /api/alerts': 'all for Alerts or Server settings; otherwise only rules watching a Sutra of the caller\'s projects',
   'GET /api/alerts/summary': 'counted the same way as the alert list',
   'GET /api/alerts/kinds': 'the list of rule kinds',

@@ -28,7 +28,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: studio
-          image: ghcr.io/spinny007/sutraflow:2.1.8
+          image: ghcr.io/spinny007/sutraflow:2.1.9
           envFrom:
             - configMapRef: { name: sutraflow }
             - secretRef: { name: sutraflow }
@@ -36,6 +36,9 @@ spec:
             - { name: SUTRA_MODE, value: studio }
             - { name: SUTRA_WORKERS, value: "0" }
             - { name: SUTRA_ENGINE_ID, value: studio }
+            # Node memory: about 70 % of the memory limit below (see base/engine.yaml).
+            - { name: NODE_OPTIONS, value: "--max-old-space-size=704" }
+            - { name: SUTRA_MEMORY_MB, value: "704" }
           ports:
             - { name: admin, containerPort: 4800 }
           readinessProbe:

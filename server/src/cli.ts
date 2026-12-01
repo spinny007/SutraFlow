@@ -135,8 +135,21 @@ const HELP = `sutra <command> [options]
   engines   tune [--engine <id>] [--workers n] [--max-steps n] [--reply-timeout-ms n]
                 [--retention-days n] [--design-retention-days n] [--audit-retention-days n] [--trace-sampling 0..1]
                 [--memory-workers n] [--poll-ms n] [--settings-refresh-ms n] [--memory-mb n]
+                [--cache-percent 5..50] [--cache-mb n] [--pressure on|off] [--pressure-stop n] [--pressure-resume n]
+                [--pressure-loop-ms n] [--pressure-not-ready when-another-engine-takes-work|never]
+                [--pressure-gateway refuse|queue]
             Engine tuning, for every engine or one: workers, limits, retention, trace sampling, queue check;
-            Node memory (MB, applies at restart: sutra engines restart <engine>).
+            Node memory (MB, applies at restart: sutra engines restart <engine>); cache memory for memory
+            tables (a share of Node memory, or a fixed size); back-pressure (stop taking work at a share of
+            Node memory, resume below another) and what services do when every engine is paused.
+            An empty value ("") returns a setting to its default.
+  engines   health
+            Each engine's colour (Good, Strained, Critical) with its KPIs, whether it takes work, the
+            cluster KPIs and warnings (memory, container).
+  engines   levels [--engine <id>] [--kpi <kpi> --amber n --red n | --set memory=60:75,cpu=70:90 | --reset]
+            Status levels for the colours: lists them; --kpi changes one KPI's amber and red levels for the
+            server or one engine; --set gives all of its own levels at once (the others follow the server's or
+            the defaults); --reset removes the engine's own levels (or the server's).
   engines   machine
             The cores and memory of the machine the engine runs on (read when it starts), and the settings
             recommended for it. Every engine reads its own machine, so each install gets its own advice.
@@ -938,7 +951,7 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
       let qs = '';
       if (str(a, 'project')) { const p = (await call('GET', '/api/projects') as any[]).find(x => x.name.toLowerCase() === str(a, 'project')!.toLowerCase()); if (!p) throw new Error(`No project named "${str(a, 'project')}"`); qs = `?project=${encodeURIComponent(p.id)}`; }
       const l: any[] = await call('GET', `/api/console/memory${qs}`);
-      table([['TABLE', 'ROWS', 'MEMORY', 'HITS', 'MISSES', 'FAILSAFE', 'SOURCE', 'LOADED'], ...l.map(t => [t.name, t.notLoaded ? '-' : `${t.rows}/${t.settings.maxRows}`, t.notLoaded ? '-' : `${Math.ceil(t.bytes / 1024)} KB/${t.settings.maxMb} MB`, String(t.hits), String(t.misses), t.failsafe ? 'database copy' : 'memory only', t.source, t.loadedAt || 'not loaded here'])]);
+      table([['TABLE', 'ROWS', 'DATA', 'MEMORY (ESTIMATED)', 'HITS', 'MISSES', 'FAILSAFE', 'SOURCE', 'LOADED'], ...l.map(t => [t.name, t.notLoaded ? '-' : `${t.rows}/${t.settings.maxRows}`, t.notLoaded ? '-' : `${Math.ceil(t.bytes / 1024)} KB/${t.settings.maxMb} MB`, t.notLoaded ? '-' : `${Math.ceil((t.memory ?? t.bytes) / 1024)} KB`, String(t.hits), String(t.misses), t.failsafe ? 'database copy' : 'memory only', t.source, t.loadedAt || 'not loaded here'])]);
       return 0;
     }
     case 'memory rows': {
@@ -972,12 +985,66 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
     case 'engines restart': { if (!arg) throw new Usage('Give the engine name'); await call('POST', `/api/console/engines/${encodeURIComponent(arg)}/restart`); out(`${arg} restarts on its next heartbeat: running steps finish first`); return 0; }
     case 'engines drain': { if (!arg) throw new Usage('Give the engine name'); await call('POST', `/api/console/engines/${encodeURIComponent(arg)}/drain`); out(`${arg} drains and stops on its next heartbeat`); return 0; }
     case 'engines housekeeping': { const r = await call('POST', '/api/engine/housekeeping', {}); out(`${r.deletedRuns} runs and ${r.deletedAudit ?? 0} audit entries deleted`); return 0; }
+    case 'engines health': {
+      const h = await call('GET', '/api/console/health');
+      const st = await call('GET', '/api/engine/status');
+      const name = (id: string) => st.engines.find((e: any) => e.id === id)?.name || id;
+      const kpiOf = (k: string) => h.levels.kpis.find((x: any) => x.k === k) || { name: k, unit: '' };
+      const fmtK = (k: string, v: any) => (v === null || v === undefined ? '-' : `${v} ${kpiOf(k).unit}`);
+      const cols = ['memory', 'cache', 'cpu', 'loop', 'db', 'disk'];
+      // The cluster's colour and why: engines not good, and cluster KPIs amber or red.
+      const why = [
+        ...h.engines.filter((e: any) => e.level === 'red' || e.level === 'amber').map((e: any) => `${name(e.id)} ${h.words[e.level].toLowerCase()}`),
+        ...Object.entries(h.cluster).filter(([, v]: [string, any]) => v.level === 'red' || v.level === 'amber').map(([k, v]: [string, any]) => `${kpiOf(k).name} ${fmtK(k, v.value)} (${h.words[v.level].toLowerCase()})`),
+      ];
+      out(`Cluster: ${h.words[h.level]}${why.length ? `. ${why.join(', ')}` : ''}`);
+      out('');
+      table([['ENGINE', 'STATUS', 'WHY', 'TAKES WORK', ...cols.map(k => kpiOf(k).name.toUpperCase())],
+        ...h.engines.map((e: any) => [name(e.id), h.words[e.level], e.worst.kpi ? `${kpiOf(e.worst.kpi).name} ${fmtK(e.worst.kpi, e.worst.value)}` : '', e.paused ? `no: ${e.pausedReason}` : 'yes', ...cols.map(k => fmtK(k, e.kpis[k]?.value))])]);
+      out('');
+      table([['CLUSTER KPI', 'STATUS', 'VALUE'], ...Object.entries(h.cluster).map(([k, v]: [string, any]) => [kpiOf(k).name, h.words[v.level], fmtK(k, v.value)])]);
+      for (const w of h.warnings) out(`Warning: ${w}`);
+      return 0;
+    }
+    case 'engines levels': {
+      const engineId = str(a, 'engine');
+      const at = engineId ? `/api/console/health/levels/${encodeURIComponent(engineId)}` : '/api/console/health/levels';
+      const cur = await call('GET', '/api/console/health/levels');
+      let levels = cur;
+      if (a.reset) levels = await call('PUT', at, { values: {} });
+      else if (str(a, 'set')) {
+        const values: Record<string, { amber: number; red: number }> = {};
+        for (const part of str(a, 'set')!.split(',').map(s => s.trim()).filter(Boolean)) {
+          const m = part.match(/^(\w+)=(-?[\d.]+):(-?[\d.]+)$/);
+          if (!m) throw new Usage(`--set: kpi=amber:red, separated by commas (memory=60:75), not "${part}"`);
+          values[m[1]] = { amber: Number(m[2]), red: Number(m[3]) };
+        }
+        levels = await call('PUT', at, { values });
+      } else if (str(a, 'kpi')) {
+        const k = str(a, 'kpi')!;
+        if (!cur.kpis.some((x: any) => x.k === k)) throw new Usage(`--kpi: one of ${cur.kpis.map((x: any) => x.k).join(', ')}`);
+        const own = { ...(engineId ? cur.engines[engineId] || {} : cur.server) };
+        const was = own[k] || (engineId && cur.server[k]) || cur.kpis.find((x: any) => x.k === k);
+        own[k] = { amber: num(a, 'amber') ?? was.amber, red: num(a, 'red') ?? was.red };
+        levels = await call('PUT', at, { values: own });
+      }
+      const own = engineId ? levels.engines[engineId] || {} : levels.server;
+      table([['KPI', 'NAME', 'AMBER FROM', 'RED FROM', 'SET BY'], ...levels.kpis.map((k: any) => {
+        const v = own[k.k] || (engineId && levels.server[k.k]) || { amber: k.amber, red: k.red };
+        const by = own[k.k] ? (engineId ? 'this engine' : 'server') : engineId && levels.server[k.k] ? 'server' : 'default';
+        return [k.k, k.name, `${k.lowerIsWorse ? 'below ' : ''}${v.amber} ${k.unit}`, `${k.lowerIsWorse ? 'below ' : ''}${v.red} ${k.unit}`, by];
+      })]);
+      return 0;
+    }
     case 'engines tune': {
       const cur = await call('GET', '/api/console/tuning');
       const engineId = str(a, 'engine');
       const values: Record<string, unknown> = { ...(engineId ? cur.perEngine[engineId] || {} : cur.cluster) };
-      const map: Record<string, string> = { workers: 'workers', 'max-steps': 'maxStepsPerRun', 'reply-timeout-ms': 'replyTimeoutMs', 'retention-days': 'runRetentionDays', 'design-retention-days': 'designRetentionDays', 'audit-retention-days': 'auditRetentionDays', 'trace-sampling': 'traceSampling', 'memory-workers': 'memoryWorkers', 'poll-ms': 'pollMs', 'settings-refresh-ms': 'settingsRefreshMs', 'memory-mb': 'memoryMb' };
+      const map: Record<string, string> = { workers: 'workers', 'max-steps': 'maxStepsPerRun', 'reply-timeout-ms': 'replyTimeoutMs', 'retention-days': 'runRetentionDays', 'design-retention-days': 'designRetentionDays', 'audit-retention-days': 'auditRetentionDays', 'trace-sampling': 'traceSampling', 'memory-workers': 'memoryWorkers', 'poll-ms': 'pollMs', 'settings-refresh-ms': 'settingsRefreshMs', 'memory-mb': 'memoryMb', 'cache-percent': 'cachePercent', 'cache-mb': 'cacheMb', 'pressure-stop': 'pressureStopPct', 'pressure-resume': 'pressureResumePct', 'pressure-loop-ms': 'pressureLoopMs' };
       for (const [flag, k] of Object.entries(map)) if (str(a, flag) === '') delete values[k]; else if (str(a, flag) !== undefined) values[k] = num(a, flag);
+      // Choices (2.1.9): hyphens for spaces, as in sutras tune.
+      const choices: Record<string, string> = { pressure: 'pressure', 'pressure-not-ready': 'pressureNotReady', 'pressure-gateway': 'pressureGateway' };
+      for (const [flag, k] of Object.entries(choices)) if (str(a, flag) === '') delete values[k]; else if (str(a, flag) !== undefined) values[k] = str(a, flag)!.replace(/-/g, ' ');
       const r = await call('PUT', engineId ? `/api/console/tuning/engines/${encodeURIComponent(engineId)}` : '/api/console/tuning/engine', { values });
       out(`${engineId || 'All engines'}: ${JSON.stringify(engineId ? r.perEngine[engineId] || {} : r.cluster)}`);
       return 0;

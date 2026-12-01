@@ -38,6 +38,9 @@ export function health() {
   return { ok: true, version, mode: config.mode, environment: config.environment, engine: config.engineId, database: dbKind(), startedAt: lifecycle.startedAt };
 }
 
+/** More reasons to report not ready, added at start (back-pressure, 2.1.9); null = no reason. */
+export const readinessChecks: (() => string | null)[] = [];
+
 export function readiness() {
   const reasons: string[] = [];
   try { q.get('select 1 as ok'); } catch (e: any) { reasons.push(`storage: ${e.message}`); }
@@ -45,6 +48,7 @@ export function readiness() {
   if (lifecycle.draining) reasons.push('draining for shutdown');
   if (lifecycle.gatewayWanted && !gatewayStatus.http && !gatewayStatus.https) reasons.push(`gateway not listening${gatewayStatus.error ? `: ${gatewayStatus.error}` : ''}`);
   reasons.push(...lifecycle.problems);
+  for (const check of readinessChecks) { const r = check(); if (r) reasons.push(r); }
   return { ready: !reasons.length, reasons };
 }
 

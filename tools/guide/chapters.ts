@@ -133,26 +133,19 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.1.8',
+    id: 'whats-new', title: 'What is new in 2.1.9',
     html: `
-<p>This chapter lists what changed for designers in 2.1.8. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
+<p>This chapter lists what changed for designers in 2.1.9. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
 <p class="h">New</p>
 <ul>
-<li><strong>My profile.</strong> Select your name at the top of the designer, or <em>My profile</em> in the Admin Console, to see your roles, change your password and manage your own API tokens. See <a href="#ch-profile">My profile: password and API tokens</a>.</li>
-<li><strong>Your own API tokens.</strong> A token acts as you, with your roles, for an AI assistant or a script. You choose whether it expires after 30, 60 or 90 days, and renew it with one click when it expires.</li>
-<li><strong>Build Sutras with an AI assistant.</strong> GitHub Copilot, Claude, Antigravity and other MCP clients can connect to the studio, read your projects, build and fix Sutras as drafts and test them. They never deploy on their own. See <a href="#ch-mcp-studio">Building Sutras with an AI assistant</a>.</li>
-<li><strong>More checks in the AI guard step.</strong> [[aiGuard]] can now rate a text for harmful content (block it or only warn), tell its language and translate it, and answer a question it has seen before from a cache.</li>
-<li><strong>Personal data hidden in logs.</strong> A project can hide e-mail addresses, phone and card numbers and similar details in its log lines and run history (Project, Logging).</li>
+<li><strong>Indexed fields for memory tables.</strong> Name the fields a big memory table is queried by in <em>Indexed fields</em>, and [[memQuery]] with an equal match on one of them reads only the matching rows instead of every row. The results are the same. See <a href="#ch-memory">Memory tables</a>.</li>
+<li><strong>Memory shown as it really is.</strong> Memory tables show their data and their <em>estimated memory</em>: what the rows take in the engine, about twice their data, plus indexes.</li>
 </ul>
 <p class="h">Changed: check your Sutras after the upgrade</p>
 <ul>
-<li><strong>Secrets only through Secret properties.</strong> A Sutra or a connection reads a stored secret only through a Secret property of its own project or of the engine. Writing a vault name directly, such as <code>{{secret.API_KEY}}</code>, is refused when the Sutra runs. Add a Secret property that points to the secret and use <code>{{gv.NAME}}</code> instead. The Admin Console Overview lists the connections and Sutras that need this change.</li>
-<li><strong>AI command-line tools need an administrator.</strong> AI providers that run the Claude, Gemini or Codex command-line tool, and MCP servers started by a command, work only after an administrator switches them on and allows the command. After the upgrade the switch is off on every server; the commands already used in connections are listed for an administrator to approve or dismiss (Admin Console, Server, Runtime).</li>
-<li><strong>Server environment variables need an administrator.</strong> <code>\${env:NAME}</code> in a project property, deployment config or connection reads only the names an administrator allowed (Admin Console, Server, Runtime, <em>Environment variables for projects</em>). The server's own variables, whose names start with <code>SUTRA_</code>, are never readable, and script steps no longer receive them. The same card lists the names projects use that are not allowed yet.</li>
-<li><strong>A Secret property points to its own project's secret.</strong> A Secret property can use a secret stored for its own project, or a server secret chosen by someone with the Manage secrets permission, but never a secret stored for another project.</li>
-<li><strong>File steps stay inside their folder.</strong> A path that leads out of a File step's folder through a link or a Windows junction is refused, and listing a folder does not follow links. <em>Also save to folder</em> of the Build package step saves inside the server's releases folder (a name such as <code>nightly</code>) or a project files folder.</li>
-<li><strong>One project at a time.</strong> Each change in the studio belongs to one project. A request that names two different projects is refused, a new item cannot reuse the id of an existing one, and saving an item keeps it in its own project.</li>
-<li><strong>Previews show your projects only.</strong> A schema of another project no longer shows its fields in a step's preview, and live run events reach only people who may see that project.</li>
+<li><strong>Memory tables share the engine's cache memory.</strong> All the memory tables of an engine together use at most its cache memory, by default a quarter of the engine's Node memory, and one project at most half of that unless an administrator gives it its own limit. A load or [[memPut]] that would go beyond it fails on the step's error port with a message that says so; the table keeps its rows. If a Sutra loads big tables, ask an administrator how much cache memory the engines have.</li>
+<li><strong>Memory tables do not grow while an engine is short of memory.</strong> When an engine's status is red, loads and [[memPut]] that make a table bigger fail until it recovers, and <em>memory only</em> tables give up their least recently used rows. Handle the error port of these steps, or use a table with a copy in the database.</li>
+<li><strong>Services may answer 503 and ask the caller to retry.</strong> When every engine is short of memory and takes no new work, a REST, SOAP or MCP service that waits for a reply may answer at once with 503 and <code>Retry-After: 10</code>, and a new WebSocket connection is refused, instead of waiting. No run is made, so a retry never runs a Sutra twice. Tell the people who call your services to retry after the time given. A Sutra that runs in memory may get this answer from one engine while others take work.</li>
 </ul>`,
   },
   {
@@ -1310,13 +1303,28 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
     id: 'memory', title: 'Memory tables: fast reference data',
     html: `
 <p>A <strong>memory table</strong> keeps small reference data in the memory of each engine, so a step or a mapping finds a value without a database round trip: currency rates, product and country codes, routing rules, limits per customer, reusable values that many Sutras read again and again. It is made like a connection (Resources &rarr; New &rarr; <em>Memory table</em>) and used with the [[memGet]], [[memPut]], [[memDelete]], [[memQuery]] and [[memReload]] steps, or with <code>=memory-lookup('Table', key, 'field')</code> in any mapping or setting.</p>
-[[note:Small data only|Memory tables are for values looked up often, not for big tables or files: each has a limit of rows and megabytes (10,000 rows and 16 MB by default, at most 100,000 and 256 MB), and a load query that returns more is refused. Big data stays in the database; big files are streamed in batches.]]
+[[note:Small data only|Memory tables are for values looked up often, not for big tables or files: each has a limit of rows and megabytes of data (10,000 rows and 16 MB by default, at most 100,000 and 256 MB), and a load query that returns more is refused. All the memory tables of an engine together stay within its cache memory (see <em>How much memory</em> below). Big data stays in the database; big files are streamed in batches.]]
 <p class="h">Where the rows come from</p>
 <ul>
 <li><strong>A load query</strong> on an Oracle, SQL Server, MySQL, PostgreSQL or SQLite connection loads the table at first use and on demand, at an interval, or from a cron expression with an IANA time zone. A <code>WHERE</code> clause loads only the part that is looked up often (active products, this year's rates).</li>
 <li><strong>A lookup query</strong> (optional) fetches a row that is not in memory, such as <code>SELECT ... WHERE code = :key</code>, and keeps it: the rest of a table is read only when asked for.</li>
 <li><strong>Sutras</strong> add and change cached rows with [[memPut]]; this never updates the external source database. An administrator can change a cached value by hand in the Admin Console.</li>
 <li>Rows can expire after a time (<em>Rows expire after</em>), and when the table is full the least recently used rows go first.</li>
+</ul>
+<p class="h">Indexed fields</p>
+<p>[[memQuery]] finds rows whose fields equal values. Without an index it checks every row, which is quick for a few thousand rows. For a big table that is often queried by the same field, name that field in <em>Indexed fields</em> (several separated by commas, such as <code>country,status</code>). A query with an equal match on an indexed field then reads only the rows with that value: on 100,000 rows it answers many times faster. The results are the same with or without an index.</p>
+<ul>
+<li>The index is kept current by every change: Set Memory, Delete, rows that expire or are dropped when the table is full, changes from other engines and a refresh (the new rows' index is built before they replace the old ones).</li>
+<li>An index uses memory too; it is counted in the table's estimated memory. Index only fields you query by.</li>
+<li>Conditions other than equal (a test, <em>greater than</em>) still check the rows the index found, or every row when no indexed field is matched.</li>
+</ul>
+<p class="h">How much memory</p>
+<p>Memory figures of memory tables are <strong>estimated memory</strong>: what the rows really take in the engine, about twice the size of their data (measured on typical rows), plus their indexes. The <em>Most memory (MB)</em> setting of a table limits the size of its data, as before.</p>
+<ul>
+<li><strong>Cache memory.</strong> All the memory tables of an engine together use at most its <em>cache memory</em>: by default a quarter (25 %) of the engine's Node memory, so it follows Node memory without anyone changing it. An administrator may choose another share or a fixed size (Admin Console, Engines, Tuning). It is a ceiling, not memory set aside: what the tables do not use is free for runs.</li>
+<li><strong>Per project.</strong> A project's memory tables use at most half of the cache memory, unless an administrator gives the project its own limit. One project cannot take all of it.</li>
+<li><strong>When it is full.</strong> A table at its own limit drops its least recently used rows. When the tables together would go beyond the cache memory, a load or [[memPut]] that makes them bigger fails with a clear message on the step's error port; the tables keep the rows they have.</li>
+<li><strong>When the engine is short of memory</strong> (its status is red), memory tables do not grow until it recovers, and <em>memory only</em> tables give up their least recently used rows first. Tables with a copy in the database keep theirs. Work in progress is never stopped to make room for a cache.</li>
 </ul>
 <p class="h">Failsafe</p>
 <table class="t"><thead><tr><th></th><th>Copy in the database (default)</th><th>Memory only</th></tr></thead><tbody>
@@ -1336,7 +1344,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 </ul>
 <p class="h">The Admin Console</p>
 [[img:console-memory|Admin Console, Memory tables: each table with its rows, memory and hit rate; an open table with its settings and rows, a page at a time]]
-<p><strong>Operate &rarr; Memory tables</strong> lists every table with its project, rows and memory against its limits, hit rate, when it was loaded and its failsafe, filtered by project, name or failsafe. An administrator configures the source connection and queries, interval or cron refresh, time zone and table limits there; sets cluster and per-project record/MB quotas; and opens a table to inspect records, their approximate size and expiry.</p>
+<p><strong>Operate &rarr; Memory tables</strong> lists every table with its project, rows, data against its limit, estimated memory, hit rate, when it was loaded and its failsafe, filtered by project, name or failsafe. An administrator configures the source connection and queries, interval or cron refresh, time zone, table limits and indexed fields there; sets the engine's record limit and each project's own limits (the engine's memory is its cache memory, set in Engines, Tuning); sees warnings when the tables' limits add up to more than the cache memory; and opens a table to inspect records, their size and expiry.</p>
 <ul>
 <li><strong>Reload</strong> is a hot reload: this engine loads the table again now, and every other engine within a second. Sutras keep running.</li>
 <li><strong>Edit</strong>, <strong>Add row</strong> and <strong>Remove</strong> change a single value by hand, such as a rate, without a deploy.</li>
@@ -2190,7 +2198,7 @@ stages:
   post { success { archiveArtifacts 'release.zip' } }
 }</pre>
 <p class="h">Container images</p>
-<p>For immutable production, bake the release into an engine image: <code>FROM sutraflow:2.1.8</code>, <code>COPY release.zip /deploy/</code>, and start it with <code>SUTRA_MODE=engine SUTRA_DEPLOY_DIR=/deploy</code>; the engine deploys every package in the folder at start. A new release is a new image.</p>
+<p>For immutable production, bake the release into an engine image: <code>FROM sutraflow:2.1.9</code>, <code>COPY release.zip /deploy/</code>, and start it with <code>SUTRA_MODE=engine SUTRA_DEPLOY_DIR=/deploy</code>; the engine deploys every package in the folder at start. A new release is a new image.</p>
 [[tip:Good practice|One zip, many environments: build once, deploy the same artifact to UAT and production.<br>Give each environment its own system account and token, with Deploy on the project only.<br>Let the pipeline fail on <code>sutra check</code> before anything changes; keep rollback one command away.<br>Store the zip with the pipeline run: it is the record of exactly what went live.]]`,
   },
   {
@@ -2460,9 +2468,9 @@ tools/migrate-to-postgres.sh --url "postgres://sutra:password@db.example.com:543
 <p class="h">Headless engines</p>
 <p>The same program started with <code>SUTRA_MODE=engine</code> runs Sutras without the studio: no designer pages and no editing. It keeps <code>/health</code>, <code>/ready</code> and <code>/metrics</code>, the Admin Console at <code>/admin</code> for its users, and an automation API for API tokens (the admin token or system account tokens). Packages in <code>SUTRA_DEPLOY_DIR</code> are deployed when it starts; a package that cannot be deployed stops the start.</p>
 <p class="h">Docker</p>
-<pre>docker build -t sutraflow:2.1.8 .
+<pre>docker build -t sutraflow:2.1.9 .
 docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=... \\
-           -v ./deploy:/deploy:ro -p 8080:8080 sutraflow:2.1.8</pre>
+           -v ./deploy:/deploy:ro -p 8080:8080 sutraflow:2.1.9</pre>
 <p>The image runs as a non-root user, checks its own health, and writes JSON logs. <code>docker-compose.yml</code> has a studio and an engine; <code>docker-compose.cluster.yml</code> has PostgreSQL, a studio and two engines.</p>
 <p class="h">Clusters</p>
 <p>Several engines share one database (<code>SUTRA_DB=postgres://...</code>), each with its own <code>SUTRA_ENGINE_ID</code> and all with the same <code>SUTRA_MASTER_KEY</code>.</p>
@@ -2738,7 +2746,7 @@ export const ADMIN_PARTS: [string, string[]][] = [
   ['Getting started', ['admin-role', 'plan']],
   ['Installing and upgrading', ['install', 'install-silent', 'samples-data', 'upgrade', 'install-dev']],
   ['Running SutraFlow', ['launcher', 'data', 'move-postgres', 'monitoring']],
-  ['Engines and clusters', ['production', 'cluster', 'sizing']],
+  ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-health']],
   ['Docker, Kubernetes and the application lifecycle', ['docker-basics', 'containers', 'lifecycle', 'add-application', 'cluster-console', 'docker-faq']],
   ['The Admin Console', ['console', 'knowledge-admin']],
   ['Security and connections', ['secrets', 'prod-connections']],

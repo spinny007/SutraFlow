@@ -23,7 +23,7 @@
 # Official image: SUTRA_IMAGE=ghcr.io/spinny007/sutraflow. Offline: `sutraflow image build` makes sutraflow:<version>.
 services:
   studio:
-    image: ${SUTRA_IMAGE:-sutraflow}:${SUTRA_VERSION:?set SUTRA_VERSION, e.g. 2.1.8}
+    image: ${SUTRA_IMAGE:-sutraflow}:${SUTRA_VERSION:?set SUTRA_VERSION, e.g. 2.1.9}
     environment:
       SUTRA_MODE: studio
       SUTRA_ADMIN_TOKEN: ${SUTRA_ADMIN_TOKEN:?set SUTRA_ADMIN_TOKEN}
@@ -37,6 +37,10 @@ services:
     image: ${SUTRA_IMAGE:-sutraflow}:${SUTRA_VERSION}
     environment:
       SUTRA_MODE: engine
+      # With a memory limit (deploy.resources.limits.memory), set Node memory to about 70 % of it, for
+      # example for 2 GB (the engine warns when it is too large for its container):
+      # NODE_OPTIONS: --max-old-space-size=1408
+      # SUTRA_MEMORY_MB: "1408"
       SUTRA_ADMIN_TOKEN: ${SUTRA_ADMIN_TOKEN}
       SUTRA_MASTER_KEY: ${SUTRA_MASTER_KEY:?set SUTRA_MASTER_KEY (openssl rand -base64 32), and back it up}
       SUTRA_ENVIRONMENT: ${SUTRA_ENVIRONMENT:-production}

@@ -220,7 +220,11 @@ export const API_DOCS: Record<string, ApiDoc> = {
   // ---------- memory tables ----------
   'GET /api/console/memory': { does: 'Memory tables with their figures on this engine. Query: `project`, `find`, `keep`.', cli: 'sutra memory list [--project <name>]' },
   'GET /api/console/memory-quotas': { does: 'Memory limits for memory tables, and their use.' },
-  'PUT /api/console/memory-quotas': { does: 'Saves the memory limits.' },
+  'PUT /api/console/memory-quotas': { does: 'Saves the engine\'s row limit and each project\'s own memory table limits. The engine\'s memory is its cache memory (Engines, Tuning).' },
+  'GET /api/console/health': { does: 'Engine health: each engine\'s KPIs (Node memory, cache memory, CPU, event loop delay, database connections, heartbeat, free disk) and its colour (green, amber, red) at its status levels, whether it takes work (back-pressure), the cluster KPIs (oldest waiting step, gateway errors and answer time, certificate) and warnings (memory, container).', cli: 'sutra engines health' },
+  'GET /api/console/health/levels': { does: 'Status levels: the KPIs with their default amber and red levels, the server\'s levels and engines with their own.', cli: 'sutra engines levels' },
+  'PUT /api/console/health/levels': { does: 'Saves the server\'s status levels. Body: `{values: {kpi: {amber, red}}}`; a KPI left out uses the default.', cli: 'sutra engines levels --kpi memory --amber 60 --red 75' },
+  'PUT /api/console/health/levels/:id': { does: 'Saves one engine\'s own status levels (over the server\'s); `{values: {}}` removes them.', cli: 'sutra engines levels --engine <id> ...' },
   'PUT /api/console/memory/:id/config': { does: 'Tunes a deployed memory table: key, source, load and lookup SQL, refresh, time to live, size limits.' },
   'POST /api/console/memory/:id/reload': { does: 'Loads a table again now on this engine; the others within their sync time.', cli: 'sutra memory reload <table> --project <name>' },
   'POST /api/console/memory/:id/clear': { does: 'Empties a table.', cli: 'sutra memory clear <table> --project <name>' },

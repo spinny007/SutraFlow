@@ -19,17 +19,20 @@ import { useToast } from '../src/ui';
 import { act, type Action } from './log';
 import { PageHead, Err, Empty, Confirm, State, useLoad, useEvery, useMe, can, when } from './shared';
 
-interface Settings { key: string; source: string; database: string; databaseId: string; databaseDriver: string; databases: { id: string; name: string; driver: string }[]; loadSql: string; lookupSql: string; refresh: string; refreshMinutes: number; refreshCron: string; refreshTimezone: string; ttlSeconds: number; maxRows: number; maxMb: number; keep: string }
+interface Settings { key: string; source: string; database: string; databaseId: string; databaseDriver: string; databases: { id: string; name: string; driver: string }[]; loadSql: string; lookupSql: string; refresh: string; refreshMinutes: number; refreshCron: string; refreshTimezone: string; ttlSeconds: number; maxRows: number; maxMb: number; keep: string; indexFields?: string }
 interface Table {
-  id: string; name: string; project: string | null; rows: number; bytes: number; hits: number; misses: number; loads: number;
+  /** bytes: data size (JSON); memory: estimated real memory with indexes (2.1.9). */
+  id: string; name: string; project: string | null; rows: number; bytes: number; memory?: number; indexBytes?: number; hits: number; misses: number; loads: number;
   loadedAt: string | null; version: number; failsafe: boolean; source: string; lastError: string | null; settings: Settings; nextRefresh: string | null; notLoaded?: boolean;
 }
 interface Rows { total: number; offset: number; limit: number; fields: string[]; rows: { key: string; row: any; bytes: number; expiresAt: string | null }[] }
-interface QuotaData { quotas: { engine: Quota; projects: Record<string, Quota> }; usage: { engine: Usage; projects: Record<string, Usage> } }
+interface Share { maxMb: number; percent: number; fixedMb: number; heapLimitMb: number; source: 'share' | 'fixed' }
+interface QuotaData { quotas: { engine: Quota & { share: Share }; projects: Record<string, Quota>; projectDefault: Quota }; usage: { engine: Usage; projects: Record<string, Usage> }; warnings?: string[] }
 interface Quota { maxRows: number; maxMb: number }
-interface Usage { rows: number; bytes: number; tables: number }
+/** bytes: estimated memory; dataBytes: data size (JSON). */
+interface Usage { rows: number; bytes: number; dataBytes?: number; tables: number }
 
-const kb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+const kb = (n: number) => (!n ? '0 KB' : n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const rate = (t: Table) => (t.hits + t.misses ? `${Math.round((t.hits / (t.hits + t.misses)) * 100)}%` : '-');
 const PAGE = 50;
 
@@ -72,13 +75,14 @@ export function Memory() {
       {list.data && !list.data.length && <Empty title="No memory tables">Make one in the designer: Resources, New, Memory table.</Empty>}
       {list.data && list.data.length > 0 && (
         <table className="t c-table">
-          <thead><tr><th>Table</th><th>Project</th><th>Rows</th><th>Memory</th><th>Hit rate</th><th>Loaded</th><th>Failsafe</th><th></th></tr></thead>
+          <thead><tr><th>Table</th><th>Project</th><th>Rows</th><th>Data</th><th title="Rows and indexes, estimated at about twice the data">Memory (estimated)</th><th>Hit rate</th><th>Loaded</th><th>Failsafe</th><th></th></tr></thead>
           <tbody>{list.data.map(t => (
             <tr key={t.id} aria-selected={open === t.id}>
               <td><button className="btn link c-name" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? '' : t.id)}><b>{t.name}</b></button>{t.lastError && <div className="xs"><State kind="err">{t.lastError}</State></div>}</td>
               <td>{projectName(t.project)}</td>
               <td>{t.notLoaded ? <span className="muted">not loaded here</span> : `${t.rows.toLocaleString()} of ${t.settings.maxRows.toLocaleString()}`}</td>
               <td>{t.notLoaded ? '' : `${kb(t.bytes)} of ${t.settings.maxMb} MB`}</td>
+              <td>{t.notLoaded ? '' : kb(t.memory ?? t.bytes)}</td>
               <td>{rate(t)}</td>
               <td>{t.loadedAt ? when(t.loadedAt) : ''}</td>
               <td>{t.failsafe ? <State kind="ok">copy in the database</State> : <State kind="idle">memory only</State>}</td>
@@ -134,7 +138,8 @@ function TableDetail({ t, projectName, mayChange, mayConfigure, onChanged }: { t
         <tr><th>Key</th><td>{s.key}</td><th>Rows come from</th><td>{s.source}{s.database ? ` (${s.database})` : ''}</td></tr>
         <tr><th>Refresh</th><td>{s.refresh === 'cron' ? `${s.refreshCron} (${s.refreshTimezone})` : s.refresh === 'interval' ? `every ${s.refreshMinutes} min` : 'on demand'}{t.nextRefresh ? `; next ${when(t.nextRefresh)}` : ''}</td><th>Rows expire</th><td>{s.ttlSeconds ? `after ${s.ttlSeconds} s` : 'never'}</td></tr>
         <tr><th>Limits</th><td>{s.maxRows.toLocaleString()} rows, {s.maxMb} MB (least recently used go first)</td><th>Failsafe</th><td>{s.keep}</td></tr>
-        <tr><th>Figures here</th><td colSpan={3}>{t.rows.toLocaleString()} rows, {kb(t.bytes)}, {t.hits.toLocaleString()} hits, {t.misses.toLocaleString()} misses, loaded {t.loads} times, change {t.version}</td></tr>
+        <tr><th>Indexed fields</th><td colSpan={3}>{s.indexFields || <span className="muted">none: Query Memory Records checks every row</span>}</td></tr>
+        <tr><th>Figures here</th><td colSpan={3}>{t.rows.toLocaleString()} rows, {kb(t.bytes)} of data, about {kb(t.memory ?? t.bytes)} of memory (estimated{t.indexBytes ? `, indexes ${kb(t.indexBytes)}` : ''}), {t.hits.toLocaleString()} hits, {t.misses.toLocaleString()} misses, loaded {t.loads} times, change {t.version}</td></tr>
         {s.loadSql && <tr><th>Load query</th><td colSpan={3}><pre className="c-code">{s.loadSql}</pre></td></tr>}
         {s.lookupSql && <tr><th>Lookup query</th><td colSpan={3}><pre className="c-code">{s.lookupSql}</pre></td></tr>}
       </tbody></table>
@@ -201,7 +206,8 @@ function MemoryConfig({ value, setValue, onSave }: { value: Settings; setValue(v
       {value.refresh === 'interval' && <div className="fld"><label>Every (minutes)</label><input className="inp" type="number" min="1" value={value.refreshMinutes} onChange={e => set('refreshMinutes', Number(e.target.value))} /></div>}
       {value.refresh === 'cron' && <><div className="fld"><label>Cron expression</label><input className="inp" value={value.refreshCron} onChange={e => set('refreshCron', e.target.value)} /></div><div className="fld"><label>Time zone</label><input className="inp" value={value.refreshTimezone} onChange={e => set('refreshTimezone', e.target.value)} /></div></>}
       <div className="fld"><label>Most rows</label><input className="inp" type="number" min="1" value={value.maxRows} onChange={e => set('maxRows', Number(e.target.value))} /></div>
-      <div className="fld"><label>Most memory (MB)</label><input className="inp" type="number" min="1" value={value.maxMb} onChange={e => set('maxMb', Number(e.target.value))} /></div>
+      <div className="fld"><label>Most data (MB)</label><input className="inp" type="number" min="1" value={value.maxMb} onChange={e => set('maxMb', Number(e.target.value))} /></div>
+      <div className="fld"><label>Indexed fields</label><input className="inp" value={value.indexFields || ''} placeholder="country,status" onChange={e => set('indexFields', e.target.value)} /></div>
     </div>
     {value.source === 'database query' && <><div className="fld"><label>Load query</label><textarea className="inp" rows={5} value={value.loadSql} onChange={e => set('loadSql', e.target.value)} /></div><div className="fld"><label>Lookup query for a missing record (optional)</label><textarea className="inp" rows={4} value={value.lookupSql} onChange={e => set('lookupSql', e.target.value)} /></div></>}
     <div className="c-actions"><button className="btn primary small" onClick={() => void onSave()}>Save settings</button></div>
@@ -214,17 +220,20 @@ function QuotaPanel({ apps }: { apps: { id: string; name: string }[] }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<QuotaData['quotas'] | null>(null);
   if (!data.data) return data.error ? <Err text={data.error} /> : null;
-  const q = draft || data.data.quotas, u = data.data.usage;
+  const q = draft || data.data.quotas, u = data.data.usage, share = data.data.quotas.engine.share;
   const update = (next: QuotaData['quotas']) => setDraft(structuredClone(next));
-  const save = async () => { await act({ label: 'Set Memory table quotas', method: 'PUT', url: '/api/console/memory-quotas', body: q }); toast('Memory table quotas saved'); setEditing(false); setDraft(null); data.reload(); };
-  return <section className="c-card"><div className="c-cardhead"><strong>Cluster and project quotas</strong><button className="btn small" onClick={() => { if (!editing) setDraft(structuredClone(data.data!.quotas)); else setDraft(null); setEditing(!editing); }}>{editing ? 'Cancel' : 'Change quotas'}</button></div>
+  const body = { engine: { maxRows: q.engine.maxRows }, projects: q.projects };
+  const save = async () => { await act({ label: 'Set Memory table limits', method: 'PUT', url: '/api/console/memory-quotas', body }); toast('Memory table limits saved'); setEditing(false); setDraft(null); data.reload(); };
+  return <section className="c-card"><div className="c-cardhead"><strong>Engine and project limits</strong><button className="btn small" onClick={() => { if (!editing) setDraft(structuredClone(data.data!.quotas)); else setDraft(null); setEditing(!editing); }}>{editing ? 'Cancel' : 'Change limits'}</button></div>
+    <p className="hint">Memory is estimated real memory (about twice the data). The engine's memory is its cache memory: {share.source === 'fixed' ? `a fixed ${share.maxMb} MB` : `${share.percent} % of its ${share.heapLimitMb} MB Node memory, ${share.maxMb} MB`}, set in Engines, Tuning. A ceiling, not memory set aside: what the tables do not use is free for runs. A project without its own limit may use half of it.</p>
+    {data.data.warnings?.map(w => <p key={w} className="c-warn-line"><State kind="warn">Warning</State> {w}</p>)}
     <table className="t c-table"><thead><tr><th>Scope</th><th>Use</th><th>Maximum records</th><th>Maximum memory</th></tr></thead><tbody>
-      <QuotaRow name="This engine" usage={u.engine} quota={q.engine} edit={editing} change={v => update({ ...q, engine: v })} />
-      {apps.map(p => <QuotaRow key={p.id} name={p.name} usage={u.projects[p.id] || { rows: 0, bytes: 0, tables: 0 }} quota={q.projects[p.id] || { maxRows: 250000, maxMb: 512 }} edit={editing} change={v => update({ ...q, projects: { ...q.projects, [p.id]: v } })} />)}
-    </tbody></table>{editing && <button className="btn primary small" onClick={() => void save()}>Save quotas</button>}
+      <QuotaRow name="This engine" usage={u.engine} quota={q.engine} edit={editing} memoryFixed change={v => update({ ...q, engine: { ...q.engine, maxRows: v.maxRows } })} />
+      {apps.map(p => <QuotaRow key={p.id} name={p.name} usage={u.projects[p.id] || { rows: 0, bytes: 0, tables: 0 }} quota={q.projects[p.id] || q.projectDefault} own={!!q.projects[p.id]} edit={editing} change={v => update({ ...q, projects: { ...q.projects, [p.id]: v } })} />)}
+    </tbody></table>{editing && <button className="btn primary small" onClick={() => void save()}>Save limits</button>}
   </section>;
 }
 
-function QuotaRow({ name, usage, quota, edit, change }: { name: string; usage: Usage; quota: Quota; edit: boolean; change(q: Quota): void }) {
-  return <tr><td>{name}</td><td>{usage.rows.toLocaleString()} records, {kb(usage.bytes)} in {usage.tables} tables</td><td>{edit ? <input className="inp" type="number" value={quota.maxRows} onChange={e => change({ ...quota, maxRows: Number(e.target.value) })} /> : quota.maxRows.toLocaleString()}</td><td>{edit ? <input className="inp" type="number" value={quota.maxMb} onChange={e => change({ ...quota, maxMb: Number(e.target.value) })} /> : `${quota.maxMb} MB`}</td></tr>;
+function QuotaRow({ name, usage, quota, edit, change, memoryFixed, own }: { name: string; usage: Usage; quota: Quota; edit: boolean; change(q: Quota): void; memoryFixed?: boolean; own?: boolean }) {
+  return <tr><td>{name}</td><td>{usage.rows.toLocaleString()} records, {kb(usage.bytes)} (estimated) in {usage.tables} tables</td><td>{edit ? <input className="inp" type="number" value={quota.maxRows} onChange={e => change({ ...quota, maxRows: Number(e.target.value) })} /> : quota.maxRows.toLocaleString()}</td><td>{edit && !memoryFixed ? <input className="inp" type="number" value={quota.maxMb} onChange={e => change({ ...quota, maxMb: Number(e.target.value) })} /> : <>{quota.maxMb} MB{memoryFixed ? <span className="muted xs"> cache memory</span> : own === false ? <span className="muted xs"> default</span> : null}</>}</td></tr>;
 }
