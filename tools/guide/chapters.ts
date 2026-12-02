@@ -133,10 +133,22 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.1.10',
+    id: 'whats-new', title: 'What is new in 2.1.11',
     html: `
-<p>This chapter lists what changed for designers in 2.1.10. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
-<p class="h">New</p>
+<p>This chapter lists what changed for designers in 2.1.11, then in 2.1.10. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
+<p class="h">New in 2.1.11</p>
+<ul>
+<li><strong>Calling an API by operation.</strong> [[httpRequest]] has a new <em>Call</em> field: <em>URL</em> (as before) or <em>Operation</em>. With Operation, pick an API of the project (an API contract or a Resources service) and one of its operations by its names, such as <em>Order · ReadOrder</em>. The method, path and parameters come from the operation, the request is checked against its schema, and each reply against the response the API declares for its status. See <a href="#ch-api-contracts">Calling an API by operation</a>.</li>
+<li><strong>Mock this call.</strong> In design and test runs, a call can be answered without the service: the contract's example, a fixed reply, an error (a status, a refused connection or a timeout) or a Sutra that gets the request. <em>Only when</em> conditions choose between answers; when none applies, the service is called. Deployed runs always call the service.</li>
+<li><strong>Keeping Sutras in step with a contract.</strong> A Sutra keeps the contract version it was built against until <em>Align</em>; deployed Sutras keep the API they were deployed with; <em>Create Sutra</em> on a contract makes a Sutra that serves all of it.</li>
+<li><strong>Samples.</strong> <em>Sample: Order client by operation</em> in the API contracts samples calls Read order with a mocked call.</li>
+</ul>
+<p class="h">Changed: check your Sutras after the upgrade</p>
+<ul>
+<li><strong>Nothing changes for Send HTTP request steps made before.</strong> They read as <em>Call: URL</em> and run as before.</li>
+<li>A package or release with a step whose <em>Mock this call</em> is on shows a warning.</li>
+</ul>
+<p class="h">New in 2.1.10</p>
 <ul>
 <li><strong>API contracts.</strong> A project keeps OpenAPI (3.0, 3.1, and Swagger 2.0 read as OpenAPI) and RAML 1.0 contracts under <em>API contracts</em> in the explorer. Upload one file or a zip, or write one in the contract editor, which checks every file as you type and answers <em>Try it</em> from the examples. See <a href="#ch-api-contracts">Building an API from a contract</a>.</li>
 <li><strong>One REST service trigger, three ways to serve.</strong> [[restService]] has a new first field, <em>Serves</em>: <em>One operation</em> (as before), <em>Resources</em> (standard create, read, update and delete operations made from the project's message structures, with no specification to write) or <em>API contract</em> (the operations of a contract). With Resources or a contract, each operation is an output of its own, named <em>Resource · Operation name</em>.</li>
@@ -1085,6 +1097,30 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li><strong>On production, an unbuilt operation always answers 501</strong>, and <code>Prefer</code> and <code>__example</code> are ignored.</li>
 <li><strong>Serve as mock</strong>, on a contract's panel, publishes the whole contract on the gateway under <code>/mock/&lt;project&gt;/&lt;contract&gt;/...</code> before any Sutra exists, for the teams that will call the API. It needs an API security policy, checks requests against the contract and starts no runs. It answers only on development and test environments where an administrator allows mock services; elsewhere it answers 404.</li>
 </ul>
+<p class="h">Calling an API by operation</p>
+<p>A Sutra that calls an API it has a contract for can call it by operation. In [[httpRequest]], set <strong>Call</strong> to <em>Operation</em>, then pick the <strong>API</strong> (an API contract of the project, or a REST service serving Resources) and the <strong>Operation</strong> by its names, such as <em>Order · ReadOrder</em>, with its method and path beside it.</p>
+<ul>
+<li><strong>Method and path</strong> come from the operation. The operation's parameters are listed under the picker; give their values under <em>Parameters</em> on the Input tab, by name (<code>id</code> = <code>{{input.orderId}}</code>). Path parameters fill the path; query and header parameters are sent as such; other rows go as query parameters. A required parameter left out is a design warning, and the step fails before calling.</li>
+<li><strong>The connection holds the API's address</strong>, with its base path: <code>https://orders.example.com/api/orders/v1</code>. One contract then serves test and production, each with its own connection. On a test environment, the connection can point at the contract's mock service (<code>/mock/&lt;project&gt;/&lt;contract&gt;</code>), so a chain of Sutras runs before the service it calls exists.</li>
+<li><strong>Schemas</strong>: picking the operation sets the body schema (for mapping the request on the Input tab) and the response body schema (so later steps see the reply's fields). A request the contract refuses is never sent.</li>
+<li><strong>Check replies</strong>: each reply is checked against the response the API declares for its status. <em>Report</em> (the default) writes a warning in the run log and adds <code>replyProblems</code> to the output; <em>Fail the step</em> stops it; <em>Off</em> does not check.</li>
+</ul>
+[[img:api-call-operation|Send HTTP request calling Order · ReadOrder of the Orders API: the method and path, the parameters and the replies come from the contract.]]
+<p class="h">Mock this call</p>
+<p>Turn on <strong>Mock this call</strong> to answer the call in design and test runs without the service. Add answers; the first whose <em>Only when</em> conditions all hold answers the call, and when none does the service is called. An answer without conditions always applies, so put it last.</p>
+<div class="tw"><table class="t"><thead><tr><th>Answer with</th><th>Gives</th></tr></thead><tbody>
+<tr><td>Contract example</td><td>The operation's example for a chosen status, or the success status (201 for POST, else 200). <em>Any example</em> picks one of the declared examples at random. Calling by operation only.</td></tr>
+<tr><td>Fixed reply</td><td>A status, content type and body written in the step; the body may use <code>{{ }}</code> references.</td></tr>
+<tr><td>Error</td><td>A status such as 503, a refused connection or a timeout, to test error routes and retries.</td></tr>
+<tr><td>Call a Sutra</td><td>A Sutra of the project gets the request (<code>method</code>, <code>path</code>, <code>params</code>, <code>query</code>, <code>headers</code>, <code>body</code>) and its result is the reply: <code>{ status, headers, body }</code>, or the body alone.</td></tr>
+</tbody></table></div>
+<ul>
+<li><em>Only when</em> compares a parameter, query parameter, header or body field (a dotted path such as <code>customer.id</code>) with a value, which may use <code>{{ }}</code> references.</li>
+<li>A mocked reply is checked against the contract like a real one. The output has <code>mocked: true</code> and <code>mock</code> (the kind), and the run log names the answer used.</li>
+<li><strong>Deployed runs never use mock answers.</strong> A package or release with a mock left on shows a warning; turn it off before a release unless you mean to keep it for test runs.</li>
+</ul>
+[[img:api-call-mock|Mock answers: a 404 problem reply when the id is missing, otherwise the contract's example.]]
+[[img:api-call-run|A test run: the call answered by the contract's example, marked mocked, with the reply typed by the contract.]]
 <p class="h">When the contract changes</p>
 <ul>
 <li><strong>A Sutra works with the contract version it was built against.</strong> A REST service records that version when the contract is chosen. Saving a newer version of the contract changes neither the designer nor anything live: design runs, the design check and deploy keep using the version the Sutra was built against, and the trigger shows a notice.</li>
@@ -1108,7 +1144,7 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li>Warnings: lines from an output the API no longer has, a path that ends without a reply and has no default, a default status the API does not declare, a verb in a path or a singular collection name.; a Sutra built against an older contract version (with the number of breaking changes); steps still to check after aligning. Warnings on a deployed version travel with it: the package check and the deploy plan on the receiving server show them again.</li>
 </ul>
 <p class="h">Samples</p>
-<p>Add samples &rarr; <em>API contracts</em> adds, under <em>Samples/API contracts</em>, an Orders API in OpenAPI and the same API in RAML with their schema and example files, and three Sutras: <em>Sample: Orders API from OpenAPI</em> (some operations built, the rest mocks), <em>Sample: Orders API from RAML, mock first</em>, and <em>Sample: Employees API from a message structure</em> (Resources).</p>
+<p>Add samples &rarr; <em>API contracts</em> adds, under <em>Samples/API contracts</em>, an Orders API in OpenAPI and the same API in RAML with their schema and example files, and four Sutras: <em>Sample: Orders API from OpenAPI</em> (some operations built, the rest mocks), <em>Sample: Orders API from RAML, mock first</em>, <em>Sample: Employees API from a message structure</em> (Resources), and <em>Sample: Order client by operation</em> (calls Read order by its names, with a mocked call for design runs).</p>
 [[tip:Good practice|Write the contract first when other teams will call the API, and serve it as a mock so they can start at once.<br>Use Resources for a plain service over a few records; export it when others need the contract.<br>Keep Check requests on Reject in production; use Report on replies while the work is new.<br>Plural nouns, no verbs in paths, the version in the base path.]]`,
   },
   {

@@ -17,7 +17,7 @@
 export interface Field {
   k: string;
   label: string;
-  type: 'text' | 'textarea' | 'code' | 'number' | 'select' | 'bool' | 'kv' | 'resource' | 'secret' | 'list' | 'schema' | 'mapping' | 'process' | 'apiOperations' | 'apiResources';
+  type: 'text' | 'textarea' | 'code' | 'number' | 'select' | 'bool' | 'kv' | 'resource' | 'secret' | 'list' | 'schema' | 'mapping' | 'process' | 'apiOperations' | 'apiResources' | 'apiCall' | 'mockAnswers';
   def?: any;
   /** What a setting missing from a saved step means, when it differs from def (new steps get def). */
   missing?: any;

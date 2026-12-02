@@ -293,7 +293,7 @@ test('the API contract samples import without design errors, deploy and answer b
   const { addSamples } = await import('../server/src/samples.js');
   const p = projects.saveProject({ name: `API samples ${Date.now()}` } as any);
   const made = addSamples(p.id, ['apicontracts']);
-  assert.deepEqual(made.map(m => m.name).sort(), ['Sample: Employees API from a message structure', 'Sample: Orders API from OpenAPI', 'Sample: Orders API from RAML, mock first']);
+  assert.deepEqual(made.map(m => m.name).sort(), ['Sample: Employees API from a message structure', 'Sample: Order client by operation', 'Sample: Orders API from OpenAPI', 'Sample: Orders API from RAML, mock first']);
   for (const m of made) {
     const f = flows.getFlow(m.id)!;
     assert.deepEqual(flows.validateDoc(f.doc, p.id).errors, [], m.name);

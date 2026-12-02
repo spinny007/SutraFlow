@@ -1,4 +1,4 @@
-# SutraFlow CI/CD templates (2.1.10)
+# SutraFlow CI/CD templates (2.1.11)
 
 One pipeline in four dialects, for the repository that holds your project files (the studio's Git tab):
 

@@ -252,6 +252,24 @@ async function main() {
           [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Palette')?.click(); await wait(400);
           document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800);`);
         await shot('api-from-contract');
+        // 14. Calling an API by operation, with a mocked call for design runs.
+        await js(`const api = async (m, u, b) => { const r = await fetch(u, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), 'x-sutra': '1' }, body: b ? JSON.stringify(b) : undefined }); return r.json(); };
+          const nl = String.fromCharCode(10);
+          const s = { id: 'cs', type: 'start', name: 'Order to look up', x: 60, y: 200, config: { payload: '{' + nl + '  "orderId": "A-1001"' + nl + '}' } };
+          const c = { id: 'cc', type: 'httpRequest', name: 'Read order', x: 400, y: 200, config: { connection: '', callBy: 'operation', api: '${demo.contract}', operation: 'GET /orders/{id}', method: 'GET',
+            params: [{ k: 'id', v: '{{input.orderId}}' }], query: [], headers: [{ k: 'Accept', v: 'application/json' }], bodyType: 'none', parse: 'auto', checkReplies: 'report', failOn: 'never',
+            responseSchema: '${demo.contract}::response|GET /orders/{id}|200|application/json', mock: true,
+            mocks: [{ kind: 'fixed', status: '404', contentType: 'application/problem+json', body: '{ "title": "No such order", "status": 404 }', when: [{ in: 'parameter', name: 'id', equals: 'missing' }] }, { kind: 'example', status: '', example: '', when: [] }] } };
+          const l = { id: 'cl2', type: 'log', name: 'Order found', x: 740, y: 200, config: { level: 'info', message: 'Order {{nodes.Read order.body.id}}' } };
+          await api('POST', '/api/flows', { doc: { name: 'Order client', nodes: [s, c, l], edges: [{ id: 'ce1', from: 'cs', port: 'out', to: 'cc' }, { id: 'ce2', from: 'cc', port: 'out', to: 'cl2' }] }, projectId: '${demo.project}' }); return 1;`);
+        await cdp('Page.reload', {}); await sleep(2500);
+        await js(`${H} await openFlow('Order client'); await wait(1500); node('Read order').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(1500);
+          const p = document.querySelector('.apicall'); const side = document.querySelector('.side .tabbody'); if (p && side) side.scrollTop = Math.max(0, p.offsetTop - 260);`);
+        await shot('api-call-operation');
+        await js(`${H} const m = document.querySelector('.mockanswers'); const side = document.querySelector('.side .tabbody'); if (m && side) side.scrollTop = Math.max(0, m.offsetTop - 120); await wait(400);`);
+        await shot('api-call-mock');
+        await js(`${H} btn('▶ Test').click(); await wait(3500); node('Read order').querySelector('.anode').click(); await wait(500); tab('Output').click(); await wait(1200);`);
+        await shot('api-call-run');
         await go('#designer');
       } finally {
         await js(`await (async () => { await fetch('/api/flows/${demo.flow}/deploy', { method: 'DELETE', headers: { 'x-sutra': '1' } });

@@ -74,7 +74,11 @@ export type FieldType =
   /** REST service (2.1.10): the operations table (names, chosen operations, per-operation defaults). */
   | 'apiOperations'
   /** REST service (2.1.10): resources built from message structures. */
-  | 'apiResources';
+  | 'apiResources'
+  /** Send HTTP request (2.1.11): the API and operation to call (sets api, operation, method and the schemas). */
+  | 'apiCall'
+  /** Send HTTP request (2.1.11): mock answers with their Only when conditions. */
+  | 'mockAnswers';
 
 export interface Field {
   k: string;

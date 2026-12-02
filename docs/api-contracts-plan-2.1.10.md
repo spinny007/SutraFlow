@@ -1,6 +1,6 @@
 # 2.1.10 plan: API contracts, one address for a whole API, and mock services
 
-Status: planned 26 November 2026; all questions settled by 1 December 2026 (see *Decisions* at the end). Nothing is built yet.
+Status: planned 26 November 2026; all questions settled by 1 December 2026 (see *Decisions* at the end). Built: phases 1, 1A, 2, 3, 4, 5 and 8 in 2.1.10 (released 2 December 2026), phase 6 in 2.1.11. Left: phase 7 (publishing).
 
 **Split into two releases (decided):**
 - **2.1.10**: reading contracts in OpenAPI and RAML 1.0 (phase 1), the contract editor (phase 1A), the REST service trigger with contracts (phase 2), replies by the contract (phase 3), mocks (phase 4), and docs and samples for these (phase 8).
@@ -328,6 +328,8 @@ New tools `list_contracts` and `get_contract` (operations and schemas, never sec
 All settled on 2 December 2026: decisions 13 to 17.
 
 ## Phase 6: calling APIs by contract
+
+**Built 2 December 2026, in 2.1.11** (test `callop2111`): `apicontract/client.ts` (APIs of a project, operations by names, schemas per operation, request from parameters, mock choice), Send HTTP request fields *Call*, *API operation*, *Parameters*, *Check replies*, *Mock this call*, *Mock answers* (`palettes/http.ts`), the designer picker and mock editor (`web/src/ApiCall.tsx`), routes `GET /api/rest-service/apis` and `/api-operations`, package and deploy-plan warnings (`mockWarnings`), and *Sample: Order client by operation*. The connection holds the API's address with its base path (the step sends the operation's path), which is also how the mock service is addressed. A Resources API is read from its Sutra's draft in the same project; its operations use the resource's message structure as request and reply schema.
 
 1. **Send HTTP request, Operation.** Pick a contract and an operation. Method and path are filled in, parameters become fields, and the request body and response schemas come from the contract. Received replies are checked against the response for their status: off, report, or fail the step.
    The operation can come from an `openapi` or `raml` contract, or from a *Resources* API in the same project. It is picked by its names (*Employee · EmpDetails*, phase 2B), as a generated client would name it, and shows method and path beside them.

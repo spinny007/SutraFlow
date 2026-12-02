@@ -998,6 +998,22 @@ export async function buildAdmin(): Promise<FastifyInstance> {
     projects.requireProject(projectId);
     try { return { doc: (await import('./apicontract/scaffold.js')).sutraFromContract(projectId, String(b.contract || ''), String(b.name || '').trim()) }; } catch (e: any) { throw bad(e.message); }
   });
+  // Phase 6 (2.1.11): APIs and operations a Send HTTP request can call by operation.
+  app.get('/api/rest-service/apis', async (req: any) => {
+    const projectId = String(req.query?.projectId || '');
+    if (!projectId) throw bad('projectId is required');
+    projects.requireProject(projectId);
+    return (await import('./apicontract/client.js')).apisOf(projectId);
+  });
+  app.get('/api/rest-service/api-operations', async (req: any) => {
+    const projectId = String(req.query?.projectId || '');
+    if (!projectId) throw bad('projectId is required');
+    projects.requireProject(projectId);
+    const client = await import('./apicontract/client.js');
+    const api = client.callableApi(String(req.query?.api || ''), projectId);
+    if (!api) throw new HttpError(404, 'API not found in this project');
+    return { ref: api.ref, name: api.name, basePath: api.model.basePath, errors: (await import('./apicontract/index.js')).contractErrors(api.model).length, operations: api.operations.map(op => client.operationView(api, op)) };
+  });
   // Phase 5 step 3: what changed since the version a contract trigger was built against, and Align.
   app.post('/api/rest-service/align', async (req: any) => {
     const b = req.body || {};

@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 2.1.10
+ * File version: 2.1.11
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -226,6 +226,24 @@ export function apiContractSamples(projectId: string): FlowDoc[] {
         n('delete', 'log', 'Leaver', 460, 460, { level: 'info', message: 'Removing {{input.params.id}}' }, 'The standard reply of Delete: 204.'),
       ],
       edges: [edge('t', 'page', 'GET /employees'), edge('t', 'read', 'GET /employees/{id}'), edge('t', 'create', 'POST /employees'), edge('t', 'delete', 'DELETE /employees/{id}')],
+    },
+    {
+      name: 'Sample: Order client by operation',
+      description: 'Calls Read order of the contract Sample Orders API by its names (Order · ReadOrder): the method, path and parameters come from the contract, and the reply is checked against the response for its status. Mock this call answers design and test runs: the order ID missing gets a 404, any other the contract example. Deployed runs call the service: add an HTTP connection whose base URL is the API\'s address with its base path (such as the gateway address and /samples/api/orders/v1, with Sample: Orders API from OpenAPI deployed) and pick it in the call.',
+      nodes: [
+        n('s', 'start', 'Order to look up', 60, 200, { payload: '{\n  "orderId": "A-1001"\n}' }, 'Try A-1001, then missing.'),
+        n('call', 'httpRequest', 'Read order', 380, 200, {
+          connection: '', auth: '', callBy: 'operation', api: openapi, operation: 'GET /orders/{id}', method: 'GET', params: [{ k: 'id', v: '{{input.orderId}}' }], query: [], headers: [{ k: 'Accept', v: 'application/json' }],
+          bodyType: 'none', parse: 'auto', responseSchema: `${openapi}::response|GET /orders/{id}|200|application/json`, checkReplies: 'report', failOn: 'never', mock: true,
+          mocks: [
+            { kind: 'fixed', status: '404', contentType: 'application/problem+json', body: '{ "title": "No such order", "status": 404, "detail": "{{input.orderId}}" }', when: [{ in: 'parameter', name: 'id', equals: 'missing' }] },
+            { kind: 'example', status: '', example: '', when: [] },
+          ] }, 'Call: Operation. Mock answers are tried in order; the first whose Only when holds answers.'),
+        n('found', 'if', 'Found?', 700, 200, { left: '{{nodes.Read order.status}}', op: 'equals', right: '200' }, 'The reply status of the call, mocked or real.'),
+        n('yes', 'log', 'Order found', 1000, 120, { level: 'info', message: 'Order {{nodes.Read order.body.id}} for {{nodes.Read order.body.customer}}' }, 'body is typed by the contract\'s reply schema.'),
+        n('no', 'log', 'No such order', 1000, 280, { level: 'warn', message: '{{nodes.Read order.body.title}}: {{nodes.Read order.body.detail}}' }, 'A 404 problem reply.'),
+      ],
+      edges: [edge('s', 'call'), edge('call', 'found'), edge('found', 'yes', 'true'), edge('found', 'no', 'false')],
     },
   ];
 }

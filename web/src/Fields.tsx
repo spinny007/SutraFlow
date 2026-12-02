@@ -191,6 +191,9 @@ function FieldInput({ f, value, onChange, resources, secrets, onFocusField, inli
     // REST service (2.1.10): drawn by the inspector beside the field (RestService.tsx).
     case 'apiOperations':
     case 'apiResources':
+    // Send HTTP request (2.1.11): drawn by the inspector beside the field (ApiCall.tsx).
+    case 'apiCall':
+    case 'mockAnswers':
       return <div className="fld"><span className="lbl">{f.label}</span>{f.help && <div className="hint">{f.help}</div>}</div>;
     case 'kv':
       return <KvInput f={f} rows={Array.isArray(value) ? value : []} onChange={onChange} onFocusField={onFocusField} />;

@@ -302,6 +302,7 @@ const BASE: Chapter[] = [
 </tbody></table>
 <ul>
 <li><strong>Must</strong>: keep <em>Check requests</em> on <em>Reject</em> in production, so a request that does not match the API never starts a run.</li>
+<li><strong>Should</strong>: call APIs you have a contract for by operation (Send HTTP request, <em>Call: Operation</em>) rather than by URL: the path, parameters and schemas follow the contract, and <em>Check replies</em> notices when the service drifts from it.</li>
 <li><strong>Should</strong>: <em>Check replies</em> on <em>Report</em> while the work is new; look at the request log, and fix the Sutra or the contract until it is quiet.</li>
 <li><strong>Should</strong>: one Sutra per resource as a small service of its own; split an API across Sutras with <em>Chosen</em> operations when parts change at different speeds or belong to different teams, and keep it in one Sutra (<em>All</em>) when it is small and changes together.</li>
 <li><strong>Should</strong>: name operations for the people who read run history, such as <code>Employee · EmpDetails</code>; names change no address.</li>
@@ -577,7 +578,8 @@ const BASE: Chapter[] = [
 <ul>
 <li><strong>Must</strong>: every trigger has realistic test data (test request, test message, payload): the designer's Test, <code>sutra test</code> in a pipeline and the documentation use it (<a href="#ch-debug">Testing and debugging</a>).</li>
 <li><strong>Should</strong>: test the unhappy paths too: invalid input, a missing record, a partner that answers 500 or is slow. A Sutra whose error paths never ran is not tested.</li>
-<li><strong>Should</strong>: mock partners that are not ready or not available in test: a REST or SOAP service of your own with canned replies, pointed to by a property.</li>
+<li><strong>Should</strong>: mock partners that are not ready or not available in test. For a REST API with a contract, call it by operation and use <em>Mock this call</em> on the step: the contract's examples, a fixed reply, an error or a Sutra, chosen by conditions, in design and test runs only. Otherwise a REST or SOAP service of your own with canned replies, pointed to by a property.</li>
+<li><strong>Must</strong>: test each error answer a call can get (a 404, a 503, a timeout) with a mock answer, and turn the mock off before a release unless it is kept on purpose for test runs; the package check lists the steps where it is on.</li>
 <li><strong>Should</strong>: called Sutras tested on their own with their input schema, like unit tests of a function.</li>
 <li><strong>Should</strong>: tell design runs from runtime runs when reading figures: tests, debugging and drafts are <em>design</em> runs, left out of the Admin Console figures, alerts and Traceability, and kept for 7 days by default.</li>
 <li><strong>Should</strong>: breakpoints and step-by-step debugging for logic, the Output tab (with each step's log lines) for what a step really received and produced.</li>

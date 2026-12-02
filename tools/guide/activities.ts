@@ -395,13 +395,13 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
   },
   /* ---------------- HTTP ---------------- */
   httpRequest: {
-    scope: ['Any method, URL, query and headers; JSON, XML, text, form or a body mapped to a schema.', 'Outbound security: Basic, Bearer, API key, OAuth 2.0 client credentials, custom headers.', 'TLS and mutual TLS, proxy and timeout from an HTTP connection.'],
+    scope: ['Any method, URL, query and headers; JSON, XML, text, form or a body mapped to a schema.', 'Calling an operation of an API contract or Resources service by its names: method, path, parameters and schemas from the API, replies checked against the response for their status.', 'Mock this call: answers for design and test runs (contract example, fixed reply, error, a Sutra), chosen by Only when conditions.', 'Outbound security: Basic, Bearer, API key, OAuth 2.0 client credentials, custom headers.', 'TLS and mutual TLS, proxy and timeout from an HTTP connection.'],
     outScope: ['SOAP calls: use [[soapInvoke]], which builds the envelope and WS-Security.', 'Accounts that need a person to sign in (Google, Dropbox): use [[oauthRequest]].'],
     use: ['Calling REST APIs.'],
     other: [['Call a SOAP service', 'soapInvoke'], ['Call an API of a connected OAuth account', 'oauthRequest']],
-    steps: ['Pick an HTTP connection (base URL, TLS) and outbound security, both from Resources.', 'Choose the method and the URL; add query parameters and headers.', 'Choose the body type and fill in the body, or map it to a schema in the Input tab.', 'Pick a response schema so later steps see the response fields.', 'Choose when the step fails, and connect the error output.'],
-    output: ['<code>status</code>, <code>headers</code>, <code>body</code> (parsed JSON or XML when possible), <code>ms</code>.'],
-    guide: ['Use retries in the Settings tab for calls that may fail briefly.'],
+    steps: ['Pick an HTTP connection (base URL, TLS) and outbound security, both from Resources.', 'Choose the method and the URL; add query parameters and headers. Or set Call to Operation, pick the API and the operation, and give its parameters on the Input tab.', 'Choose the body type and fill in the body, or map it to a schema in the Input tab.', 'Pick a response schema so later steps see the response fields.', 'Choose when the step fails, and connect the error output.'],
+    output: ['<code>status</code>, <code>headers</code>, <code>body</code> (parsed JSON or XML when possible), <code>ms</code>, <code>method</code>, <code>url</code>; <code>replyProblems</code> when a reply does not match the API; <code>mocked</code> and <code>mock</code> for a mocked call.'],
+    guide: ['Use retries in the Settings tab for calls that may fail briefly.', 'For an API you have a contract for, call it by operation: the contract keeps the path and the schemas right.', 'Turn Mock this call off before a release unless you keep it for test runs; deployed runs ignore it.'],
   },
   httpResponse: {
     scope: ['The reply to a [[restService]] caller: status, content type (including <code>application/problem+json</code>), headers and body.', 'After an operation of a Resources or API contract trigger: the statuses the API declares for it, starting at its success status.'],

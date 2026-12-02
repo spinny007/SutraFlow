@@ -1,19 +1,71 @@
-# SutraFlow 2.1.10 release notes
+# SutraFlow 2.1.11 release notes
 
-Prepared 2026-12-01. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-02. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.1.10-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.1.10-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.1.10-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.1.10-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
+| `sutraflow-2.1.11-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.1.11-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.1.11-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.1.11-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
 
 Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.1.10 builds APIs from contracts. A project keeps OpenAPI and RAML contracts, the one REST service trigger serves one operation, standard resources made from message structures, or the operations of a contract, and the gateway checks requests and replies against the API. Operations not built yet answer from the contract's examples outside production.
+2.1.11 calls APIs by contract. Send HTTP request can call an operation of an API contract or a Resources service by its names, with the method, path, parameters and schemas from the API and every reply checked against it, and a call can be mocked in design and test runs: the contract's example, a fixed reply, an error or a Sutra, chosen by conditions.
 
 ## In short
+
+- **Call by operation**: Send HTTP request has *Call*: URL (as before) or Operation. Pick the API (a contract or a Resources service of the project) and the operation by its names (*Order · ReadOrder*); method and path come from it, its parameters are filled by name, the request is checked against its schema, and replies against the response declared for their status (*Check replies*: off, report, fail the step).
+- **Mock this call** (design and test runs only): answers with the contract example (a chosen status, the success status, or any example), a fixed reply, an error (a status, a refused connection, a timeout) or a Sutra that gets the request. *Only when* conditions on a parameter, query, header or body field choose the answer; the first that matches wins, and when none does the service is called. Deployed runs always call the service; packages warn while a mock is on.
+- **Sample**: *Sample: Order client by operation* in the API contracts samples.
+
+## Install and upgrade
+
+Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder of its own and run `bin/sutraflow upgrade` from there. No new tables or settings.
+
+**What changes for you:**
+- **Nothing for existing Send HTTP request steps.** They read as *Call: URL* and run as before.
+- **API callers**: new admin routes `GET /api/rest-service/apis` and `GET /api/rest-service/api-operations`.
+- **Package checks and deployment plans** warn about steps whose *Mock this call* is on.
+
+## Fixes in 2.1.11
+
+| Seen | Cause | Now |
+|---|---|---|
+| Calling an API described by a contract meant copying its paths, parameters and schemas into each Send HTTP request by hand, and nothing noticed when they drifted | Send HTTP request knew only a method and a URL | A call can name an operation of the contract; method, path, parameters and schemas come from it and replies are checked against it |
+| A chain of Sutras could not be tested before the service it calls existed, or with the service's errors | Only the REST service trigger could mock | Mock this call answers a call in design and test runs, by conditions |
+
+## What is new in 2.1.11
+
+### Send HTTP request
+
+- **Call**: URL or Operation. **API operation**: the API (API contracts and Resources services of the project) and the operation, grouped by resource, labelled *Resource · Operation name* with method and path. Picking it sets the method, the body schema (for mapping the request), the response body schema (for later steps) and a parameter row per parameter.
+- **Parameters** (Input tab): values by name; path parameters fill the path, query and header parameters go as such, other rows as query parameters. A required parameter missing is a design warning and fails the step before calling.
+- **Check replies**: Report (default) adds `replyProblems` to the output and a warning to the run log; Fail the step; Off.
+- **The connection holds the API's address with its base path**, so one contract serves test, production and the contract's mock service.
+- **Design errors**: no API or operation chosen, an API that no longer exists or has errors, an operation the API no longer has, mock answers that cannot work (a contract example while calling by URL, no Sutra chosen, an error status that is not one).
+
+### Mock this call
+
+- Answers in order; *Only when* conditions (parameter, query, header, body field equals a value, with `{{ }}` references) choose; an answer without conditions always applies.
+- Contract example: a chosen status and example, the success status (201 for POST, else 200), or any example at random. Fixed reply: status, content type, headers and body. Error: a status, a refused connection, a timeout. Call a Sutra: gets `method`, `path`, `params`, `query`, `headers`, `body`; its result (`{ status, headers, body }` or the body) is the reply.
+- Mocked replies are checked like real ones; the output has `mocked: true` and `mock`, and the run log names the answer used. Deployed runs never use them.
+
+### Smaller changes
+
+- **Documentation**: the chapter *Building an API from a contract* gains *Calling an API by operation* and *Mock this call* with three screenshots; *What is new in 2.1.11*; the Send HTTP request reference.
+
+## 2.1.11 release gate
+
+- New test `callop2111`: operations by contract and by Resources service, picked by their names; parameters, request schema and reply checks per status; each mock kind; any example within the declared ones; 201 for POST; Only when order and fall-through to the real call; mocks ignored in deployed runs; the package warning; the client sample.
+- Full suite (SQLite, local services): 751 tests, 715 passed, 36 skipped, 0 failed (after fixing two failures the first run found: the new sample missing from the sample filing list, and the mock check reading the run of a step tested on its own).
+- Not in 2.1.11: publishing contracts and the API console (phase 7).
+
+## Previous release: 2.1.10
+
+2.1.10 builds APIs from contracts. A project keeps OpenAPI and RAML contracts, the one REST service trigger serves one operation, standard resources made from message structures, or the operations of a contract, and the gateway checks requests and replies against the API. Operations not built yet answer from the contract's examples outside production.
+
+### In short
 
 - **API contracts**: OpenAPI 3.0 and 3.1 (YAML or JSON; Swagger 2.0 is read as OpenAPI) and RAML 1.0, uploaded as one file or a zip, or written in the contract editor with live checks, a project schema folder to include, versions with a change list, and *Try it*.
 - **One REST service trigger, three ways to serve**: *One operation* (as before; every existing trigger stays this way), *Resources* (List, Read, Create, Replace, Update and Delete from message structures, with paging, filters, problem replies, and optional Idempotency-Key and ETag / If-Match) and *API contract* (all or chosen operations under one base path). Each operation is an output named *Resource · Operation name* and typed by its operation.
@@ -26,7 +78,7 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 - **Create Sutra from contract**: one Sutra serving every operation of a contract, each answering with its example through a typed Send HTTP response, with an error route; it opens at once. The studio MCP server gains `list_contracts`, `get_contract`, `contract_changes` and `align_sutra`, and `create_sutra` can start from a contract.
 - **Samples**: *API contracts* in Add samples: an Orders API in OpenAPI and in RAML, and an Employees API made from a message structure.
 
-## Install and upgrade
+### Install and upgrade
 
 Install as for 2.1.9. Upgrade from 2.1.0 to 2.1.9: unpack 2.1.10 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds the table `api_idempotency` (first replies to a Create with an `Idempotency-Key`, kept 24 hours) and the setting `contract.mocks`.
 
@@ -41,7 +93,7 @@ Install as for 2.1.9. Upgrade from 2.1.0 to 2.1.9: unpack 2.1.10 in a folder of 
 
 - **New admin route** `POST /api/rest-service/from-contract` returns a Sutra made from a contract without saving it. **AI assistants** on the studio MCP server see four more tools (19 in all).
 
-## Fixes in 2.1.10
+### Fixes in 2.1.10
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -60,9 +112,9 @@ Install as for 2.1.9. Upgrade from 2.1.0 to 2.1.9: unpack 2.1.10 in a folder of 
 | A package of chosen Sutras left out the project schemas their contract includes, and failed on deploy (*!include project/Order.json does not resolve*) | Packages found schemas only by their id in the Sutras | Packages follow a contract's `project/` includes and an XSD's `schemaLocation`. Each contract in a package must read with only the package's schemas, or the build is refused, naming the Sutra, the step and the missing file |
 | Send HTTP response with a JSON content type and no body (a 204 reply) failed with *Body is not valid JSON after mapping* | An empty body was read as JSON | An empty body is sent empty |
 
-## What is new in 2.1.10
+### What is new in 2.1.10
 
-### API contracts
+#### API contracts
 
 - **Formats**: OpenAPI 3.0 and 3.1 in YAML or JSON, Swagger 2.0 converted on reading, RAML 1.0 with types, traits, resource types, libraries (`uses:`) and `!include` within the upload. RAML types with no JSON Schema equivalent are reported, not dropped.
 - **Limits**: no reference reaches outside the upload (http and file references are refused); 5 MB per file, 20 MB per zip, 2,000 operations; YAML aliases and pattern time are limited.
@@ -70,7 +122,7 @@ Install as for 2.1.9. Upgrade from 2.1.0 to 2.1.9: unpack 2.1.10 in a folder of 
 - **Create Sutra**, on a contract's panel: a new Sutra whose REST service serves every operation, a Send HTTP response per operation with the contract's success example (typed by its reply schema) in lanes by resource, and an Error handler with a problem reply. It is built against the contract version it was made from.
 - **Studio MCP**: `list_contracts`, `get_contract` (operations, problems, parts to pick as schemas), `contract_changes` (between two versions, or for a Sutra with its Align plan), `align_sutra` (plan and difference first, then confirm), and `create_sutra` with `fromContract`.
 
-### REST service trigger
+#### REST service trigger
 
 - **Serves**: One operation, Resources, API contract. Base path, Operations (All or Chosen), the operations table with Resource and Operation name per operation and its own defaults, and *Test* per operation.
 - **Checks**: Check requests (off, report, reject; default reject), Strict query and headers, Check replies (off, report, reject; default report), Operations not built (mock or 501).
@@ -79,21 +131,22 @@ Install as for 2.1.9. Upgrade from 2.1.0 to 2.1.9: unpack 2.1.10 in a folder of 
 - **Design checks**: contract errors, no contract, no operation, duplicate names; warnings for lines from outputs the API no longer has, paths without a reply and no default, a default status the API does not declare.
 - **Deploy**: routes may not overlap other services; an operation served by two deployed Sutras is refused, naming both.
 
-### Mocks
+#### Mocks
 
 - Unbuilt operations (no steps behind the output, or no deployed Sutra serving it) answer as mocks on development and test, and 501 on production.
 - Mock services under `/mock/<project>/<contract>`, behind their security policy, with requests checked against the contract; no runs start; refused unless the gateway allows mocks; never on production.
 
-### Smaller changes
+#### Smaller changes
 
 - The gateway's API list and OpenAPI include the operations of Resources and contract services.
 - **Documentation**: a new user guide chapter *Building an API from a contract*, with a step-by-step Orders API from an OpenAPI contract in ten screenshots (`node tools/capture-guide-shots.mjs --only=api` takes them again), *What is new in 2.1.10*, the REST service and Send HTTP response references, a Sutra Design Guide section *Contract first, Resources, or one operation*, and Administration Guide notes on mock services and upgrading to 2.1.10.
 
-## 2.1.10 release gate
+### 2.1.10 release gate
 
 - New tests: `contract2110` (OpenAPI 3.0, 3.1 and Swagger 2.0, RAML into the same model, problems with lines, project schemas, routing and checks, Resources export read-back), `restapi2110` (old triggers unchanged, contract and Resources modes, checks, defaults, replies by contract, samples, typing per output, the designer's outputs match the engine's), `mock2110` (mocks, Prefer, mock services, example requests).
 - Full suite (SQLite, local services): 690 passed, 36 skipped, 3 failed: the README test count (corrected), the layout of two new samples (spaced out), and the PGlite run that repeats both; each passed when run again after the fix.
-- Not in 2.1.10, as planned: keeping Sutras in step with a changed contract (phase 5), calling APIs by contract (phase 6) and publishing (phase 7).
+- Phase 5 (keeping Sutras in step with a changed contract) was built in 2.1.10 too, with tests `contractpin2110`, `contractalign2110` and `contractscaffold2110`. Final full suite: 745 tests, 709 passed, 36 skipped, 0 failed.
+- Not in 2.1.10: calling APIs by contract (phase 6, in 2.1.11) and publishing (phase 7).
 
 ## Previous release: 2.1.9
 

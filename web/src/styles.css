@@ -517,5 +517,11 @@ a.choicenote { color: var(--focus); margin-top: 2px; }
 .restres-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
 .restres-item .row.wrap, .restres-custom { flex-wrap: wrap; gap: 8px; }
 .restres-custom { border-top: 1px dashed var(--line); padding-top: 6px; }
+/* Send HTTP request by operation and its mock answers (2.1.11). */
+.mockanswers .mock-when { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
+.mockanswers .mock-when select { width: auto; flex: 0 0 110px; }
+.mockanswers .mock-when input { min-width: 0; flex: 1 1 0; }
+.mockanswers .lbl { font-size: 12px; margin-top: 4px; }
+.apicall-op code { font-size: 11px; }
 .restreply { margin: 4px 0 12px; }
 .restreply .linkish.on { font-weight: 700; text-decoration: underline; }

@@ -163,6 +163,8 @@ export const RULES: Record<string, Rule> = {
   'POST /api/contracts/check': R('design', 'bodyProject'),
   'POST /api/rest-service/operations': R('view', 'bodyProject'),
   'POST /api/rest-service/from-contract': R('design', 'bodyProject'),
+  'GET /api/rest-service/apis': R('view', 'queryProject'),
+  'GET /api/rest-service/api-operations': R('view', 'queryProject'),
   'POST /api/rest-service/align': R('view', 'bodyProject'),
   'POST /api/rest-service/align/apply': R('design', 'bodyProject'),
   'GET /api/schemas/:id/contract/mock': R('view', 'schema'),
