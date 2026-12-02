@@ -133,19 +133,24 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.1.9',
+    id: 'whats-new', title: 'What is new in 2.1.10',
     html: `
-<p>This chapter lists what changed for designers in 2.1.9. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
+<p>This chapter lists what changed for designers in 2.1.10. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
 <p class="h">New</p>
 <ul>
-<li><strong>Indexed fields for memory tables.</strong> Name the fields a big memory table is queried by in <em>Indexed fields</em>, and [[memQuery]] with an equal match on one of them reads only the matching rows instead of every row. The results are the same. See <a href="#ch-memory">Memory tables</a>.</li>
-<li><strong>Memory shown as it really is.</strong> Memory tables show their data and their <em>estimated memory</em>: what the rows take in the engine, about twice their data, plus indexes.</li>
+<li><strong>API contracts.</strong> A project keeps OpenAPI (3.0, 3.1, and Swagger 2.0 read as OpenAPI) and RAML 1.0 contracts under <em>API contracts</em> in the explorer. Upload one file or a zip, or write one in the contract editor, which checks every file as you type and answers <em>Try it</em> from the examples. See <a href="#ch-api-contracts">Building an API from a contract</a>.</li>
+<li><strong>One REST service trigger, three ways to serve.</strong> [[restService]] has a new first field, <em>Serves</em>: <em>One operation</em> (as before), <em>Resources</em> (standard create, read, update and delete operations made from the project's message structures, with no specification to write) or <em>API contract</em> (the operations of a contract). With Resources or a contract, each operation is an output of its own, named <em>Resource · Operation name</em>.</li>
+<li><strong>Requests and replies checked against the API.</strong> Requests that do not match are refused with 400, 404, 405, 406 or 415 before any run starts; replies can be reported or refused when they leave the API.</li>
+<li><strong>Default replies.</strong> A path that ends without [[httpResponse]], or a run that fails without an error route, answers with the API's declared reply or the trigger's default response and default error response.</li>
+<li><strong>Replies by the contract.</strong> After an operation's output, [[httpResponse]] offers the statuses the API declares for it, and starts at its success status.</li>
+<li><strong>Mocks.</strong> An operation with nothing built behind it answers from the contract's examples, marked <code>X-Sutra-Mock: true</code>. A contract can also be served as a mock service on the gateway before any Sutra exists, where an administrator allows it.</li>
+<li><strong>Export.</strong> A Resources service exports as OpenAPI or RAML, and <em>Turn into API contract</em> keeps it as a contract.</li>
+<li><strong>Samples.</strong> <em>API contracts</em> in Add samples: an Orders API in OpenAPI and in RAML, and an Employees API made from a message structure.</li>
 </ul>
 <p class="h">Changed: check your Sutras after the upgrade</p>
 <ul>
-<li><strong>Memory tables share the engine's cache memory.</strong> All the memory tables of an engine together use at most its cache memory, by default a quarter of the engine's Node memory, and one project at most half of that unless an administrator gives it its own limit. A load or [[memPut]] that would go beyond it fails on the step's error port with a message that says so; the table keeps its rows. If a Sutra loads big tables, ask an administrator how much cache memory the engines have.</li>
-<li><strong>Memory tables do not grow while an engine is short of memory.</strong> When an engine's status is red, loads and [[memPut]] that make a table bigger fail until it recovers, and <em>memory only</em> tables give up their least recently used rows. Handle the error port of these steps, or use a table with a copy in the database.</li>
-<li><strong>Services may answer 503 and ask the caller to retry.</strong> When every engine is short of memory and takes no new work, a REST, SOAP or MCP service that waits for a reply may answer at once with 503 and <code>Retry-After: 10</code>, and a new WebSocket connection is refused, instead of waiting. No run is made, so a retry never runs a Sutra twice. Tell the people who call your services to retry after the time given. A Sutra that runs in memory may get this answer from one engine while others take work.</li>
+<li><strong>Nothing changes for REST services made before.</strong> Every existing [[restService]] reads as <em>One operation</em> with its single output <code>out</code>, and runs as before.</li>
+<li><strong>Send HTTP response</strong> offers <code>application/problem+json</code> as a content type.</li>
 </ul>`,
   },
   {
@@ -229,7 +234,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>A new Sutra goes in the folder of the Sutra open at the time.</li>
 <li>Samples go to <code>Samples/&lt;topic&gt;</code>, for example <em>Samples/SQL</em> and <em>Samples/REST and microservices</em>, and the connections made for them to <em>Resources &gt; Samples</em>. Samples added before folders existed were filed there once, when the server was updated. Move them anywhere afterwards.</li>
 <li>Packages and project copies keep each item's folder.</li>
-<li>Importing chosen Sutras (a new project from a package or a copy) brings the connections, schemas and service descriptors those Sutras use, directly or through each other (an MCP server and its policy), in their folders, and nothing else.</li>
+<li>Importing chosen Sutras (a new project from a package or a copy) brings the connections, schemas and service descriptors those Sutras use, directly or through each other (an MCP server and its policy, the project schemas an API contract includes), in their folders, and nothing else.</li>
 </ul>
 <p class="h">Deleting</p>
 <p>Sutras, connections, schemas and service descriptors can be deleted one by one (the item's menu, or the <strong>Delete</strong> button of its editor or of the Sutra), or a whole folder with everything in it. Every delete asks first:</p>
@@ -601,7 +606,8 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>Without one, SutraFlow infers the fields from the test data or the first run.</li>
 <li>Activities keep their standard fields when a schema is chosen: for example Read file still returns the file name, path and size next to the rows, and Write file always returns the written file's details.</li>
 </ul>
-<p>An XSD with several global elements is chosen as <code>Schema::Element</code>. A WSDL added under <em>Service descriptors</em> appears in [[soapInvoke]], which lists its services, ports and operations.</p>`,
+<p>An XSD with several global elements is chosen as <code>Schema::Element</code>. A WSDL added under <em>Service descriptors</em> appears in [[soapInvoke]], which lists its services, ports and operations.</p>
+<p>OpenAPI and RAML contracts are kept apart, under <em>API contracts</em>; their request and reply bodies can be picked like any schema. See <a href="#ch-api-contracts">Building an API from a contract</a>.</p>`,
   },
   {
     id: 'variables', title: 'Variables and the deployment config',
@@ -955,6 +961,155 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li>Open only the gateway port in the firewall, never the studio port.</li>
 </ul>
 [[tip:Good practice|Every public service gets a policy; a service without one is open to anyone who reaches the gateway, and the designer warns about it.<br>Use an app per caller, so one can be throttled or switched off without touching the others.<br>Keep the studio port private; the gateway is the only door you open.]]`,
+  },
+  {
+    id: 'api-contracts', title: 'Building an API from a contract',
+    html: `
+<p>An <strong>API contract</strong> describes an API before anything is built: its paths, methods, parameters, request and reply bodies, statuses and examples. SutraFlow reads contracts written in <strong>OpenAPI</strong> (3.0 and 3.1 in YAML or JSON; Swagger 2.0 is read as OpenAPI) and <strong>RAML 1.0</strong>. From a contract, one [[restService]] trigger serves the whole API, or a part of it, with an output for each operation, and the gateway checks every request and reply against it.</p>
+<p>For a plain service over one or a few records (list, read, create, change, delete), you do not have to write a contract at all: <em>Resources</em> builds the API from the project's message structures, and can export it as a contract later.</p>
+<p class="h">Step by step: the Orders API from an OpenAPI contract</p>
+<p>One example from start to end: an Orders API with five operations (list orders, create an order, a summary, read one order, cancel one) written as OpenAPI, served by one Sutra, deployed and called. Add samples &rarr; <em>API contracts</em> gives you the same contract and Sutra to follow along.</p>
+<ol>
+<li><strong>Start the contract.</strong> In the explorer, select <strong>+</strong> beside <em>API contracts</em>, then <em>New contract</em>. Name it <code>Orders API</code> and choose <em>Specification: OpenAPI (.yaml)</em>: it starts from a short, valid template. (Already have the file? <em>Upload</em> it, or a zip with its schema files.)</li>
+</ol>
+[[img:api-new-contract|New API contract: a name, and what you are writing first. OpenAPI starts from a short OpenAPI 3.1 template.]]
+<ol start="2">
+<li><strong>Check what it serves.</strong> Selecting the contract shows its format, base path and operations by resource, with their statuses, and any problems. Warnings, such as a reply without an example, never stop a deploy; errors do.</li>
+</ol>
+[[img:api-contract-panel|The Orders API contract: OpenAPI 3.1, base path /samples/api/orders/v1, five operations of the resource Order, five warnings and no errors.]]
+<ol start="3">
+<li><strong>Write it.</strong> <em>Open editor</em> shows the files on the left (the specification and its <code>schemas/</code>, and the project's schemas under <code>project/</code>), the text with line numbers in the middle, and the operations on the right. Every change is checked as you type; a problem marks its line.</li>
+</ol>
+[[img:api-contract-editor|The contract editor: openapi.yaml with schemas/new-order.json and schemas/order.json referred to by $ref; the lines with warnings are marked; Operations lists what the contract serves.]]
+<ol start="4">
+<li><strong>Try it before building anything.</strong> On <em>Try it</em>, pick an operation and select <em>Send example request</em>. The request is made from the contract's examples, checked, and answered from the contract.</li>
+</ol>
+[[img:api-contract-tryit|Try it: Order · ReadOrder (GET /orders/{id}) with an example request; the request matches the contract, and the reply is the example named paid.]]
+<ol start="5">
+<li><strong>Serve it from a Sutra.</strong> New Sutra; first step [[restService]]. Set <em>Serves</em> to <em>API contract</em> and pick <code>Orders API</code>. With <em>Operations: All</em>, the trigger has an output for each of the five operations, named <em>Resource · Operation name</em> from the contract's tags and <code>operationId</code>s.</li>
+</ol>
+[[img:api-trigger-contract|REST service serving the Orders API: five outputs on the canvas, and the operations table with each method, path and the statuses it replies with.]]
+<ol start="6">
+<li><strong>Name the operations, set defaults.</strong> <em>Names and reply</em> on an operation's row changes its resource and operation name (no address changes) and sets its own default reply. Empty fields use the contract's names and the trigger's defaults.</li>
+</ol>
+[[img:api-trigger-names|Names and reply of GET /orders/{id}: resource Order, operation ReadOrder, and the operation's own default status, content type and body.]]
+<ol start="7">
+<li><strong>Build the operations, one by one.</strong> Draw steps from an operation's output as from any trigger. Here List, Read, Create and Cancel have steps; Summary has none yet and answers from the contract's example, as a mock, on development and test.</li>
+</ol>
+[[img:api-built|The Orders API Sutra: one trigger, one output per operation. List replies with a page, Read checks the order and replies 200 or 404, Create maps the new order, Cancel logs it; Summary has no steps yet.]]
+<ol start="8">
+<li><strong>Map with the contract's fields.</strong> A step after an operation's output sees that operation's fields before any run: <code>params.id</code> for Read, the query parameters with their declared types, and the request body by its schema.</li>
+</ol>
+[[img:api-typed-input|Known order? after Order · ReadOrder: the trigger's fields with params.id, from the contract.]]
+<ol start="9">
+<li><strong>Reply as the contract says.</strong> [[httpResponse]] after an operation lists the statuses the contract declares for it. Choosing one sets the status, the content type and the body schema; a status the contract does not declare is warned about.</li>
+</ol>
+[[img:api-reply-statuses|No such order after Order · ReadOrder: the contract declares 200 and 404; 404 is chosen, with application/problem+json.]]
+<ol start="10">
+<li><strong>Deploy and call it.</strong> Choose an API security policy on the trigger (none is used here for the picture only), then Deploy. The gateway serves every operation under the base path: built operations run the Sutra, unbuilt ones answer as mocks (<code>x-sutra-mock: true</code>), and a request that breaks the contract is refused with the reason before any run starts.</li>
+</ol>
+[[img:api-calls|Three calls on the gateway: Read answered by the Sutra; Summary, not built, answered from the contract with x-sutra-mock; Create with qty 0 refused with 400 and body.qty must be >= 1.]]
+<p>Changing the contract later (a new operation, a new field) changes the trigger with it: with <em>All</em>, a new operation becomes a new output when the Sutra is next opened and saved, and answers as a mock until you build it.</p>
+<p class="h">Contracts in a project</p>
+<p>Contracts are under <strong>API contracts</strong> in the explorer. Each one is a small set of files kept together: the specification (<code>api.raml</code> or <code>openapi.yaml</code>), its request and response schemas under <code>schemas/</code>, and its examples under <code>examples/</code>.</p>
+<ul>
+<li><strong>Upload</strong> one file, or a zip with every file the specification refers to. Nothing is fetched from outside: a reference to an http address or a file outside the upload is refused, and listed as a problem.</li>
+<li><strong>New contract</strong> asks first what you are writing (a RAML or OpenAPI specification, a request or response schema, or an example) and starts from a short template of that kind.</li>
+<li>The project's own JSON schemas appear in the file list under a read-only <code>project/</code> folder, so <code>!include project/Order.json</code> (RAML) or <code>$ref: ./project/Order.json</code> (OpenAPI) reuses a schema the project already has.</li>
+<li>Every file is <strong>checked as you type</strong>: syntax, structure, references, examples against their schemas, duplicate operations, path parameters and security schemes. Problems show their file and line. Warnings never stop a deploy; a contract with errors can be saved, but a trigger cannot serve it.</li>
+<li>The panel shows the operations by resource with their statuses, and <strong>Try it</strong> sends an example request to an operation and shows the answer the contract gives, before any Sutra exists.</li>
+<li>Saving keeps the versions (who and when) and lists what changed; <strong>Download</strong> gives the files as a zip for other tools.</li>
+</ul>
+<p>A request or reply body of a contract can be picked wherever a schema is asked for, like any other schema.</p>
+<p class="h">One REST service trigger, three ways to serve</p>
+<p>The first field of [[restService]] is <strong>Serves</strong>:</p>
+<table class="t"><thead><tr><th>Serves</th><th>What it is for</th><th>Outputs</th></tr></thead><tbody>
+<tr><td><strong>One operation</strong></td><td>A method and a path, as REST services always were. Every trigger made before stays this way and runs unchanged.</td><td><code>out</code></td></tr>
+<tr><td><strong>Resources</strong></td><td>Standard REST operations made from message structures, without writing a specification.</td><td>One per operation</td></tr>
+<tr><td><strong>API contract</strong></td><td>The operations of an OpenAPI or RAML contract. Method and path come from the contract.</td><td>One per operation</td></tr>
+</tbody></table>
+<p>With Resources or an API contract:</p>
+<ul>
+<li><strong>Base path</strong> is where the API is served, such as <code>/api/orders/v1</code>. With a contract, empty means the contract's own (its server URL or <code>baseUri</code>). Keep the major version in it: a new major version is a new base path.</li>
+<li><strong>Operations</strong>: <em>All</em> serves every operation, and picks up operations added to the contract later; <em>Chosen</em> serves only the ticked ones.</li>
+<li>The <strong>operations table</strong> lists each operation with its method, path and replies. Each has a <em>Resource</em> name and an <em>Operation name</em>, taken from the contract (RAML <code>displayName</code> or the <code>(operationName)</code> annotation; OpenAPI tags and <code>operationId</code>) and changeable. The output is shown as <em>Resource · Operation name</em>, such as <code>Employee · EmpDetails</code>. Renaming changes no address and keeps the lines, because an output is keyed by its method and path.</li>
+<li>Each output is <strong>typed by its operation</strong>: mapping after it sees <code>params</code>, <code>query</code>, <code>headers</code> and <code>body</code> with the contract's fields, and <code>operation</code>, <code>resource</code> and <code>name</code>. Path and query values arrive as their declared types, so a <code>limit</code> declared as a number is a number.</li>
+<li><strong>Test</strong> on an operation's row sets the test request to that operation's example; then Test the Sutra as usual.</li>
+</ul>
+<p>Switching an existing trigger from One operation to an API contract moves the steps after <code>out</code> to the operation with the same method and path.</p>
+<p class="h">Checks at the door</p>
+<ul>
+<li><strong>Check requests</strong> (<em>Reject</em> by default): a request that does not match its operation is refused before a run starts: 404 for no such path, 405 with <code>Allow</code> for a method the path does not take, 415 for a content type it does not take, 406 for an <code>Accept</code> it cannot give, and 400 with every problem listed by where it is (path, query, header or body). <em>Report</em> lets the request run and keeps the problems in the request log.</li>
+<li><strong>Strict query and headers</strong> also refuses query parameters and headers the operation does not declare. Well-known headers such as <code>Accept</code> and <code>Authorization</code> are always allowed.</li>
+<li><strong>Check replies</strong> (<em>Report</em> by default): a reply whose status, content type or body is not in the API is noted in the request log. <em>Reject</em> replaces it with a 500 problem reply; the caller never sees the details.</li>
+<li>Every refusal uses one problem shape, <code>application/problem+json</code>: <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>, and <code>errors</code> for a 400.</li>
+</ul>
+<p class="h">Replies, and the default response</p>
+<p>A run answers with the [[httpResponse]] step it reaches. After an operation's output, that step lists the statuses the API declares for the operation and starts at its success status (201 for a Create). When nothing answers, the first of these that says something wins:</p>
+<ol>
+<li>the [[httpResponse]] step the run reaches;</li>
+<li>the API's own reply for the operation: its success status and content type;</li>
+<li>the operation's default, set in its row of the operations table;</li>
+<li>the trigger's <strong>Default response</strong>: status, content type and body. The body is a template: <code>{{input.params.id}}</code> and <code>{{last}}</code> (the last step's output) may be used. Empty means the last step's output.</li>
+</ol>
+<p>A path that ends without a reply on purpose, such as a <code>202 Accepted</code> for work handed on, is fine with a default set: the design check warns instead of refusing. A run that fails without an error route answers with the <strong>Default error response</strong>: status 500 and a problem reply, unless you set your own (<code>{{error}}</code> is the error message).</p>
+<p class="h">Resources: an API without a specification</p>
+<p>With <em>Serves: Resources</em>, add a resource: a <em>Name</em> (<code>Employee</code>), a <em>Message structure</em> from the project's schemas, and its <em>Id field</em> and <em>Id type</em>. SutraFlow makes the paths (<code>/employees</code> and <code>/employees/{id}</code>) and the operations you tick:</p>
+<table class="t"><thead><tr><th>Operation</th><th>Method and path</th><th>Success reply</th><th>Other replies</th></tr></thead><tbody>
+<tr><td>List</td><td><code>GET /employees</code> with <code>page</code>, <code>pageSize</code>, <code>sort</code> and the chosen filters</td><td>200: <code>items</code>, <code>page</code>, <code>pageSize</code>, <code>total</code></td><td>400</td></tr>
+<tr><td>Read</td><td><code>GET /employees/{id}</code></td><td>200, the record</td><td>404</td></tr>
+<tr><td>Create</td><td><code>POST /employees</code></td><td>201, the record, with a <code>Location</code> header</td><td>400, 409, 415</td></tr>
+<tr><td>Replace</td><td><code>PUT /employees/{id}</code></td><td>200, the record</td><td>400, 404, 415</td></tr>
+<tr><td>Update</td><td><code>PATCH /employees/{id}</code> (<code>application/merge-patch+json</code>)</td><td>200, the record</td><td>400, 404, 415</td></tr>
+<tr><td>Delete</td><td><code>DELETE /employees/{id}</code></td><td>204</td><td>404</td></tr>
+</tbody></table>
+<ul>
+<li>A resource can sit <em>Under</em> another (<code>/employees/{id}/payslips</code>), and <em>Add custom operation</em> covers what does not fit, such as <code>POST /employees/{id}/terminate</code>.</li>
+<li>List and Create can use their own structures (<em>List items structure</em>, <em>Create body structure</em>).</li>
+<li><strong>Idempotency-Key on Create</strong>: a request repeated with the same key within 24 hours gets the first reply back, with <code>Idempotent-Replayed: true</code>, and runs nothing.</li>
+<li><strong>ETag on Read, If-Match on Replace and Update</strong>: Read answers with an <code>ETag</code>; Replace and Update need <code>If-Match</code> (428 without it), and a stale one gets 412 without running the change.</li>
+<li><strong>Export OpenAPI</strong> or <strong>Export RAML</strong> writes the API with its message structures as schema files, as a zip. <strong>Turn into API contract</strong> saves the export as a contract of the project and switches the trigger to it; outputs and steps are kept.</li>
+</ul>
+<p class="h">Create Sutra from contract</p>
+<p><strong>Create Sutra</strong>, on a contract's panel, makes a new Sutra that serves the whole API: a [[restService]] serving every operation, and behind each operation a [[httpResponse]] that answers with that operation's success example, typed by its reply schema. The replies sit in lanes by resource, and an [[catch]] step answers failures with a problem reply (500, <code>application/problem+json</code>). The Sutra opens at once and is built against the contract version it was made from.</p>
+<ul>
+<li>It answers as the contract says from the first test: deploy it to a test environment and callers get the examples while you build.</li>
+<li>Build an operation by putting its work before its reply, then change the reply to use the results. Each reply says what it stands in for.</li>
+<li>A contract with errors, or without operations, cannot be used: fix it first.</li>
+</ul>
+[[img:api-from-contract|Create Sutra on the Orders API: one reply per operation, each with the contract's example, and an error route with a problem reply.]]
+<p class="h">Mocks: answers before the work is built</p>
+<ul>
+<li>An operation with no steps behind it, or not served by any deployed Sutra, answers by itself when <strong>Operations not built</strong> is <em>Mock</em>: the contract's named example, else the schema's example, else values made from the schema. The reply carries <code>X-Sutra-Mock: true</code> and no run starts. With <em>501 Not Implemented</em> the caller gets 501.</li>
+<li>Outside production, a caller can ask for another answer: <code>Prefer: code=404, example=notFound</code>, or the query <code>?__example=notFound</code>.</li>
+<li><strong>On production, an unbuilt operation always answers 501</strong>, and <code>Prefer</code> and <code>__example</code> are ignored.</li>
+<li><strong>Serve as mock</strong>, on a contract's panel, publishes the whole contract on the gateway under <code>/mock/&lt;project&gt;/&lt;contract&gt;/...</code> before any Sutra exists, for the teams that will call the API. It needs an API security policy, checks requests against the contract and starts no runs. It answers only on development and test environments where an administrator allows mock services; elsewhere it answers 404.</li>
+</ul>
+<p class="h">When the contract changes</p>
+<ul>
+<li><strong>A Sutra works with the contract version it was built against.</strong> A REST service records that version when the contract is chosen. Saving a newer version of the contract changes neither the designer nor anything live: design runs, the design check and deploy keep using the version the Sutra was built against, and the trigger shows a notice.</li>
+<li><strong>Align with version N</strong>, on that notice, lists what changed: added operations (they get new outputs and answer as mocks until built), removed operations with the steps behind them, and changed operations with each changed field and the steps that use it. Breaking changes are marked. Suggested mapping changes, such as a renamed field, are offered with a tick box each, none ticked; only what is ticked is changed. For a removed operation with steps, choose <em>Keep for now</em>, <em>Remove the output and its steps</em> or <em>Move the steps to</em> another operation. Align never deletes a step otherwise. Steps that use a changed field and were not fixed get a marker on the canvas and a <em>Check after aligning</em> box with <em>Checked</em>. Save the Sutra to keep the result.</li>
+<li><strong>Deployed Sutras keep the API they were deployed with.</strong> Deploying publishes the version the Sutra is built against; the live API changes only when an aligned Sutra is deployed again. Deploying a Sutra built against an older version asks for a version note.</li>
+<li><strong>Each version of a contract keeps a copy of the project schemas it includes.</strong> Changing such a schema changes no contract by itself: the contract keeps reading its copy, and its panel and editor show a notice. <em>Compare</em> lists what taking the new schema changes in the operations (breaking changes first); <em>Refresh</em> saves a new version with it. Saving the contract in the editor also takes the current schemas.</li>
+<li>The schema editor names the contracts that include a schema before it is saved, and those waiting for a refresh.</li>
+<li>Versions that a Sutra was built against or deployed with are kept; only unused versions beyond the last 50 are removed.</li>
+<li>Outputs of operations the contract no longer has stay on the canvas, marked <em>(not in the API)</em>, so their steps are not lost; the design check warns that they never run. Move or remove those steps before the next release.</li>
+<li>A package carries everything its Sutras refer to: the contract, the project schemas it includes, and the API each deployed version serves.</li>
+</ul>
+[[img:api-schema-notice|The project schema Customer gained a required email. Customers API keeps the copy saved with version 1; Compare shows the breaking change, Refresh saves version 2 with it.]]
+[[img:api-align-notice|The Customers Sutra is built against version 1; the contract is at version 2. It keeps working with version 1 until it is aligned.]]
+[[img:api-align-dialog|Align with version 2: each changed field and the steps that use it, breaking changes marked, and the suggested rename ticked by the person.]]
+[[img:api-included-by|The schema editor names the contracts that include Customer, and that Customers API is waiting for a refresh.]]
+<p class="h">One API across several Sutras</p>
+<p>A whole API can be one Sutra (<em>All</em>), or split across Sutras that use the same contract and base path, each with <em>Chosen</em> operations: orders in one Sutra, invoices in another. The gateway puts every deployed Sutra serving the same API behind one router. Each operation may be served by one deployed Sutra only: a deploy that would serve an operation twice is refused and names the other Sutra, as is one whose routes overlap another service's.</p>
+<p class="h">Design checks</p>
+<ul>
+<li>Errors: a contract with errors, no contract chosen, no operation chosen, two operations with the same name. At deploy: Sutras that split one API (same contract and base path) deployed with different contract versions.</li>
+<li>Warnings: lines from an output the API no longer has, a path that ends without a reply and has no default, a default status the API does not declare, a verb in a path or a singular collection name.; a Sutra built against an older contract version (with the number of breaking changes); steps still to check after aligning. Warnings on a deployed version travel with it: the package check and the deploy plan on the receiving server show them again.</li>
+</ul>
+<p class="h">Samples</p>
+<p>Add samples &rarr; <em>API contracts</em> adds, under <em>Samples/API contracts</em>, an Orders API in OpenAPI and the same API in RAML with their schema and example files, and three Sutras: <em>Sample: Orders API from OpenAPI</em> (some operations built, the rest mocks), <em>Sample: Orders API from RAML, mock first</em>, and <em>Sample: Employees API from a message structure</em> (Resources).</p>
+[[tip:Good practice|Write the contract first when other teams will call the API, and serve it as a mock so they can start at once.<br>Use Resources for a plain service over a few records; export it when others need the contract.<br>Keep Check requests on Reject in production; use Report on replies while the work is new.<br>Plural nouns, no verbs in paths, the version in the base path.]]`,
   },
   {
     id: 'expose', title: 'Exposing APIs: security and TLS',
@@ -1516,6 +1671,9 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <tr><td>list_projects, list_sutras, get_sutra, list_activities, list_connections, list_properties, list_schemas, list_samples, get_run, check_sutra</td><td>Learn what exists: projects, Sutras, every activity with its fields, connections and properties by name, schemas, samples, runs and the design checks.</td><td>View</td></tr>
 <tr><td>create_sutra</td><td>Saves a new Sutra as a draft and returns the design check. Never deployed.</td><td>Design</td></tr>
 <tr><td>change_sutra</td><td>Two calls: the first returns the difference (steps added, removed and changed, field by field, and connections) and a change id, and saves nothing; the second, with confirm set to that id, saves it. If the Sutra changed in between, the change is refused and the difference must be asked for again.</td><td>Design</td></tr>
+<tr><td>list_contracts, get_contract, contract_changes</td><td>Read the API contracts of a project: operations, problems, the parts a step can pick as a schema, and what changed between versions. With a Sutra, <em>contract_changes</em> also returns its Align plan.</td><td>View</td></tr>
+<tr><td>create_sutra with fromContract</td><td>Makes a draft Sutra that serves every operation of an API contract, as <em>Create Sutra</em> on the contract's panel.</td><td>Design</td></tr>
+<tr><td>align_sutra</td><td>Brings a Sutra to the latest contract version, as <em>Align</em> in the designer: the suggestions to take and what to do with the steps of removed operations. Two calls, like change_sutra: the plan and difference first, then confirm.</td><td>Design</td></tr>
 <tr><td>test_sutra</td><td>A design-time test run with a sample input, as <em>Test</em> in the designer; returns each step's input, output and error, and the log.</td><td>Design</td></tr>
 <tr><td>check_release, deploy_release</td><td>Builds and checks a release and its deployment plan. It deploys only with <em>approve</em> set to the plan id a person with Deploy approved, as <code>sutra deploy --approve</code>.</td><td>Deploy</td></tr>
 </tbody></table></div>
@@ -2734,7 +2892,7 @@ export const PARTS: [string, string[]][] = [
   ['Palettes and connections', ['call', 'apps', 'mongodb-m0', 'memory', 'files', 'messaging', 'broker-connections', 'message-processing', 'websocket', 'dashboards', 'data-platforms', 'social', 'oauth-setup', 'code', 'python', 'connection-limits']],
   ['AI', ['ai-concepts', 'agents', 'rag-build', 'ai-samples']],
   ['MCP: AI assistants and SutraFlow', ['mcp-intro', 'mcp', 'mcp-studio']],
-  ['APIs, security and approvals', ['gateway', 'expose', 'approvals']],
+  ['APIs, security and approvals', ['gateway', 'api-contracts', 'expose', 'approvals']],
   ['Releasing', ['releases', 'cicd', 'trouble']],
 ];
 

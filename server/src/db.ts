@@ -209,6 +209,12 @@ create table if not exists projects(
 create table if not exists schemas(
   id text primary key, project_id text not null, name text not null, kind text not null,
   root text, text text not null, updated_at text not null);
+create table if not exists schema_files(
+  schema_id text not null, path text not null, text text not null, primary key(schema_id, path));
+create table if not exists schema_versions(
+  schema_id text not null, version integer not null, files text not null, saved_by text, saved_at text not null, primary key(schema_id, version));
+create table if not exists api_idempotency(
+  scope text not null, k text not null, status integer not null, headers text not null, body text, at integer not null, primary key(scope, k));
 create table if not exists mem_rows(
   store_id text not null, k text not null, value text, expires_at integer not null default 0, version integer not null,
   primary key(store_id, k));

@@ -99,13 +99,13 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     guide: ['Put the schedule in a project variable (<code>{{gv.EXPORT_CRON}}</code>) so operations can change it per environment.'],
   },
   restService: {
-    scope: ['One HTTP method and path per trigger, with <code>:name</code> path parameters.', 'An API security policy: Basic, API key, JWT, token introspection, HMAC signatures, gateway apps, mutual TLS, IP allow list, rate limit, CORS, threat protection.', 'JSON, XML, form and text bodies; a body schema (JSON Schema, a JSON sample or an XSD element) for mapping, and enforced with <em>Validate requests: reject invalid</em> (a 400 with the errors).', 'Required scopes for this service, on top of the policy\'s.'],
-    outScope: ['Several paths in one trigger: use one REST service per path, or a path parameter.'],
-    use: ['Publishing a Sutra as an API for partners, apps and other systems.'],
+    scope: ['<em>Serves: One operation</em>: one HTTP method and path, with <code>:name</code> path parameters and one output <code>out</code>.', '<em>Serves: Resources</em>: standard List, Read, Create, Replace, Update and Delete operations made from the project\'s message structures, with paging, filters, problem replies, and optional Idempotency-Key and ETag; exported as OpenAPI or RAML.', '<em>Serves: API contract</em>: all or chosen operations of an OpenAPI or RAML contract under one base path, each its own output named <em>Resource · Operation name</em> and typed by its operation.', 'Requests checked against the API (400, 404, 405, 406, 415 before any run), replies reported or refused, a default response and default error response.', 'Operations not built answer as mocks outside production, or 501.', 'An API security policy: Basic, API key, JWT, token introspection, HMAC signatures, gateway apps, mutual TLS, IP allow list, rate limit, CORS, threat protection.', 'JSON, XML, form and text bodies; with One operation, a body schema (JSON Schema, a JSON sample or an XSD element) for mapping, enforced with <em>Validate requests: reject invalid</em> (a 400 with the errors).', 'Required scopes for this service, on top of the policy\'s.'],
+    outScope: ['An operation served by two deployed Sutras: each operation of an API belongs to one Sutra; split an API by choosing different operations.', 'Fetching contract files from other addresses: a contract is uploaded or written complete.'],
+    use: ['Publishing a Sutra as an API for partners, apps and other systems.', 'Building an API from a contract other teams agreed on, or a plain records service without writing one.'],
     other: [['Publish a SOAP web service with a WSDL', 'soapService'], ['Receive work from a queue instead of HTTP', 'busSubscribe']],
-    steps: ['Choose the method and the path, for example <code>GET /orders/:id</code>.', 'Pick an API security policy (Resources &rarr; API security policy).', 'Write a test request so you can test without a caller.', 'End each branch with [[httpResponse]].', 'Deploy. The API is served by the gateway on ports 8080 and 8443.'],
-    output: ['<code>method</code>, <code>path</code>, <code>params</code>, <code>query</code>, <code>headers</code>, <code>body</code>, <code>auth</code> (the caller after the policy check) and <code>client</code> (IP address, HTTPS).'],
-    guide: ['Never deploy without a policy outside testing.', 'Always reply on the error branch too, or the caller waits until the reply timeout (60 seconds by default).'],
+    steps: ['Choose <em>Serves</em>. One operation: the method and the path, for example <code>GET /orders/:id</code>. Resources: add a resource with its message structure and tick its operations. API contract: pick the contract and the operations.', 'Pick an API security policy (Resources &rarr; API security policy).', 'Write a test request, or use <em>Test</em> on an operation\'s row, so you can test without a caller.', 'End each branch with [[httpResponse]], or set a default response.', 'Deploy. The API is served by the gateway on ports 8080 and 8443.'],
+    output: ['<code>method</code>, <code>path</code>, <code>params</code>, <code>query</code>, <code>headers</code>, <code>body</code>, <code>auth</code> (the caller after the policy check) and <code>client</code> (IP address, HTTPS); with Resources or a contract also <code>operation</code>, <code>resource</code> and <code>name</code>, with parameters as their declared types.'],
+    guide: ['Never deploy without a policy outside testing.', 'Always reply on the error branch too, or set a default error response; otherwise the caller waits until the reply timeout (60 seconds by default).', 'Keep Check requests on Reject in production.'],
   },
   soapService: {
     scope: ['A SOAP 1.1 or 1.2 service with a generated WSDL at <code>?wsdl</code>.', 'One output per operation, listed in the operations field.', 'The same API security policies as REST, plus WS-Security: UsernameToken, X.509 signatures, SAML assertions, timestamps and encrypted requests.', 'An XSD with an element per operation, enforced with <em>Validate requests</em>; scopes per operation.'],
@@ -404,11 +404,12 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     guide: ['Use retries in the Settings tab for calls that may fail briefly.'],
   },
   httpResponse: {
-    scope: ['The reply to a [[restService]] caller: status, content type, headers and body.'],
+    scope: ['The reply to a [[restService]] caller: status, content type (including <code>application/problem+json</code>), headers and body.', 'After an operation of a Resources or API contract trigger: the statuses the API declares for it, starting at its success status.'],
     outScope: ['Sutras without a REST trigger: the step does nothing there.'],
     use: ['The end of every branch of an API Sutra, including error branches.'],
-    steps: ['Set the status code and content type.', 'Write the body, or map it to a schema in the Input tab.'],
+    steps: ['Set the status code and content type, or pick one the API declares.', 'Write the body, or map it to a schema in the Input tab.'],
     output: ['The reply that was sent.'],
+    guide: ['With Check replies on, a reply the API does not declare is noted in the request log, or replaced by a 500 problem reply.'],
   },
   /* ---------------- SOAP ---------------- */
   soapInvoke: {

@@ -108,7 +108,7 @@ projects:
 <p>This chapter is for administrators and DevOps engineers who have not used Docker before. It explains the words, what is inside the SutraFlow image and what is not, how to make the image, and the handful of commands you need every day. The chapters after it use these words.</p>
 <p class="h">The words</p>
 <table class="t"><thead><tr><th>Word</th><th>What it is</th><th>For SutraFlow</th></tr></thead><tbody>
-<tr><td><b>Image</b></td><td>A program packed with everything it needs to run (here Node.js 24 and the SutraFlow program), as one read-only file. It has a name and a tag, the version.</td><td><code>sutraflow:2.1.9</code>, or <code>ghcr.io/spinny007/sutraflow:2.1.9</code>. One image per SutraFlow version.</td></tr>
+<tr><td><b>Image</b></td><td>A program packed with everything it needs to run (here Node.js 24 and the SutraFlow program), as one read-only file. It has a name and a tag, the version.</td><td><code>sutraflow:2.1.10</code>, or <code>ghcr.io/spinny007/sutraflow:2.1.10</code>. One image per SutraFlow version.</td></tr>
 <tr><td><b>Container</b></td><td>A running copy of an image, like a process. It can be stopped, removed and made again from the image at any time.</td><td>Each studio or engine is one container. Many containers can run from the same image.</td></tr>
 <tr><td><b>Volume</b></td><td>A folder Docker keeps outside the container. It survives when the container is removed and made again.</td><td>Mounted at <code>/data</code>: logs and work files, and the SQLite database and <code>master.key</code> when there is no PostgreSQL.</td></tr>
 <tr><td><b>Environment variables</b></td><td>Settings given to a container when it starts.</td><td><code>SUTRA_MODE</code>, <code>SUTRA_DB</code>, <code>SUTRA_MASTER_KEY</code>, <code>SUTRA_ADMIN_TOKEN</code>, <code>SUTRA_ENGINE_ID</code></td></tr>
@@ -123,29 +123,29 @@ projects:
 <table class="t"><thead><tr><th>In the image</th><th>Not in the image (it stays per environment)</th></tr></thead><tbody>
 <tr><td>The SutraFlow program (studio, engine, gateway, Admin Console, the <code>sutra</code> command), Node.js 24, the guides, the samples</td><td>Your projects and Sutras, connections, properties, secrets, people, runs: all in the <strong>database</strong>. Releases come with <code>sutra deploy</code>, settings with <code>sutra config apply</code>.</td></tr>
 </tbody></table>
-<p><strong>The image is the same for every project and every environment.</strong> You never build an image per project, per application or per environment. Development, test and production run the same <code>sutraflow:2.1.9</code>; what differs is the database each one points at, its master key, and the releases and settings deployed into it.</p>
+<p><strong>The image is the same for every project and every environment.</strong> You never build an image per project, per application or per environment. Development, test and production run the same <code>sutraflow:2.1.10</code>; what differs is the database each one points at, its master key, and the releases and settings deployed into it.</p>
 <table class="t"><thead><tr><th>When this changes</th><th>New image?</th><th>What to do instead</th></tr></thead><tbody>
 <tr><td>A new Sutra, or a new version of one</td><td>No</td><td>Deploy a release (<a href="#ch-add-application">Adding an application</a>)</td></tr>
 <tr><td>A new project (application)</td><td>No</td><td>Deploy its release; apply its config file</td></tr>
 <tr><td>A connection, property or secret</td><td>No</td><td><code>sutra config apply</code>, or the Admin Console</td></tr>
 <tr><td>Number of engines</td><td>No</td><td>Start more containers from the same image</td></tr>
 <tr><td>A new SutraFlow version</td><td>Yes: its tag</td><td>Pull or build <code>sutraflow:&lt;new version&gt;</code>, then upgrade (below)</td></tr>
-<tr><td>Your company's CA certificates, fonts, an extra tool</td><td>Optional</td><td>Mount them as files, or build your own image <code>FROM sutraflow:2.1.9</code></td></tr>
+<tr><td>Your company's CA certificates, fonts, an extra tool</td><td>Optional</td><td>Mount them as files, or build your own image <code>FROM sutraflow:2.1.10</code></td></tr>
 </tbody></table>
 <p class="h">Making the image</p>
 <p>Pick one. They give the same image.</p>
 <table class="t"><thead><tr><th>Way</th><th>Commands</th><th>When</th></tr></thead><tbody>
-<tr><td><b>Pull the official one</b></td><td><code>docker pull ghcr.io/spinny007/sutraflow:2.1.9</code></td><td>The server can reach GitHub. Signed; <code>deploy/docker/README.md</code> has the <code>cosign verify</code> command.</td></tr>
-<tr><td><b>Build from a release package</b></td><td>Unpack <code>sutraflow-2.1.9-linux.tar.gz</code> (or the Windows zip), then in that folder <code>bin/sutraflow image build</code> (Windows: <code>bin\\sutraflow.cmd image build</code>)</td><td>No registry, or your own build. Needs Docker only, no npm or internet beyond the base image. Makes <code>sutraflow:2.1.9</code>.</td></tr>
-<tr><td><b>Build from the source folder</b></td><td><code>docker build -t sutraflow:2.1.9 .</code> in the SutraFlow repository (or <code>sutraflow image build</code>)</td><td>Developers of SutraFlow itself, and the release pipeline.</td></tr>
-<tr><td><b>Carry it to a server without internet</b></td><td><code>sutraflow image save sutraflow-2.1.9.tar</code>, copy the file, then on the server <code>docker load -i sutraflow-2.1.9.tar</code></td><td>Closed networks.</td></tr>
-<tr><td><b>Put it in your registry</b></td><td><code>docker tag sutraflow:2.1.9 registry.example.com/sutraflow:2.1.9</code> then <code>docker push registry.example.com/sutraflow:2.1.9</code></td><td>Kubernetes and other servers pull from there; set the name in the overlay's <code>images:</code> or in <code>.env</code> (<code>SUTRA_IMAGE</code>).</td></tr>
+<tr><td><b>Pull the official one</b></td><td><code>docker pull ghcr.io/spinny007/sutraflow:2.1.10</code></td><td>The server can reach GitHub. Signed; <code>deploy/docker/README.md</code> has the <code>cosign verify</code> command.</td></tr>
+<tr><td><b>Build from a release package</b></td><td>Unpack <code>sutraflow-2.1.10-linux.tar.gz</code> (or the Windows zip), then in that folder <code>bin/sutraflow image build</code> (Windows: <code>bin\\sutraflow.cmd image build</code>)</td><td>No registry, or your own build. Needs Docker only, no npm or internet beyond the base image. Makes <code>sutraflow:2.1.10</code>.</td></tr>
+<tr><td><b>Build from the source folder</b></td><td><code>docker build -t sutraflow:2.1.10 .</code> in the SutraFlow repository (or <code>sutraflow image build</code>)</td><td>Developers of SutraFlow itself, and the release pipeline.</td></tr>
+<tr><td><b>Carry it to a server without internet</b></td><td><code>sutraflow image save sutraflow-2.1.10.tar</code>, copy the file, then on the server <code>docker load -i sutraflow-2.1.10.tar</code></td><td>Closed networks.</td></tr>
+<tr><td><b>Put it in your registry</b></td><td><code>docker tag sutraflow:2.1.10 registry.example.com/sutraflow:2.1.10</code> then <code>docker push registry.example.com/sutraflow:2.1.10</code></td><td>Kubernetes and other servers pull from there; set the name in the overlay's <code>images:</code> or in <code>.env</code> (<code>SUTRA_IMAGE</code>).</td></tr>
 </tbody></table>
 <p>On Windows, Docker Desktop runs Linux containers inside WSL 2: install it, start it once, and the commands above work in PowerShell. On a Linux server, install Docker Engine from your distribution or docker.com.</p>
 <p class="h">Your first container, on your own machine</p>
 <ol>
 <li>Make the image (above) and check it is there: <code>docker images sutraflow</code>.</li>
-<li>Start a studio with a volume for its data:<br><code>docker run -d --name sutra-studio -p 4800:4800 -p 8080:8080 -v sutra-studio:/data -e SUTRA_ADMIN_TOKEN=&lt;a long random text&gt; sutraflow:2.1.9</code></li>
+<li>Start a studio with a volume for its data:<br><code>docker run -d --name sutra-studio -p 4800:4800 -p 8080:8080 -v sutra-studio:/data -e SUTRA_ADMIN_TOKEN=&lt;a long random text&gt; sutraflow:2.1.10</code></li>
 <li>Open <code>http://localhost:4800</code>. The first visit creates the administrator, as with the web installer.</li>
 <li>Design and run a Sutra as usual. Its REST services answer on <code>http://localhost:8080</code>.</li>
 <li>Stop it with <code>docker stop sutra-studio</code> (it drains: running steps finish first) and start it again with <code>docker start sutra-studio</code>. The data is in the <code>sutra-studio</code> volume, so <code>docker rm</code> and a new <code>docker run</code> with the same volume keep everything.</li>
@@ -154,11 +154,11 @@ projects:
 <p class="h">A production install with Compose, step by step</p>
 <p>A fresh studio and engine from the official image, in its own folder, on ports chosen in <code>.env</code> (here 4900 and 4901, so it does not clash with another SutraFlow on 4800). The screenshots are from a real install on Windows with Docker Desktop; the commands are the same in a Linux shell.</p>
 <ol>
-<li><strong>Remove an old image (only if there is one).</strong> Stopped containers made from it go first (<code>docker rm &lt;name&gt;</code>); their volumes stay.<br><code>docker images</code> then <code>docker rmi sutraflow:2.1.8</code></li>
+<li><strong>Remove an old image (only if there is one).</strong> Stopped containers made from it go first (<code>docker rm &lt;name&gt;</code>); their volumes stay.<br><code>docker images</code> then <code>docker rmi sutraflow:2.1.9</code></li>
 </ol>
 [[img:docker-remove-old|An image built earlier on this machine, removed before pulling the official one.]]
 <ol start="2">
-<li><strong>Pull the image.</strong> It is public: no sign-in.<br><code>docker pull ghcr.io/spinny007/sutraflow:2.1.9</code></li>
+<li><strong>Pull the image.</strong> It is public: no sign-in.<br><code>docker pull ghcr.io/spinny007/sutraflow:2.1.10</code></li>
 </ol>
 [[img:docker-pull|The official image pulled from GitHub (GHCR).]]
 <ol start="3">
@@ -295,7 +295,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p>Engines of different versions must not run on one database: the new version changes the database for its own program. So a version upgrade is <em>stop all, then start all</em>, not a rolling update:</p>
 <ol>
 <li>Back up the database (<code>pg_dump -Fc</code>, or your managed service's snapshot) and keep the master key safe.</li>
-<li>Make or pull the new image, for example <code>sutraflow:2.1.9</code>.</li>
+<li>Make or pull the new image, for example <code>sutraflow:2.1.10</code>.</li>
 <li>Stop every engine and the studio: <code>docker compose stop</code>, or in Kubernetes <code>kubectl -n sutraflow-prod scale deploy/sutraflow-engine --replicas=0</code> (and the studio, if any).</li>
 <li>Change the tag: <code>SUTRA_VERSION</code> in <code>.env</code>, or <code>newTag</code> in the overlay's <code>kustomization.yaml</code>.</li>
 <li>Start: <code>docker compose up -d</code>, or <code>kubectl apply -k deploy/kubernetes/overlays/prod</code> (which also sets the replicas back). The first engine to start makes the database changes; the others wait for it.</li>
@@ -457,9 +457,9 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
     html: `
 <p>SutraFlow runs from one image: studio, engine or both, chosen with <code>SUTRA_MODE</code>. The image is the same for every environment; settings come from environment variables and config files, and releases from <code>sutra deploy</code>.</p>
 <table class="t"><thead><tr><th>Image from</th><th>How</th></tr></thead><tbody>
-<tr><td>The official registry</td><td><code>ghcr.io/spinny007/sutraflow:2.1.9</code> (also <code>2.1</code> and <code>latest</code>), for amd64 and arm64. It is signed with cosign (keyless) and carries an SBOM and provenance. <code>deploy/docker/README.md</code> gives the verify command.</td></tr>
-<tr><td>Your registry</td><td>Copy the official image, or build on it: <code>FROM ghcr.io/spinny007/sutraflow:2.1.9</code></td></tr>
-<tr><td>A site without internet</td><td><code>sutraflow image build</code> in the release package (no npm needed), <code>sutraflow image save sutraflow-2.1.9.tar</code>, then <code>docker load -i</code> on the server</td></tr>
+<tr><td>The official registry</td><td><code>ghcr.io/spinny007/sutraflow:2.1.10</code> (also <code>2.1</code> and <code>latest</code>), for amd64 and arm64. It is signed with cosign (keyless) and carries an SBOM and provenance. <code>deploy/docker/README.md</code> gives the verify command.</td></tr>
+<tr><td>Your registry</td><td>Copy the official image, or build on it: <code>FROM ghcr.io/spinny007/sutraflow:2.1.10</code></td></tr>
+<tr><td>A site without internet</td><td><code>sutraflow image build</code> in the release package (no npm needed), <code>sutraflow image save sutraflow-2.1.10.tar</code>, then <code>docker load -i</code> on the server</td></tr>
 </tbody></table>
 <p>The container runs as an ordinary user (uid 1000) and keeps its data in <code>/data</code>. It answers <code>/health</code> (alive) and <code>/ready</code> (ready for work, not while draining) on port 4800. When stopped it drains, so running steps finish first: give it 45 to 60 seconds.</p>
 <p class="h">Docker</p>
@@ -638,7 +638,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <p class="h">Samples in scripts</p>
 <p>The install file's <code>"samples": true</code> adds the sample Sutras (default <code>false</code>: leave it off for production). The upgrade file takes <code>"samples"</code>: <code>keep</code> (default), <code>add</code> (when there are none), <code>remove</code> (the samples and their <code>sample_</code> data) or <code>refresh</code> (remove, then add the new version's). They run after the data has been compared, so a sample connection that cannot be reached does not undo the upgrade: it is reported, its sample data stays, and <code>sutraflow samples remove</code> can be run again.</p>
 <pre># Upgrade a production server and make sure no samples are left (Linux)
-cd /opt/releases/sutraflow-2.1.9
+cd /opt/releases/sutraflow-2.1.10
 cat > upgrade.json &lt;&lt;'JSON'
 { "from": "/opt/sutraflow", "backupDir": "/backups/sutraflow", "samples": "remove", "start": true }
 JSON
@@ -690,14 +690,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
     id: 'upgrade', title: 'Upgrading',
     html: `
 <p>Unpack the new release <em>beside</em> the installation (a folder of its own, never over it) and run <code>bin/sutraflow upgrade</code> from the new folder (Windows: <code>bin\\sutraflow.cmd upgrade</code>). The installer opens on the Upgrade pages. It upgrades installations of 2.1.0 or later; an older one is upgraded by hand (below).</p>
-<p class="h">Example: a Laragon installation from 2.1.8 to 2.1.9</p>
+<p class="h">Example: a Laragon installation from 2.1.9 to 2.1.10</p>
 <p>SutraFlow runs from <code>C:\\laragon\\www\\sutra</code> (studio on 4810, data in <code>C:\\laragon\\data\\sutraflow</code>, PostgreSQL). The new release goes into a folder of its own; the installation is never unzipped over.</p>
 <ol>
-<li>Unpack <code>sutraflow-2.1.9-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-2.1.9</code>.</li>
+<li>Unpack <code>sutraflow-2.1.10-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-2.1.10</code>.</li>
 <li>From that folder run <code>bin\\sutraflow.cmd upgrade</code>. The upgrade pages open in the browser.</li>
-<li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.8, its PostgreSQL database and data folder.</li>
-<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.8-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>.</li>
-<li>When <strong>Done</strong> says 2.1.8 to 2.1.9, SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-2.1.9</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
+<li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.9, its PostgreSQL database and data folder.</li>
+<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.9-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>.</li>
+<li>When <strong>Done</strong> says 2.1.9 to 2.1.10, SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-2.1.10</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
 </ol>
 <p>Apache, a terminal or Explorer open in <code>C:\\laragon\\www\\sutra</code> can stay open. Unzipping over the installation yourself is the manual way below: it has no backup and no way back of its own.</p>
 <p class="h">Deployed Sutras and work in flight</p>
@@ -708,6 +708,25 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>The stop is graceful: running steps finish first.</li>
 <li>Waiting work (approvals, timers, queued runs, steps waiting to retry, runs waiting for a connection) is kept in the database and taken up by the new version when it starts.</li>
 <li>During the upgrade the gateway does not answer: callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade every engine's folder before starting any (below).</li>
+</ul>
+<p class="h">Upgrading to 2.1.10: API contracts and mock services</p>
+<ul>
+<li>Nothing to do for existing Sutras: every REST service trigger made before reads as <em>Serves: One operation</em> and runs as before.</li>
+<li>API contracts are kept in the <code>schemas</code> table (kinds <code>openapi</code> and <code>raml</code>); packages, release zips, config files and Git carry them like other schemas.</li>
+<li>A new table, <code>api_idempotency</code>, keeps the first reply to a Create sent with an <code>Idempotency-Key</code>, for 24 hours. It is made at start-up on SQLite and PostgreSQL, and cleared as it ages.</li>
+<li><strong>Mock services are off</strong> until an administrator allows them (below). Unbuilt operations of a deployed API answer 501 on a production environment whatever the trigger says.</li>
+<li><strong>Deployed APIs keep their contract.</strong> Each deployed version of a Resources or API contract trigger keeps the API it was deployed with (the contract's files and the project schemas they include). Saving the contract changes nothing live until the Sutra is deployed again. On the first start of an engine, deployed versions are pinned to the API they already serve; the log lists any Sutra whose contract was saved after it was deployed (<em>test it and deploy it again</em>).</li>
+<li><strong>Sutras keep the contract version they were built against</strong> until someone aligns them in the designer; deploy publishes that version. On upgrade, drafts record the version current at their last save. Package checks and deploy plans list contract warnings (removed operations with steps, an older version, steps to check) for the Sutras they deploy.</li>
+<li><strong>Contracts keep a copy of the project schemas they include</strong>, stored with each version. A changed project schema shows a notice on the contract (<em>Compare</em>, <em>Refresh</em>) and changes nothing by itself. Contracts saved before the upgrade read their included schemas as they are until their next save. Versions a Sutra was built against or deployed with are never pruned.</li>
+<li>A package of chosen Sutras now carries the project schemas their contracts include, and is refused at build when a contract would not read with the package's own schemas.</li>
+<li>The studio MCP server has four more tools for API contracts (<em>list_contracts</em>, <em>get_contract</em>, <em>contract_changes</em>, <em>align_sutra</em>), and <em>create_sutra</em> can start from a contract. They follow the token's roles as the others do: reading needs View, creating and aligning Design.</li>
+</ul>
+<p class="h">Mock services</p>
+<p>Designers can serve an API contract as a mock on the gateway, under <code>/mock/&lt;project&gt;/&lt;contract&gt;/...</code>, so the teams that will call an API can start before it is built. A mock service answers from the contract's examples, checks requests against the contract, always sits behind an API security policy, starts no runs and reads no stored data; its requests are in the gateway request log.</p>
+<ul>
+<li>Allow them in <strong>Admin Console &rarr; Gateway &rarr; APIs &rarr; Allow mock services</strong> (gateway option <code>allowMocks</code>, off by default). Until then, and always on an engine whose environment is <code>production</code>, <code>/mock/</code> answers 404.</li>
+<li>Allow them on development and test engines only. The environment setting of the engine is what keeps them off production, so check it is set.</li>
+<li>Unbuilt operations of a deployed API also answer as mocks (<code>X-Sutra-Mock: true</code>) outside production, and honour <code>Prefer: code=..., example=...</code> and <code>?__example=</code>; on production they answer 501 and ignore both.</li>
 </ul>
 <p class="h">Upgrading to 2.1.9: memory tables and engine health</p>
 <ul>
@@ -995,7 +1014,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
     id: 'admin-trouble', title: 'Troubleshooting servers',
     html: `
 <table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
-<tr><td>Upgrade: "It already runs 2.1.9, the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
+<tr><td>Upgrade: "It already runs 2.1.10, the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
 <tr><td>Install from an unpacked package does not ask for a folder</td><td>Install puts SutraFlow in the folder the package was unpacked to. To bring an existing installation to the package's files, use <em>Upgrade</em> (or <em>Reinstall</em> for the same version) and give that installation's folder.</td></tr>
 <tr><td>PowerShell: "The term 'sutraflow' is not recognized"</td><td>PowerShell runs nothing from the current folder by its name alone: in <code>bin</code> type <code>.\\sutraflow.cmd</code>, or from the SutraFlow folder <code>bin\\sutraflow.cmd</code> (<a href="#ch-launcher">The sutraflow command</a>).</td></tr>
 <tr><td>The installer says SutraFlow is already installed in this folder</td><td>It locked itself after the install (<code>data/install.lock</code>). To bring another installation up to this version, choose Upgrade; to install again here, <code>sutraflow install --reset</code> first.</td></tr>

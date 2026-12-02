@@ -17,7 +17,7 @@
 export interface Field {
   k: string;
   label: string;
-  type: 'text' | 'textarea' | 'code' | 'number' | 'select' | 'bool' | 'kv' | 'resource' | 'secret' | 'list' | 'schema' | 'mapping' | 'process';
+  type: 'text' | 'textarea' | 'code' | 'number' | 'select' | 'bool' | 'kv' | 'resource' | 'secret' | 'list' | 'schema' | 'mapping' | 'process' | 'apiOperations' | 'apiResources';
   def?: any;
   /** What a setting missing from a saved step means, when it differs from def (new steps get def). */
   missing?: any;
@@ -56,7 +56,7 @@ export interface ActivityMeta {
   noInput?: boolean;
   fields: Field[];
   outputHint: any;
-  ports: string[] | { field: string; extra: string[]; fallback: string[] };
+  ports: string[] | { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string } };
 }
 
 export interface Meta {
@@ -117,7 +117,7 @@ export interface NodeDesign { in: SNode | null; out: SNode | null; ports?: Recor
 export interface MapRule { expr?: string; forEach?: string; where?: string; groupBy?: string; sortBy?: string; sortDesc?: boolean; ifCond?: string; choose?: { when: string; expr: string }[]; otherwise?: string }
 export interface MappingValue { rules: Record<string, MapRule>; fields?: string[]; definitions?: Record<string, { type?: SNode['type']; repeats?: boolean; required?: boolean; minItems?: number; maxItems?: number; description?: string; namespace?: string }> }
 
-export interface SchemaInfo { id: string; project_id: string; name: string; kind: 'json' | 'xsd' | 'wsdl'; root: string | null; updated_at: string; roots: string[]; folder?: string }
+export interface SchemaInfo { id: string; project_id: string; name: string; kind: 'json' | 'xsd' | 'wsdl' | 'openapi' | 'raml'; root: string | null; updated_at: string; roots: string[]; folder?: string }
 export interface ProjectVariable { name: string; type: 'string' | 'number' | 'boolean' | 'secret' | 'certificate' | 'private key'; value: string; description?: string }
 /** Secret and Private key properties are kept in the vault; their values are never shown (2.1.1). */
 export const isVaultType = (t?: string) => t === 'secret' || t === 'private key';
@@ -176,7 +176,9 @@ export function portsOf(meta: ActivityMeta | undefined, cfg: Record<string, any>
   let ps: string[];
   if (Array.isArray(meta.ports)) ps = meta.ports;
   else {
-    const list = listOf(cfg[meta.ports.field]);
+    const w = meta.ports.onlyWhen;
+    const on = !w || w.values.includes(String(cfg[w.field] ?? w.missing ?? ''));
+    const list = on ? listOf(cfg[meta.ports.field]) : [];
     ps = list.length ? [...list, ...meta.ports.extra] : meta.ports.fallback;
   }
   return meta.noErrorPort || meta.trigger ? ps : [...ps, 'error'];

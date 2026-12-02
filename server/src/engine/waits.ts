@@ -47,7 +47,7 @@ export class Waits {
         if (reply) handle.resolve({ ...reply, runId });
         else handle.resolve(state.failed
           ? { runId, failed: true, error: error || 'Sutra failed', status: 500, body: { error: error || 'Sutra failed' } }
-          : { runId, status: 200, body: last ?? null });
+          : { runId, status: 200, body: last ?? null, noReply: true });
       }, (e: any) => handle.resolve({ runId, failed: true, error: e?.message || String(e), status: 500, body: { error: e?.message || String(e) } }));
     }
     this.replies.delete(runId);

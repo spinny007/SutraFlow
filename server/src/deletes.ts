@@ -35,7 +35,7 @@ import { workspaceOf } from './git/workspaces.js';
 import { writeWorkingTree } from './git/files.js';
 
 export type ItemKind = 'sutra' | 'resource' | 'schema';
-const KIND_OF_AREA: Record<FolderArea, ItemKind> = { sutras: 'sutra', resources: 'resource', schemas: 'schema', wsdl: 'schema' };
+const KIND_OF_AREA: Record<FolderArea, ItemKind> = { sutras: 'sutra', resources: 'resource', schemas: 'schema', wsdl: 'schema', contracts: 'schema' };
 
 /** Sutras and connections of the project that refer to an item (by its id in their settings). */
 export function usageOf(projectId: string, id: string) {
@@ -79,7 +79,8 @@ export function deleteItem(kind: ItemKind, id: string) {
 
 const TABLE: Record<FolderArea, { table: string; where: string }> = {
   sutras: { table: 'flows', where: '' }, resources: { table: 'resources', where: '' },
-  schemas: { table: 'schemas', where: " and kind != 'wsdl'" }, wsdl: { table: 'schemas', where: " and kind = 'wsdl'" },
+  schemas: { table: 'schemas', where: " and kind not in ('wsdl', 'openapi', 'raml')" }, wsdl: { table: 'schemas', where: " and kind = 'wsdl'" },
+  contracts: { table: 'schemas', where: " and kind in ('openapi', 'raml')" },
 };
 const inside = (p: string, folder: string) => p === folder || p.startsWith(folder + '/');
 

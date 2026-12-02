@@ -18,7 +18,7 @@
 // Uses headless Microsoft Edge (or Chrome) through the DevTools protocol, with its own
 // temporary profile. Sign-in: SUTRA_GUIDE_USER / SUTRA_GUIDE_PASS, or data/dev-admin.txt.
 //
-//   node tools/capture-guide-shots.mjs [http://127.0.0.1:4800]
+//   node tools/capture-guide-shots.mjs [http://127.0.0.1:4800] [--only=api]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,7 +26,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = process.argv[2] || 'http://127.0.0.1:4800';
+const ARGS = process.argv.slice(2);
+const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
+// --only=api takes just the screenshots of Building an API from a contract.
+const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -104,6 +107,160 @@ async function main() {
     `;
     await js(`localStorage.setItem('sutra.theme', 'light'); localStorage.setItem('sutra.left', 'palette'); localStorage.setItem('sutra.project', 'default');`);
     await go('#designer');
+
+    // Building an API from a contract: one example from start to end. The Orders API (OpenAPI, five
+    // operations) in a throwaway project: written, tried, served by one Sutra with two operations built
+    // and the rest answered as mocks, deployed and called. The project is removed afterwards.
+    const apiShots = async () => {
+      const gw = String(await js(`const r = await (await fetch('/api/gateway/apis')).json(); return r.gateway?.httpPort || 8080;`));
+      const demo = await js(`
+        const api = async (m, u, b) => { const r = await fetch(u, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), 'x-sutra': '1' }, body: b ? JSON.stringify(b) : undefined }); return r.status === 204 ? null : r.json(); };
+        const p = await api('POST', '/api/projects', { name: 'Orders team' });
+        await api('POST', '/api/projects/' + p.id + '/samples', { ids: ['apicontracts'] });
+        const flows = await api('GET', '/api/flows?projectId=' + p.id);
+        const built = await api('GET', '/api/flows/' + flows.find(x => x.name === 'Sample: Orders API from OpenAPI').id);
+        // Keep only the Orders API contract and what its Sutra maps to.
+        for (const f of flows) await api('DELETE', '/api/flows/' + f.id);
+        const schemas = await api('GET', '/api/schemas?projectId=' + p.id);
+        const c = schemas.find(x => x.name === 'Sample Orders API');
+        for (const x of schemas) if (x.id !== c.id && (x.kind === 'raml' || /Employee/.test(x.name))) await api('DELETE', '/api/schemas/' + x.id);
+        const t = { id: 't', type: 'restService', name: 'Orders API', x: 60, y: 260, config: { serves: 'contract', contract: c.id, opsMode: 'all', policy: '' } };
+        const f = await api('POST', '/api/flows', { doc: { name: 'Orders API', nodes: [t], edges: [] }, projectId: p.id });
+        localStorage.setItem('sutra.project', p.id);
+        return { project: p.id, contract: c.id, flow: f.id, built: built.doc || built };`);
+      const api = (m, u, b) => js(`const r = await fetch(${JSON.stringify(u)}, { method: '${m}', headers: { ${b === undefined ? '' : "'content-type': 'application/json', "}'x-sutra': '1' }, body: ${b === undefined ? 'undefined' : JSON.stringify(JSON.stringify(b))} }); return r.status;`);
+      try {
+        await cdp('Page.reload', {}); await sleep(2500);
+        // 1. Start: API contracts in the explorer, New contract, OpenAPI chosen.
+        await js(`${H} await openFlow('Orders API'); await wait(800); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(500);
+          document.querySelector('[aria-label="New in API contracts"]').click(); await wait(600);
+          btn('New contract').click(); await wait(500);
+          setText(document.getElementById('nc-name'), 'Orders API');
+          [...document.querySelectorAll('input[name="nc-what"]')].find(x => x.parentElement.textContent.includes('OpenAPI')).click(); await wait(400);`);
+        await shot('api-new-contract');
+        // The written contract: the sample's files, named Orders API, at the top level.
+        await js(`${H} btn('Cancel').click(); await wait(200);`);
+        await api('POST', `/api/schemas/${demo.contract}/rename`, { name: 'Orders API' });
+        await api('PUT', `/api/schemas/${demo.contract}/folder`, { folder: '' });
+        await js(`const id = '${demo.contract}'; const cf = await (await fetch('/api/schemas/' + id + '/contract/files')).json();
+          const { [cf.main]: text, ...rest } = cf.files;
+          await fetch('/api/schemas/' + id, { method: 'PUT', headers: { 'content-type': 'application/json', 'x-sutra': '1' }, body: JSON.stringify({ name: 'Orders API', kind: 'openapi', root: cf.main, text: text.replace('title: Sample Orders API', 'title: Orders API'), files: rest }) }); return 1;`);
+        await cdp('Page.reload', {}); await sleep(2500);
+        // 2. The contract panel: five operations, problems, Serve as mock.
+        await js(`${H} await openFlow('Orders API'); await wait(600); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(500);
+          const sec = [...document.querySelectorAll('.xsec')].find(x => x.querySelector('.xhead b')?.textContent === 'API contracts');
+          [...sec.querySelectorAll('.xitem')].find(b => b.textContent.includes('Orders API')).click(); await wait(1500);`);
+        await shot('api-contract-panel');
+        // 3. The contract editor: files, the OpenAPI text with line numbers, the operations.
+        await js(`${H} btn('Open editor').click(); await wait(1800);
+          [...document.querySelectorAll('.ce-side .tabs button')].find(b => b.textContent === 'Operations').click(); await wait(600);`);
+        await shot('api-contract-editor');
+        // 4. Try it: an example request answered from the contract.
+        await js(`${H} [...document.querySelectorAll('.ce-side .tabs button')].find(b => b.textContent === 'Try it').click(); await wait(500);
+          const s = document.getElementById('try-op'); const o = [...s.options].find(o => o.value === 'GET /orders/{id}'); if (o) setSel(s, o.value); await wait(400);
+          btn('Send example request').click(); await wait(1500);`);
+        await shot('api-contract-tryit');
+        await js(`${H} btn('Close').click(); await wait(500); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Palettes').click(); await wait(300);`);
+        // 5. The Sutra: REST service serving the contract, an output per operation.
+        await js(`${H} await openFlow('Orders API'); await wait(1200); node('Orders API').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(900);
+          const ops = document.querySelector('.restops'); const side = document.querySelector('.side .tabbody'); if (ops && side) side.scrollTop = Math.max(0, ops.offsetTop - 300);`);
+        await shot('api-trigger-contract');
+        // 6. Names and reply of one operation.
+        await js(`${H} const row = [...document.querySelectorAll('.restops-op')].find(r => r.querySelector('code')?.textContent === '/orders/{id}' && r.textContent.includes('GET'));
+          row.querySelector('button.linkish').click(); await wait(500); const side = document.querySelector('.side .tabbody'); if (side) side.scrollTop = Math.max(0, row.offsetTop - 160);`);
+        await shot('api-trigger-names');
+        // 7. Built: steps behind List, Read, Create and Cancel; Summary has none and answers as a mock.
+        const built = JSON.parse(JSON.stringify(demo.built).replaceAll('Sample Orders API (API contracts > Samples)', 'Orders API').replaceAll('Sample Orders API', 'Orders API'));
+        await api('PUT', `/api/flows/${demo.flow}`, { ...built, name: 'Orders API' });
+        await cdp('Page.reload', {}); await sleep(2500);
+        await js(`${H} await openFlow('Orders API'); await wait(1500); document.querySelector('.react-flow__pane')?.click(); await wait(400);`);
+        // Closer, so the output names and the steps read at the guide's width.
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 648, y: 470, deltaX: 0, deltaY: -60 }); await sleep(700);
+        await shot('api-built');
+        // 8. Typed data after an operation's output.
+        await js(`${H} node('Known order?').querySelector('.anode').click(); await wait(500); tab('Input').click(); await wait(1200);
+          const t = document.querySelector('.srow.root[data-ref="trigger"]'); const b = t?.querySelector('button.tw'); if (b?.getAttribute('aria-label') === 'Expand') b.click(); await wait(300);
+          for (const k of ['trigger.params', 'trigger.query']) { const x = document.querySelector('.srow[data-ref="' + k + '"] button.tw'); if (x?.getAttribute('aria-label') === 'Expand') x.click(); await wait(200); }
+          t?.scrollIntoView({ block: 'start' }); await wait(300);`);
+        await shot('api-typed-input');
+        // 9. Send HTTP response after the operation: the statuses the contract declares.
+        await js(`${H} node('No such order').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(900);
+          const r = document.querySelector('.restreply'); const side = document.querySelector('.side .tabbody'); if (r && side) side.scrollTop = Math.max(0, r.offsetTop - 260);`);
+        await shot('api-reply-statuses');
+        // 10. Deployed and called on the gateway: a built operation, then an unbuilt one answered as a mock.
+        await api('POST', `/api/flows/${demo.flow}/deploy`, {});
+        await sleep(1500);
+        // The real answers of the gateway, shown as a terminal would: a built operation, an unbuilt one, a refused request.
+        const base = `http://127.0.0.1:${gw}/samples/api/orders/v1`;
+        const calls = [];
+        for (const [method, path, body] of [['GET', '/orders/A-1001'], ['GET', '/orders/summary'], ['POST', '/orders', { customer: 'Asha Traders', qty: 0 }]]) {
+          const r = await fetch(base + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+          const text = await r.text();
+          let shown = text; try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* text */ }
+          const heads = ['content-type', 'x-sutra-mock', 'location'].filter(h => r.headers.get(h)).map(h => `${h}: ${r.headers.get(h)}`);
+          calls.push({ cmd: `curl -i ${body ? `-X POST -H "content-type: application/json" -d '${JSON.stringify(body)}' ` : ''}${base}${path}`, status: `HTTP/1.1 ${r.status} ${r.statusText}`, heads, shown });
+        }
+        const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#f4f5f2;font:15px system-ui,sans-serif;color:#1d2a2a;padding:28px}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 18px;color:#556}
+          .c{background:#14201f;color:#d7e4e0;border-radius:8px;padding:14px 18px;margin-bottom:16px;font:13.5px Consolas,monospace;white-space:pre-wrap}.cmd{color:#8fd3b8}.st{color:#ffd479}.h{color:#9fb3c8}.t{font:600 13px system-ui;color:#1d6b55;margin:0 0 6px}</style>
+          <h1>Orders API on the gateway</h1><p>Three calls to the deployed Sutra. Read is built; Summary has no steps yet and answers from the contract; the last request breaks the contract and starts no run.</p>
+          ${calls.map((c, i) => `<div class="t">${['Order · ReadOrder: built, answered by the Sutra', 'Order · OrderSummary: not built, answered as a mock', 'Order · CreateOrder: refused at the door'][i]}</div><div class="c"><span class="cmd">$ ${esc(c.cmd)}</span>\n<span class="st">${esc(c.status)}</span>\n<span class="h">${esc(c.heads.join('\n'))}</span>\n\n${esc(c.shown)}</div>`).join('')}`;
+        await cdp('Page.navigate', { url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) }); await sleep(1200);
+        await shot('api-calls');
+        // 11. A project schema a contract includes changes: the contract keeps its copy and shows a notice.
+        await go('#designer'); await sleep(1500);
+        await js(`const api = async (m, u, b) => { const r = await fetch(u, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), 'x-sutra': '1' }, body: b ? JSON.stringify(b) : undefined }); return r.json(); };
+          const cust = { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } }, required: ['id'] };
+          const s = await api('POST', '/api/schemas', { project_id: '${demo.project}', name: 'Customer', kind: 'json', text: JSON.stringify(cust, null, 2) });
+          const raml = ['#%RAML 1.0', 'title: Customers', 'baseUri: /api/customers/{version}', 'version: v1', 'mediaType: application/json', 'types:', '  Customer: !include project/Customer.json',
+            '/customers:', '  post:', '    body: { type: Customer }', '    responses:', '      201: { body: { type: Customer } }', '  /{id}:', '    get:', '      responses:', '        200: { body: { type: Customer } }', ''].join(String.fromCharCode(10));
+          const ca = await api('POST', '/api/schemas', { project_id: '${demo.project}', name: 'Customers API', kind: 'raml', root: 'api.raml', text: raml, files: {} });
+          // A Sutra built against version 1: a step after Create uses body.name.
+          const t = { id: 'ct', type: 'restService', name: 'Customers API', x: 60, y: 200, config: { serves: 'contract', contract: ca.id, opsMode: 'all', policy: '' } };
+          const lg = { id: 'cl', type: 'log', name: 'New customer', x: 380, y: 160, config: { message: 'New customer {{input.body.name}}', level: 'info' } };
+          await api('POST', '/api/flows', { doc: { name: 'Customers', nodes: [t, lg], edges: [{ id: 'ce1', from: 'ct', port: 'POST /customers', to: 'cl' }] }, projectId: '${demo.project}' });
+          // Customer changes: name becomes fullName, and email is new and required.
+          delete cust.properties.name; cust.properties.fullName = { type: 'string' };
+          cust.properties.email = { type: 'string', format: 'email' }; cust.required = ['id', 'email'];
+          await api('PUT', '/api/schemas/' + s.id, { project_id: '${demo.project}', name: 'Customer', kind: 'json', text: JSON.stringify(cust, null, 2) }); return ca.id;`);
+        await cdp('Page.reload', {}); await sleep(2500);
+        await js(`${H} await openFlow('Orders API'); await wait(600); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(500);
+          const sec = [...document.querySelectorAll('.xsec')].find(x => x.querySelector('.xhead b')?.textContent === 'API contracts');
+          [...sec.querySelectorAll('.xitem')].find(b => b.textContent.includes('Customers API')).click(); await wait(1500);
+          btn('Compare').click(); await wait(1000);`);
+        await shot('api-schema-notice');
+        await js(`${H} const item = [...document.querySelectorAll('.xitem')].find(b => b.querySelector('.xl')?.textContent.trim() === 'Customer'); item?.click(); await wait(1500);
+          const n = document.querySelector('[role="note"]'); n?.scrollIntoView({ block: 'center' }); await wait(300);`);
+        await shot('api-included-by');
+        // 12. Refreshed: the contract is at version 2; the Sutra built against version 1 offers Align.
+        await js(`const cs = await (await fetch('/api/schemas?projectId=${demo.project}')).json(); const ca = cs.find(x => x.name === 'Customers API');
+          await fetch('/api/schemas/' + ca.id + '/contract/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-sutra': '1' }, body: '{}' }); return 1;`);
+        await cdp('Page.reload', {}); await sleep(2500);
+        await js(`${H} await openFlow('Customers'); await wait(1500); node('Customers API').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(1500);
+          const n = document.querySelector('.contract-align'); const side = document.querySelector('.side .tabbody'); if (n && side) side.scrollTop = Math.max(0, n.offsetTop - 200);`);
+        await shot('api-align-notice');
+        await js(`${H} btn('Align with version 2').click(); await wait(800);
+          const box = [...document.querySelectorAll('.modal label.check input')][0]; if (box) box.click(); await wait(400);`);
+        await shot('api-align-dialog');
+        // 13. Create Sutra from contract: one reply per operation with its example, and an error route.
+        await cdp('Page.reload', {}); await sleep(2500);
+        await js(`${H} await openFlow('Orders API'); await wait(600); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(500);
+          const sec = [...document.querySelectorAll('.xsec')].find(x => x.querySelector('.xhead b')?.textContent === 'API contracts');
+          [...sec.querySelectorAll('.xitem')].find(b => b.querySelector('.xl')?.textContent.trim() === 'Orders API').click(); await wait(1500);
+          btn('Create Sutra').click(); await wait(600); setText(document.getElementById('sfc-name'), 'Orders service'); await wait(200);
+          [...document.querySelectorAll('.modal button')].find(b => b.textContent.trim() === 'Create').click(); await wait(2500);
+          [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Palette')?.click(); await wait(400);
+          document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800);`);
+        await shot('api-from-contract');
+        await go('#designer');
+      } finally {
+        await js(`await (async () => { await fetch('/api/flows/${demo.flow}/deploy', { method: 'DELETE', headers: { 'x-sutra': '1' } });
+          const fl = await (await fetch('/api/flows?projectId=${demo.project}')).json(); for (const f of fl) await fetch('/api/flows/' + f.id, { method: 'DELETE', headers: { 'x-sutra': '1' } });
+          const sc = await (await fetch('/api/schemas?projectId=${demo.project}')).json().catch(() => []); for (const x of (Array.isArray(sc) ? sc : [])) await fetch('/api/schemas/' + x.id, { method: 'DELETE', headers: { 'x-sutra': '1' } });
+          await fetch('/api/projects/${demo.project}', { method: 'DELETE', headers: { 'x-sutra': '1' } }); localStorage.setItem('sutra.project', 'default'); })()`);
+      }
+    };
+    if (ONLY === 'api') { await apiShots(); ws.close(); return; }
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);

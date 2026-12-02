@@ -212,16 +212,120 @@ Tests (`mock2110`): an unbuilt port answers with the named example, else the sch
 
 ## Phase 5: create and keep Sutras in step with the contract
 
-1. **Create Sutra from contract.** The command builds one Sutra with:
-   - the REST service trigger serving *All* operations of the contract;
-   - for each operation, a *Send HTTP response* that returns that operation's success example, laid out in lanes by resource;
-   - an error route that answers with the contract's error schema.
+Planned in detail on 2 December 2026, after trying a contract change against a deployed 2.1.10 Sutra.
 
-   Each reply is the mock until someone builds the real work.
-2. **Contract changes.** When the contract changes, the designer shows the operations added, removed and changed. New operations get new ports, which answer as mocks until built. Removed operations keep their steps, flagged in the design check: work is never deleted. Changed types show where mappings need a look.
-3. **Studio MCP.** New tools `list_contracts` and `get_contract` (operations and schemas, never secrets), and `create_sutra` can start from a contract. An AI assistant can then build an API from its contract, operation by operation, with the same difference-then-confirm rule as today.
+### What 2.1.10 does when a contract changes (tried 2 December 2026)
 
-Tests: the generated Sutra passes its design check and answers every operation with its example; a changed contract adds ports and keeps built work; MCP tools by role and project.
+A Sutra served a contract with three operations (Create, Read, Cancel) and was deployed. The contract was then saved with Cancel removed, an Update operation added, and a new required request field `currency` on Create.
+
+| Change | Draft Sutra | Deployed Sutra |
+| --- | --- | --- |
+| Operation removed | A warning only (*the output DELETE /orders/{id} is not an operation it serves; its steps never run*). The output and its steps stay, labelled *(not in the API)*. Deploy is still allowed. | Still served, from the old contract. |
+| Operation added | Its output appears only when the Sutra is next opened and saved; until built it answers as a mock. | 405: the router does not know it yet. |
+| Required request field added | Nothing is shown. | Requests without the field are still accepted. |
+
+Three gaps follow:
+
+1. **No review.** Contract versions and their differences, with breaking changes marked, already exist (`contractChanges`, *Versions* in the editor). A Sutra never shows them, and nothing offers to bring it in line.
+2. **A breaking change is easy to miss.** Steps behind a removed operation can be deployed and never run, and the warning is shown only in the design check.
+3. **The deployed API follows the contract by accident.** The gateway builds its routers from the contract as saved *now*, whenever it rebuilds them: on any deploy, a change to a connection or policy, or a restart. A deployed Sutra can change shape without anyone deploying it, and the same Sutra version can behave differently on two engines. This is a defect of 2.1.10 (point 5.3 fixes it).
+
+Three more facts shape the design:
+
+- **Versions are pruned.** `schema_versions` keeps the last 50 saves of a contract. A version a deployed Sutra relies on could be pruned away.
+- **Included project schemas are read live.** A contract's `project/` files (decision 4) are not stored in its versions. Changing a project schema changes every contract that includes it, without a new contract version.
+- **A package of chosen Sutras can be incomplete** (tried 2 December 2026). A package of the whole project carries every schema, used or not. A package of chosen Sutras carries only the schemas whose ids appear in those Sutras: a contract named by the trigger is carried, but the project schemas it includes by name (`!include project/Order.json`) are not. Importing such a package fails: *the API contract has an error: api.raml:5 !include project/Order.json does not resolve*. This is a second defect of 2.1.10 (point 5.6 fixes it).
+
+### 5.1 Create Sutra from contract
+
+The command builds one Sutra with:
+
+- the REST service trigger serving *All* operations of the contract;
+- for each operation, a *Send HTTP response* that returns that operation's success example, laid out in lanes by resource;
+- an error route that answers with the contract's error schema.
+
+Each reply is the mock until someone builds the real work. The new Sutra is built against the contract version it was made from (5.2).
+
+### 5.2 Built against a version
+
+- **The trigger records the version.** A REST service serving a contract keeps *built against version N* (`builtAgainst` in its config) and a fingerprint of the contract as it read it, including the included project schemas. Saving the Sutra after aligning (5.4) sets them.
+- **Versions hold everything they need.** Each contract version also stores the project schemas it included at that time, so a version reads back exactly, whatever happens to those schemas later.
+- **A change to an included project schema gives the contract a notice, not a new version** (decision 17). The contract keeps reading the schema as its latest version stored it, so nothing changes by itself. Its panel and editor say *Project schema Order.json changed after version 7*, with *Compare* (what the change does to the contract's operations) and *Refresh*, which saves version 8 with the new schema; from then on it shows in the change list like any other change. Saving a project schema that contracts include lists them first (*Used by the contracts Orders API and Billing API*).
+- **Versions in use are never pruned.** A version that a Sutra draft, a deployed version or a package refers to is kept; only unused versions beyond the last 50 are removed.
+
+### 5.3 Deployed Sutras keep their version
+
+- **Deploy pins the version.** The deployed Sutra version serves the contract version it was built against. The gateway builds its router from that version, not from the contract as saved now. The live API changes only when someone deploys again.
+- **Two Sutras splitting one API** (decision 5) must be built against the same contract version to deploy together; otherwise the deploy is refused and names the other Sutra and its version.
+- **Packages and release zips** carry the pinned version's files (and included schemas), so a server receiving the package serves exactly what was tested.
+- **Upgrade from 2.1.10** (decision 16): a deployed Sutra is pinned to what it serves at the moment of the upgrade, so callers see no change. A 2.1.10 gateway reads the latest saved contract each time it starts, so that is the contract's latest version. The upgrade report lists each pinned Sutra, and marks those whose contract was saved after the Sutra was last deployed: *Orders API serves contract version 7, saved after its last deploy; test it and deploy again*. A draft records *built against* the contract version that was current when the draft was last saved (from the save times), so changes made since then appear in its change list (5.4). Where that version was already pruned, the oldest kept version is used and the draft says so.
+- **Mock services** (`/mock/...`) keep answering from the latest saved contract: they exist for the people writing it.
+
+### 5.4 Contract changes in the designer
+
+When the contract has a newer version than the one the Sutra was built against:
+
+- **A notice on the trigger** in the canvas (a small badge: *Contract changed*) and at the top of its properties: *Orders API is at version 7; this Sutra is built against version 5.*
+- **The change list**, grouped and marked:
+  - **Added operations**: will get new outputs; they answer as mocks until built.
+  - **Removed operations**: their outputs and the steps behind them, by name.
+  - **Changed operations**: new or removed parameters, fields now required, types changed, responses removed. For each, the steps that use the changed field are named, reusing the schema impact check that already compares two schema trees and reports the design problems a change causes in saved drafts (`schema-impact.ts`), such as *New order maps body.qty, which is now a number*.
+  - **Breaking** changes are marked, as in the contract's own change list.
+- **Align with version 7** adds the outputs for added operations, updates names and typing per output, and records version 7 as built against. It never deletes a step.
+- **Suggested mapping changes** (decision 15): where the change has an obvious fix, Align asks first. A dialog lists each suggestion with a tick box, none ticked: a renamed field (*body.qty is now body.quantity: change the 3 mappings that use it*), a type change with a conversion (*params.id is now a number: wrap it in number()*), a new required field the reply must fill. The person ticks what to apply; the rest are left as they are. Every step that still needs a look keeps a marker until it is opened and saved.
+- **Removed operations** get a choice per output: *Remove the output and its steps*, *Move the steps to another operation* (a list of the current operations), or *Keep for now*. Kept outputs stay marked *(not in the API)*.
+- **Compare** opens the two contract versions side by side (the editor's *Versions* tab, with the operations in question selected).
+- **Not aligning is allowed** for a draft: the Sutra keeps serving its version in design runs, with the notice.
+
+### 5.5 Design check and deploy
+
+- **Errors (stop the deploy):** a split API whose Sutras are built against different versions; a contract version that no longer reads (errors).
+- **Warnings:** an output whose operation is not in the version being deployed and that still has steps behind it (decision 14: those steps can never run, as no request reaches that operation; the developer clears the warning in development, before the Sutra goes on through testing); the contract has a newer version than the one built against (with the count of breaking changes); steps that use a changed field and have not been looked at since aligning.
+- **Warnings are shown where it matters:** in the deploy dialog, in the package's check and in the deploy plan on the receiving server, so a warning left in development is seen again before production. On production nothing is changed in place: a new package is deployed after testing.
+- **Deploying an older version on purpose** is allowed: the deploy dialog says *Built against version 5; the contract is at version 7 (2 breaking changes)* and asks for a note, which is kept with the deployment.
+
+### 5.6 Packages carry everything a Sutra refers to
+
+Rule: **every schema and contract a Sutra in the package refers to, directly or through another schema or contract, is in the package**, at the version the Sutra uses. A package never depends on what happens to exist on the receiving server.
+
+- **What counts as referring:**
+  - a schema or contract picked in any step (by id): REST service *API contract* and *Request body schema*, Resources message structures (resource, list items, create body), *Send HTTP response* body schemas (including a contract's response part, `contract::response|...`), Map data targets, Parse/Render, file row schemas, Manual start and Call Sutra contracts, WSDLs;
+  - what a contract includes: its own files, and the project schemas under `project/` (by name);
+  - what a schema refers to: a JSON Schema `$ref` to another project schema, an XSD `import` or `include`, recursively;
+  - called Sutras in the package bring their own references.
+- **Pinned versions** (5.3): a contract goes into the package as the version each Sutra was built against, with the project schemas that version included. If two Sutras in one package are built against different versions of the same contract, the build is refused and names them (as for deploy, 5.5).
+- **The package checks itself before it is written:** every contract and schema in it is read as the receiving server will read it, from the package alone. Anything that does not resolve stops the build and names the Sutra, the step and the missing schema, such as *Orders API: the contract Orders includes project/Order.json, which is not in the package*.
+- **The deploy plan shows them:** the package's deploy plan (Releases, *Check*) lists each schema and contract with *new*, *unchanged* or *replaces*, and for a contract its version, so the receiving administrator sees an API change before deploying it.
+- **Receiving a package:** a contract or schema in the package replaces the one of the same name in the target project only as the package's deploy plan says; a Sutra never falls back to a schema of the same name that the package did not carry.
+- **Release zips, config files and Git** follow the same rule: what they carry for a Sutra resolves on its own.
+
+### 5.7 Studio MCP
+
+New tools `list_contracts` and `get_contract` (operations and schemas, never secrets), `contract_changes` (the change list between two versions, and what it means for a Sutra), and `create_sutra` can start from a contract. An AI assistant can then build an API from its contract operation by operation, and align a Sutra after a change, with the same difference-then-confirm rule as today.
+
+### Tests
+
+`contractsync2111`:
+
+- a contract change shows added, removed and changed operations on the Sutra, with the steps that use changed fields named;
+- *Align* adds outputs and keeps every step; *Remove*, *Move* and *Keep* on removed operations;
+- a deployed Sutra keeps answering from its pinned version after the contract is saved, after a restart, and on a second engine; it changes only on a new deploy;
+- a split API with two built-against versions is refused at deploy;
+- a change to an included project schema leaves the contract as it was, with a notice; *Refresh* saves a new version that shows in the change list;
+- a removed operation with steps behind it warns in the design check, the deploy dialog, the package check and the deploy plan, and does not stop the deploy;
+- Align offers the suggested mapping changes unticked and applies only the ticked ones;
+- upgrade from 2.1.10 marks Sutras whose contract changed after their last deploy, and drafts list the changes since their last save;
+- versions in use survive pruning;
+- packages carry the pinned version and serve it on another server;
+- a package of one chosen Sutra carries the contract it serves, the project schemas that contract includes, schemas those refer to (`$ref`, XSD import), and the schemas of its other steps; it imports into an empty project with no design errors;
+- a package whose references do not resolve is refused at build, naming the Sutra, the step and the missing schema;
+- upgrade from 2.1.10 pins existing Sutras to the latest version and changes no answer;
+- the generated Sutra (5.1) passes its design check and answers every operation with its example;
+- MCP tools by role and project.
+
+### Open questions for phase 5
+
+All settled on 2 December 2026: decisions 13 to 17.
 
 ## Phase 6: calling APIs by contract
 
@@ -313,3 +417,15 @@ Tests: the original contract served byte for byte; generated OpenAPI valid again
 10. **REST without a specification**: a third *Serves* choice, *Resources*, builds standard REST operations from message structures and settings (phase 2A), and can be exported as OpenAPI YAML or RAML.
 11. **Default response** in the property panel, per trigger and per operation; the specification's response overrides it wherever it says something (phase 2C).
 12. **Strict query and headers** is an option of *Check requests*, off by default.
+
+## Decisions (2 December 2026)
+
+13. **Phase 5 is built in steps**, each tested and released before the next:
+    1. the two 2.1.10 defects: deployed Sutras keep the contract version they were deployed with (5.3), and packages carry every schema and contract their Sutras refer to, checked at build (5.6) **Built 2 December 2026, in 2.1.10** (test `contractpin2110`): each deployed version carries a pin (the contract's files with the project schemas they include, or the Resources operation model) and the gateway serves it; drafts carry none; start-up pins older deployed versions to what is live and logs Sutras whose contract was saved after deploy; packages follow `project/` includes and XSD `schemaLocation`, and `checkPackageSchemas` refuses an incomplete build;
+    2. versions built against, versions kept while in use, and the project schema notice (5.2); **Built 2 December 2026, in 2.1.10**: versions store the included project schemas (`includedProjectFiles`) and contracts read that copy (`storedIncludes`); `contractNotices`, Compare and Refresh (`/contract/refresh`), *Included by* in the schema editors (`/included-by`); `builtAgainst {contract, version, sha}` on contract triggers, reset when the fingerprint does not match (another server, another contract); `versionsInUse` keeps built-against and pinned versions from pruning; start-up `recordBuiltAgainst` for drafts; package and Git imports save project schemas before contracts;
+    3. the change list, Align and the suggested mapping changes in the designer (5.4), with the design and deploy checks (5.5); **Built 2 December 2026, in 2.1.10** (test `contractalign2110`): drafts read the built-against version (`builtVersion`, `contractVersion` cache), deploy pins it with `behind` when newer exists; `apicontract/align.ts` (`alignPlan`, `applyAlign`: field-level request and reply changes, steps that use them, rename suggestion by type and name, remove/move/keep, `needsLook` markers); trigger notice and Align dialog, canvas marks, *Check after aligning* box; deploy note required for an older version; split-API version check at deploy; `DeployPlan.warnings`; *Compare* is the change list in the dialog (the editor's Versions tab still compares any two versions);
+    4. Create Sutra from contract (5.1) and the studio MCP tools (5.7). **Built 2 December 2026, in 2.1.10** (test `contractscaffold2110`): `apicontract/scaffold.ts` `sutraFromContract` (nothing saved; `POST /api/rest-service/from-contract`), *Create Sutra* on the contract panel opens the new Sutra; the error route answers with a problem reply (one handler serves every operation, so it cannot use one operation's error schema; per-operation error replies stay with the trigger's default error response); MCP `list_contracts`, `get_contract`, `contract_changes` (with `sutraId`: the Align plan), `align_sutra` (difference and changeId, then confirm) and `create_sutra` `fromContract`. Also fixed: Send HTTP response with a JSON type and an empty body (204) failed.
+14. **A removed operation with steps behind it is a warning, not an error.** The steps can never run, because no request reaches an operation the contract no longer has. Developers clear the warning in development; production receives a new, tested package and nothing is removed there in place. The warning is shown again in the deploy dialog, the package check and the receiving server's deploy plan.
+15. **Align asks before changing mappings.** Obvious fixes (a renamed field, a type conversion, a new required reply field) are offered in a dialog, one tick box each, none ticked; only what the person ticks is applied.
+16. **Upgrade pins to what is live.** A deployed Sutra is pinned to the contract version it serves at the upgrade (the latest saved, as a 2.1.10 gateway reads it at each start), so no caller sees a change; the upgrade report marks Sutras whose contract changed after their last deploy, to test and deploy again. Drafts record the version current at their last save, so later changes reach their change list. This follows the usual rule for deployments: a deployment is immutable and keeps serving exactly what it served; an upgrade records that state and never changes it.
+17. **A changed project schema gives the contracts that include it a notice, not a new version.** The contract keeps its stored copy until someone selects *Refresh* (after *Compare*), which saves a new version. Saving a project schema lists the contracts that include it first.

@@ -58,14 +58,14 @@ const ActivityNode = memo(function ActivityNode({ data, selected }: NodeProps<AN
   return (
     <div className={`anode ${fam}${selected ? ' selected' : ''}${data.status ? ' st-' + data.status : ''}${data.n.settings?.disabled ? ' disabled' : ''}${data.hl ? ' hl-' + data.hl : ''}`} style={{ height }} title={data.n.description || undefined}>
       {data.bp && <span className="bp" title="Breakpoint" />}
-      <div className="head"><span className="glyph">{a?.glyph ?? '?'}</span><span className="nm">{data.n.name}</span>{data.n.description && <span className="dmark" aria-label="Has a description">≡</span>}{data.designErrors?.length ? <span className="verror" title={data.designErrors.join('\n')} aria-label="Activity errors">●</span> : null}{data.designWarnings?.length ? <span className="vwarn" title={data.designWarnings.join('\n')} aria-label="Activity warnings">⚠</span> : null}{miss.length > 0 && <span className="vwarn" title={missingText(miss)} aria-label="Missing project variables">⚠</span>}<span className="dot" /></div>
+      <div className="head"><span className="glyph">{a?.glyph ?? '?'}</span><span className="nm">{data.n.name}</span>{data.n.description && <span className="dmark" aria-label="Has a description">≡</span>}{data.designErrors?.length ? <span className="verror" title={data.designErrors.join('\n')} aria-label="Activity errors">●</span> : null}{data.designWarnings?.length ? <span className="vwarn" title={data.designWarnings.join('\n')} aria-label="Activity warnings">⚠</span> : null}{miss.length > 0 && <span className="vwarn" title={missingText(miss)} aria-label="Missing project variables">⚠</span>}{data.n.config.needsLook?.notes?.length ? <span className="vwarn" title={`Check after aligning with contract version ${data.n.config.needsLook.version}: ${data.n.config.needsLook.notes.join('; ')}`} aria-label="Check after aligning">⚠</span> : null}<span className="dot" /></div>
       <div className="ty">{a?.name ?? data.n.type}{data.count && data.count > 1 ? ` ×${data.count}` : ''}{data.n.settings?.loop ? <span className="loopmark" title={data.n.settings.loop === 'for each item' ? 'Runs once per item' : 'Repeats while a condition holds'}> ↻</span> : null}</div>
       {ports.length > 0 && <span className="ports-sep" />}
       {a && !a.trigger && !a.noInput && <Handle type="target" position={Position.Left} id="in" style={{ top: IN_Y }} />}
       {ports.map((p, i) => (
         <div key={p}>
           <Handle type="source" position={Position.Right} id={p} className={p === 'error' ? 'err' : ''} style={{ top: PORT_Y0 + i * PORT_GAP }} />
-          {(ports.length > 1 || p !== 'out') && <span className={`plabel${p === 'error' ? ' err' : ''}`} style={{ top: PORT_Y0 + i * PORT_GAP }}>{p}</span>}
+          {(ports.length > 1 || p !== 'out') && <span className={`plabel${p === 'error' ? ' err' : ''}`} style={{ top: PORT_Y0 + i * PORT_GAP }} title={data.n.config.opLabels?.[p] ? p : undefined}>{data.n.config.opLabels?.[p] || p}</span>}
         </div>
       ))}
     </div>
@@ -593,7 +593,7 @@ function DesignerInner() {
             );
           })()}
         </section>
-        {explorerSel ? <ExplorerEditor sel={explorerSel} setSel={setExplorerSel} /> : doc && flowId ? (
+        {explorerSel ? <ExplorerEditor sel={explorerSel} setSel={setExplorerSel} openFlow={async id => { await refreshFlows(); setExplorerSel(null); setFlowId(id); }} /> : doc && flowId ? (
           <Inspector
             key={flowId}
             flowId={flowId} doc={doc} sel={sel} selNode={selNode} run={run}
@@ -641,6 +641,8 @@ function DeployDialog({ flowId, doc, deployed, onClose, onDone, save }: { flowId
     post(`/api/flows/validate?projectId=${encodeURIComponent(projectId)}`, doc).then(setCheck).catch(e => toast(e.message, true));
     get(`/api/flows/${flowId}/versions`).then(setVersions).catch(() => {});
   }, [flowId, doc, toast]);
+  // Deploying with an older version of an API contract on purpose needs a note, kept with the version (5.5).
+  const older = !!check?.warnings.some(w => / built against version \d+ of .+; the contract is at version \d+/.test(w));
   const go = async (version?: number) => {
     setBusy(true);
     try {
@@ -654,13 +656,14 @@ function DeployDialog({ flowId, doc, deployed, onClose, onDone, save }: { flowId
     <Modal title={`Deploy "${doc.name}"`} onClose={onClose} actions={<>
       {deployed && <button className="btn danger" onClick={() => del(`/api/flows/${flowId}/deploy`).then(onDone)}>Undeploy</button>}
       <button className="btn" onClick={onClose}>Cancel</button>
-      <button className="btn primary" disabled={busy || !check || check.errors.length > 0} onClick={() => go()}>Publish and deploy</button>
+      <button className="btn primary" disabled={busy || !check || check.errors.length > 0 || (older && !note.trim())} onClick={() => go()}>Publish and deploy</button>
     </>}>
       <p className="muted" style={{ marginTop: 0 }}>Publishing saves the canvas as a new read-only version. Timers, REST/SOAP services and the Run API then use it; runs already in progress finish on the version they started with.</p>
       {check?.errors.length ? <div className="errbox">{check.errors.join('\n')}</div> : null}
       {check?.warnings.length ? <div className="warnbox">{check.warnings.join('\n')}</div> : null}
       {check && !check.errors.length && !check.warnings.length && <div className="okbox">No problems found.</div>}
-      <div className="fld"><label htmlFor="vn">Version note</label><input id="vn" type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="What changed" /></div>
+      <div className="fld"><label htmlFor="vn">Version note{older ? ' (required)' : ''}</label><input id="vn" type="text" value={note} onChange={e => setNote(e.target.value)} placeholder={older ? 'Why this deploys an older contract version' : 'What changed'} />
+        {older && <div className="hint">This Sutra is built against an older version of its API contract. Align it first, or say here why the older version goes live.</div>}</div>
       {versions.length > 0 && (
         <>
           <p className="sub">Earlier versions</p>

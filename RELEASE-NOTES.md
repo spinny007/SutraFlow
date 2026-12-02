@@ -1,19 +1,105 @@
-# SutraFlow 2.1.9 release notes
+# SutraFlow 2.1.10 release notes
 
-Prepared 2026-11-11. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-01. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.1.9-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.1.9-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.1.9-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.1.9-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
+| `sutraflow-2.1.10-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.1.10-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.1.10-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.1.10-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
 
 Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.1.9 keeps engines healthy under load. Memory tables now share a part of each engine's own memory instead of a fixed size, an engine short of memory stops taking new work until it recovers, and the Admin Console shows every engine's health in green, amber and red with levels an administrator sets.
+2.1.10 builds APIs from contracts. A project keeps OpenAPI and RAML contracts, the one REST service trigger serves one operation, standard resources made from message structures, or the operations of a contract, and the gateway checks requests and replies against the API. Operations not built yet answer from the contract's examples outside production.
 
 ## In short
+
+- **API contracts**: OpenAPI 3.0 and 3.1 (YAML or JSON; Swagger 2.0 is read as OpenAPI) and RAML 1.0, uploaded as one file or a zip, or written in the contract editor with live checks, a project schema folder to include, versions with a change list, and *Try it*.
+- **One REST service trigger, three ways to serve**: *One operation* (as before; every existing trigger stays this way), *Resources* (List, Read, Create, Replace, Update and Delete from message structures, with paging, filters, problem replies, and optional Idempotency-Key and ETag / If-Match) and *API contract* (all or chosen operations under one base path). Each operation is an output named *Resource · Operation name* and typed by its operation.
+- **Checks at the door**: requests that do not match are refused with 400, 404, 405 (with `Allow`), 406 or 415 before any run; *Strict query and headers*; replies reported or refused when they leave the API. Refusals use `application/problem+json`.
+- **Default response and default error response**: the API's declared reply, then the operation's default, then the trigger's, when a path ends without Send HTTP response or a run fails without an error route.
+- **Replies by the contract**: Send HTTP response offers the statuses the API declares for the operation and starts at its success status.
+- **Mocks**: unbuilt operations answer from the named example, the schema's example or generated values (`X-Sutra-Mock: true`), with `Prefer` and `__example` outside production; 501 on production. *Serve as mock* publishes a contract under `/mock/<project>/<contract>` behind a security policy, where an administrator allows it.
+- **One API across several Sutras**: Sutras that share a contract and base path are served by one router; an operation served twice is refused at deploy.
+- **Export**: a Resources service exports as OpenAPI 3.1 YAML or RAML 1.0 with its schemas; *Turn into API contract* keeps it as a contract.
+- **Create Sutra from contract**: one Sutra serving every operation of a contract, each answering with its example through a typed Send HTTP response, with an error route; it opens at once. The studio MCP server gains `list_contracts`, `get_contract`, `contract_changes` and `align_sutra`, and `create_sutra` can start from a contract.
+- **Samples**: *API contracts* in Add samples: an Orders API in OpenAPI and in RAML, and an Employees API made from a message structure.
+
+## Install and upgrade
+
+Install as for 2.1.9. Upgrade from 2.1.0 to 2.1.9: unpack 2.1.10 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds the table `api_idempotency` (first replies to a Create with an `Idempotency-Key`, kept 24 hours) and the setting `contract.mocks`.
+
+**What changes for you:**
+- **Nothing for existing REST services.** Every trigger made before reads as *Serves: One operation*, with its output `out`, and runs as before.
+- **Mock services are off** until an administrator ticks *Allow mock services* in Admin Console, Gateway, APIs (gateway option `allowMocks`). They never answer on an engine whose environment is `production`; check the environment of every engine.
+- **API callers**: new admin routes `POST /api/rest-service/operations`, `POST /api/rest-service/export`, and `GET` / `PUT /api/schemas/:id/contract/mock`. Deleting a contract also removes its mock service.
+- **Send HTTP response** gains the content type `application/problem+json`.
+- **Built against a version, and Align.** A Sutra works with the contract version it was built against until someone selects *Align with version N*: a change list per operation with the steps each change touches, suggested mapping changes to tick, and a choice for removed operations. New admin routes `POST /api/rest-service/align` and `POST /api/rest-service/align/apply`. Deploy plans gain `warnings`.
+- **Contracts keep a copy of the project schemas they include.** Each contract version stores them; a changed project schema gives the contract a notice with *Compare* and *Refresh* instead of changing it. On upgrade, a contract reads its included schemas as they are until it is next saved or refreshed. New admin routes `GET` / `POST /api/schemas/:id/contract/refresh` and `GET /api/schemas/:id/included-by`.
+- **Deployed APIs keep their contract.** A Resources or API contract trigger is pinned to the API it was deployed with; saving the contract changes nothing live until the Sutra is deployed again. On the first start, deployed versions are pinned to the API they serve, and the log names any Sutra whose contract was saved after it was deployed: test it and deploy it again.
+
+- **New admin route** `POST /api/rest-service/from-contract` returns a Sutra made from a contract without saving it. **AI assistants** on the studio MCP server see four more tools (19 in all).
+
+## Fixes in 2.1.10
+
+| Seen | Cause | Now |
+|---|---|---|
+| A REST service could answer only one method and path, so an API of many operations needed one Sutra per path | The trigger had a single path | One trigger serves resources or a contract, with an output per operation |
+| A RAML type included from a JSON schema lost its `id` property | The reader removed every `id` key as an old JSON Schema identifier | `id` is removed only where it is a schema identifier (a text value); properties named `id` are kept |
+| A RAML body with an example but no type was read as text | A body without a type was given the default string type | A body without a type, schema or properties has no schema, and is checked by its example only |
+| Operations read back from an exported RAML were named after the parent resource (`Employee` instead of `Payslip`) | Nested resources had no name of their own in the export | The export writes a `(resourceName)` annotation per method, and the reader uses it |
+| A REST service serving a contract showed the outputs *contract* and *out* on the canvas, not one per operation | The designer worked out the outputs by trying the first field that changes them, which was *Serves* | The activity tells the designer which list makes its outputs and when; a test keeps the designer and the engine in step |
+| Send HTTP response after an operation never showed the statuses the contract declares | The list was placed beside *Status code*, which is edited on the Input tab, so it was never drawn | The list sits under *Content type* on the General tab, and names the status the step uses now |
+| The side tabs of the contract editor broke words in two (*Operatio ns*) | The side column was too narrow for its tabs | Tabs keep their words whole and the column is wider |
+| After an API contract, or a project schema it includes, was saved, a deployed Sutra served the new contract as soon as the gateway rebuilt its routes (another deploy, a connection change, a restart), before anyone tested and deployed it again | The gateway read the contract as it was at that moment, not as it was when the Sutra was deployed | Each deployed version keeps the API it was deployed with: the contract's files with the project schemas they include, or the Resources operation model. The API changes only when the Sutra is deployed again. Drafts follow the contract as it is now |
+| Saving a project schema changed at once every contract that includes it, with no warning and no record in the contract's versions | Contracts read included project schemas as they were at that moment; versions stored only the contract's own files | Each contract version stores the project schemas it includes and the contract reads that copy. A change is a notice on the contract with *Compare* and *Refresh*, and the schema editor names the contracts that include it |
+| A new version of an API contract changed every Sutra using it at once in the designer and design runs, with only a warning for a removed operation | Sutras always read the latest contract | A Sutra keeps the version it was built against; *Align* shows the changes and the steps they touch, offers mapping fixes to tick, and asks what to do with removed operations |
+| Two Sutras splitting one API could be deployed with different versions of the contract | Deploy checked only for paths served twice | Deploy refuses it and names the other Sutra and its version |
+| Contract versions a Sutra was built against or deployed with could be pruned after 50 saves | Pruning kept the last 50 versions whatever used them | A REST service records the version it was built against; versions in use are kept |
+| A package of chosen Sutras left out the project schemas their contract includes, and failed on deploy (*!include project/Order.json does not resolve*) | Packages found schemas only by their id in the Sutras | Packages follow a contract's `project/` includes and an XSD's `schemaLocation`. Each contract in a package must read with only the package's schemas, or the build is refused, naming the Sutra, the step and the missing file |
+| Send HTTP response with a JSON content type and no body (a 204 reply) failed with *Body is not valid JSON after mapping* | An empty body was read as JSON | An empty body is sent empty |
+
+## What is new in 2.1.10
+
+### API contracts
+
+- **Formats**: OpenAPI 3.0 and 3.1 in YAML or JSON, Swagger 2.0 converted on reading, RAML 1.0 with types, traits, resource types, libraries (`uses:`) and `!include` within the upload. RAML types with no JSON Schema equivalent are reported, not dropped.
+- **Limits**: no reference reaches outside the upload (http and file references are refused); 5 MB per file, 20 MB per zip, 2,000 operations; YAML aliases and pattern time are limited.
+- **Editor**: *New contract* asks what you are writing and starts from a template; file list with `schemas/`, `examples/` and a read-only `project/` folder; every file checked as you type, with file and line; operations by resource; *Try it*; versions and a change list with breaking changes marked; *Download* as a zip.
+- **Create Sutra**, on a contract's panel: a new Sutra whose REST service serves every operation, a Send HTTP response per operation with the contract's success example (typed by its reply schema) in lanes by resource, and an Error handler with a problem reply. It is built against the contract version it was made from.
+- **Studio MCP**: `list_contracts`, `get_contract` (operations, problems, parts to pick as schemas), `contract_changes` (between two versions, or for a Sutra with its Align plan), `align_sutra` (plan and difference first, then confirm), and `create_sutra` with `fromContract`.
+
+### REST service trigger
+
+- **Serves**: One operation, Resources, API contract. Base path, Operations (All or Chosen), the operations table with Resource and Operation name per operation and its own defaults, and *Test* per operation.
+- **Checks**: Check requests (off, report, reject; default reject), Strict query and headers, Check replies (off, report, reject; default report), Operations not built (mock or 501).
+- **Defaults**: Default status, content type and body (a template with `{{input...}}` and `{{last}}`); Default error status and body (`{{error}}`); per operation in the table.
+- **Resources**: name, message structure, id field and type, collection path, Under (nested), standard operations, filters, List and Create structures, custom operations, Idempotency-Key on Create, ETag on Read with If-Match on Replace and Update (428 without it, 412 when stale), `Location` on 201.
+- **Design checks**: contract errors, no contract, no operation, duplicate names; warnings for lines from outputs the API no longer has, paths without a reply and no default, a default status the API does not declare.
+- **Deploy**: routes may not overlap other services; an operation served by two deployed Sutras is refused, naming both.
+
+### Mocks
+
+- Unbuilt operations (no steps behind the output, or no deployed Sutra serving it) answer as mocks on development and test, and 501 on production.
+- Mock services under `/mock/<project>/<contract>`, behind their security policy, with requests checked against the contract; no runs start; refused unless the gateway allows mocks; never on production.
+
+### Smaller changes
+
+- The gateway's API list and OpenAPI include the operations of Resources and contract services.
+- **Documentation**: a new user guide chapter *Building an API from a contract*, with a step-by-step Orders API from an OpenAPI contract in ten screenshots (`node tools/capture-guide-shots.mjs --only=api` takes them again), *What is new in 2.1.10*, the REST service and Send HTTP response references, a Sutra Design Guide section *Contract first, Resources, or one operation*, and Administration Guide notes on mock services and upgrading to 2.1.10.
+
+## 2.1.10 release gate
+
+- New tests: `contract2110` (OpenAPI 3.0, 3.1 and Swagger 2.0, RAML into the same model, problems with lines, project schemas, routing and checks, Resources export read-back), `restapi2110` (old triggers unchanged, contract and Resources modes, checks, defaults, replies by contract, samples, typing per output, the designer's outputs match the engine's), `mock2110` (mocks, Prefer, mock services, example requests).
+- Full suite (SQLite, local services): 690 passed, 36 skipped, 3 failed: the README test count (corrected), the layout of two new samples (spaced out), and the PGlite run that repeats both; each passed when run again after the fix.
+- Not in 2.1.10, as planned: keeping Sutras in step with a changed contract (phase 5), calling APIs by contract (phase 6) and publishing (phase 7).
+
+## Previous release: 2.1.9
+
+2.1.9 keeps engines healthy under load. Memory tables now share a part of each engine's own memory instead of a fixed size, an engine short of memory stops taking new work until it recovers, and the Admin Console shows every engine's health in green, amber and red with levels an administrator sets.
+
+### In short
 
 - **Cache memory follows the engine**: all the memory tables of an engine together use at most its *cache memory*, by default 25 % of its Node memory, so it follows Node memory without anyone changing it. An administrator may set another share (5 to 50 %) or a fixed size, for every engine or one (Engines, Tuning); a value set by hand is never changed by SutraFlow. It is a ceiling, not a reservation: runs use what the tables leave. A project uses at most half of it unless it has its own limit.
 - **Real memory, not data size**: memory tables count *estimated memory*, about twice the size of their data (measured on typical rows), plus indexes. The Memory tables page shows both.
@@ -25,7 +111,7 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 - **Config files**: a server config file now holds `engines`: engine tuning (cache memory and back-pressure among it) and status levels for all engines, applied where none are saved and listed otherwise.
 - **Command line and metrics**: `sutra engines health`, `sutra engines levels`, new `sutra engines tune` flags, and Prometheus gauges for engine memory, cache, CPU, taking work and status.
 
-## Install and upgrade
+### Install and upgrade
 
 Install as for 2.1.8. Upgrade from 2.1.0 to 2.1.8: unpack 2.1.9 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds the columns `engines.health` and `engines.paused`, and the settings `health.levels` and `health.levels.engines` when levels are changed.
 
@@ -37,7 +123,7 @@ Install as for 2.1.8. Upgrade from 2.1.0 to 2.1.8: unpack 2.1.9 in a folder of i
 - **Containers**: the image starts Node directly, so `ENGINE_MEMORY_MB` does not apply there. Set `NODE_OPTIONS=--max-old-space-size=<MB>` and `SUTRA_MEMORY_MB=<MB>` to about 70 % of the container's limit (2 GB: 1,408). The Kubernetes templates do; the Compose files show it as a comment.
 - **API callers**: `PUT /api/console/memory-quotas` keeps only the engine's record limit (its memory is the cache memory) and answers 400 for a project above the cache memory; `GET` adds `warnings`. New `GET /api/console/health`, `GET` and `PUT /api/console/health/levels` and `PUT /api/console/health/levels/:id`. Two alert rule kinds: *Engine health* and *Taking no work*.
 
-## Fixes in 2.1.9
+### Fixes in 2.1.9
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -50,9 +136,9 @@ Install as for 2.1.8. Upgrade from 2.1.0 to 2.1.8: unpack 2.1.9 in a folder of i
 | Memory Query on a big memory table was slow | It checked every row | Indexed fields read only the matching rows |
 | An engine's state was only alive or stopped | There was no measure of load | Health colours from KPIs, with levels an administrator sets |
 
-## What is new in 2.1.9
+### What is new in 2.1.9
 
-### Engine health
+#### Engine health
 
 - **KPIs and default levels** (amber / red): Node memory 60 / 75 %, cache memory 80 / 95 %, CPU of one core 70 / 90 %, event loop delay (p99) 100 / 500 ms, database connections 70 / 90 %, heartbeat 2 / 3 beats, free disk below 20 / 10 %; for the cluster the oldest waiting step 1 / 5 min, gateway 5xx 1 / 5 % and answer time (p95) 1,000 / 2,000 ms over 10 minutes from 20 requests, certificate within 30 / 14 days.
 - **Levels**: Server, Runtime, *Status levels* (or at the bottom of Engines) for the server; an engine's own on the Engines page. Saved as settings, applied at once, audited, Server settings permission. `sutra engines levels --kpi memory --amber 65 --red 80 [--engine <id>]`, `--set memory=60:75,cpu=70:90`, `--reset`.
@@ -60,25 +146,25 @@ Install as for 2.1.8. Upgrade from 2.1.0 to 2.1.8: unpack 2.1.9 in a folder of i
 - **Alerts**: *Engine health* (an engine red, or amber, for N minutes; default red for 2) and *Taking no work* (paused for N minutes; default 10).
 - **Metrics**: `sutra_engine_memory_mb{of}`, `sutra_engine_cache_mb{of}`, `sutra_engine_cache_table_mb{table}`, `sutra_engine_cpu_percent`, `sutra_engine_taking_work`, `sutra_engine_status{kpi}`.
 
-### Cache memory and memory tables
+#### Cache memory and memory tables
 
 - **Engines, Tuning, Cache memory**: *Cache memory (share)* 5 to 50 % (default 25) and *Cache memory (fixed)* in MB (0 = use the share; at most half of Node memory). `sutra engines tune --cache-percent 20` or `--cache-mb 512`, for all engines or `--engine <id>`.
 - **When full**: a table at its own limit drops its least recently used rows as before; when all tables together would pass the cache memory, a load or Set Memory that grows them fails with a message on the step's error port. Making a table smaller is always allowed. Failsafe copies read back from the database are not refused.
 - **Warnings** on the Memory tables and Engines pages when the tables' limits add up to more than the cache memory, when tables already use more, and when engines on one machine may use more Node memory than it has.
 - **Indexed fields**: comma-separated field names on a memory table; the index is kept current by every change, refresh, expiry and change from another engine, and is counted in the table's memory.
 
-### Back-pressure
+#### Back-pressure
 
 - **Engines, Tuning, Back-pressure**: on/off, *Stop taking work at* (80 %), *Resume at* (70 %, must be lower), *Also stop at event loop delay* (0 = memory only), *Not ready while paused* (*when another engine takes work* or *never*), and for the cluster *Services when every engine is paused* (*refuse* or *queue*). `sutra engines tune --pressure on --pressure-stop 85 --pressure-resume 70 --pressure-loop-ms 0 --pressure-not-ready never --pressure-gateway queue`.
 - **While paused**: no new durable steps are claimed (in-memory runs continue), the leader's folder, mailbox, queue and Drive listeners stop fetching, schedules still queue their runs. SutraFlow never restarts or kills an engine on its own.
 
-### Smaller changes
+#### Smaller changes
 
 - **Admin Console**: Engines shows the cluster's colour with what set it (a cluster KPI such as gateway errors can make it Critical while every engine is good), a Status column with each engine's KPIs, *takes work* or *takes no new work* with the reason, cache memory used, cluster tiles and warnings; Overview colours its Engines, Work queue and Gateway tiles; Tuning groups its fields under headings; Memory tables shows data and estimated memory and *Engine and project limits*.
 - **Containers**: the engine reads cgroup v2 or v1 limits and warns when Node memory is above 75 % of the container's memory; the Kubernetes engine (2 GiB) and studio (1 GiB) templates set Node memory to 1,408 and 704 MB.
 - **Documentation**: a new Administration Guide chapter *Engine health and back-pressure*, *Memory in a container*, upgrade notes for 2.1.9; the user guide's Memory tables chapter gains *Indexed fields* and *How much memory*, and *What is new in 2.1.9*.
 
-## 2.1.9 release gate
+### 2.1.9 release gate
 
 - New tests: `memory219` (cache share, estimated memory, project half, upgrade of a saved limit, refusal and release under pressure), `memindex219` (indexes kept current, same results), `health219` (KPIs, levels, colours, metrics, the Engine health alert, permissions), `backpressure219` (pause and resume, REST and MCP refusal, in-memory Sutras, *queue*, `/ready`, listeners, settings, audit, alert; SOAP and WebSocket use the same check) and `container219` (cgroup v2 and v1, suggestions, warning text).
 - Full suite (SQLite, local services): 671 passed, 36 skipped, 2 failed: the README test count (corrected) and one file inside the PGlite run, which passed alone; the PGlite run then passed on its own. Real PostgreSQL and MySQL tests, the Docker CI simulation and the 4800 upgrade wait for those servers and Docker to be running.

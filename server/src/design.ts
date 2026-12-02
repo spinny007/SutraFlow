@@ -187,6 +187,7 @@ function designNode(doc: FlowDoc, n: FlowNode, ins: { edge: { port: string }; fr
     } else if (act?.outputSchema) outShape = act.outputSchema(cfg, h);
     else if (act?.passThrough) outShape = input;
     else if (act?.outputHint !== undefined && act.outputHint !== null) outShape = inferTree(act.outputHint, n.name);
+    if (act?.portSchemas) ports = { ...(ports || {}), ...act.portSchemas(cfg, h, designProject) };
   } catch (e: any) {
     warnings.push(e.message);
   }

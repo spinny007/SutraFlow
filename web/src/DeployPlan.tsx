@@ -22,6 +22,7 @@
  */
 export interface Plan {
   planId: string;
+  warnings?: string[];
   needsApproval: boolean;
   project: { name: string; exists: boolean };
   sutras: { name: string; action: 'new' | 'unchanged' | 'deploys' | 'replaces'; current?: number }[];
@@ -45,6 +46,7 @@ export function PlanView({ plan }: { plan: Plan | null | undefined }) {
       {plan.undeploys.length > 0 && <tr><th>Undeployed</th><td>{plan.undeploys.map(n => <div key={n}>{n} <span className="pill warn">not in the package</span></div>)}</td></tr>}
       {changedSchemas.length > 0 && <tr><th>Schemas</th><td>{changedSchemas.map(s => <div key={s.name}>{s.name} <span className={`pill ${s.action === 'replaces' ? 'warn' : 'ok'}`}>{s.action}</span></div>)}</td></tr>}
       <tr><th>Created</th><td>{plan.creates.length ? plan.creates.map(c => <div key={`${c.what}:${c.name}`}>{c.what} {c.name}{c.kind ? <span className="muted xs"> {c.kind}</span> : null}</div>) : <span className="muted">nothing</span>}</td></tr>
+      {plan.warnings && plan.warnings.length > 0 && <tr><th>Warnings</th><td>{plan.warnings.map((w, i) => <div key={i} className="warn">{w}</div>)}</td></tr>}
       {plan.checklist.length > 0 && (
         <tr><th>Checklist</th><td>
           <div className="muted xs">Already on this server and kept as it is: verify by hand.</div>

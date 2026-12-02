@@ -20,7 +20,7 @@ import { memTableByName, memPeek, startMemTables, stopMemTables, memorySchedulin
 import { fileSamplesOnce } from './samples.js';
 import { engine } from './engine/engine.js';
 import { allActivities } from './palettes/index.js';
-import { onDeploymentsChange } from './flows.js';
+import { onDeploymentsChange, pinDeployedVersions, recordBuiltAgainst } from './flows.js';
 import { onResourceChange, listResources } from './resources.js';
 import { asyncDatabase } from './asyncdb.js';
 import { sampleConnectionUse, connectionSampling } from './connection-limits.js';
@@ -168,6 +168,13 @@ export async function boot(opts: { dbFile?: string; listenAdmin?: boolean; gatew
   knowledgeSync.unref?.();
   // Do not delay the server while an external source is unavailable; status/errors remain visible.
   void startMemTables();
+  // 2.1.11: deployed Sutras keep the API they were deployed with; versions made before it are pinned to what is live.
+  try {
+    const pins = pinDeployedVersions();
+    if (pins.pinned) console.log(`API contracts: pinned ${pins.pinned} deployed Sutra version(s) to the API they serve.`);
+    for (const line of pins.review) console.warn(`API contracts: ${line}`);
+    recordBuiltAgainst();
+  } catch (e: any) { console.error('API contract pins:', e?.message || e); }
   rebuildRoutes();
   if (opts.gateway !== false) {
     await startGateway();

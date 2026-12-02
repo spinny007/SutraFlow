@@ -90,7 +90,7 @@ test('the MCP server needs a valid token and lists the studio tools', async () =
   r = await rpc(tokens['bot-dev'], 'initialize', { protocolVersion: '2025-06-18' });
   assert.equal(r.json().result.serverInfo.name, 'SutraFlow studio');
   const names = (await rpc(tokens['bot-dev'], 'tools/list')).json().result.tools.map((t: any) => t.name);
-  for (const n of ['list_projects', 'list_sutras', 'get_sutra', 'list_activities', 'list_connections', 'list_properties', 'list_schemas', 'list_samples', 'get_run', 'create_sutra', 'change_sutra', 'check_sutra', 'test_sutra', 'check_release', 'deploy_release']) assert.ok(names.includes(n), n);
+  for (const n of ['list_projects', 'list_sutras', 'get_sutra', 'list_activities', 'list_connections', 'list_properties', 'list_schemas', 'list_samples', 'get_run', 'create_sutra', 'change_sutra', 'check_sutra', 'test_sutra', 'check_release', 'deploy_release', 'list_contracts', 'get_contract', 'contract_changes', 'align_sutra']) assert.ok(names.includes(n), n);
 });
 
 test('learn what exists: own projects, the palette with fields, connections and properties by name only', async () => {

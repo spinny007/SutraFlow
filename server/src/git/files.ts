@@ -21,8 +21,8 @@ import { q, tx } from '../db.js';
 import { getProject, saveProject } from '../projects.js';
 import { deleteFlow, getFlow, listFlows, normalizeDoc, saveFlow } from '../flows.js';
 import { deleteResource, listResources, saveResource } from '../resources.js';
-import { getSchema, listSchemas, saveSchema } from '../schemas.js';
-import { createFolder, listFolders, setItemFolder } from '../folders.js';
+import { getSchema, listSchemas, saveSchema, schemaFilesOf } from '../schemas.js';
+import { createFolder, listFolders, setItemFolder, schemaArea } from '../folders.js';
 
 /**
  * A project as files in a Git working copy, and back. The layout is plain and stable, so diffs read well:
@@ -89,7 +89,7 @@ export function projectFiles(projectId: string, workspaceId: string, repoName?: 
   files.set('sutraflow.json', json({
     format: FORMAT, kind: 'SutraFlow project', name: repoName || p.name, description: p.description || '',
     variables: p.config.variables, logging: p.config.logging,
-    folders: { sutras: listFolders(projectId, 'sutras'), connections: listFolders(projectId, 'resources'), schemas: listFolders(projectId, 'schemas'), wsdl: listFolders(projectId, 'wsdl') },
+    folders: { sutras: listFolders(projectId, 'sutras'), connections: listFolders(projectId, 'resources'), schemas: listFolders(projectId, 'schemas'), wsdl: listFolders(projectId, 'wsdl'), contracts: listFolders(projectId, 'contracts') },
   }));
   for (const f of flows) {
     const full = getFlow(f.id)!;
@@ -104,8 +104,13 @@ export function projectFiles(projectId: string, workspaceId: string, repoName?: 
     const full = getSchema(s.id)!;
     const dir = ['schemas', dirOf(s.folder)].filter(Boolean).join('/');
     const base = unique(`${dir}/${safe(s.name)}`, '');
-    files.set(`${base}.schema.json`, json({ id: toRepo.get(s.id), name: s.name, kind: s.kind, root: full.root || null, folder: s.folder || '', file: path.posix.basename(`${base}.${s.kind}`) }));
-    files.set(`${base}.${s.kind}`, full.text.endsWith('\n') ? full.text : full.text + '\n');
+    // An API contract (2.1.10) keeps its other files as they are, in <name>.files/ beside it.
+    const contract = s.kind === 'openapi' || s.kind === 'raml';
+    const extra = contract ? schemaFilesOf(s.id) : {};
+    const ext = s.kind === 'openapi' ? 'openapi.yaml' : s.kind;
+    files.set(`${base}.schema.json`, json({ id: toRepo.get(s.id), name: s.name, kind: s.kind, root: full.root || null, folder: s.folder || '', file: path.posix.basename(`${base}.${ext}`), ...(Object.keys(extra).length ? { files: Object.keys(extra) } : {}) }));
+    files.set(`${base}.${ext}`, contract || full.text.endsWith('\n') ? full.text : full.text + '\n');
+    for (const [p, t] of Object.entries(extra)) files.set(`${base}.files/${p}`, t);
   }
   return files;
 }
@@ -199,16 +204,24 @@ export function readWorkingTree(dir: string, projectId: string, workspaceId: str
   }
   tx(() => {
     if (proj) saveProject({ id: projectId, name: getProject(projectId)!.name, description: proj.description, config: { variables: proj.variables || [], logging: proj.logging } });
-    for (const it of plan.filter(x => x.kind === 'schema')) {
+    // Project schemas first: a contract's new version keeps a copy of the project schemas it includes.
+    const isContract = (it: any) => it.data?.kind === 'openapi' || it.data?.kind === 'raml';
+    for (const it of plan.filter(x => x.kind === 'schema').sort((a, b) => Number(isContract(a)) - Number(isContract(b)))) {
       try {
         if (typeof it.data.file !== 'string' || !it.data.file || /[\\/]/.test(it.data.file)) throw new Error('its file must be the name of a file beside it');
         const textFile = path.posix.join(path.posix.dirname(it.rel), it.data.file);
         const text = fs.readFileSync(repoFile(dir, textFile), 'utf8');
-        saveSchema({ id: it.isNew ? undefined : it.local, project_id: projectId, name: it.data.name, kind: it.data.kind, root: it.data.root || undefined, text });
+        let extra: Record<string, string> | undefined;
+        if (it.data.kind === 'openapi' || it.data.kind === 'raml') {
+          extra = {};
+          const folder = it.data.file.replace(/\.(openapi\.yaml|raml)$/, '') + '.files';
+          for (const p of Array.isArray(it.data.files) ? it.data.files : []) extra[String(p)] = fs.readFileSync(repoFile(dir, path.posix.join(path.posix.dirname(it.rel), folder, String(p))), 'utf8');
+        }
+        saveSchema({ id: it.isNew ? undefined : it.local, project_id: projectId, name: it.data.name, kind: it.data.kind, root: it.data.root || undefined, text, ...(extra ? { files: extra } : {}) });
         const saved = q.get<any>('select id from schemas where project_id = ? and lower(name) = lower(?)', projectId, it.data.name)!.id;
         if (saved !== it.local) { toLocal.set(it.data.id, saved); it.local = saved; }
         ids.bind(it.data.id, saved, 'schema');
-        setItemFolder(it.data.kind === 'wsdl' ? 'wsdl' : 'schemas', saved, it.data.folder || '');
+        setItemFolder(schemaArea(it.data.kind), saved, it.data.folder || '');
         report.schemas++;
       } catch (e: any) { report.problems.push(`${it.rel}: ${e.message}`); }
     }
@@ -233,7 +246,7 @@ export function readWorkingTree(dir: string, projectId: string, workspaceId: str
     const keep = new Set(plan.map(x => x.local));
     for (const f of listFlows(projectId)) if (!keep.has(f.id)) { deleteFlow(f.id); report.removed++; }
     for (const r of listResources(undefined, projectId)) if (!keep.has(r.id)) { deleteResource(r.id); report.removed++; }
-    for (const s of listSchemas(projectId)) if (!keep.has(s.id)) { q.run('delete from schemas where id = ?', s.id); report.removed++; }
+    for (const s of listSchemas(projectId)) if (!keep.has(s.id)) { q.run('delete from schemas where id = ?', s.id); q.run('delete from schema_files where schema_id = ?', s.id); report.removed++; }
     for (const [area, list] of Object.entries(proj?.folders || {}) as [string, string[]][]) {
       const a = area === 'connections' ? 'resources' : area;
       for (const fo of list || []) try { createFolder(projectId, fo, a as any); } catch { /* bad folder name */ }

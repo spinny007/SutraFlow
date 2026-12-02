@@ -22,7 +22,7 @@ const { allActivities } = await import('../server/src/palettes/index.js');
 
 /** A coverage inventory, not a substitute for activity execution/negative tests. */
 const contracts: Record<string, string[]> = {
-  start: ['schema'], restService: ['bodySchema'], soapService: ['bodySchema'],
+  start: ['schema'], restService: ['bodySchema', 'contract'], soapService: ['bodySchema'],
   mapper: ['schema'], parseJson: ['schema'], renderJson: ['schema'], parseXml: ['schema'], renderXml: ['schema'], mapperJson: ['schema'], mapperXml: ['schema'], validate: ['schema'],
   callProcess: ['inputSchema', 'resultSchema'], return: ['schema'], channelPublish: ['schema'], channelTrigger: ['schema'],
   httpRequest: ['bodySchema', 'responseSchema'], httpResponse: ['bodySchema'], soapInvoke: ['wsdlRef', 'argsSchema', 'responseSchema'], soapReply: ['bodySchema'], wsService: ['bodySchema'],

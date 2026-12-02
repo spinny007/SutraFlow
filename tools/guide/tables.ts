@@ -34,6 +34,9 @@ export const TABLE_TEXT: Record<string, string> = {
   settings: 'Server settings and policies, gateway and TLS settings, Engine properties, the deploy generation.',
   projects: 'Projects with their variables, logging and deployment config.',
   schemas: 'Shared schemas and WSDLs of each project.',
+  schema_files: 'The files of a multi-file API contract (its specification, schemas and examples), by contract and path.',
+  schema_versions: 'Saved versions of API contracts: who saved them and when, with the files, for the change list.',
+  api_idempotency: 'The first reply to a Create sent with an Idempotency-Key, by API and key, kept 24 hours so a repeated request gets it back and runs nothing.',
   counters: 'Counter activity values per project.',
   mem_rows: 'The database copy of memory tables kept with a failsafe: key, row, expiry, and the version of the change that wrote it (a removed row keeps its key with no row).',
   mem_meta: 'Per memory table: the latest change version and when it was last loaded from its source, so engines pick up each other\'s changes.',
@@ -87,12 +90,12 @@ export const TABLE_TEXT: Record<string, string> = {
 
 /** The tables by what they are for, in the order the guide shows them. */
 export const TABLE_GROUPS: [string, string[]][] = [
-  ['Projects and Sutras', ['projects', 'flows', 'flow_versions', 'deployments', 'resources', 'schemas', 'folders', 'counters', 'mem_rows', 'mem_meta']],
+  ['Projects and Sutras', ['projects', 'flows', 'flow_versions', 'deployments', 'resources', 'schemas', 'schema_files', 'schema_versions', 'folders', 'counters', 'mem_rows', 'mem_meta']],
   ['Runs and the work queue', ['runs', 'tasks', 'connection_permits', 'connection_waits', 'connection_usage', 'run_outputs', 'payloads', 'approval_votes']],
   ['Releases and the cluster', ['package_deployments', 'engines', 'leases', 'file_listener_state', 'file_listener_files', 'bus_messages']],
   ['People, access and audit', ['users', 'roles', 'grants', 'api_tokens', 'sso_states', 'audit']],
   ['Vault and server settings', ['secrets', 'settings']],
-  ['API gateway', ['gw_apps', 'gw_keys', 'gw_plans', 'gw_usage', 'gw_requests', 'replay_guard', 'acme_challenges', 'ws_connections', 'ws_outbox']],
+  ['API gateway', ['gw_apps', 'gw_keys', 'gw_plans', 'gw_usage', 'gw_requests', 'api_idempotency', 'replay_guard', 'acme_challenges', 'ws_connections', 'ws_outbox']],
   ['Alerts', ['alert_rules', 'alert_channels', 'alerts']],
   ['AI', ['ai_sessions', 'ai_memory', 'ai_session_queue', 'ai_agent_state', 'guard_cache', 'agent_conversations', 'ai_knowledge', 'kb_admin', 'kb_grants', 'kb_sources', 'kb_source_items', 'kb_sync_runs']],
   ['Git', ['git_accounts', 'git_workspaces', 'git_ids']],

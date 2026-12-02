@@ -293,13 +293,14 @@ export function forwardedClient(raw: { socket: { remoteAddress?: string }; heade
 
 // ---------- settings, request log, statistics ----------
 
-export interface GatewayOptions { logRequests: boolean; logDays: number; publishOpenApi: boolean }
-export const getGatewayOptions = (): GatewayOptions => ({ logRequests: true, logDays: 14, publishOpenApi: false, ...getSetting<Partial<GatewayOptions>>('gateway.options', {}) });
+/** allowMocks (2.1.10): API contracts may be served as mock services (never on production). */
+export interface GatewayOptions { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks: boolean }
+export const getGatewayOptions = (): GatewayOptions => ({ logRequests: true, logDays: 14, publishOpenApi: false, allowMocks: false, ...getSetting<Partial<GatewayOptions>>('gateway.options', {}) });
 export function setGatewayOptions(o: Partial<GatewayOptions>) {
   const cur = getGatewayOptions();
   const days = o.logDays === undefined ? cur.logDays : Number(o.logDays);
   if (!Number.isInteger(days) || days < 0 || days > 3650) throw new Error('Keep the request log: 0 to 3650 days');
-  setSetting('gateway.options', { logRequests: o.logRequests ?? cur.logRequests, logDays: days, publishOpenApi: o.publishOpenApi ?? cur.publishOpenApi });
+  setSetting('gateway.options', { logRequests: o.logRequests ?? cur.logRequests, logDays: days, publishOpenApi: o.publishOpenApi ?? cur.publishOpenApi, allowMocks: o.allowMocks ?? cur.allowMocks });
   return getGatewayOptions();
 }
 

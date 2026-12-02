@@ -438,7 +438,7 @@ function Proxies() {
 
 export function Apis() {
   const toast = useToast();
-  const d = useLoad<{ routes: any[]; options: { logRequests: boolean; logDays: number; publishOpenApi: boolean }; gateway: { httpPort: number; httpsPort: number } }>('/api/gateway/apis');
+  const d = useLoad<{ routes: any[]; options: { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks?: boolean }; gateway: { httpPort: number; httpsPort: number } }>('/api/gateway/apis');
   const [confirm, setConfirm] = useState<Action | null>(null);
   const opts = d.data?.options;
   const set = (o: Partial<NonNullable<typeof opts>>, label: string) => setConfirm({ label, method: 'PUT', url: '/api/gateway/options', body: o });
@@ -468,6 +468,8 @@ export function Apis() {
           <h2>Gateway options</h2>
           <label className="c-check"><input type="checkbox" checked={opts.publishOpenApi} onChange={e => set({ publishOpenApi: e.target.checked }, e.target.checked ? 'Publish OpenAPI on the gateway' : 'Stop publishing OpenAPI')} />
             <span>Publish OpenAPI at <code>/openapi.json</code> on the gateway <span className="muted xs">(anyone who reaches the gateway can read the list of services)</span></span></label>
+          <label className="c-check"><input type="checkbox" checked={!!opts.allowMocks} onChange={e => set({ allowMocks: e.target.checked }, e.target.checked ? 'Allow mock services' : 'Stop mock services')} />
+            <span>Allow mock services <span className="muted xs">(API contracts answer from their examples under <code>/mock/</code>, behind a security policy; never on a production environment)</span></span></label>
           <label className="c-check"><input type="checkbox" checked={opts.logRequests} onChange={e => set({ logRequests: e.target.checked }, e.target.checked ? 'Turn the request log on' : 'Turn the request log off')} />
             <span>Record every request in the request log <span className="muted xs">(Traffic and statistics need it)</span></span></label>
           <div className="c-inline">

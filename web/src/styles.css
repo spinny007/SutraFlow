@@ -465,3 +465,57 @@ a.choicenote { color: var(--focus); margin-top: 2px; }
 .profile-table .nowrap { white-space: nowrap; }
 .modal.wide { width: min(820px, 100%); }
 @media (max-width: 640px) { .profile-table thead { display: none; } .profile-table tr { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); } }
+
+/* API contracts (2.1.10): the contract editor fills the window. */
+.ceditor { position: fixed; inset: 12px; z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
+.ce-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ce-head h2 { margin: 0; font-size: 16px; }
+.ce-body { flex: 1; display: grid; grid-template-columns: 210px minmax(0, 1fr) 380px; min-height: 0; }
+.ce-files { border-right: 1px solid var(--line); padding: 8px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.ce-file { text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 6px; font: 12px var(--mono, ui-monospace, monospace); color: var(--ink); display: flex; align-items: center; gap: 6px; word-break: break-all; }
+.ce-file.on { background: var(--paper); }
+.ce-file.ro { color: var(--muted); }
+.ce-group { font-size: 11px; color: var(--muted); margin: 10px 8px 2px; }
+.dot.bad { width: 7px; height: 7px; border-radius: 50%; background: var(--err); display: inline-block; flex: none; }
+.ce-text { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px; position: relative; }
+.ce-filebar { align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.ce-code { flex: 1; display: flex; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ce-gutter { width: 46px; flex: none; overflow: hidden; background: var(--paper); color: var(--muted); font: 12px/18px var(--mono, ui-monospace, monospace); text-align: right; padding: 8px 6px 8px 0; user-select: none; }
+.ce-gutter div.error { color: #fff; background: var(--err); }
+.ce-gutter div.warning { color: var(--ink); background: color-mix(in srgb, var(--warn) 35%, transparent); }
+.ce-code textarea { flex: 1; border: 0; border-radius: 0; resize: none; font: 12px/18px var(--mono, ui-monospace, monospace); padding: 8px; white-space: pre; overflow: auto; tab-size: 2; min-height: 0; height: auto; }
+.ce-sugg { position: absolute; left: 70px; bottom: 120px; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font: 12px var(--mono, ui-monospace, monospace); max-height: 220px; overflow: auto; z-index: 2; }
+.ce-sugg li { padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+.ce-sugg li.on { background: var(--paper); }
+.ce-side { border-left: 1px solid var(--line); overflow: auto; padding: 0 10px 10px; }
+.ce-side .tabs { position: sticky; top: 0; background: var(--surface); padding: 0; margin-bottom: 8px; }
+.ce-side .tabs button { white-space: nowrap; padding-left: 8px; padding-right: 8px; flex: 0 0 auto; }
+.problems { list-style: none; margin: 6px 0; padding: 0; font-size: 12px; max-height: 40vh; overflow: auto; }
+.problems li { padding: 3px 0; }
+.problems li.error b { color: var(--err); } .problems li.warning b { color: var(--warn); }
+.linkish { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.linkish:disabled { cursor: default; }
+.optree { font-size: 12px; }
+.optree-res { font-weight: 600; margin: 8px 0 2px; }
+.optree-op { display: flex; gap: 6px; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; border-radius: 6px; color: var(--ink); flex-wrap: wrap; }
+.optree-op.on { background: var(--paper); }
+.verb { font: 600 10px var(--mono, ui-monospace, monospace); padding: 1px 5px; border-radius: 4px; background: var(--paper); }
+.verb.v-get { color: var(--ok); } .verb.v-post { color: var(--c-auto); } .verb.v-delete { color: var(--err); } .verb.v-put, .verb.v-patch { color: var(--warn); }
+.versions { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+@media (max-width: 900px) { .ce-body { grid-template-columns: 1fr; grid-auto-rows: minmax(160px, auto); overflow: auto; } .ce-files, .ce-side { border: 0; } }
+
+/* REST service operations table and resources editor (2.1.10) */
+.restops-res { margin-top: 4px; }
+.restops-op { border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; margin: 4px 0; }
+.restops-op.off { opacity: .6; }
+.restops-op .row { align-items: center; gap: 6px; flex-wrap: nowrap; }
+.restops-op code { font-size: 12px; overflow-wrap: anywhere; }
+.restops-op .grow, .restres .grow { flex: 1; }
+.restops-edit, .restres-item { display: grid; gap: 6px; margin-top: 6px; }
+.restops-edit label, .restres-item label { display: grid; gap: 2px; font-size: 12px; }
+.restres-item label.check { display: flex; gap: 6px; align-items: center; }
+.restres-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+.restres-item .row.wrap, .restres-custom { flex-wrap: wrap; gap: 8px; }
+.restres-custom { border-top: 1px dashed var(--line); padding-top: 6px; }
+.restreply { margin: 4px 0 12px; }
+.restreply .linkish.on { font-weight: 700; text-decoration: underline; }

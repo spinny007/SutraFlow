@@ -122,7 +122,7 @@ export const httpActivities: Activity[] = [
     desc: 'Replies to the caller of a REST service trigger. The Sutra can continue after replying.',
     fields: [
       F('status', 'Status code', 'text', '200', { tpl: true }),
-      F('contentType', 'Content type', 'select', 'application/json', { options: ['application/json', 'application/xml', 'text/plain', 'text/csv', 'text/html'] }),
+      F('contentType', 'Content type', 'select', 'application/json', { options: ['application/json', 'application/problem+json', 'application/xml', 'text/plain', 'text/csv', 'text/html'] }),
       F('bodySource', 'Build body from', 'select', 'template', { options: ['template', 'mapping'] }),
       F('body', 'Body', 'code', '{\n  "ok": true,\n  "orderId": "{{input.orderId}}"\n}', { tpl: true, ...when('bodySource', 'template') }),
       F('bodySchema', 'Body schema', 'schema', '', { help: 'Optional. Validates JSON/XML before replying, for templates and mappings.' }),
@@ -132,7 +132,8 @@ export const httpActivities: Activity[] = [
     execute: async c => {
       const ct = c.raw('contentType') || 'application/json';
       let body = c.raw('bodySource') === 'mapping' ? c.mapping('bodyMapping') : c.v('body');
-      if (ct.includes('json') && typeof body === 'string') {
+      // An empty body (a 204, or a reply with nothing to say) is sent empty, not read as JSON.
+      if (ct.includes('json') && typeof body === 'string' && body.trim()) {
         try { body = JSON.parse(body); } catch (e: any) { throw new Error(`Body is not valid JSON after mapping: ${e.message}`); }
       }
       const status = Number(c.v('status')) || 200;

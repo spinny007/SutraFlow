@@ -258,7 +258,7 @@ const BASE: Chapter[] = [
 <p class="h">Resources and paths</p>
 <ul>
 <li><strong>Must</strong>: paths name resources, not actions: <code>GET /v1/orders/:id</code>, not <code>/getOrder</code>. Plural nouns, lower case, hyphens.</li>
-<li><strong>Should</strong>: one Sutra per method and path, or a small group of closely related ones; a Sutra that answers <code>ANY</code> and branches on the method is harder to secure and document.</li>
+<li><strong>Should</strong>: one Sutra per resource, or a small group of closely related operations; a Sutra that answers <code>ANY</code> and branches on the method is harder to secure and document. With Resources or an API contract, the trigger gives each operation its own output, so one Sutra can serve a resource without branching.</li>
 <li><strong>Should</strong>: a version at the front of public paths (<code>/v1/</code>); internal services between your own Sutras may leave it out.</li>
 <li>Actions that are not create, read, update or delete become sub-resources: <code>POST /v1/orders/:id/cancellation</code>.</li>
 </ul>
@@ -294,6 +294,22 @@ const BASE: Chapter[] = [
 <li><strong>Should</strong>: lists are paged (<code>?limit=50&amp;after=A-1001</code>) with a maximum page size, and filtered by query parameters, never returning a whole table.</li>
 <li><strong>Should</strong>: set <em>Max body size</em> to what the service needs (1024 KB by default); bigger documents are uploaded as files.</li>
 </ul>
+<p class="h">Contract first, Resources, or one operation</p>
+<table class="t"><thead><tr><th>Choose</th><th>When</th></tr></thead><tbody>
+<tr><td><em>API contract</em></td><td>Other teams or partners call the API, or it is agreed before it is built. Write or upload the contract, serve it as a mock so callers can start, then build the operations one by one; unbuilt ones keep answering as mocks outside production.</td></tr>
+<tr><td><em>Resources</em></td><td>A plain service over one or a few records: list, read, create, change, delete. The REST rules (paths, methods, statuses, paging, problem replies) are filled in for you. Export the contract later when others need it.</td></tr>
+<tr><td><em>One operation</em></td><td>A single endpoint: a webhook, a callback, an internal service between your own Sutras.</td></tr>
+</tbody></table>
+<ul>
+<li><strong>Must</strong>: keep <em>Check requests</em> on <em>Reject</em> in production, so a request that does not match the API never starts a run.</li>
+<li><strong>Should</strong>: <em>Check replies</em> on <em>Report</em> while the work is new; look at the request log, and fix the Sutra or the contract until it is quiet.</li>
+<li><strong>Should</strong>: one Sutra per resource as a small service of its own; split an API across Sutras with <em>Chosen</em> operations when parts change at different speeds or belong to different teams, and keep it in one Sutra (<em>All</em>) when it is small and changes together.</li>
+<li><strong>Should</strong>: name operations for the people who read run history, such as <code>Employee · EmpDetails</code>; names change no address.</li>
+<li><strong>Should</strong>: errors use the problem shape (<code>application/problem+json</code>: <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>), which the gateway already uses for its own refusals; set a <em>Default error response</em> so a failed run still answers in that shape.</li>
+<li><strong>Should</strong>: <em>Idempotency-Key</em> on Create, and <em>ETag</em> with <em>If-Match</em> where two people may change the same record.</li>
+<li>The version goes in the base path (<code>/api/orders/v1</code>); a change that breaks callers is a new contract under a new base path.</li>
+</ul>
+<p>See <a href="#ch-api-contracts">Building an API from a contract</a> in the User Guide.</p>
 <p class="h">Documentation</p>
 <p>The gateway builds OpenAPI from deployed REST services, their policies and body schemas (Admin Console, Gateway, APIs; published on the gateway when chosen). <strong>Should</strong>: a body schema with descriptions and a realistic test request on every service: the OpenAPI document, the designer's test run and <code>sutra test</code> all use them. <em>Sample: JSON microservices</em> shows three services that call each other.</p>`,
   },

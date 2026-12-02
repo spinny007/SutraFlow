@@ -189,6 +189,8 @@ export function deleteProject(id: string) {
   if (n) throw new Error('Move or delete the project\'s Sutras first');
   tx(() => {
     q.run('delete from resources where project_id = ?', id);
+    q.run('delete from schema_files where schema_id in (select id from schemas where project_id = ?)', id);
+    q.run('delete from schema_versions where schema_id in (select id from schemas where project_id = ?)', id);
     q.run('delete from schemas where project_id = ?', id);
     q.run('delete from folders where project_id = ?', id);
     q.run('delete from projects where id = ?', id);

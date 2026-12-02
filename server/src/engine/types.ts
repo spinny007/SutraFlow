@@ -70,7 +70,11 @@ export type FieldType =
   /** Structured mapping to a target tree (see mapping.ts); its tree comes from the schema field named in schemaField. */
   | 'mapping'
   /** Another process of the same project (its flow id). */
-  | 'process';
+  | 'process'
+  /** REST service (2.1.10): the operations table (names, chosen operations, per-operation defaults). */
+  | 'apiOperations'
+  /** REST service (2.1.10): resources built from message structures. */
+  | 'apiResources';
 
 export interface Field {
   k: string;
@@ -185,6 +189,8 @@ export interface ReplyPayload {
   contentType?: string;
   /** SOAP: wrap body in an envelope, or send a fault. */
   soap?: { operation?: string; fault?: { code: string; message: string; detail?: any }; ns?: string; version?: '1.1' | '1.2' };
+  /** No reply step was reached: the body is the last step's output (the REST default response may apply, 2.1.10). */
+  noReply?: boolean;
 }
 
 export interface Activity {
@@ -211,6 +217,14 @@ export interface Activity {
   outputHint?: any;
   /** Design-time shape of the output; inputSchema is the shape of what this step receives. */
   outputSchema?(cfg: Record<string, any>, h: SchemaHelpers): import('../schemas.js').SNode | null | undefined;
+  /** Output shapes per port, when they differ from outputSchema (a REST service operation each). */
+  portSchemas?(cfg: Record<string, any>, h: SchemaHelpers, projectId?: string): Record<string, import('../schemas.js').SNode>;
+  /**
+   * How the designer draws the outputs when `ports` is a function it cannot run: the list in `field`
+   * plus `extra`, else `fallback`; with `onlyWhen`, the list is used only while that field has one of
+   * `values` (`missing` stands for a field not set). Without it, the designer probes the first `ports` field.
+   */
+  portsMeta?: { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string } };
   /** Output is the input unchanged (If, Switch, Log, Wait...): its shape is the incoming shape. */
   passThrough?: boolean;
   /** Problems this step would meet on this server (a program, file or package missing), shown in the designer and on Deploy before anything runs. */

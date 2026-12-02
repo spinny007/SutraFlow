@@ -30,8 +30,11 @@ export function contractDefinition(ref: unknown, options: { projectId: string | 
   const schema = getSchema(String(ref).split('::')[0]);
   if (!schema) fail('The selected schema no longer exists.');
   if (schema!.project_id !== options.projectId) fail('The selected schema belongs to another project.');
-  if (options.kind && schema!.kind !== options.kind) fail(`Validation requires ${options.kind === 'json' ? 'a JSON Schema/sample' : 'an XSD'}.`);
-  if (schema!.kind === 'json') {
+  // A body or type of an API contract (2.1.10) is a JSON Schema.
+  const kind = schema!.kind === 'openapi' || schema!.kind === 'raml' ? 'json' : schema!.kind;
+  if ((schema!.kind === 'openapi' || schema!.kind === 'raml') && !String(ref).includes('::')) fail('Choose a request or response body, or a type, of the API contract.');
+  if (options.kind && kind !== options.kind) fail(`Validation requires ${options.kind === 'json' ? 'a JSON Schema/sample' : 'an XSD'}.`);
+  if (kind === 'json') {
     // Compile even when a query returns zero records. Null-validation findings are irrelevant here.
     try { validateMessage(String(ref), null); } catch (error: any) { fail(`Invalid schema: ${error.message}`); }
   }
@@ -75,7 +78,7 @@ export async function mcpStartPayload(config: Record<string, any>, input: any, s
 export function schemaKindOf(ref: unknown): 'json' | 'xsd' | undefined {
   if (typeof ref !== 'string' || !ref.trim()) return undefined;
   const kind = getSchema(ref.split('::')[0])?.kind;
-  return kind === 'json' || kind === 'xsd' ? kind : undefined;
+  return kind === 'json' || kind === 'xsd' ? kind : kind === 'openapi' || kind === 'raml' ? 'json' : undefined;
 }
 
 const xmlOut = new XMLBuilder({ ignoreAttributes: false, attributeNamePrefix: '@_', suppressEmptyNode: true });
