@@ -148,7 +148,9 @@ export async function boot(opts: { dbFile?: string; listenAdmin?: boolean; gatew
   startCluster({
     becameLeader: () => { rebuildSchedules(); relisten(); },
     lostLeader: () => { stopSchedules(); stopListeners().catch(() => {}); import('./ai/knowledge-admin.js').then(k => k.stopKnowledgeSync()).catch(() => {}); },
-    deploymentsChanged: () => { forgetCachedSettings(); applyTuning(); rebuildRoutes(); reschedule(); relistenChanged(); },
+    // A change made on another engine (a deploy, a connection, a Restart pressed there) may need any listener
+    // started again: all are rebuilt, at most once per heartbeat.
+    deploymentsChanged: () => { forgetCachedSettings(); applyTuning(); rebuildRoutes(); reschedule(); relisten(); },
     gatewayChanged: () => { forgetCachedSettings(); startGateway().catch(e => console.error('Gateway settings:', e)); },
     tlsChanged: () => { forgetCachedSettings(); reloadTls(); },
     housekeeping: () => { try { housekeeping(); } catch (e) { console.error('Housekeeping:', e); } },
