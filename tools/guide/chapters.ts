@@ -141,7 +141,8 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>Calling an API by operation.</strong> [[httpRequest]] has a new <em>Call</em> field: <em>URL</em> (as before) or <em>Operation</em>. With Operation, pick an API of the project (an API contract or a Resources service) and one of its operations by its names, such as <em>Order · ReadOrder</em>. The method, path and parameters come from the operation, the request is checked against its schema, and each reply against the response the API declares for its status. See <a href="#ch-api-contracts">Calling an API by operation</a>.</li>
 <li><strong>Mock this call.</strong> In design and test runs, a call can be answered without the service: the contract's example, a fixed reply, an error (a status, a refused connection or a timeout) or a Sutra that gets the request. <em>Only when</em> conditions choose between answers; when none applies, the service is called. Deployed runs always call the service.</li>
 <li><strong>Keeping Sutras in step with a contract.</strong> A Sutra keeps the contract version it was built against until <em>Align</em>; deployed Sutras keep the API they were deployed with; <em>Create Sutra</em> on a contract makes a Sutra that serves all of it.</li>
-<li><strong>Samples.</strong> <em>Sample: Order client by operation</em> in the API contracts samples calls Read order with a mocked call.</li>
+<li><strong>Problems marked in the contract editor.</strong> A problem is underlined where it is written in the specification (a syntax error at its exact place, others over the key or value of their line), and its line is tinted. Point at it to read the message; the line of the cursor shows its problems under the text.</li>
+<li><strong>Samples.</strong> The API contracts samples now show OpenAPI and RAML alike: each is served built, served mock first and called by operation. New: <em>Sample: Orders API from RAML</em>, <em>Sample: Orders API from OpenAPI, mock first</em>, <em>Sample: Order client by operation</em> and its RAML twin, and <em>Sample: Employee client with mocks</em> with <em>Sample: Employee mock answer</em> (error and Sutra answers). <em>Sample: Orders API from RAML, mock first</em> moved to <code>/samples/api/orders-raml-mock/v1</code>.</li>
 </ul>
 <p class="h">Changed: check your Sutras after the upgrade</p>
 <ul>
@@ -990,9 +991,16 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 </ol>
 [[img:api-contract-panel|The Orders API contract: OpenAPI 3.1, base path /samples/api/orders/v1, five operations of the resource Order, five warnings and no errors.]]
 <ol start="3">
-<li><strong>Write it.</strong> <em>Open editor</em> shows the files on the left (the specification and its <code>schemas/</code>, and the project's schemas under <code>project/</code>), the text with line numbers in the middle, and the operations on the right. Every change is checked as you type; a problem marks its line.</li>
+<li><strong>Write it.</strong> <em>Open editor</em> shows the files on the left (the specification and its <code>schemas/</code>, and the project's schemas under <code>project/</code>), the text with line numbers in the middle, and the operations on the right. Every change is checked as you type; a problem is underlined where it is written and its line is tinted (red for errors, amber for warnings).</li>
 </ol>
 [[img:api-contract-editor|The contract editor: openapi.yaml with schemas/new-order.json and schemas/order.json referred to by $ref; the lines with warnings are marked; Operations lists what the contract serves.]]
+<p>How problems show in the text:</p>
+<ul>
+<li>A <strong>syntax error</strong> is underlined at its exact place, such as an unclosed bracket. Other problems are underlined over what is written on their line: the key of an operation without responses, a status that is not one, a <code>$ref</code> or <code>!include</code> that does not resolve.</li>
+<li><strong>Point at</strong> an underlined line to read its problems. The <strong>line of the cursor</strong> shows its problems under the text; otherwise that bar counts the errors and warnings of the file.</li>
+<li>The line numbers of problem lines are coloured too, and clicking a problem in the list moves the cursor to it, in another file of the contract if need be.</li>
+</ul>
+[[img:api-contract-problems|Two mistakes typed into the Orders API: a $ref to a file that is not there (line 30, the cursor's line, described under the text) and a status written 2O4 (line 67, pointed at). Lines with warnings, such as an operation without a description, are tinted amber.]]
 <ol start="4">
 <li><strong>Try it before building anything.</strong> On <em>Try it</em>, pick an operation and select <em>Send example request</em>. The request is made from the contract's examples, checked, and answered from the contract.</li>
 </ol>
@@ -1144,7 +1152,12 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li>Warnings: lines from an output the API no longer has, a path that ends without a reply and has no default, a default status the API does not declare, a verb in a path or a singular collection name.; a Sutra built against an older contract version (with the number of breaking changes); steps still to check after aligning. Warnings on a deployed version travel with it: the package check and the deploy plan on the receiving server show them again.</li>
 </ul>
 <p class="h">Samples</p>
-<p>Add samples &rarr; <em>API contracts</em> adds, under <em>Samples/API contracts</em>, an Orders API in OpenAPI and the same API in RAML with their schema and example files, and four Sutras: <em>Sample: Orders API from OpenAPI</em> (some operations built, the rest mocks), <em>Sample: Orders API from RAML, mock first</em>, <em>Sample: Employees API from a message structure</em> (Resources), and <em>Sample: Order client by operation</em> (calls Read order by its names, with a mocked call for design runs).</p>
+<p>Add samples &rarr; <em>API contracts</em> adds, under <em>Samples/API contracts</em>, the same Orders API written twice, as OpenAPI (<em>Sample Orders API</em>) and as RAML (<em>Sample Orders API (RAML)</em>), with their schema and example files, the message structure <em>Sample Employee</em>, and nine Sutras. Each format is served built, served mock first and called by operation; every service has its own base path, so all of them can be deployed together.</p>
+<table class="t"><thead><tr><th>API</th><th>Served, built</th><th>Served, mock first</th><th>Called by operation</th></tr></thead><tbody>
+<tr><td>OpenAPI</td><td><em>Sample: Orders API from OpenAPI</em>, <code>/samples/api/orders/v1</code>: some operations built, Summary left to answer from its example</td><td><em>Sample: Orders API from OpenAPI, mock first</em>, <code>/samples/api/orders-mock/v1</code></td><td><em>Sample: Order client by operation</em>: contract example and fixed reply answers</td></tr>
+<tr><td>RAML</td><td><em>Sample: Orders API from RAML</em>, <code>/samples/api/orders-raml/v1</code>: List, Read and Create built</td><td><em>Sample: Orders API from RAML, mock first</em>, <code>/samples/api/orders-raml-mock/v1</code></td><td><em>Sample: Order client by operation (RAML)</em>: named examples of the RAML chosen by condition</td></tr>
+<tr><td>Resources (no specification)</td><td><em>Sample: Employees API from a message structure</em>, <code>/samples/api/hr/v1</code></td><td>Replace and Update not built, answered as mocks</td><td><em>Sample: Employee client with mocks</em> with <em>Sample: Employee mock answer</em>: error and Sutra answers, a time-out on the error output</td></tr>
+</tbody></table>
 [[tip:Good practice|Write the contract first when other teams will call the API, and serve it as a mock so they can start at once.<br>Use Resources for a plain service over a few records; export it when others need the contract.<br>Keep Check requests on Reject in production; use Report on replies while the work is new.<br>Plural nouns, no verbs in paths, the version in the base path.]]`,
   },
   {
@@ -1243,6 +1256,7 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <tr><td>HMAC</td><td>HTTP</td><td>The body (with a timestamp, or the method, path and timestamp) signed with a shared secret, in the receiver's header names and format.</td></tr>
 </tbody></table>
 <p>Every WS-Security profile can also <strong>encrypt the Body</strong> for the receiving service: paste its certificate under <em>Encrypt the body for</em>. A signed message is signed first, then encrypted, as receivers expect. AES-256-GCM is the default; choose CBC only for services that do not support GCM.</p>
+<p>To call an API that has a contract in the project (or a Resources service), set <em>Call</em> to <em>Operation</em> on Send HTTP request: the method, path, parameters and schemas come from the contract, and <em>Mock this call</em> can answer test runs before the service is ready. See <a href="#ch-api-contracts">Building an API from a contract</a>.</p>
 <p>See [[httpRequest]] and [[soapInvoke]].</p>
 [[img:connection-http|An HTTP connection after Test connection: base URL, timeout, server certificate check, optional CA, client certificate, proxy and circuit breaker. The test reports the HTTP status.]]`,
   },

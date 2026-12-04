@@ -29,7 +29,7 @@ import { attachSampleSchemas } from './sample-schemas.js';
 import { typedMappingSamples } from './sample-mapping.js';
 import { mongoSamples } from './sample-mongodb.js';
 import { validationSamples } from './sample-validation.js';
-import { apiContractSamples } from './sample-apicontracts.js';
+import { apiContractSamples, employeeClientSamples } from './sample-apicontracts.js';
 import { FUNCTION_SAMPLE, FUNCTION_SAMPLE_INPUT } from './sample-functions.js';
 import { calledContract } from './call-contract.js';
 
@@ -63,7 +63,7 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'loops', name: 'Loop on an activity', palettes: 'Data & mapping, General', desc: 'One activity run per order, and a counter repeated while below 3, like polling a job.' },
   { id: 'subsutra', name: 'Sub-Sutra (Call Sutra and Return)', palettes: 'Flow control', desc: 'A reusable tax Sutra and an invoice Sutra that calls it and logs its result or its failure.' },
   { id: 'trycatch', name: 'Try and catch with logs', palettes: 'Flow control, General', desc: 'An error handled on one activity, and the Error handler catching the rest, with logs at each level.' },
-  { id: 'apicontracts', name: 'API contracts: OpenAPI, RAML, mocks and Resources', palettes: 'Triggers, HTTP', desc: 'The same Orders API written in OpenAPI and in RAML (under API contracts). One Sutra serves the OpenAPI one: each operation is an output, requests are checked before a run starts, and replies left out follow the contract (201, 204). One serves the RAML one with nothing built, so every operation answers from the examples. An Employees API is made from a message structure in Resources mode, without writing a specification, and can be exported as OpenAPI or RAML.', needs: 'the Sutras deployed; an API security policy before exposing them' },
+  { id: 'apicontracts', name: 'API contracts: OpenAPI, RAML, mocks, Resources and clients', palettes: 'Triggers, HTTP', desc: 'The same Orders API written in OpenAPI and in RAML (under API contracts). One Sutra serves the OpenAPI one: each operation is an output, requests are checked before a run starts, and replies left out follow the contract (201, 204). One serves the RAML one with nothing built, so every operation answers from the examples. An Employees API is made from a message structure in Resources mode, without writing a specification, and can be exported as OpenAPI or RAML. Each format is also served mock first on its own base path, and the RAML one is built too. Three clients call these APIs by operation, with Mock this call answering their test runs: contract examples and a fixed reply, named RAML examples, then an error and a Sutra that builds the reply.', needs: 'the services deployed and an HTTP connection for deployed clients; an API security policy before exposing them' },
   { id: 'rest', name: 'REST API with validation', palettes: 'Triggers, HTTP', desc: 'GET /samples/orders/:id: checks the id, shapes the reply, answers 200 or 400.' },
   { id: 'csv', name: 'CSV import and totals', palettes: 'Files, Data & mapping', desc: 'Writes a CSV file, reads it back as typed rows, keeps the paid rows and totals them per country.' },
   { id: 'folder', name: 'Folder of files', palettes: 'Files, Flow control', desc: 'Lists the CSV files in a folder with a wildcard and handles each one with For each.' },
@@ -155,6 +155,13 @@ export function addSamples(projectId: string, ids?: string[]) {
   typedMappings.push(...mongoFlows);
   const validationFlows = want('validation') ? validationSamples(projectId, gw).map(save) : [];
   const apiContractFlows = want('apicontracts') ? apiContractSamples(projectId).map(save) : [];
+  // 2.1.11: a client of the Employees Resources service whose mock answers are an error and a Sutra; it names both by id.
+  const employeesApi = apiContractFlows.find(f => f.doc.nodes.some((x: FlowNode) => x.type === 'restService' && x.config.serves === 'resources'));
+  if (employeesApi) {
+    const { answer, client } = employeeClientSamples(projectId, employeesApi.id);
+    const answering = save(answer);
+    apiContractFlows.push(answering, save(client(answering.id)));
+  }
 
   const order = {
     orderId: 'A-1001', customer: 'asha traders', country: 'IN',
@@ -1831,7 +1838,7 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
-  'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
+  'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
   'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder'],
   'Samples/SQL': ['Database (SQLite)', 'SQL update', 'Stored procedure', 'SQL install script', 'Procedure as a microservice'],
   'Samples/MongoDB': ['MongoDB M0 document lifecycle'],

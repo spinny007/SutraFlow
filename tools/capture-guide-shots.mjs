@@ -123,7 +123,7 @@ async function main() {
         for (const f of flows) await api('DELETE', '/api/flows/' + f.id);
         const schemas = await api('GET', '/api/schemas?projectId=' + p.id);
         const c = schemas.find(x => x.name === 'Sample Orders API');
-        for (const x of schemas) if (x.id !== c.id && (x.kind === 'raml' || /Employee/.test(x.name))) await api('DELETE', '/api/schemas/' + x.id);
+        for (const x of schemas) if (x.id !== c.id && (x.kind === 'raml' || /Employee|^Sample:/.test(x.name))) await api('DELETE', '/api/schemas/' + x.id);
         const t = { id: 't', type: 'restService', name: 'Orders API', x: 60, y: 260, config: { serves: 'contract', contract: c.id, opsMode: 'all', policy: '' } };
         const f = await api('POST', '/api/flows', { doc: { name: 'Orders API', nodes: [t], edges: [] }, projectId: p.id });
         localStorage.setItem('sutra.project', p.id);
@@ -160,6 +160,20 @@ async function main() {
           const s = document.getElementById('try-op'); const o = [...s.options].find(o => o.value === 'GET /orders/{id}'); if (o) setSel(s, o.value); await wait(400);
           btn('Send example request').click(); await wait(1500);`);
         await shot('api-contract-tryit');
+        // 4b. Problems marked in the text: a reference to a file that is not there and a status that is not one,
+        // underlined where they are written; the cursor's line says why, and so does the pointer.
+        const at = await js(`${H} const ta = document.querySelector('.ce-code textarea');
+          setText(ta, ta.value.replace("$ref: './schemas/new-order.json'", "$ref: './schemas/new-ordr.json'").replace("'204': { description: Cancelled }", "'2O4': { description: Cancelled }")); await wait(1500);
+          [...document.querySelectorAll('.ce-side .tabs button')].find(b => b.textContent.startsWith('Problems')).click(); await wait(300);
+          const lines = ta.value.split(String.fromCharCode(10)); const ref = lines.findIndex(l => l.includes('new-ordr')) + 1; const st = lines.findIndex(l => l.includes("'2O4'")) + 1;
+          let pos = 0; for (let i = 1; i < ref; i++) pos = ta.value.indexOf(String.fromCharCode(10), pos) + 1;
+          ta.focus(); ta.setSelectionRange(pos + 20, pos + 20); ta.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true })); await wait(300);
+          ta.scrollTop = Math.max(0, (st - 16) * 18); ta.dispatchEvent(new Event("scroll")); await wait(300);
+          const r = ta.getBoundingClientRect(); return JSON.stringify({ x: r.left + 300, y: r.top + 8 + (st - 1) * 18 - ta.scrollTop + 9 });`);
+        const pt = JSON.parse(String(at));
+        await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pt.x, y: pt.y }); await sleep(500);
+        await shot('api-contract-problems');
+        await js(`window.confirm = () => true; return 1;`); // close without saving the broken text
         await js(`${H} btn('Close').click(); await wait(500); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Palettes').click(); await wait(300);`);
         // 5. The Sutra: REST service serving the contract, an output per operation.
         await js(`${H} await openFlow('Orders API'); await wait(1200); node('Orders API').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(900);

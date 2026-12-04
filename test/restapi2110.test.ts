@@ -293,7 +293,7 @@ test('the API contract samples import without design errors, deploy and answer b
   const { addSamples } = await import('../server/src/samples.js');
   const p = projects.saveProject({ name: `API samples ${Date.now()}` } as any);
   const made = addSamples(p.id, ['apicontracts']);
-  assert.deepEqual(made.map(m => m.name).sort(), ['Sample: Employees API from a message structure', 'Sample: Order client by operation', 'Sample: Orders API from OpenAPI', 'Sample: Orders API from RAML, mock first']);
+  assert.deepEqual(made.map(m => m.name).sort(), ['Sample: Employee client with mocks', 'Sample: Employee mock answer', 'Sample: Employees API from a message structure', 'Sample: Order client by operation', 'Sample: Order client by operation (RAML)', 'Sample: Orders API from OpenAPI', 'Sample: Orders API from OpenAPI, mock first', 'Sample: Orders API from RAML', 'Sample: Orders API from RAML, mock first']);
   for (const m of made) {
     const f = flows.getFlow(m.id)!;
     assert.deepEqual(flows.validateDoc(f.doc, p.id).errors, [], m.name);
@@ -316,10 +316,24 @@ test('the API contract samples import without design errors, deploy and answer b
     assert.equal(r.status, 204);
     r = await call('GET', '/samples/api/orders/v1/orders/summary');
     assert.equal(r.headers.get('x-sutra-mock'), 'true');
-    r = await call('GET', '/samples/api/orders-raml/v1/orders/A-1001', { headers: { prefer: 'example=shipped' } });
+    // Mock first, OpenAPI and RAML, each on its own base path beside the built one.
+    r = await call('GET', '/samples/api/orders-mock/v1/orders/A-1001');
+    assert.deepEqual([r.status, r.headers.get('x-sutra-mock')], [200, 'true']);
+    r = await call('GET', '/samples/api/orders-raml-mock/v1/orders/A-1001', { headers: { prefer: 'example=shipped' } });
     assert.equal(r.body.status, 'shipped');
-    r = await call('GET', '/samples/api/orders-raml/v1/orders?limit=2');
+    r = await call('GET', '/samples/api/orders-raml-mock/v1/orders?limit=2');
     assert.equal(r.body[0].id, 'A-1001');
+    // Built from RAML: the same operations as the OpenAPI one.
+    r = await call('GET', '/samples/api/orders-raml/v1/orders?limit=2');
+    assert.deepEqual([r.status, r.headers.get('x-sutra-mock'), r.body[0].id], [200, null, 'A-1001']);
+    r = await call('GET', '/samples/api/orders-raml/v1/orders/A-1001');
+    assert.equal(r.body.status, 'paid');
+    r = await call('GET', '/samples/api/orders-raml/v1/orders/A-9999');
+    assert.equal(r.status, 404);
+    r = await call('GET', '/samples/api/orders-raml/v1/orders/bad');
+    assert.equal(r.status, 400, 'the RAML uriParameter pattern is checked');
+    r = await call('POST', '/samples/api/orders-raml/v1/orders', { body: { customer: 'Asha Traders', qty: 4 } });
+    assert.deepEqual([r.status, r.body.status], [201, 'new'], JSON.stringify(r.body));
     r = await call('POST', '/samples/api/hr/v1/employees', { body: { name: 'Ravi', dept: 'Sales' } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.headers.get('location'), '/samples/api/hr/v1/employees/E-102');

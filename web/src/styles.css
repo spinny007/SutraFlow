@@ -483,7 +483,22 @@ a.choicenote { color: var(--focus); margin-top: 2px; }
 .ce-gutter { width: 46px; flex: none; overflow: hidden; background: var(--paper); color: var(--muted); font: 12px/18px var(--mono, ui-monospace, monospace); text-align: right; padding: 8px 6px 8px 0; user-select: none; }
 .ce-gutter div.error { color: #fff; background: var(--err); }
 .ce-gutter div.warning { color: var(--ink); background: color-mix(in srgb, var(--warn) 35%, transparent); }
-.ce-code textarea { flex: 1; border: 0; border-radius: 0; resize: none; font: 12px/18px var(--mono, ui-monospace, monospace); padding: 8px; white-space: pre; overflow: auto; tab-size: 2; min-height: 0; height: auto; }
+.ce-area { flex: 1; position: relative; min-width: 0; min-height: 0; background: var(--card, transparent); }
+.ce-code textarea { position: absolute; inset: 0; width: 100%; height: 100%; background: transparent; border: 0; border-radius: 0; resize: none; font: 12px/18px var(--mono, ui-monospace, monospace); padding: 8px; white-space: pre; overflow: auto; tab-size: 2; min-height: 0; outline: none; }
+/* Problem marks behind the text: the same font, padding and scroll; only the tint and the wavy underline show. */
+.ce-marks { position: absolute; inset: 0; overflow: hidden; pointer-events: none; font: 12px/18px var(--mono, ui-monospace, monospace); padding: 8px; white-space: pre; tab-size: 2; color: transparent; }
+.ce-marks > div { min-height: 18px; width: max-content; min-width: 100%; }
+.ce-marks .ce-line.error { background: color-mix(in srgb, var(--err) 9%, transparent); }
+.ce-marks .ce-line.warning { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.ce-marks mark { background: transparent; color: transparent; text-decoration: underline wavy; text-decoration-skip-ink: none; text-underline-offset: 3px; }
+.ce-marks mark.error { text-decoration-color: var(--err); }
+.ce-marks mark.warning { text-decoration-color: var(--warn); }
+.ce-tip { position: absolute; z-index: 5; max-width: 420px; background: var(--card, #fff); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.18); padding: 6px 8px; font-size: 12px; pointer-events: none; }
+.ce-tip > div.error b { color: var(--err); }
+.ce-tip > div.warning b { color: var(--warn); }
+.ce-status { font-size: 12px; padding: 4px 2px 0; color: var(--muted); min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ce-status.error { color: var(--err); }
+.ce-status.warning { color: var(--warn); }
 .ce-sugg { position: absolute; left: 70px; bottom: 120px; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); font: 12px var(--mono, ui-monospace, monospace); max-height: 220px; overflow: auto; z-index: 2; }
 .ce-sugg li { padding: 3px 8px; border-radius: 4px; cursor: pointer; }
 .ce-sugg li.on { background: var(--paper); }

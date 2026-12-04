@@ -17,7 +17,8 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 
 - **Call by operation**: Send HTTP request has *Call*: URL (as before) or Operation. Pick the API (a contract or a Resources service of the project) and the operation by its names (*Order · ReadOrder*); method and path come from it, its parameters are filled by name, the request is checked against its schema, and replies against the response declared for their status (*Check replies*: off, report, fail the step).
 - **Mock this call** (design and test runs only): answers with the contract example (a chosen status, the success status, or any example), a fixed reply, an error (a status, a refused connection, a timeout) or a Sutra that gets the request. *Only when* conditions on a parameter, query, header or body field choose the answer; the first that matches wins, and when none does the service is called. Deployed runs always call the service; packages warn while a mock is on.
-- **Sample**: *Sample: Order client by operation* in the API contracts samples.
+- **Contract editor**: problems are underlined where they are written in the specification, their lines tinted; point at one to read it, and the cursor's line shows its problems under the text.
+- **Samples**: OpenAPI and RAML alike, each served built, served mock first and called by operation. New: *Sample: Orders API from RAML*, *Sample: Orders API from OpenAPI, mock first*, *Sample: Order client by operation* and *(RAML)*, and *Sample: Employee client with mocks* with *Sample: Employee mock answer* (error and Sutra answers).
 
 ## Install and upgrade
 
@@ -27,6 +28,7 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 - **Nothing for existing Send HTTP request steps.** They read as *Call: URL* and run as before.
 - **API callers**: new admin routes `GET /api/rest-service/apis` and `GET /api/rest-service/api-operations`.
 - **Package checks and deployment plans** warn about steps whose *Mock this call* is on.
+- **Samples added again**: *Sample: Orders API from RAML, mock first* now serves `/samples/api/orders-raml-mock/v1`; `/samples/api/orders-raml/v1` is served by the new built *Sample: Orders API from RAML*. Samples already in a project keep their paths.
 
 ## Fixes in 2.1.11
 
@@ -34,6 +36,7 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 |---|---|---|
 | Calling an API described by a contract meant copying its paths, parameters and schemas into each Send HTTP request by hand, and nothing noticed when they drifted | Send HTTP request knew only a method and a URL | A call can name an operation of the contract; method, path, parameters and schemas come from it and replies are checked against it |
 | A chain of Sutras could not be tested before the service it calls existed, or with the service's errors | Only the REST service trigger could mock | Mock this call answers a call in design and test runs, by conditions |
+| The contract editor marked a problem only by colouring its line number; the text gave no sign where the mistake was, and a problem on an operation pointed at the line after its key | Problems carried a line only, and a block value was located by where it starts, not by its key | Problems are underlined where they are written (syntax errors at their column) and their lines tinted, with the message on hover and under the text for the cursor's line; problems point at the key itself |
 
 ## What is new in 2.1.11
 
@@ -58,7 +61,7 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 ## 2.1.11 release gate
 
 - New test `callop2111`: operations by contract and by Resources service, picked by their names; parameters, request schema and reply checks per status; each mock kind; any example within the declared ones; 201 for POST; Only when order and fall-through to the real call; mocks ignored in deployed runs; the package warning; the client sample.
-- Full suite (SQLite, local services): 751 tests, 715 passed, 36 skipped, 0 failed (after fixing two failures the first run found: the new sample missing from the sample filing list, and the mock check reading the run of a step tested on its own).
+- Full suite (SQLite, local services): 755 tests, 718 passed, 36 skipped, 1 failed (stage217: a 401 sign-in, unrelated; passes on its own) (after fixing two failures the first run found: the new sample missing from the sample filing list, and the mock check reading the run of a step tested on its own).
 - Not in 2.1.11: publishing contracts and the API console (phase 7).
 
 ## Previous release: 2.1.10
