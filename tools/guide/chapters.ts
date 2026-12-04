@@ -138,6 +138,8 @@ const ALL_CHAPTERS: Chapter[] = [
 <p>This chapter lists what changed for designers in 2.1.11, then in 2.1.10. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
 <p class="h">New in 2.1.11</p>
 <ul>
+<li><strong>Publishing the contract and the API console.</strong> <em>Publish contract</em> on the REST service trigger serves the contract under the base path (<code>openapi.yaml</code>, <code>openapi.json</code>, <code>api.raml</code> for RAML, with the files it refers to) and an API console at <code>&lt;base path&gt;/console</code> with a <em>Try it</em> form, all behind the API security policy. See <a href="#ch-api-contracts">Building an API from a contract</a>.</li>
+<li><strong>Reply wait per REST service, and time-outs in order.</strong> The REST service trigger has a <em>Reply wait</em> of its own, used instead of the one in Admin, Tuning. A Sutra that calls an outside service before it replies has three clocks: the connection's <em>Timeout</em>, the step's time limit with its retries, and the Reply wait. The design check now warns when an inner one can outlast an outer one, so callers do not get 504 while the outside service is still within its time (<a href="#ch-api-contracts">Time-outs in order</a>, in Building an API from a contract). The new sample <em>Quote API calling an outside rates service</em> shows it with a free exchange-rate service.</li>
 <li><strong>Calling an API by operation.</strong> [[httpRequest]] has a new <em>Call</em> field: <em>URL</em> (as before) or <em>Operation</em>. With Operation, pick an API of the project (an API contract or a Resources service) and one of its operations by its names, such as <em>Order · ReadOrder</em>. The method, path and parameters come from the operation, the request is checked against its schema, and each reply against the response the API declares for its status. See <a href="#ch-api-contracts">Calling an API by operation</a>.</li>
 <li><strong>Mock this call.</strong> In design and test runs, a call can be answered without the service: the contract's example, a fixed reply, an error (a status, a refused connection or a timeout) or a Sutra that gets the request. <em>Only when</em> conditions choose between answers; when none applies, the service is called. Deployed runs always call the service.</li>
 <li><strong>Keeping Sutras in step with a contract.</strong> A Sutra keeps the contract version it was built against until <em>Align</em>; deployed Sutras keep the API they were deployed with; <em>Create Sutra</em> on a contract makes a Sutra that serves all of it.</li>
@@ -907,7 +909,7 @@ Properties (<code>{{gv.X}}</code>, <code>{{ev.X}}</code>) are written into the s
 <table class="t"><thead><tr><th>Symptom</th><th>Look at</th><th>Change</th></tr></thead><tbody>
 <tr><td>Work waits in the queue</td><td>Overview: work waiting; Engines: steps running</td><td>More <em>Steps at once</em> (steps mostly waiting on other systems), more engines (busy CPU), priorities for urgent Sutras</td></tr>
 <tr><td>A system you call is overloaded</td><td>Its errors and time in Runs</td><td><em>Runs at once</em> for the Sutra; a loop with a pause; a circuit breaker on the connection</td></tr>
-<tr><td>API callers get 504</td><td>Traffic: time per service</td><td>Reply earlier; make the work asynchronous; raise <em>Reply wait</em> only as a last resort</td></tr>
+<tr><td>API callers get 504</td><td>Traffic: time per service; the design check of the Sutra</td><td>Reply earlier; make the work asynchronous; put the time-outs in order (<a href="#ch-api-contracts">Time-outs in order</a>, in Building an API from a contract); raise <em>Reply wait</em> on that REST service only as a last resort</td></tr>
 <tr><td>The database grows</td><td>Database page row counts</td><td>Retention of runs, audit and the request log; <em>Step data</em> errors only; smaller outputs</td></tr>
 <tr><td>Runs hang</td><td>Runs with status waiting or running</td><td>Step time limits, a run time limit, alerts on slow runs and waiting approvals</td></tr>
 </tbody></table>
@@ -943,7 +945,7 @@ Properties (<code>{{gv.X}}</code>, <code>{{ev.X}}</code>) are written into the s
 <tr><td><code>/v1/models</code>, <code>/v1/chat/completions</code></td><td>Agents as OpenAI-compatible models</td><td>[[agentChannel]] with OpenAI-compatible ticked</td></tr>
 <tr><td><code>/a2a/&lt;name&gt;</code></td><td>Agent-to-agent (A2A) with its agent card</td><td>[[agentChannel]] with A2A ticked</td></tr>
 <tr><td><code>POST /oauth/token</code></td><td>Access tokens for gateway apps (client credentials)</td><td>Admin Console &rarr; Gateway &rarr; Apps and keys</td></tr>
-<tr><td><code>/openapi.json</code></td><td>The OpenAPI description of the REST services, for Postman, Swagger UI or code generators</td><td>When publishing is switched on (Admin Console &rarr; Gateway &rarr; APIs)</td></tr>
+<tr><td><code>/openapi.json</code>, <code>/openapi.yaml</code></td><td>The OpenAPI description of the REST services, for Postman, Swagger UI or code generators; contract and Resources services with every response from their API</td><td>When publishing is switched on (Admin Console &rarr; Gateway &rarr; APIs)</td></tr>
 <tr><td><code>/health</code></td><td>Up or not, for load balancers</td><td>Always</td></tr>
 </tbody></table>
 <p>The gateway never serves the designer, the Admin Console or the admin API; and a Sutra is on the gateway only while it is deployed. In the designer, <strong>Test</strong> runs a Sutra without the gateway.</p>
@@ -1129,6 +1131,37 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 </ul>
 [[img:api-call-mock|Mock answers: a 404 problem reply when the id is missing, otherwise the contract's example.]]
 [[img:api-call-run|A test run: the call answered by the contract's example, marked mocked, with the reply typed by the contract.]]
+<p class="h">Publishing the contract and the API console</p>
+<p>Turn on <strong>Publish contract</strong> on the REST service trigger (Resources or API contract) and deploy the Sutra. The people who call the API can then read its contract and try it, at addresses under the base path, behind the same API security policy as the API itself.</p>
+<div class="tw"><table class="t"><thead><tr><th>Address (under the base path)</th><th>Gives</th></tr></thead><tbody>
+<tr><td><code>/openapi.yaml</code>, <code>/openapi.json</code></td><td>An OpenAPI contract as written, byte for byte, in its own format; the other format is the same document converted. A RAML contract or Resources: the OpenAPI 3.1 they were read into, as one document with the types under <code>components/schemas</code>.</td></tr>
+<tr><td><code>/api.raml</code></td><td>A RAML contract as written.</td></tr>
+<tr><td><code>/schemas/Order.json</code> and the like</td><td>Every other file of the contract (and the project schemas it includes), at the path its references use, so a tool that reads the contract can follow them.</td></tr>
+<tr><td><code>/console</code></td><td>The API console: its operations by resource, with parameters, request bodies, every response, schemas and examples, and a <em>Try it</em> form for each operation.</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>The console asks for the credential first</strong>: an API key, a user name and password, or an access token, as the policy needs (a client certificate is the browser's). The page itself holds no API data; it reads the API with the credential, which stays in the page.</li>
+<li><strong>Try it sends real requests</strong> through the policy: a built operation starts a run, an operation not built answers by its mock on development and test. On production they change real data.</li>
+<li>An HMAC policy signs each request, which the console cannot do: give callers the contract and a client that signs.</li>
+<li>An operation of the API at the same address (an operation <code>GET /console</code>, say) is served as the operation, not as the console.</li>
+<li>With an API split across Sutras, the first deployed Sutra with <em>Publish contract</em> on publishes the whole API, behind its policy.</li>
+<li>The Admin Console <em>APIs</em> page lists published APIs with links to their contract and console. Publishing is off until it is turned on.</li>
+</ul>
+<p class="h">Time-outs in order: an API that calls another one</p>
+<p>When the Sutra behind an API calls an outside service before it replies, three clocks run, one inside the other. Each must outlast the one inside it, or our side gives up while the outside service is still within its time, and the caller gets 504 although the answer was on its way.</p>
+<div class="tw"><table class="t"><thead><tr><th>Clock</th><th>Where it is set</th><th>Bounds</th></tr></thead><tbody>
+<tr><td>Outside call</td><td><em>Timeout (ms)</em> on the HTTP connection (30 s by default)</td><td>One try of [[httpRequest]] or a SOAP call</td></tr>
+<tr><td>Step time limit</td><td><em>Timeout (ms)</em> in the step's Settings (2 minutes by default)</td><td>One try of the step: keep it above the connection Timeout</td></tr>
+<tr><td>Every try</td><td><em>Retries on failure</em> and <em>First retry delay</em> in the step's Settings (the delay doubles each time)</td><td>Tries &times; the shorter of the two clocks above, plus the waits</td></tr>
+<tr><td>Reply wait</td><td><em>Reply wait</em> on the REST service trigger; empty uses Admin, Tuning (60 s by default)</td><td>How long the caller waits for the reply: keep it above every try of the calls before the reply, with room for the other steps</td></tr>
+</tbody></table></div>
+<p>The sample <em>Quote API calling an outside rates service</em> sets them so: connection Timeout 4 s, step time limit 5 s, 2 retries with a delay of 0.5 s (3 tries, at most 4 + 0.5 + 4 + 1 + 4 = 13.5 s), Reply wait 20 s. A rate that takes 3 s arrives; two tries that hang and a third that answers still arrive in about 10 s; a service that keeps failing gets the caller a 503 with <code>Retry-After</code> after 3 tries, never a 504.</p>
+<ul>
+<li><strong>The design check warns</strong> when a step's time limit is not longer than its connection Timeout, and when the calls before a reply step can take longer than the Reply wait less 2 seconds; the warning says what to set. Calls after the reply do not count: the caller has its answer.</li>
+<li><strong>Map the outside service's answers to your own</strong>: its 404 for something it does not have becomes your 422 or 404, its time-outs and 5xx after the last try go to the error output and become your 503 with <code>Retry-After</code>. Keep its error messages in the log, not in your reply.</li>
+<li>Retry only what can succeed on another try: time-outs and 5xx (<em>Fail on</em> 5xx only), not a 404.</li>
+<li>Work that takes longer than callers should wait answers 202 at once and continues after the reply, rather than a longer Reply wait.</li>
+</ul>
 <p class="h">When the contract changes</p>
 <ul>
 <li><strong>A Sutra works with the contract version it was built against.</strong> A REST service records that version when the contract is chosen. Saving a newer version of the contract changes neither the designer nor anything live: design runs, the design check and deploy keep using the version the Sutra was built against, and the trigger shows a notice.</li>
@@ -2504,7 +2537,7 @@ sutra engines drain engine-2</pre>
 <table class="t s"><thead><tr><th>Engine tuning</th><th>What it does</th></tr></thead><tbody>
 <tr><td>Steps at once</td><td>Steps one engine runs at the same time. Set for all engines, or for one engine (a bigger machine, or 0 for a studio that should not run work).</td></tr>
 <tr><td>Steps per run limit</td><td>Stops runs that take more steps, such as loops that never end.</td></tr>
-<tr><td>Reply wait</td><td>How long REST, SOAP and MCP callers wait for a reply step.</td></tr>
+<tr><td>Reply wait</td><td>How long REST, SOAP and MCP callers wait for a reply step. A REST service may set its own <em>Reply wait</em>, which is used instead.</td></tr>
 <tr><td>Keep finished runs, Keep audit entries</td><td>Days before housekeeping deletes them.</td></tr>
 <tr><td>Keep design runs</td><td>Days before housekeeping deletes finished design runs (tests, debugging, drafts); 7 by default, and 0 keeps them as long as finished runs.</td></tr>
 <tr><td>Trace sampling</td><td>Share of runs sent to the OpenTelemetry collector.</td></tr>
@@ -2540,7 +2573,7 @@ sutra alerts test "Operations team"</pre>
 <li><strong>Plans</strong>: requests per minute, hour and day and a monthly quota. All engines count together; over a limit the caller gets 429 with <code>Retry-After</code>, and every answer carries <code>X-RateLimit-Limit</code> and <code>X-RateLimit-Remaining</code>.</li>
 <li><strong>Firewall</strong>: addresses or ranges the whole gateway allows or denies, and the <em>Trusted proxies</em> in front of SutraFlow whose forwarded caller address and HTTPS are believed (by the gateway and the studio).</li>
 <li><strong>Traffic</strong>: requests over time (answered, refused, errors), latency p50/p95/p99, the busiest and slowest services, apps, status codes, and the request log with every request's caller, time and error.</li>
-<li><strong>APIs</strong>: what is served, with its policy; OpenAPI for the REST services, and the options to publish it at <code>/openapi.json</code> and to keep the request log.</li>
+<li><strong>APIs</strong>: what is served, with its policy; OpenAPI for the REST services (JSON or YAML), the APIs that publish their contract with links to the contract and the API console, and the options to publish the OpenAPI at <code>/openapi.json</code> and to keep the request log.</li>
 </ul>
 [[img:gateway-apps|Apps and keys: a consumer of your APIs with its scopes, plan and keys.]]
 [[img:gateway-traffic|Traffic: requests over time split into answered, refused and errors, latency percentiles, busiest and slowest services, apps and status codes; the request log follows below.]]

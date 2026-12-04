@@ -6,7 +6,7 @@
     "sutras": [
       "Sample: MongoDB M0 document lifecycle"
     ],
-    "bytes": 11197
+    "bytes": 11232
   },
   {
     "file": "ai-document-assistant.zip",
@@ -19,6 +19,6 @@
       "Sample: Document feed from a folder",
       "Sample: Document questions API"
     ],
-    "bytes": 32553
+    "bytes": 32932
   }
 ]

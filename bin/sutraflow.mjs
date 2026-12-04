@@ -313,6 +313,8 @@ async function setup(cfg) {
     if (runSync(npm, ['run', 'build'])) fail('The build failed');
   } else if (!fs.existsSync(path.join(HOME, 'node_modules'))) {
     if (runSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'])) fail('npm ci failed');
+    // Only what runs (2.1.11): the packages' type definitions, source maps, tests and the like are removed.
+    if (runSync(process.execPath, [path.join(HOME, 'bin', 'prune-runtime.mjs'), HOME])) fail('The runtime packages could not be checked');
   }
   adminToken(cfg);
   out(`Ready. Settings: ${cfg.file}\nStart with: sutraflow start   (then sutraflow open)`);
@@ -473,7 +475,7 @@ if (cmd === 'install' || cmd === 'upgrade' || cmd === 'samples') {
   const script = path.join(HOME, 'dist', 'server', 'install', silent ? 'cli.js' : 'server.js');
   if (!fs.existsSync(script)) fail(`${script} is missing: build SutraFlow first (sutraflow setup), or use a release package`);
   if (!fs.existsSync(path.join(HOME, 'node_modules'))) fail('The runtime packages are missing: run "sutraflow setup" first, or use the offline package');
-  const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', script, ...(silent ? [cmd] : []), ...argv.slice(1)], { stdio: 'inherit', cwd: HOME });
+  const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', script, ...(silent ? [cmd] : cmd === 'upgrade' ? ['--upgrade'] : []), ...argv.slice(1)], { stdio: 'inherit', cwd: HOME });
   process.exit(r.status ?? 1);
 }
 // The image (2.1.6) needs no settings: it is made from the files of this folder.

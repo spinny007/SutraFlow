@@ -20,7 +20,7 @@ import { Logo } from '../src/Auth';
 interface Check { name: string; ok: boolean; detail: string; required: boolean }
 interface Found { folder: string; version: string; exists: boolean; settings: boolean; hasData: boolean; dataDir: string; database: string; port: number; host: string; upgradable: boolean; reinstallable?: boolean; note: string }
 interface MemoryInfo { machineMb: number; freeMb: number; nodeDefaultMb: number; suggestedMb: number }
-interface State { version: string; home: string; locked: boolean; system: Check[]; here: Found; memory: MemoryInfo; hostname: string; defaults: Record<string, number> }
+interface State { version: string; home: string; locked: boolean; system: Check[]; here: Found; memory: MemoryInfo; hostname: string; start?: 'upgrade'; defaults: Record<string, number> }
 interface Step { step: string; state: string; detail?: string }
 interface Job { kind?: string; steps: Step[]; done: boolean; error?: string; result?: any; logFile?: string }
 interface Engine { name: string; host: string; port: number; http: number; https: number; memoryMb: number; canLead: boolean; workers: number }
@@ -106,7 +106,8 @@ export function Installer() {
     call<State>('GET', '/api/state').then(s => {
       setSt(s);
       setServer(v => ({ ...v, studioPort: s.defaults.studioPort, gatewayHttp: s.defaults.gatewayHttp, gatewayHttps: s.defaults.gatewayHttps, engineId: `${s.hostname}-studio`, engineName: `${s.hostname}-engine` }));
-      if (s.locked) setMode('upgrade');
+      // "sutraflow upgrade" opens with Upgrade chosen (2.1.11), as does an installer locked after its install.
+      if (s.locked || s.start === 'upgrade') setMode('upgrade');
     }, e => setErr(e.message));
     return () => window.clearInterval(poll.current);
   }, []);

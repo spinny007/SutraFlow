@@ -91,7 +91,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/api/state') {
       return send(res, 200, { version: thisVersion(), home: HOME, locked: isLocked(HOME), system: systemCheck(HOME), here: await detectInstall(HOME),
-        memory: memoryInfo(), hostname: os.hostname(), defaults: { studioPort: 4800, gatewayHttp: 8080, gatewayHttps: 8443, enginePort: 4801, engineHttp: 9080, engineHttps: 9443 } });
+        memory: memoryInfo(), hostname: os.hostname(), ...(args.includes('--upgrade') ? { start: 'upgrade' } : {}), defaults: { studioPort: 4800, gatewayHttp: 8080, gatewayHttps: 8443, enginePort: 4801, engineHttp: 9080, engineHttps: 9443 } });
     }
     if (req.method === 'GET' && url.pathname === '/api/job') return send(res, 200, job ? { ...job, log: undefined } : { steps: [], done: true });
     // The new master key and admin token are shown on the last page until the user says they are kept.

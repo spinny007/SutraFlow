@@ -101,14 +101,17 @@ registerListener('emailTrigger', async c => {
   const inFlight = new Set<number>();
   let stopped = false;
   // One poll under the connection limits of this trigger (skipped when the connection is full).
+  // Every failure, a password not set included, is the trigger's status (Admin Console, listeners), never an
+  // unhandled error: one was logged with its stack on every poll while the password was missing (2.1.11).
   const tick = () => c.withConnection(async () => {
     if (stopped) return;
-    const client = new ImapFlow({
-      host: r.config.host, port: Number(r.config.port) || 993, secure: r.config.tls !== false,
-      auth: { user: r.config.user, pass: requireSecret(r.config.passwordSecret, 'IMAP password') },
-      tls: { rejectUnauthorized: r.config.verifyTls !== false }, logger: false,
-    });
+    let client: any;   // ImapFlow comes from require: no type here
     try {
+      client = new ImapFlow({
+        host: r.config.host, port: Number(r.config.port) || 993, secure: r.config.tls !== false,
+        auth: { user: r.config.user, pass: requireSecret(r.config.passwordSecret, 'IMAP password') },
+        tls: { rejectUnauthorized: r.config.verifyTls !== false }, logger: false,
+      });
       await client.connect();
       const lock = await client.getMailboxLock(cfg.mailbox || 'INBOX');
       try {
@@ -146,9 +149,9 @@ registerListener('emailTrigger', async c => {
       c.status('ok', `Checked ${cfg.mailbox || 'INBOX'}`);
     } catch (e: any) {
       c.status('error', e.message);
-      try { await client.logout(); } catch { /* ignore */ }
+      try { await client?.logout(); } catch { /* ignore */ }
     }
-  });
+  }).catch((e: any) => c.status('error', e?.message || String(e)));
   tick();
   const t = setInterval(tick, every);
   return () => { stopped = true; clearInterval(t); };

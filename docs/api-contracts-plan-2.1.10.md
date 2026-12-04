@@ -1,6 +1,6 @@
 # 2.1.10 plan: API contracts, one address for a whole API, and mock services
 
-Status: planned 26 November 2026; all questions settled by 1 December 2026 (see *Decisions* at the end). Built: phases 1, 1A, 2, 3, 4, 5 and 8 in 2.1.10 (released 2 December 2026), phase 6 in 2.1.11. Left: phase 7 (publishing).
+Status: planned 26 November 2026; all questions settled by 1 December 2026 (see *Decisions* at the end). Built: phases 1, 1A, 2, 3, 4, 5 and 8 in 2.1.10 (released 2 December 2026), phases 6 and 7 in 2.1.11 (phase 7 on 4 December 2026). Nothing is left of this plan.
 
 **Split into two releases (decided):**
 - **2.1.10**: reading contracts in OpenAPI and RAML 1.0 (phase 1), the contract editor (phase 1A), the REST service trigger with contracts (phase 2), replies by the contract (phase 3), mocks (phase 4), and docs and samples for these (phase 8).
@@ -352,6 +352,17 @@ Tests: fields from the operation, by contract and by *Resources* API; operation 
 3. **API console.** A read-only page per published API lists its operations, schemas and examples, with a *Try it* form that sends real requests through the API's policy. This is the first part of the *Developer portal* backlog item.
 
 Tests: the original contract served byte for byte; generated OpenAPI valid against the OpenAPI 3.1 schema, with responses; YAML and JSON give the same document; the console hidden when publishing is off.
+
+### Phase 7 as built (4 December 2026): what differs from the plan
+
+1. **Publish contract is a field of the REST service trigger** (Resources or API contract), off by default, so nothing new is exposed after an upgrade. With an API split across Sutras, the first deployed Sutra with it on publishes the API, behind its own policy.
+2. **The console page is served without the policy, and holds no API data.** A browser opening an address cannot send an API key or a token, so the page carries only the policy kind and header name, asks for the credential, and reads the API from `<base path>/console/api.json` with it. Everything else (the contract, its files, the console data) needs the credential. HMAC signing is not offered in the console.
+3. **The contract's other files are served at their relative paths** (`<base path>/schemas/Order.json`), so the original contract's `$ref` and `!include` work for a tool that reads it. An operation at the same address always wins; so does a One operation service.
+4. **Resources publish too**: `openapi.yaml` and `openapi.json` are the OpenAPI they make (no `api.raml`).
+5. **The console reads the API as one generated OpenAPI document** (types under `components/schemas`), whatever the contract's format, so it shows OpenAPI, RAML and Resources alike.
+6. **Tests check OpenAPI 3.1 by its rules, not by the official JSON Schema**, which is not bundled (fetching it would be a download): paths, responses, parameters, unique operation ids, every `$ref` resolving inside the document, and a round trip through SutraFlow's own reader without errors.
+7. **The gateway OpenAPI prefixes each API's types with its title** (`Orders_API.Order`) so two APIs may both have an Order, and makes operation ids unique.
+8. **Samples**: *Sample: Orders API from OpenAPI* and *Sample: Orders API from RAML* have Publish contract on.
 
 ## Phase 8: documentation and samples
 

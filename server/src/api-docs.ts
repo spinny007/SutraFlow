@@ -288,8 +288,8 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'PUT /api/gateway/options': { does: 'Saves the gateway options. Body: `{logRequests, logDays, publishOpenApi, allowMocks}`; allowMocks lets API contracts be served as mock services on development and test environments.' },
   'GET /api/gateway/stats': { does: 'Traffic: calls, errors and response times per API. Query: `period=1h|24h|7d|30d`.', cli: 'sutra gateway stats [--period 24h]' },
   'GET /api/gateway/requests': { does: 'The request log. Query: `route`, `appId`, `status=errors|refused|ok`, `q`, `before`, `limit`.', cli: 'sutra gateway log [--status errors]' },
-  'GET /api/gateway/apis': { does: 'Deployed APIs on the gateway with their addresses and policies.' },
-  'GET /api/gateway/openapi': { does: 'An OpenAPI document of the deployed REST services the caller may see, for API consumers.', cli: 'sutra gateway openapi' },
+  'GET /api/gateway/apis': { does: 'Deployed APIs on the gateway with their addresses and policies, and `published`: the APIs with Publish contract on, with their contract and API console addresses.' },
+  'GET /api/gateway/openapi': { does: 'An OpenAPI 3.1 document of the deployed REST services the caller may see, for API consumers: Resources and API contract operations with every response from their API. `?format=yaml` gives YAML.', cli: 'sutra gateway openapi' },
 
   // ---------- alerts ----------
   'GET /api/alerts': { does: 'Alerts, firing first. Query: `state=open` (not resolved), or a state (`firing`, `acknowledged`, `resolved`), none for all; `limit` (at most 500).', cli: 'sutra alerts [list | history]' },

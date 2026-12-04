@@ -560,7 +560,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
   {
     id: 'install', title: 'The web installer',
     html: `
-<p>Each release comes as <code>sutraflow-&lt;version&gt;-windows.zip</code> and <code>sutraflow-&lt;version&gt;-linux.tar.gz</code>, already built, each with a <code>.sha256</code> file; the <code>-offline</code> archives have the runtime packages inside, for servers without access to the npm registry.</p>
+<p>Each release comes as <code>sutraflow-&lt;version&gt;-windows.zip</code> and <code>sutraflow-&lt;version&gt;-linux.tar.gz</code>, already built, each with a <code>.sha256</code> file; the <code>-offline</code> archives have the runtime packages inside, for servers without access to the npm registry. A package holds only what runs SutraFlow: the built studio and server, the launcher, samples, deployment templates, the database move scripts, guides and licences. It has no tests, sources or build tools. The runtime packages are kept to their code, data and licences: <code>sutraflow setup</code>, the offline archive and the container image remove type definitions, source maps, test and example folders and native binaries for other systems with <code>bin/prune-runtime.mjs</code>, then check that every package still loads.</p>
 <ol>
 <li>Check the download: <code>sha256sum -c sutraflow-VERSION-linux.tar.gz.sha256</code>, or on Windows <code>Get-FileHash sutraflow-VERSION-windows.zip -Algorithm SHA256</code> against the <code>.sha256</code> file.</li>
 <li>Unpack it into an empty folder: <code>tar -xzf sutraflow-VERSION-linux.tar.gz -C /opt</code>, or on Windows with Explorer or 7-Zip into <code>C:\\SutraFlow</code>.</li>
@@ -689,15 +689,15 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
   {
     id: 'upgrade', title: 'Upgrading',
     html: `
-<p>Unpack the new release <em>beside</em> the installation (a folder of its own, never over it) and run <code>bin/sutraflow upgrade</code> from the new folder (Windows: <code>bin\\sutraflow.cmd upgrade</code>). The installer opens on the Upgrade pages. It upgrades installations of 2.1.0 or later; an older one is upgraded by hand (below).</p>
-<p class="h">Example: a Laragon installation from 2.1.9 to 2.1.10</p>
+<p>Unpack the new release <em>beside</em> the installation (a folder of its own, never over it) and run <code>bin/sutraflow upgrade</code> from the new folder (Windows: <code>bin\\sutraflow.cmd upgrade</code>). The installer opens in the browser with <strong>Upgrade</strong> chosen. It upgrades installations of 2.1.0 or later; an older one is upgraded by hand (below).</p>
+<p class="h">Example: a Laragon installation from 2.1.7 to 2.1.11</p>
 <p>SutraFlow runs from <code>C:\\laragon\\www\\sutra</code> (studio on 4810, data in <code>C:\\laragon\\data\\sutraflow</code>, PostgreSQL). The new release goes into a folder of its own; the installation is never unzipped over.</p>
 <ol>
-<li>Unpack <code>sutraflow-2.1.11-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-2.1.10</code>.</li>
-<li>From that folder run <code>bin\\sutraflow.cmd upgrade</code>. The upgrade pages open in the browser.</li>
-<li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.9, its PostgreSQL database and data folder.</li>
-<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.9-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>.</li>
-<li>When <strong>Done</strong> says 2.1.9 to 2.1.10, SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-2.1.10</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
+<li>Unpack <code>sutraflow-2.1.11-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-2.1.11</code>.</li>
+<li>From that folder run <code>bin\\sutraflow.cmd upgrade</code>. The installer opens in the browser with <strong>Upgrade</strong> chosen; choose <strong>Next</strong>.</li>
+<li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.7, its PostgreSQL database and data folder.</li>
+<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.7-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>. Each step shows as it runs; <em>Program files free</em> opens every old program file (some 21,000 in an offline package before 2.1.11, a third of that from 2.1.11 on) and can take a few minutes on Windows while antivirus looks at each one.</li>
+<li>When <strong>Done</strong> says 2.1.7 to 2.1.11, SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-2.1.11</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
 </ol>
 <p>Apache, a terminal or Explorer open in <code>C:\\laragon\\www\\sutra</code> can stay open. Unzipping over the installation yourself is the manual way below: it has no backup and no way back of its own.</p>
 <p class="h">Deployed Sutras and work in flight</p>
@@ -712,6 +712,8 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <p class="h">Upgrading to 2.1.11: calling APIs by contract</p>
 <ul>
 <li>Nothing to do: no new tables or settings. Send HTTP request steps made before read as <em>Call: URL</em> and run as before.</li>
+<li><strong>From 2.1.7 or earlier, upgrade with the 2.1.11 installer.</strong> The installers of 2.1.8 to 2.1.10 compared whole rows after the database changes, so the column 2.1.8 adds to stored secrets read as a change: such an upgrade stopped at <em>Compare the data</em> with <em>Changed by the upgrade: secrets</em> and put the old version back, unharmed. 2.1.11 compares each table on the columns it had before.</li>
+<li>REST services keep the <em>Reply wait</em> in Tuning until one is given its own (<em>Reply wait (ms)</em> on the trigger). The design check may now warn about Sutras whose outside calls, retries included, can outlast it; they run as before.</li>
 <li><strong>Mock this call</strong> answers calls in design and test runs only; deployed runs always call the service. Package checks, release checks and deployment plans warn about steps where it is left on.</li>
 <li>To let a chain of Sutras run on a test environment before a service exists, point the test environment's HTTP connection at the contract's mock service (<code>/mock/&lt;project&gt;/&lt;contract&gt;</code>), with mock services allowed (below).</li>
 </ul>
@@ -915,6 +917,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 </ul>
 [[img:console-releases|Admin Console, Releases: deploy a release zip, and each project's packages with Roll back.]]
 <p>Before anything changes the package is checked: checksum, activities this server knows, every secret present, and no REST or SOAP path or MCP skill already served by another project. Then everything is matched by name: the project (made when missing), schemas, connections, Sutras. Changed Sutras get a new version; unchanged ones are left alone, so deploying the same package twice changes nothing; Sutras of the project not in the package are undeployed (kept, not deleted) unless <em>keep others</em>. Every deployment is recorded with who deployed it, and a rollback is itself a deployment.</p>
+<p>Deployment changes are taken one at a time: a deploy, an undeploy, a package, a rollback, or a stop, start or restart in the Admin Console waits for the change before it, and answers when its listeners (mailboxes, queues, folders, chat) are stopped or started, 15 seconds at most. A package reaches the listeners as one change, after all its Sutras are in. Undeploying a Sutra stops only its own listeners and lets go of what they held; the others keep running. Changing a connection restarts every listener.</p>
 <p class="h">Production servers</p>
 <p>A server with <code>SUTRA_ENVIRONMENT=production</code> refuses Deploy from the designer: it gets Sutras only from releases. <code>sutra test release.zip</code> runs every Sutra of a package with its test data in a throw-away server before it goes anywhere.</p>
 <p class="h">The first administrator of a headless engine</p>
@@ -1020,7 +1023,9 @@ sutra token create ci-orders --name github --expires-days 90</pre>
     id: 'admin-trouble', title: 'Troubleshooting servers',
     html: `
 <table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
-<tr><td>Upgrade: "It already runs 2.1.10, the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
+<tr><td>Upgrade: "Changed by the upgrade: secrets" at <em>Compare the data</em>, then the old version put back</td><td>An installer of 2.1.8 to 2.1.10 upgrading from 2.1.7 or earlier read the column 2.1.8 adds to stored secrets as changed data. Nothing was lost: the backup was put back and the old version started. Upgrade with the 2.1.11 installer, which names the table and what changed (rows or values) if data really did change.</td></tr>
+<tr><td>Upgrade: the page stays on one step for minutes</td><td><em>Program files free</em> opens each old program file to see that none is held by another program; with antivirus this takes a few minutes for an offline package before 2.1.11. The installer of 2.1.11 keeps the page updated meanwhile and checks several files at once (earlier ones showed the step before until it ended), and installations of 2.1.11 on have a third of the files to check.</td></tr>
+<tr><td>Upgrade: "It already runs 2.1.11, the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
 <tr><td>Install from an unpacked package does not ask for a folder</td><td>Install puts SutraFlow in the folder the package was unpacked to. To bring an existing installation to the package's files, use <em>Upgrade</em> (or <em>Reinstall</em> for the same version) and give that installation's folder.</td></tr>
 <tr><td>PowerShell: "The term 'sutraflow' is not recognized"</td><td>PowerShell runs nothing from the current folder by its name alone: in <code>bin</code> type <code>.\\sutraflow.cmd</code>, or from the SutraFlow folder <code>bin\\sutraflow.cmd</code> (<a href="#ch-launcher">The sutraflow command</a>).</td></tr>
 <tr><td>The installer says SutraFlow is already installed in this folder</td><td>It locked itself after the install (<code>data/install.lock</code>). To bring another installation up to this version, choose Upgrade; to install again here, <code>sutraflow install --reset</code> first.</td></tr>

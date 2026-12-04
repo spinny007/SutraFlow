@@ -30,7 +30,7 @@ import { startRenewal } from './gateway/tls.js';
 import { buildAdmin } from './api.js';
 import { loadOpsFiles, onProjectChange, effectiveVariables, engineVariableValues, forgetCachedSettings } from './projects.js';
 import { setVariableHooks } from './expr.js';
-import { rebuildListeners, stopListeners } from './listeners.js';
+import { rebuildListeners, updateListeners, stopListeners } from './listeners.js';
 import { closeBusPublishers } from './connectors/bus.js';
 import { closeDbPools } from './connectors/db.js';
 import { closeMongoPools } from './connectors/mongodb.js';
@@ -130,6 +130,8 @@ export async function boot(opts: { dbFile?: string; listenAdmin?: boolean; gatew
   // Timers and polling listeners run once per cluster, on the leader; routes are served by every engine.
   // A paused engine (back-pressure, 2.1.9) fetches nothing from brokers and mailboxes until it resumes.
   const relisten = () => { if (cluster.leader && !pressure.paused) rebuildListeners().catch(e => console.error('Listeners:', e)); };
+  // 2.1.11: a deployment change stops and starts only the listeners of the Sutras it touched.
+  const relistenChanged = () => { if (cluster.leader && !pressure.paused) updateListeners().catch(e => console.error('Listeners:', e)); };
   localWork.takes = () => engine.concurrency > 0 && !lifecycle.draining;
   readinessChecks.push(pressureReadiness);
   onPressureChange(paused => {
@@ -139,13 +141,14 @@ export async function boot(opts: { dbFile?: string; listenAdmin?: boolean; gatew
   });
   startHealth();
   const reschedule = () => { if (cluster.leader) rebuildSchedules(); };
-  onDeploymentsChange.push(rebuildRoutes, reschedule, relisten, bumpDeployGen);
+  onDeploymentsChange.push(rebuildRoutes, reschedule, relistenChanged, bumpDeployGen);
   onResourceChange.push(() => { rebuildRoutes(); relisten(); bumpDeployGen(); });
-  onProjectChange.push(() => { relisten(); bumpDeployGen(); });
+  // A project saved: only listeners whose settings now resolve differently (its properties) start again.
+  onProjectChange.push(() => { relistenChanged(); bumpDeployGen(); });
   startCluster({
     becameLeader: () => { rebuildSchedules(); relisten(); },
     lostLeader: () => { stopSchedules(); stopListeners().catch(() => {}); import('./ai/knowledge-admin.js').then(k => k.stopKnowledgeSync()).catch(() => {}); },
-    deploymentsChanged: () => { forgetCachedSettings(); applyTuning(); rebuildRoutes(); reschedule(); relisten(); },
+    deploymentsChanged: () => { forgetCachedSettings(); applyTuning(); rebuildRoutes(); reschedule(); relistenChanged(); },
     gatewayChanged: () => { forgetCachedSettings(); startGateway().catch(e => console.error('Gateway settings:', e)); },
     tlsChanged: () => { forgetCachedSettings(); reloadTls(); },
     housekeeping: () => { try { housekeeping(); } catch (e) { console.error('Housekeeping:', e); } },

@@ -42,7 +42,7 @@ import { allowedOutputs, fieldLabel, offPathRefs, pathMessage } from './paths.js
 
 const MAX_LOOP = 10000;
 
-const DEFAULT_TIMEOUT_MS = 120000;
+export const DEFAULT_TIMEOUT_MS = 120000;
 
 export interface ExecutorPorts {
   store(): AsyncStore;

@@ -438,7 +438,7 @@ function Proxies() {
 
 export function Apis() {
   const toast = useToast();
-  const d = useLoad<{ routes: any[]; options: { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks?: boolean }; gateway: { httpPort: number; httpsPort: number } }>('/api/gateway/apis');
+  const d = useLoad<{ routes: any[]; published?: { title: string; basePath: string; flow: string; version: number; format: string; contract: string; openapi: string; console: string; policy: string | null }[]; options: { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks?: boolean }; gateway: { httpPort: number; httpsPort: number } }>('/api/gateway/apis');
   const [confirm, setConfirm] = useState<Action | null>(null);
   const opts = d.data?.options;
   const set = (o: Partial<NonNullable<typeof opts>>, label: string) => setConfirm({ label, method: 'PUT', url: '/api/gateway/options', body: o });
@@ -446,6 +446,7 @@ export function Apis() {
     <>
       <PageHead title="APIs" sub="Deployed services on the gateway with their security policy.">
         <a className="btn small" href="/api/gateway/openapi" target="_blank" rel="noopener">OpenAPI (JSON)</a>
+        <a className="btn small" href="/api/gateway/openapi?format=yaml" target="_blank" rel="noopener">OpenAPI (YAML)</a>
       </PageHead>
       <Err text={d.error} />
       {d.data && !d.data.routes.length && <Empty title="Nothing is served">Deploy a Sutra that starts with a REST service, SOAP service or MCP skill.</Empty>}
@@ -463,11 +464,30 @@ export function Apis() {
           ))}</tbody>
         </table></div>
       )}
+      {!!d.data?.published?.length && (
+        <section className="c-section">
+          <h2>Published APIs</h2>
+          <p className="muted xs">Services with Publish contract on: the contract and the API console under the base path, behind the API security policy.</p>
+          <div className="c-tablewrap"><table className="t c-table">
+            <thead><tr><th>API</th><th>Base path</th><th>Sutra</th><th>Policy</th><th>Contract</th><th>Console</th></tr></thead>
+            <tbody>{d.data.published.map((p, i) => (
+              <tr key={i}>
+                <td>{p.title} <span className="muted xs">{p.format === 'raml' ? 'RAML' : p.format === 'resources' ? 'Resources' : 'OpenAPI'}</span></td>
+                <td className="mono xs">{p.basePath}</td>
+                <td>{p.flow} <span className="muted xs">v{p.version}</span></td>
+                <td>{p.policy ? p.policy : <State kind="warn">open</State>}</td>
+                <td className="mono xs c-wrap"><a href={p.contract} target="_blank" rel="noopener">{p.contract.split('/').pop()}</a>{p.contract !== p.openapi && <> · <a href={p.openapi} target="_blank" rel="noopener">openapi.yaml</a></>}</td>
+                <td className="mono xs c-wrap"><a href={p.console} target="_blank" rel="noopener">{p.console}</a></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </section>
+      )}
       {opts && (
         <section className="c-section c-project">
           <h2>Gateway options</h2>
           <label className="c-check"><input type="checkbox" checked={opts.publishOpenApi} onChange={e => set({ publishOpenApi: e.target.checked }, e.target.checked ? 'Publish OpenAPI on the gateway' : 'Stop publishing OpenAPI')} />
-            <span>Publish OpenAPI at <code>/openapi.json</code> on the gateway <span className="muted xs">(anyone who reaches the gateway can read the list of services)</span></span></label>
+            <span>Publish OpenAPI at <code>/openapi.json</code> and <code>/openapi.yaml</code> on the gateway <span className="muted xs">(anyone who reaches the gateway can read the list of services)</span></span></label>
           <label className="c-check"><input type="checkbox" checked={!!opts.allowMocks} onChange={e => set({ allowMocks: e.target.checked }, e.target.checked ? 'Allow mock services' : 'Stop mock services')} />
             <span>Allow mock services <span className="muted xs">(API contracts answer from their examples under <code>/mock/</code>, behind a security policy; never on a production environment)</span></span></label>
           <label className="c-check"><input type="checkbox" checked={opts.logRequests} onChange={e => set({ logRequests: e.target.checked }, e.target.checked ? 'Turn the request log on' : 'Turn the request log off')} />

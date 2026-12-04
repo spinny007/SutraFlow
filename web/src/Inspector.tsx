@@ -405,6 +405,8 @@ function StepSettings({ node, updateNode, breakpoints, toggleBreakpoint }: Props
   const ai = meta.activities.find(x => x.type === node.type)?.palette === 'ai' && !!node.config.provider;
   const connection = ai ? resources.find(r => r.id === node.config.provider) : undefined;
   const inherited = !!ai && !(Number(s.timeoutMs) > 0);
+  // 2.1.11: a call step's one try is bounded by its connection's Timeout too; the step limit should outlast it.
+  const callTimeout = node.type === 'httpRequest' || node.type === 'soapInvoke' ? (Number(resources.find(r => r.id === node.config.connection)?.config.timeoutMs) || 30000) : 0;
   const set = (k: string, v: any) => updateNode(node.id, n => ({ ...n, settings: { ...(n.settings || {}), [k]: v } }));
   return (
     <>
@@ -412,7 +414,7 @@ function StepSettings({ node, updateNode, breakpoints, toggleBreakpoint }: Props
       <div className="fld"><label htmlFor="rt">Retries on failure</label><input id="rt" type="number" min={0} max={20} value={s.retries ?? 0} onChange={e => set('retries', Number(e.target.value))} /><div className="hint">Each retry waits twice as long as the one before.</div></div>
       <div className="fld"><label htmlFor="rd">First retry delay (ms)</label><input id="rd" type="number" min={0} value={s.retryDelayMs ?? 1000} onChange={e => set('retryDelayMs', Number(e.target.value))} /></div>
       {ai && <div className="fld"><label className="check"><input type="checkbox" checked={inherited} onChange={e => set('timeoutMs', e.target.checked ? undefined : Number(connection?.config.timeoutMs) || 120000)} /> Inherit AI connection timeout</label><div className="hint">{connection?.name || 'Selected provider'}: {connection?.config.timeoutMs || 120000} ms. Project/engine properties are resolved by the engine. One step attempt includes all model requests, repairs and agent turns.</div></div>}
-      <div className="fld"><label htmlFor="to">Timeout (ms)</label><input id="to" type="number" min={0} disabled={inherited} value={inherited ? Number(connection?.config.timeoutMs) || 120000 : s.timeoutMs ?? defTimeout} onChange={e => set('timeoutMs', Number(e.target.value))} /><div className="hint">{ai ? 'An explicit activity timeout overrides the connection for requests made by this step and bounds the whole attempt.' : `Longest time one try of this step may take. Default ${defTimeout / 1000} s.`}</div></div>
+      <div className="fld"><label htmlFor="to">Timeout (ms)</label><input id="to" type="number" min={0} disabled={inherited} value={inherited ? Number(connection?.config.timeoutMs) || 120000 : s.timeoutMs ?? defTimeout} onChange={e => set('timeoutMs', Number(e.target.value))} /><div className="hint">{ai ? 'An explicit activity timeout overrides the connection for requests made by this step and bounds the whole attempt.' : `Longest time one try of this step may take. Default ${defTimeout / 1000} s.${callTimeout ? ` Keep it above the Timeout of its connection (${callTimeout / 1000} s), so the step does not stop before the outside service has had its time.` : ''}`}</div></div>
       <div className="fld"><label className="check"><input type="checkbox" checked={!!s.disabled} onChange={e => set('disabled', e.target.checked)} /> Skip this activity (pass input through)</label></div>
       <div className="fld"><label htmlFor="lp">Loop</label>
         <select id="lp" value={s.loop || ''} onChange={e => set('loop', e.target.value)}>
