@@ -291,6 +291,14 @@ test('the sample client calls Read order by its names; its mock answers design r
   assert.ok(r.done.includes('yes') && !r.done.includes('no'));
   r = await go({ orderId: 'missing' });
   assert.ok(r.done.includes('no') && !r.done.includes('yes'));
+  // Deployed, it calls the real service; with no connection holding the API's address the step says so
+  // (it said only "Invalid URL").
+  flows.deploy(f.id);
+  const live = await engine.startRun({ doc: f.doc, flowId: f.id, projectId: p.id, input: { orderId: 'A-1001' }, version: flows.getFlow(f.id)!.deployed!.version });
+  await engine.waitFor(live, 20000);
+  const failed = q.get<any>("select error from tasks where run_id = ? and node_id = 'call'", live);
+  assert.match(String(failed?.error), /No address to call: \/orders\/A-1001 is not a full address .*Select a connection whose Base URL is the API's address/);
+  flows.undeploy(f.id);
 });
 
 test('the sample Employee client: error and Sutra mock answers on a Resources service, timeout on the error output', async () => {

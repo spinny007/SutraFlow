@@ -218,7 +218,14 @@ export const httpActivities: Activity[] = [
       const tls = tlsFromConnection(conn, c.secret);
       const dispatcher = dispatcherFor(conn, tls);
       const auth = await applyAuth(profile, c.secret, c.resolve, { signal: c.signal, dispatcher });
-      const url = new URL(joinUrl(conn?.config.baseUrl, target));
+      // A call with no full address (no connection and only a path, as a call by operation gives) said only
+      // "Invalid URL"; it now says what is missing (2.1.11, seen with the order client samples deployed).
+      let url: URL;
+      try { url = new URL(joinUrl(conn?.config.baseUrl, target)); } catch {
+        throw new Error(conn
+          ? `The address is not valid: ${String(conn.config.baseUrl || '')} with ${target}. Check the Base URL of the connection ${conn.name}`
+          : `No address to call: ${target || 'the URL'} is not a full address (https://...). Select a connection whose Base URL is the API's address, or give a full URL`);
+      }
       for (const [k, v] of Object.entries({ ...query, ...auth.query })) url.searchParams.set(k, v);
       put(auth.headers);
       if (auth.sign) put(auth.sign({ method, url: url.toString(), body: body ?? '' }));
