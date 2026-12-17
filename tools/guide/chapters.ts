@@ -133,9 +133,20 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.1.11',
+    id: 'whats-new', title: 'What is new in 2.1.12',
     html: `
-<p>This chapter lists what changed for designers in 2.1.11, then in 2.1.10. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
+<p>This chapter lists what changed in 2.1.12, then in 2.1.11. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
+<p class="h">New in 2.1.12</p>
+<ul>
+<li><strong>Pausing many Sutras at once.</strong> On the Admin Console's <em>Applications</em> page, tick Sutras (or the header box for every Sutra of the project shown) and choose <em>Stop</em>, <em>Start</em> or <em>Restart</em>. They change together, and the other Sutras keep running. From a shell: <code>sutra sutras stop</code> with several names, or <code>--all</code>.</li>
+<li><strong>Listeners restart only when something they use changes.</strong> Saving a connection or a stored secret restarts only the Sutras that listen through it (a mailbox, a broker, a folder on SFTP); a new password reaches them without a Restart. In a cluster the same holds for changes made on any engine.</li>
+<li><strong>Importing API contracts.</strong> <em>Import</em> brings in files, a whole folder or zips, and shows the import tree before saving: what each file becomes and the problems the contract would have (missing includes, references outside the folder). A zip is unpacked into a folder and not kept. JSON schemas or examples on their own get a short specification that includes them. Importing into a contract asks before it replaces or removes any file. See <em>Contracts in a project</em> in the API contracts chapter.</li>
+</ul>
+<p class="h">Changed: check your scripts after the upgrade</p>
+<ul>
+<li><em>Restart</em> on a stopped Sutra is refused with <em>start it instead</em>; earlier it started it.</li>
+<li>Uploading into an existing contract through the admin API (<code>POST /api/contracts/upload</code> with an <code>id</code>) now keeps the files the upload does not have (send <code>keep: false</code> to drop them), and answers 409 when files would be replaced or removed, until the call sends <code>confirmReplace: true</code>.</li>
+</ul>
 <p class="h">New in 2.1.11</p>
 <ul>
 <li><strong>Publishing the contract and the API console.</strong> <em>Publish contract</em> on the REST service trigger serves the contract under the base path (<code>openapi.yaml</code>, <code>openapi.json</code>, <code>api.raml</code> for RAML, with the files it refers to) and an API console at <code>&lt;base path&gt;/console</code> with a <em>Try it</em> form, all behind the API security policy. See <a href="#ch-api-contracts">Building an API from a contract</a>.</li>
@@ -150,22 +161,6 @@ const ALL_CHAPTERS: Chapter[] = [
 <ul>
 <li><strong>Nothing changes for Send HTTP request steps made before.</strong> They read as <em>Call: URL</em> and run as before.</li>
 <li>A package or release with a step whose <em>Mock this call</em> is on shows a warning.</li>
-</ul>
-<p class="h">New in 2.1.10</p>
-<ul>
-<li><strong>API contracts.</strong> A project keeps OpenAPI (3.0, 3.1, and Swagger 2.0 read as OpenAPI) and RAML 1.0 contracts under <em>API contracts</em> in the explorer. Upload one file or a zip, or write one in the contract editor, which checks every file as you type and answers <em>Try it</em> from the examples. See <a href="#ch-api-contracts">Building an API from a contract</a>.</li>
-<li><strong>One REST service trigger, three ways to serve.</strong> [[restService]] has a new first field, <em>Serves</em>: <em>One operation</em> (as before), <em>Resources</em> (standard create, read, update and delete operations made from the project's message structures, with no specification to write) or <em>API contract</em> (the operations of a contract). With Resources or a contract, each operation is an output of its own, named <em>Resource · Operation name</em>.</li>
-<li><strong>Requests and replies checked against the API.</strong> Requests that do not match are refused with 400, 404, 405, 406 or 415 before any run starts; replies can be reported or refused when they leave the API.</li>
-<li><strong>Default replies.</strong> A path that ends without [[httpResponse]], or a run that fails without an error route, answers with the API's declared reply or the trigger's default response and default error response.</li>
-<li><strong>Replies by the contract.</strong> After an operation's output, [[httpResponse]] offers the statuses the API declares for it, and starts at its success status.</li>
-<li><strong>Mocks.</strong> An operation with nothing built behind it answers from the contract's examples, marked <code>X-Sutra-Mock: true</code>. A contract can also be served as a mock service on the gateway before any Sutra exists, where an administrator allows it.</li>
-<li><strong>Export.</strong> A Resources service exports as OpenAPI or RAML, and <em>Turn into API contract</em> keeps it as a contract.</li>
-<li><strong>Samples.</strong> <em>API contracts</em> in Add samples: an Orders API in OpenAPI and in RAML, and an Employees API made from a message structure.</li>
-</ul>
-<p class="h">Changed: check your Sutras after the upgrade</p>
-<ul>
-<li><strong>Nothing changes for REST services made before.</strong> Every existing [[restService]] reads as <em>One operation</em> with its single output <code>out</code>, and runs as before.</li>
-<li><strong>Send HTTP response</strong> offers <code>application/problem+json</code> as a content type.</li>
 </ul>`,
   },
   {
@@ -1035,7 +1030,10 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <p class="h">Contracts in a project</p>
 <p>Contracts are under <strong>API contracts</strong> in the explorer. Each one is a small set of files kept together: the specification (<code>api.raml</code> or <code>openapi.yaml</code>), its request and response schemas under <code>schemas/</code>, and its examples under <code>examples/</code>.</p>
 <ul>
-<li><strong>Upload</strong> one file, or a zip with every file the specification refers to. Nothing is fetched from outside: a reference to an http address or a file outside the upload is refused, and listed as a problem.</li>
+<li><strong>Import</strong> (beside <em>New contract</em>, or <em>Import files or a folder</em> in the New API contract window) brings in an API you already have, as <strong>Files</strong>, a <strong>Folder</strong> or a <strong>Zip</strong>. A folder keeps its structure, so <code>!include</code> and <code>$ref</code> between its files work. A zip is unpacked into a folder named after it, and the zip itself is not kept; a zip picked on its own is the whole contract.</li>
+<li>Before anything is saved, the <strong>import tree</strong> shows every file with what happens to it: <em>New</em>, <em>Replaces</em>, <em>Unchanged</em>, <em>Kept</em> or <em>Removed</em>, the main file, and the problems the contract would have: a missing include, a reference outside the folder or to an http address (nothing is fetched from outside), a file that does not parse, a file nothing refers to. With more than one specification, pick the main file.</li>
+<li>Importing only <strong>JSON schemas or examples</strong> (no specification): choose the request schema, the response schema and an example, and RAML or OpenAPI. The contract gets a short specification that includes them, so they are checked and served; rename its resource and describe it in the editor.</li>
+<li><strong>Import into it</strong> on an open contract adds files to it, optionally into a folder. Files the import does not have are kept unless you clear <em>Keep files the import does not have</em>. When the import would replace or remove files, you are asked to confirm, with the list, before anything is saved; the version before it stays in the version list.</li>
 <li><strong>New contract</strong> asks first what you are writing (a RAML or OpenAPI specification, a request or response schema, or an example) and starts from a short template of that kind.</li>
 <li>The project's own JSON schemas appear in the file list under a read-only <code>project/</code> folder, so <code>!include project/Order.json</code> (RAML) or <code>$ref: ./project/Order.json</code> (OpenAPI) reuses a schema the project already has.</li>
 <li>Every file is <strong>checked as you type</strong>: syntax, structure, references, examples against their schemas, duplicate operations, path parameters and security schemes. Problems show their file and line. Warnings never stop a deploy; a contract with errors can be saved, but a trigger cannot serve it.</li>
@@ -1636,6 +1634,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li><strong>AI provider</strong> (Resources): where the model runs and how to reach it: Claude, OpenAI, Gemini, Ollama, LM Studio, any OpenAI-compatible server, or a command-line assistant. Every AI step names one, so changing the model is one setting.</li>
 <li><strong>Tokens</strong>: models read and write in pieces of words, about four characters each. Prices, limits and speed are counted in tokens. The <strong>context window</strong> is how many tokens one call can hold: instructions, history, passages and the question together.</li>
 <li><strong>Instructions</strong> (the system prompt): the standing rules for a step, such as who it speaks for, how long answers are, what it must never do. <strong>Effort</strong> trades speed for care.</li>
+<li><strong>Response time</strong>: a model call takes 500 ms or more, often several seconds, even for a one-word answer; hosted models (Gemini, Claude, OpenAI) can take a minute or answer <em>high demand</em> (503) when the provider is busy, and models that think before answering are slower. Light models (such as Gemini's flash-lite) answer fastest. Give AI steps in an API a <em>Reply wait</em> that allows for it, or answer the caller first and do the AI work after.</li>
 </ul>
 <p class="h">Single AI steps</p>
 <p>Most AI work is one call: [[aiPrompt]] (any prompt), [[aiClassify]] (pick a label), [[aiRouter]] (choose a branch), [[aiExtract]] (fields from text into JSON), [[aiSummarize]], [[aiTranslate]], [[aiSentiment]], and [[ollama]] for a local model. They fit anywhere in a Sutra, and their output maps like any other step's.</p>

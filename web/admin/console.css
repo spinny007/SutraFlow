@@ -159,6 +159,11 @@ button.c-tile:not(:disabled):hover { border-color: var(--edge); }
 .btn.c-on { border-color: var(--c-auto); color: var(--c-auto); }
 .c-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--c-auto); color: #fff; font-size: 11px; padding: 0 5px; }
 .c-rowacts { display: inline-flex; gap: 6px; }
+/* Ticked Sutras of a project (2.1.12): one action for all of them. */
+.c-pick { width: 28px; text-align: center; }
+.c-pick input { margin: 0; vertical-align: middle; }
+.c-bulkbar { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel, transparent); }
+.c-bulklist { margin: 8px 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 .c-badgebtn { cursor: pointer; background: none; font: inherit; font-size: 10.5px; }
 .c-warn { color: var(--warn); font-weight: 600; }
 .c-tuning { max-width: 980px; }

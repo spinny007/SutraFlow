@@ -393,7 +393,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <table class="t"><thead><tr><th>Task</th><th>How</th></tr></thead><tbody>
 <tr><td>A new version</td><td>The same steps with the new zip; the plan lists what it replaces and needs a person's yes</td></tr>
 <tr><td>Go back to the previous version</td><td>Admin Console, <em>Releases</em>: the project's package history, <em>Roll back</em>; or <code>sutra history --project Billing</code> then <code>sutra rollback --project Billing</code></td></tr>
-<tr><td>Pause it</td><td>Admin Console, <em>Applications</em>, <em>Stop</em> on the Sutra; or <code>sutra sutras stop &lt;sutra&gt; --project Billing</code> (its triggers stop; deployed versions stay)</td></tr>
+<tr><td>Pause it</td><td>Admin Console, <em>Applications</em>, <em>Stop</em> on the Sutra, or tick several (or the project's header box) and <em>Stop</em>; or <code>sutra sutras stop &lt;sutra&gt; --project Billing</code>, <code>--all</code> for every Sutra of the project (their triggers stop; deployed versions stay). See <a href="#ch-deploy-releases">Pausing Sutras in production</a>.</td></tr>
 <tr><td>Files it reads or writes</td><td>If every engine must see them, a shared volume at <code>/data/files</code> (ReadWriteMany in Kubernetes, a shared drive on VMs)</td></tr>
 <tr><td>Timers and folder or mailbox listeners</td><td>Nothing to do: the leader runs them, once for the cluster</td></tr>
 </tbody></table>
@@ -709,6 +709,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>Waiting work (approvals, timers, queued runs, steps waiting to retry, runs waiting for a connection) is kept in the database and taken up by the new version when it starts.</li>
 <li>During the upgrade the gateway does not answer: callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade every engine's folder before starting any (below).</li>
 </ul>
+<p class="h">Upgrading to 2.1.12: pausing many Sutras, and fewer listener restarts</p>
+<ul>
+<li>Nothing to do. The upgrade adds one column, <code>restarted_at</code>, to deployments (when a Sutra was last restarted); <em>Compare the data</em> reads each table on its earlier columns, so the new column is not counted as a change.</li>
+<li>Saving a connection or a stored secret now restarts only the listeners that use it, where 2.1.11 restarted every listener. A changed password reaches a running mailbox or broker listener without a Restart.</li>
+<li><em>Restart</em> on a stopped Sutra is refused with <em>start it instead</em>; in 2.1.11 it started it.</li>
+<li>Scripts that stop Sutras one by one can pass several names, or <code>--all</code>, to <code>sutra sutras stop</code>.</li>
+<li>Scripts that upload into an existing API contract (<code>POST /api/contracts/upload</code> with an <code>id</code>): the upload now adds to the contract and keeps its other files (send <code>keep: false</code> for the old behaviour of replacing them all), and replacing or removing files needs <code>confirmReplace: true</code>, else the answer is 409 with the files listed. <code>POST /api/contracts/import/preview</code> shows the same import tree without saving.</li>
+</ul>
 <p class="h">Upgrading to 2.1.11: calling APIs by contract</p>
 <ul>
 <li>Nothing to do: no new tables or settings. Send HTTP request steps made before read as <em>Call: URL</em> and run as before.</li>
@@ -917,7 +925,18 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 </ul>
 [[img:console-releases|Admin Console, Releases: deploy a release zip, and each project's packages with Roll back.]]
 <p>Before anything changes the package is checked: checksum, activities this server knows, every secret present, and no REST or SOAP path or MCP skill already served by another project. Then everything is matched by name: the project (made when missing), schemas, connections, Sutras. Changed Sutras get a new version; unchanged ones are left alone, so deploying the same package twice changes nothing; Sutras of the project not in the package are undeployed (kept, not deleted) unless <em>keep others</em>. Every deployment is recorded with who deployed it, and a rollback is itself a deployment.</p>
-<p>Deployment changes are taken one at a time: a deploy, an undeploy, a package, a rollback, or a stop, start or restart in the Admin Console waits for the change before it, and answers when its listeners (mailboxes, queues, folders, chat) are stopped or started, 15 seconds at most. A package reaches the listeners as one change, after all its Sutras are in. Undeploying a Sutra stops only its own listeners and lets go of what they held; the others keep running. A Sutra's listeners start again only when something they use changed: a new version, its settings or project properties, or its connections. <em>Restart</em> in the Admin Console (Applications) stops and starts that Sutra's listeners, and only those, with the current connections; <em>Stop</em> and <em>Start</em> answer once they have stopped or started. Changing a connection restarts every listener, and so does a change made on another engine of the cluster (once per heartbeat at most).</p>
+<p>Deployment changes are taken one at a time: a deploy, an undeploy, a package, a rollback, or a stop, start or restart in the Admin Console waits for the change before it, and answers when its listeners (mailboxes, queues, folders, chat) are stopped or started, 15 seconds at most. A package reaches the listeners as one change, after all its Sutras are in. Undeploying a Sutra stops only its own listeners and lets go of what they held; the others keep running. A Sutra's listeners start again only when something they use changed: a new version, its settings or project properties, a connection it selects (or a connection behind that one), or a stored secret those select. Saving one connection or one secret restarts only the listeners that use it; the others keep running. <em>Restart</em> in the Admin Console (Applications) stops and starts that Sutra's listeners, and only those, with the current connections; <em>Stop</em> and <em>Start</em> answer once they have stopped or started. Changes made on another engine of the cluster reach the leader within a heartbeat and follow the same rules, a Restart pressed there included. Only a new leader (or an engine resuming after back-pressure) starts every listener again.</p>
+<p class="h">Pausing Sutras in production</p>
+<p>Tick Sutras on the <em>Applications</em> page (the box in the header ticks every Sutra of the project shown) and choose <em>Stop</em>, <em>Start</em> or <em>Restart</em>: they change together as one change, and the confirmation lists them. A Sutra already in that state is left alone, and Restart leaves stopped Sutras stopped. From a shell: <code>sutra sutras stop "Read orders" "Read returns" --project Orders</code>, or every deployed Sutra of the project with <code>sutra sutras stop --project Orders --all</code>. Stopping needs the Operate permission on the project.</p>
+<table class="t"><thead><tr><th>When</th><th>Good practice</th></tr></thead><tbody>
+<tr><td>Maintenance on an outside system (a mail server, a broker, a partner's SFTP)</td><td>Stop the Sutras that use it first, and start them when it is back; nothing fails meanwhile. Queued messages, mail and files wait at their source; messages on a topic without a durable subscription, and WebSocket messages, are missed while stopped.</td></tr>
+<tr><td>A password or address of a connection changes</td><td>Save the connection or the secret: only the listeners that use it start again, with the new value. No Restart is needed. Do it at a quiet time if the change could break the connection.</td></tr>
+<tr><td>One listener misbehaves (stuck, holding a lock)</td><td><em>Restart</em> that Sutra, not the engine: the others keep running.</td></tr>
+<tr><td>A whole application must stop (an incident, a data problem)</td><td>Tick the header box of its project, then <em>Stop</em>; or <code>--all</code> from a shell. Its APIs answer 404 while stopped: tell callers, or keep the REST Sutras running and stop only the listeners' Sutras.</td></tr>
+<tr><td>Work on an engine (patching, memory)</td><td><em>Drain and stop</em> on Engines: running steps finish first and the other engines take over. In a cluster the leader moves within 15 seconds and its listeners start there.</td></tr>
+<tr><td>Changes in a cluster</td><td>Make them from one place (the studio or one Admin Console), one at a time, and wait for the answer before the next.</td></tr>
+<tr><td>Before a release</td><td>Not needed: a package changes only the Sutras it changes, and their listeners stop and start once.</td></tr>
+</tbody></table>
 <p class="h">Production servers</p>
 <p>A server with <code>SUTRA_ENVIRONMENT=production</code> refuses Deploy from the designer: it gets Sutras only from releases. <code>sutra test release.zip</code> runs every Sutra of a package with its test data in a throw-away server before it goes anywhere.</p>
 <p class="h">The first administrator of a headless engine</p>
@@ -1143,7 +1162,7 @@ sutra secret set ORDERS_DB --from-env ORDERS_DB</pre>
 <p class="h">7. Operating what is deployed (sutra, needs --server)</p>
 <table class="t"><thead><tr><th>Command</th><th>What it does</th><th>When to use it</th></tr></thead><tbody>
 <tr><td><code>sutra status</code></td><td>Server health, readiness and engines</td><td>Monitoring scripts; after a deploy</td></tr>
-<tr><td><code>sutra sutras list | start | stop | restart | deploy | tune</code></td><td>Deployed Sutras: their state and runs today; stopping and starting their triggers; deploying an earlier version; runs at a time, priority, retries and retention</td><td>A partner system is down (stop its Sutra), a Sutra needs more room, going back one version</td></tr>
+<tr><td><code>sutra sutras list | start | stop | restart | deploy | tune</code></td><td>Deployed Sutras: their state and runs today; stopping and starting their triggers, several or <code>--all</code> of a project at once; deploying an earlier version; runs at a time, priority, retries and retention</td><td>A partner system is down (stop its Sutra), a Sutra needs more room, going back one version</td></tr>
 <tr><td><code>sutra runs list | show | resubmit | cancel</code></td><td>Runs, one run step by step, running it again from its failed steps, cancelling it</td><td>Failed runs after an outage; a run stuck waiting</td></tr>
 <tr><td><code>sutra approvals list | approve | reject</code></td><td>Steps waiting for a person, and the decision</td><td>Decisions from a script or when the Approval Center is not at hand</td></tr>
 <tr><td><code>sutra engines list | drain | restart | lead | tune | machine | name | housekeeping</code></td><td>Engines of the cluster: stop one gracefully, choose which may lead, workers and limits, the advice for the machine, clearing old runs</td><td>Patching a machine (drain it first), sizing, a full disk</td></tr>
@@ -1153,7 +1172,7 @@ sutra secret set ORDERS_DB --from-env ORDERS_DB</pre>
 <tr><td><code>sutra audit [--actor] [--outcome] [--from] [--csv] | retention | clear</code></td><td>Who did what and when; how long entries are kept</td><td>Security reviews, auditors, a full disk</td></tr>
 </tbody></table>
 <pre>sutra sutras list --project "Orders"
-sutra sutras stop "Order feed" --project "Orders"           # the partner system is down
+sutra sutras stop "Order feed" "Order mail" --project "Orders"   # the partner system is down
 sutra runs list --status failed --limit 20
 sutra runs resubmit 7f3c...                                 # after it is back
 sutra engines drain engine-b                                # before patching that machine

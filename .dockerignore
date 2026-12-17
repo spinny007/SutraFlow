@@ -17,3 +17,8 @@ test/*
 .claude
 .env
 .env.*
+
+# Local working rules for coding assistants.
+AGENTS.md
+CLAUDE.md
+HANDOFF.md

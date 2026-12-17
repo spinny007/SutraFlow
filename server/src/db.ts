@@ -428,6 +428,8 @@ function migrate(d = getDb()) {
   add('users', 'updated_at', 'updated_at text');
   // Single sign-on: the identity provider's issuer and subject of the person (sso.ts).
   add('users', 'idp_subject', 'idp_subject text');
+  // Restart in the Admin Console (2.1.12): when, so every engine restarts only that Sutra's listeners.
+  add('deployments', 'restarted_at', 'restarted_at text');
   d.exec('create index if not exists flows_project on flows(project_id)');
   d.exec('create index if not exists resources_project on resources(project_id)');
   d.exec('create index if not exists tasks_owner on tasks(owner, status)');

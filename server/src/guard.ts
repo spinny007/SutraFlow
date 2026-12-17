@@ -171,6 +171,7 @@ export const RULES: Record<string, Rule> = {
   'PUT /api/schemas/:id/contract/mock': R('design', 'schema'),
   'POST /api/rest-service/export': R('design', 'bodyProject'),
   'POST /api/contracts/upload': R('design', 'bodyProject'),
+  'POST /api/contracts/import/preview': R('design', 'bodyProject'),
   'POST /api/schemas/:id/impact': R('design', 'schema'),
   'POST /api/design/schemas': R('design', 'bodyProject', true),
   'POST /api/design/mapping-preview': R('design', 'bodyProject', true),
@@ -266,6 +267,7 @@ export const RULES: Record<string, Rule> = {
   'PUT /api/console/engines/:id/lead': R('engines'),
   'PUT /api/console/cluster/name': R('engines'),
   'POST /api/console/sutras/:id/restart': R('operate', 'flow'),
+  'POST /api/console/sutras/bulk': R('operate', 'bodyProject'),
   'GET /api/console/tuning': R(null),
   'PUT /api/console/tuning/engine': R('engines'),
   'PUT /api/console/tuning/engines/:id': R('engines'),
@@ -419,7 +421,7 @@ export function check(rule: Rule, caller: Caller, req: any): string | null {
 }
 
 // Fields copied into the audit log. Passwords, secret values, tokens and package contents never are.
-const SAFE = ['branch', 'message', 'url', 'side', 'path', 'create', 'push', 'provider', 'host', 'label', 'login', 'name', 'version', 'note', 'approved', 'comment', 'enabled', 'disabled', 'keepOthers', 'project', 'projectId', 'project_id', 'kind',
+const SAFE = ['branch', 'message', 'url', 'side', 'path', 'create', 'push', 'provider', 'host', 'label', 'login', 'name', 'version', 'note', 'approved', 'comment', 'enabled', 'disabled', 'keepOthers', 'ids', 'project', 'projectId', 'project_id', 'kind',
   'username', 'displayName', 'email', 'grants', 'perms', 'mode', 'allowed', 'sutrasMayChange', 'to', 'retentionDays', 'action', 'mustChange', 'expiresDays', 'domains', 'httpPort', 'httpsPort'];
 
 /**

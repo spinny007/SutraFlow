@@ -113,8 +113,11 @@ const HELP = `sutra <command> [options]
   Operating deployed Sutras (the same actions as the Admin Console; need --server):
   sutras    list [--project <name>]
             Deployed Sutras with their state and runs of the last 24 hours.
-  sutras    start | stop | restart <sutra> --project <name>
-            Starts or stops a deployed Sutra's triggers; restart does both.
+  sutras    start | stop | restart <sutra> [<sutra>...] --project <name>
+                or: start | stop | restart --project <name> --all
+            Starts or stops a deployed Sutra's triggers; restart does both. Several Sutras, or every
+            deployed Sutra of the project with --all, change as one change; those already in that
+            state are left alone and restart leaves stopped ones stopped.
   sutras    deploy <sutra> --project <name> --version <n>
             Deploys a published version of a Sutra (an earlier one to go back).
   sutras    tune <sutra> --project <name> [--max-runs n] [--priority n] [--run-timeout-min n]
@@ -889,6 +892,25 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
       return 0;
     }
     case 'sutras start': case 'sutras stop': case 'sutras restart': {
+      const names = a._.slice(2);
+      if (a.all === true || names.length > 1) {
+        // Many at once (2.1.12): one change for the routes, timers and listeners.
+        if (a.all !== undefined && a.all !== true) throw new Usage('--all takes no value: put it last or before another option');
+        if (a.all === true && names.length) throw new Usage('Give Sutra names or --all, not both');
+        const project = need(a, 'project');
+        const apps: any[] = await call('GET', '/api/console/apps');
+        const p = apps.find(x => x.name.toLowerCase() === project.toLowerCase());
+        if (!p) throw new Error(`No deployed project named "${project}"`);
+        const ids = a.all === true ? undefined : names.map(n => {
+          const s = p.sutras.find((x: any) => x.name.toLowerCase() === n.toLowerCase());
+          if (!s) throw new Error(`No deployed Sutra named "${n}" in ${p.name}`);
+          return s.id;
+        });
+        const r: any = await call('POST', '/api/console/sutras/bulk', { projectId: p.id, action: sub, ...(ids ? { ids } : {}) });
+        for (const x of r.results) out(`${x.name}: ${x.outcome}${x.message ? ` (${x.message})` : ''}`);
+        out(`${r.changed} changed, ${r.unchanged} left as they were, ${r.failed} failed`);
+        return r.failed ? 1 : 0;
+      }
       const { sutra } = await findSutra(call, a, arg);
       if (sub === 'restart') await call('POST', `/api/console/sutras/${sutra.id}/restart`);
       else await call('PUT', `/api/console/sutras/${sutra.id}/enabled`, { enabled: sub === 'start' });

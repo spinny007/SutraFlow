@@ -34,3 +34,8 @@ docs/security-plan-2.1.8.md
 docs/backlog.md
 rel218/
 
+
+# Working rules for coding assistants on this machine (local only, never published).
+AGENTS.md
+CLAUDE.md
+HANDOFF.md

@@ -1,19 +1,65 @@
-# SutraFlow 2.1.11 release notes
+# SutraFlow 2.1.12 release notes
 
-Prepared 2026-12-04. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-09. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.1.11-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.1.11-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.1.11-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.1.11-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
+| `sutraflow-2.1.12-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.1.12-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.1.12-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.1.12-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
 
 Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.1.11 calls and publishes APIs by contract. Send HTTP request can call an operation of an API contract or a Resources service by its names, with the method, path, parameters and schemas from the API and every reply checked against it, and a call can be mocked in design and test runs: the contract's example, a fixed reply, an error or a Sutra, chosen by conditions. A deployed API can publish its contract and an API console with *Try it*, under its base path and behind its security policy. A REST service can set its own *Reply wait*, and the design check keeps the time-outs of an API that calls another one in order, so callers never get 504 while the outside service is still within its time.
+2.1.12 is about running Sutras in production, and about bringing in API contracts you already have. Many Sutras of a project can be stopped, started or restarted at once, as one change, from the Admin Console or the command line. Listeners (mailboxes, queues, folders, chat) now start again only when something they use changes: saving one connection or one stored secret restarts only the listeners that use it, and a change made on another engine of a cluster, a Restart included, does the same on the leader. The Administration Guide has a new part, *Pausing Sutras in production*.
 
 ## In short
+
+- **Stop, Start and Restart for many Sutras**: on the Admin Console's *Applications* page, tick Sutras (the header box ticks every Sutra of the project shown) and choose *Stop*, *Start* or *Restart*. The confirmation lists them; they change together as one change, so the routes, timers and listeners hear of it once. A Sutra already in that state is left alone, and Restart leaves stopped Sutras stopped. Each Sutra's outcome is reported; one that cannot change does not stop the others.
+- **From a shell**: `sutra sutras stop | start | restart` takes several Sutra names, or `--all` for every deployed Sutra of the project. New admin route `POST /api/console/sutras/bulk` (`{projectId, action, ids}`), under the Operate permission on that project.
+- **A connection saved restarts only its listeners**: a listener starts again when a connection it selects changes, or a connection behind that one, or a stored secret any of them selects. Every other listener keeps running. A new password reaches a running mailbox or broker listener without a Restart.
+- **Clusters**: a Restart is recorded on the deployment (new column `deployments.restarted_at`), so the leader restarts only that Sutra's listeners, wherever Restart was pressed. Other changes made on another engine (a deploy, a connection, a secret) also restart only the listeners they touch, where 2.1.11 restarted all of them.
+- **Importing API contracts**: *Import* (beside *New contract*, and *Import files or a folder* in the New API contract window) takes files, a whole folder or zips. A folder keeps its structure, so `!include` and `$ref` between its files work; a zip is unpacked into a folder named after it and the zip itself is not kept. Before saving, the import tree shows each file as *New*, *Replaces*, *Unchanged*, *Kept* or *Removed*, the main file, and the problems the contract would have (missing includes, references outside the folder or to http addresses, files that do not parse, files nothing refers to). JSON schemas or examples on their own get a short RAML or OpenAPI specification that includes them. *Import into it* on an open contract adds files (optionally into a folder) and asks to confirm, with the list, before it replaces or removes any. New admin route `POST /api/contracts/import/preview`.
+- **User guide, AI concepts**: a note on response time. A model call takes 500 ms or more, often seconds; a busy hosted provider can take a minute or answer 503 (seen with Gemini's flash model at 75 s while flash-lite answered in under a second).
+- **Administration Guide**: *Pausing Sutras in production* (when to stop what: maintenance on an outside system, a changed password, a misbehaving listener, an incident, engine work, changes in a cluster), and the upgrade notes for 2.1.12.
+
+## Install and upgrade
+
+Install as for 2.1.11. Upgrade from 2.1.0 to 2.1.11: unpack 2.1.12 in a folder of its own and run `bin/sutraflow upgrade` from there. The database changes add one column, `restarted_at`, to `deployments`; *Compare the data* reads each table on its earlier columns, so it is not counted as a change.
+
+**What changes for you:**
+- **Saving a connection or a stored secret** no longer restarts every listener of the engine; only those that use it start again.
+- **Restart on a stopped Sutra is refused** (*This Sutra is stopped: start it instead*); 2.1.11 started it. Scripts that used Restart to start a Sutra use Start.
+- **API callers**: new admin route `POST /api/console/sutras/bulk`.
+- **Uploading into an existing contract** (`POST /api/contracts/upload` with an `id`) now keeps the contract's other files (send `keep: false` to replace them all, as before), and answers 409 when files would be replaced or removed until the call sends `confirmReplace: true`.
+
+## Fixes in 2.1.12
+
+| Seen | Cause | Now |
+|---|---|---|
+| Saving one connection stopped and started every listener of the engine: every mailbox, queue, folder and chat listener, also those that never use it | A connection change rebuilt all listeners | Only the listeners that select the connection, or a connection behind it, start again |
+| A changed mailbox or broker password did not reach a running listener: it kept trying the old one until someone pressed Restart | Nothing told the listeners that a stored secret had changed | Saving or deleting a stored secret restarts the listeners whose settings or connections select it |
+| In a cluster, one deploy or one Restart on another engine restarted every listener on the leader | A Restart was known only to the engine where it was pressed, so the leader rebuilt every listener to be safe | A Restart is recorded on the deployment; the leader restarts only the listeners a change touched |
+| Stopping an application of many Sutras for maintenance meant one Stop per Sutra, each its own change | Stop, Start and Restart worked on one Sutra at a time | Tick several, or the whole project, and change them as one change (also `--all` from a shell) |
+| Restart on a stopped Sutra started it | Restart was a stop followed by a start | Restart is refused for a stopped Sutra, and leaves stopped Sutras stopped in a bulk Restart |
+| The New API contract window had no way to import an API you already have, and picking several files lost their folders, so `!include types/order.json` broke; a JSON Schema on its own was refused (*No specification found*) | Upload sat beside *New contract*, kept only file names, and needed a RAML or OpenAPI file | *Import* takes files, a folder (structure kept) or zips, shows the import tree with its problems before saving, and gives JSON schemas or examples alone a short specification that includes them |
+| Uploading a new version of a contract replaced all its files without a word | The upload overwrote the contract | Importing into a contract keeps its other files and asks to confirm, listing them, before any file is replaced or removed |
+
+## 2.1.12 release gate
+
+- New test `bulk2112`: ticked Sutras and a whole project stop, start and restart as one change, and only their listeners stop or start; Sutras already in that state are left alone and Restart leaves stopped ones stopped; another project is untouched; a wrong action, a missing project or a Sutra of another project changes nothing; an operator of one project is refused on another; a saved connection or a changed stored secret restarts only the listeners that use it, and another connection or secret none; a Restart recorded on the deployment (as from another engine) restarts that Sutra only; Restart on a stopped Sutra is refused.
+- New test `contractimport2112` (8 tests): a folder with nested includes becomes a contract; missing includes, references outside the folder, URLs, bad JSON, unused and non-contract files are listed by file; a zip among the files is unpacked into its own folder and not kept, a zip alone is the whole contract; importing into a contract refuses (409) to replace or remove files without confirming and keeps the rest; JSON schemas and an example alone get a RAML or OpenAPI specification with no problems of its own; one project cannot import into another's contract. In a browser on a fresh studio: a folder import with its tree and problems, then an import into it with a zip that replaced two files, confirmed in the *Replace files?* window; and a schema-only import.
+- After the contract import: the full suite again (real PostgreSQL and MySQL) 800 tests, 787 passed, 13 skipped, 0 failed; 4810 reinstalled from the rebuilt offline package (*Compare the data: unchanged*), where the import (folder, zip into a folder, replace refused until confirmed, schema only, reference outside the folder) and the bulk and listener check passed.
+- Full suite (SQLite, with real PostgreSQL and MySQL): 792 tests, 777 passed, 13 skipped, 2 failed: both the command help layout check (a usage line without its description, also counted in the PGlite run); fixed, and the regression file then passed 29 of 29.
+- On 4800 (the source folder, SQLite): six listeners; a bulk Stop of two stopped only those, a bulk Start of the project started them and left the running four alone, a bulk Restart of one restarted only it, saving one mailbox connection restarted only its listener, changing the stored password behind the other restarted only that one, saving an unused connection restarted none, and a bulk Stop of the project stopped all six (answers in 11 to 22 ms).
+- On 4810 (Laragon, PostgreSQL) upgraded from 2.1.11 with the offline package: *Compare the data: unchanged*, backup checked; the same check passed; the runtime check of every palette and every sample passed with no missing file and memory at 239 MB.
+- Real services from the maintainer’s connection details (everything except Kafka): remote PostgreSQL, MySQL and MongoDB Atlas, RabbitMQ and ActiveMQ passed their live tests; the MongoDB, RabbitMQ HTTP and ActiveMQ REST samples finished on 4810 as test and deployed runs; Gemini answered a prompt step. Firebase signed in, but Firestore and the Realtime Database are not enabled in its Firebase project yet.
+
+## Previous release: 2.1.11
+
+2.1.11 calls and publishes APIs by contract. Send HTTP request can call an operation of an API contract or a Resources service by its names, with the method, path, parameters and schemas from the API and every reply checked against it, and a call can be mocked in design and test runs: the contract's example, a fixed reply, an error or a Sutra, chosen by conditions. A deployed API can publish its contract and an API console with *Try it*, under its base path and behind its security policy. A REST service can set its own *Reply wait*, and the design check keeps the time-outs of an API that calls another one in order, so callers never get 504 while the outside service is still within its time.
+
+### In short
 
 - **Call by operation**: Send HTTP request has *Call*: URL (as before) or Operation. Pick the API (a contract or a Resources service of the project) and the operation by its names (*Order · ReadOrder*); method and path come from it, its parameters are filled by name, the request is checked against its schema, and replies against the response declared for their status (*Check replies*: off, report, fail the step).
 - **Mock this call** (design and test runs only): answers with the contract example (a chosen status, the success status, or any example), a fixed reply, an error (a status, a refused connection, a timeout) or a Sutra that gets the request. *Only when* conditions on a parameter, query, header or body field choose the answer; the first that matches wins, and when none does the service is called. Deployed runs always call the service; packages warn while a mock is on.
@@ -25,7 +71,7 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 - **Smaller packages, only what runs**: the runtime packages are kept to their code, data and licences (no type definitions, source maps, tests, examples or binaries for other systems), in the offline archive, the container image and after `sutraflow setup`. The offline archive drops from 21,481 files (162 MB unpacked, 52.7 MB to download) to 7,603 files (79.6 MB, 28.7 MB). No tests, sources or build tools ship, and only this release's package receipt.
 - **Deploying and undeploying, one change at a time**: undeploying a Sutra stops only its own listeners and lets go of what they held; the other listeners keep running. Deploys, undeploys, package deploys, imports, rollbacks, stop, start and restart are taken one at a time, and each answers once its listeners are stopped or started (15 s at most). A package deploying many Sutras starts their listeners once, after the whole package is in. *Restart* in the Admin Console still starts that Sutra's listeners again with the current connections.
 
-## Install and upgrade
+### Install and upgrade
 
 Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder of its own and run `bin/sutraflow upgrade` from there. No new tables or settings.
 
@@ -37,7 +83,7 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 - **The gateway's OpenAPI changes shape for contract services** (if you publish it at `/openapi.json`): their operations now appear under their contract's names with full responses, and their types under `components/schemas` prefixed with the API title.
 - **Samples**: *Sample: Orders API from OpenAPI* and *Sample: Orders API from RAML* have *Publish contract* on, so their consoles are at `/samples/api/orders/v1/console` and `/samples/api/orders-raml/v1/console` once deployed. *Sample: Orders API from RAML, mock first* now serves `/samples/api/orders-raml-mock/v1`; `/samples/api/orders-raml/v1` is served by the new built *Sample: Orders API from RAML*. Samples already in a project keep their paths.
 
-## Fixes in 2.1.11
+### Fixes in 2.1.11
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -55,9 +101,9 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 | A deployed *Sample: Order client by operation* (and its RAML twin) failed with only *Invalid URL* | A call by operation without a connection has just the operation's path to call, and the step passed it on as it was | The step says *No address to call: /orders/A-1001 is not a full address* and to select a connection whose Base URL is the API's address (design and test runs keep using the sample's mock) |
 | The engine log filled with *Unhandled error (the engine keeps running): IMAP password is not set* every poll of an Email trigger whose mailbox password was not set | The poll's error escaped the trigger instead of becoming its status | The trigger shows the problem in its status; nothing is logged as an unhandled error |
 
-## What is new in 2.1.11
+### What is new in 2.1.11
 
-### Send HTTP request
+#### Send HTTP request
 
 - **Call**: URL or Operation. **API operation**: the API (API contracts and Resources services of the project) and the operation, grouped by resource, labelled *Resource · Operation name* with method and path. Picking it sets the method, the body schema (for mapping the request), the response body schema (for later steps) and a parameter row per parameter.
 - **Parameters** (Input tab): values by name; path parameters fill the path, query and header parameters go as such, other rows as query parameters. A required parameter missing is a design warning and fails the step before calling.
@@ -65,13 +111,13 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 - **The connection holds the API's address with its base path**, so one contract serves test, production and the contract's mock service.
 - **Design errors**: no API or operation chosen, an API that no longer exists or has errors, an operation the API no longer has, mock answers that cannot work (a contract example while calling by URL, no Sutra chosen, an error status that is not one).
 
-### Mock this call
+#### Mock this call
 
 - Answers in order; *Only when* conditions (parameter, query, header, body field equals a value, with `{{ }}` references) choose; an answer without conditions always applies.
 - Contract example: a chosen status and example, the success status (201 for POST, else 200), or any example at random. Fixed reply: status, content type, headers and body. Error: a status, a refused connection, a timeout. Call a Sutra: gets `method`, `path`, `params`, `query`, `headers`, `body`; its result (`{ status, headers, body }` or the body) is the reply.
 - Mocked replies are checked like real ones; the output has `mocked: true` and `mock`, and the run log names the answer used. Deployed runs never use them.
 
-### Publishing
+#### Publishing
 
 - **Publish contract** on the REST service trigger (Resources or API contract). With a split API, the first deployed Sutra with it on publishes the API, behind its policy.
 - **Addresses under the base path**: `openapi.yaml` and `openapi.json` (an OpenAPI contract byte for byte in its own format, the other format converted; a RAML contract or Resources: the OpenAPI 3.1 they were read into, one document with the types under `components/schemas`), `api.raml` for RAML, every other file of the contract at the path its references use, `console`, and `console/api.json` (the API as one OpenAPI document, for the console). An operation of the API at the same address is served as the operation.
@@ -80,17 +126,17 @@ Install as for 2.1.10. Upgrade from 2.1.0 to 2.1.10: unpack 2.1.11 in a folder o
 - **Gateway OpenAPI**: contract and Resources operations with their responses (each API's types prefixed with its title), One operation replies typed by their *Send HTTP response* body schema, unique operation ids, and YAML at `/openapi.yaml` and `GET /api/gateway/openapi?format=yaml`.
 - **Admin Console**: *APIs* lists published APIs with their contract and console links; `GET /api/gateway/apis` returns them as `published`.
 
-### Time-outs in order
+#### Time-outs in order
 
 - **Reply wait (ms)** on the REST service trigger (One operation, Resources and API contract), from 1 s to 10 minutes; empty uses *Reply wait* in Admin, Tuning. Used by the gateway for that service's callers.
 - **Design check**: for each Send HTTP request and SOAP call, one try lasts at most the shorter of its connection *Timeout* and its step *Timeout*; every try adds the retry waits (doubling). A warning when the step *Timeout* is not longer than the connection's, and when the calls on the way to a reply step add up to more than the Reply wait less 2 seconds (SOAP and MCP: the system Reply wait). Calls after the reply do not count.
 - **Sample**: *Quote API calling an outside rates service* (`/samples/api/quotes/v1`, published with a console): logic before the call (line totals, discount rules), the outside reply mapped to our contract (every amount converted, an approval rule, a validity time), its 404 mapped to our 422 and its time-outs and 5xx after 3 tries to our 503 with `Retry-After`, its messages kept in the log. The connection *Sample Frankfurter rates* points at `https://api.frankfurter.dev/v1`.
 
-### Smaller changes
+#### Smaller changes
 
 - **Documentation**: the chapter *Building an API from a contract* gains *Calling an API by operation*, *Mock this call*, *Publishing the contract and the API console* and *Time-outs in order: an API that calls another one*; *What is new in 2.1.11*; the new sample in the Sutra Design Guide; the Send HTTP request and REST service references.
 
-## 2.1.11 release gate
+### 2.1.11 release gate
 
 - New test `callop2111`: operations by contract and by Resources service, picked by their names; parameters, request schema and reply checks per status; each mock kind; any example within the declared ones; 201 for POST; Only when order and fall-through to the real call; mocks ignored in deployed runs; the package warning; the client sample.
 - Full suite after phase 6 (SQLite, local services): 755 tests, 718 passed, 36 skipped, 1 failed (stage217: a 401 sign-in, unrelated; passes on its own) (after fixing two failures the first run found: the new sample missing from the sample filing list, and the mock check reading the run of a step tested on its own).

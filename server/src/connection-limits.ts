@@ -81,7 +81,7 @@ export function limitOf(resource: Resource): number {
 }
 
 /** Connections a connection's own settings select (only the settings shown for its choices). */
-function referencedIds(r: Resource): string[] {
+export function referencedIds(r: Resource): string[] {
   const kind = RESOURCE_KINDS.find(k => k.kind === r.kind);
   const value = (key: string) => r.config?.[key];
   const holds = (c: { k: string; in: any[] }) => c.in.includes(value(c.k));
