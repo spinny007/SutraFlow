@@ -431,7 +431,7 @@ export const dbActivities: Activity[] = [
     desc: 'Runs an install or change script: CREATE DATABASE, CREATE TABLE, CREATE PROCEDURE, seed rows. Statements are separated by a line with only ";" and run one after another, not in one transaction: most databases keep table and procedure changes at once.',
     fields: [conn,
       F('sql', 'Script', 'code', 'CREATE TABLE IF NOT EXISTS customers (\n  id VARCHAR(20) PRIMARY KEY,\n  name VARCHAR(100) NOT NULL\n)\n;\nINSERT INTO customers (id, name) VALUES (:id, :name)', { vars: true, help: 'Project and Engine properties ({{gv.X}}, {{ev.X}}) are written into the script: database and object names. Run data such as {{input.id}} is always sent as a bound parameter, the same as a :name parameter.' }),
-      F('params', 'Parameters', 'kv', [], { tpl: true, help: 'Values for :name placeholders in any statement. Always sent as bound parameters.' }),
+      F('params', 'Parameters', 'kv', [{ k: 'id', v: '{{input.id}}' }, { k: 'name', v: '{{input.name}}' }], { tpl: true, help: 'Values for :name placeholders in any statement. Always sent as bound parameters.' }),
       F('onError', 'When a statement fails', 'select', 'stop', { options: ['stop', 'continue'], help: 'Stop: the step fails at that statement (those before it stay done). Continue: runs the rest and lists the failures.' })],
     designCheck: cfg => namedParameterWarnings(cfg.sql, cfg.params, 'SQL script'),
     designErrors: cfg => namedParameterErrors(cfg.sql, cfg.params, 'SQL script'),
