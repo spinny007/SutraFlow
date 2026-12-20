@@ -108,6 +108,11 @@ export interface Field {
   legacy?: boolean;
   /** A private key: a Private key or Secret property, or a key file on the server (2.1.1). */
   keyFile?: boolean;
+  /**
+   * A list (or the values of a kv list) of stored secret names, such as a policy's accepted keys (2.1.13):
+   * {{gv.X}} or {{ev.X}} of a Secret property stands for the stored secret's name, as in a secret field.
+   */
+  secretNames?: boolean;
   /** Changing this field changes the step's output ports. */
   ports?: boolean;
   group?: string;

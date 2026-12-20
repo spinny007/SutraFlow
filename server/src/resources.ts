@@ -106,7 +106,7 @@ export const RESOURCE_KINDS: ResourceKind[] = [
     desc: 'Protects a REST or SOAP service this server exposes: who may call it, from where, how often, and over which transport.',
     fields: [
       F('auth', 'Caller authentication', 'select', 'apiKey', { options: ['none', 'basic', 'apiKey', 'apps', 'jwt', 'oauth2Introspection', 'hmac', 'wssUsernameToken', 'wssX509', 'wssSaml', 'mtls'], help: 'apps: gateway apps from the Admin Console (Gateway > Apps), with keys, scopes and plans. oauth2Introspection: opaque access tokens checked at the identity provider. hmac: requests signed with a shared secret (webhooks). wssX509: SOAP requests signed with a trusted certificate. wssSaml: SOAP requests carrying a signed SAML assertion.' }),
-      F('hmacSecrets', 'Accepted secrets', 'list', [], { help: 'Names of stored secrets, each behind a Secret property of this project or the engine; each holds one accepted secret (two while one is replaced).', ...when('auth', 'hmac') }),
+      F('hmacSecrets', 'Accepted secrets', 'list', [], { secretNames: true, help: 'Names of stored secrets, each behind a Secret property of this project or the engine; each holds one accepted secret (two while one is replaced).', ...when('auth', 'hmac') }),
       F('hmacHeader', 'Signature header', 'text', 'X-Signature', when('auth', 'hmac')),
       F('hmacTimestampHeader', 'Timestamp header', 'text', 'X-Timestamp', { help: 'Unix seconds. Not used when only the body is signed.', ...when('auth', 'hmac') }),
       F('hmacSigned', 'What is signed', 'select', 'timestamp and body', { options: ['timestamp and body', 'method, path, timestamp and body', 'body only'], help: 'timestamp and body: the timestamp, a dot, then the body. method, path, timestamp and body: each on its own line. body only: as some webhook senders do (replays are refused only within the allowed age).', ...when('auth', 'hmac') }),
@@ -121,9 +121,9 @@ export const RESOURCE_KINDS: ResourceKind[] = [
       F('introspectionAudience', 'Audience', 'text', '', { help: 'Empty = not checked.', ...when('auth', 'oauth2Introspection') }),
       F('appScopes', 'Required scopes', 'text', '', { help: 'Space separated, such as orders:read. The app must hold every one.', ...when('auth', 'apps') }),
       F('basicAccounts', 'Accounts', 'select', 'listed users', { options: ['listed users', 'system accounts'], help: 'System accounts: those with a password and the Call services permission on this project (Admin Console).', ...when('auth', 'basic') }),
-      F('users', 'Users', 'kv', [], { help: 'Each user name with the stored secret that holds the password (behind a Secret property of this project or the engine). Not used with system accounts.', ...when('auth', 'basic', 'wssUsernameToken') }),
+      F('users', 'Users', 'kv', [], { secretNames: true, help: 'Each user name with the stored secret that holds the password (behind a Secret property of this project or the engine). Not used with system accounts.', ...when('auth', 'basic', 'wssUsernameToken') }),
       F('apiKeyHeader', 'Key header', 'text', 'X-API-Key', when('auth', 'apiKey', 'apps')),
-      F('apiKeySecrets', 'Accepted keys', 'list', [], { help: 'Stored secrets behind a Secret property of this project or of the engine; each holds one accepted key.', ...when('auth', 'apiKey') }),
+      F('apiKeySecrets', 'Accepted keys', 'list', [], { secretNames: true, help: 'Stored secrets behind a Secret property of this project or of the engine; each holds one accepted key.', ...when('auth', 'apiKey') }),
       F('jwtMode', 'Token signature', 'select', 'jwks', { options: ['jwks', 'publicKey', 'sharedSecret'], ...when('auth', 'jwt') }),
       F('jwksUrl', 'JWKS URL', 'text', '', { placeholder: 'https://idp.example.com/.well-known/jwks.json', ...when('jwtMode', 'jwks') }),
       F('jwtPublicKeyPem', 'Public key', 'code', '', { vars: true, help: 'A file on the server, a Certificate property ({{gv.JWT_PUBLIC_KEY}}), or the PEM text of the public key.', ...when('jwtMode', 'publicKey') }),
@@ -406,7 +406,8 @@ export function resolveConnectionConfig(config: Record<string, any>, kind: strin
   const scope = { gv: effectiveVariables(projectId).values, ev: engineVariableValues() };
   const resolved = resolveResourceConfig(config, scope), refs = secretVariableReferences(projectId);
   for (const field of RESOURCE_KINDS.find(k => k.kind === kind)?.fields || []) {
-    if (field.type !== 'secret' || config[field.k] === undefined) continue;
+    // Secret fields, and lists of stored secret names (2.1.13): {{gv.X}} of a Secret property is the stored secret's name, never its value.
+    if ((field.type !== 'secret' && !field.secretNames) || config[field.k] === undefined) continue;
     resolved[field.k] = resolveResourceConfig({ [field.k]: config[field.k] }, { gv: { ...scope.gv, ...refs.gv }, ev: { ...scope.ev, ...refs.ev } })[field.k];
   }
   return resolved;
