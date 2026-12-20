@@ -112,10 +112,14 @@ export function alignPlan(doc: FlowDoc, projectId: string, triggerId: string): A
     }
     for (const [f, y] of rb) if (!ra.has(f)) fields.push({ field: f, change: 'added', breaking: y.required, message: `${f} is new${y.required ? ' and required' : ''}`, nodes: [] });
     // Replies: the Send HTTP response steps after this output are the ones to look at.
-    const replies = steps.filter(n => n.type === 'httpResponse').map(n => n.id);
+    // Only the ones that answer with the status of the changed reply: a 404 problem reply has nothing to do with the 200 body.
+    // A status worked out at run time, or a default reply, could be any of them.
+    const statusOf = (f: string) => f.split('.')[1];
+    const answers = (n: FlowNode, status: string) => { const s = String(n.config?.status ?? '200').trim(); return status === 'default' || !/^\d{3}$/.test(s) || s === status || (/^\dXX$/i.test(status) && s[0] === status[0]); };
+    const replies = (f: string) => steps.filter(n => n.type === 'httpResponse' && answers(n, statusOf(f))).map(n => n.id);
     const pa = replyFields(before, a), pb = replyFields(after, b);
-    for (const [f, x] of pa) { const y = pb.get(f); if (!y) fields.push({ field: f, change: 'removed', breaking: true, message: `${f} is no longer in the reply`, nodes: replies }); else if (x.type !== y.type) fields.push({ field: f, change: 'type', breaking: true, message: `${f} changed type in the reply`, nodes: replies }); }
-    for (const [f, y] of pb) if (!pa.has(f) && y.required) fields.push({ field: f, change: 'added', breaking: true, message: `${f} is new and required in the reply`, nodes: replies });
+    for (const [f, x] of pa) { const y = pb.get(f); if (!y) fields.push({ field: f, change: 'removed', breaking: true, message: `${f} is no longer in the reply`, nodes: replies(f) }); else if (x.type !== y.type) fields.push({ field: f, change: 'type', breaking: true, message: `${f} changed type in the reply`, nodes: replies(f) }); }
+    for (const [f, y] of pb) if (!pa.has(f) && y.required) fields.push({ field: f, change: 'added', breaking: true, message: `${f} is new and required in the reply`, nodes: replies(f) });
     const other: string[] = [];
     for (const r of a.responses) if (!b.responses.some(x => x.status === r.status)) other.push(`response ${r.status} removed`);
     for (const r of b.responses) if (!a.responses.some(x => x.status === r.status)) other.push(`response ${r.status} added`);

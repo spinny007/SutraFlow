@@ -189,6 +189,8 @@ export interface ExecCtx {
   /** Tree of a schema field (or null when none is chosen). */
   schemaTree(k: string): import('../schemas.js').SNode | null;
   projectId: string | null;
+  /** The API contract as this run's REST service serves it (deployed pin or built-against version), or null when none serves it. */
+  contractModel?(contractId: string): import('../apicontract/model.js').ApiModel | null;
 }
 
 export interface ReplyPayload {

@@ -1,3 +1,13 @@
+## Fixes in 2.1.13
+
+Being prepared; the full 2.1.13 notes replace this section at release.
+
+| Seen | Cause | Now |
+|---|---|---|
+| After a newer version of an API contract was saved, a deployed Sutra refused its own JSON replies with a 500 *does not match*, although it still served the older version: a field renamed in the contract broke the live API | Send HTTP response checked its body schema against the contract as it is now, not against the version the Sutra serves | A reply is checked against the version its REST service trigger serves (the deployed version, or the version a draft was built against). A newer contract changes nothing live until the Sutra is aligned and deployed again |
+| The same happened to XML replies, and to replies checked against a contract type (`type\|Customer`) | These two kinds of reply were still checked against the contract as it is now | They are checked against the version the trigger serves, like JSON replies |
+| When a 200 reply changed in a newer contract, *Align* marked every Send HTTP response step after that operation, 404 error replies included | Align marked all reply steps of the operation, whatever status they answer | Align marks only the steps that answer the changed status. A step whose status is worked out at run time is still marked, since it could answer that status, and so is every step when the contract's default reply changes |
+
 # SutraFlow 2.1.12 release notes
 
 Prepared 2026-12-09. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
