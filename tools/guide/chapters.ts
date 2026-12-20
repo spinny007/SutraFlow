@@ -1027,6 +1027,29 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 </ol>
 [[img:api-calls|Three calls on the gateway: Read answered by the Sutra; Summary, not built, answered from the contract with x-sutra-mock; Create with qty 0 refused with 400 and body.qty must be >= 1.]]
 <p>Changing the contract later (a new operation, a new field) changes the trigger with it: with <em>All</em>, a new operation becomes a new output when the Sutra is next opened and saved, and answers as a mock until you build it.</p>
+<p class="h">Step by step: the same API from a RAML contract</p>
+<p>The steps are the same as for OpenAPI. Only the contract is written differently. Add samples &rarr; <em>API contracts</em> gives you <em>Sample Orders API (RAML)</em> and <em>Sample: Orders API from RAML</em> to follow along.</p>
+<ol>
+<li><strong>Start the contract.</strong> In the explorer, select <strong>+</strong> beside <em>API contracts</em>, then <em>New contract</em>. Name it <code>Orders API (RAML)</code> and choose <em>Specification: RAML 1.0 (.raml)</em>. RAML is the first choice in the list.</li>
+</ol>
+[[img:raml-new-contract|New API contract: a name, and RAML 1.0 chosen as what you are writing first. It starts from a short RAML template.]]
+<ol start="2">
+<li><strong>Write the contract.</strong> Open the editor. Types are kept in their own files and pulled in with <code>!include</code>, such as <code>Order: !include types/order.json</code>. Each operation gets its name from the <code>(operationName)</code> annotation (or <code>displayName</code>), and each reply can carry an example. The list on the right shows the operations by resource with the statuses they answer. Warnings never stop a deploy.</li>
+</ol>
+[[img:raml-contract-editor|The contract editor: api.raml with its !include lines, types/order.json and types/new-order.json beside it, and the three operations of the resource Order on the right.]]
+<ol start="3">
+<li><strong>Try it.</strong> Choose an operation and send an example request. The contract answers with the example it holds. Here the RAML names two examples for ReadOrder, <code>paid</code> and <code>shipped</code>, and the reply shows <code>paid</code>.</li>
+</ol>
+[[img:raml-contract-tryit|Try it: Order · ReadOrder (GET /orders/{id}). The request matches the contract and the reply is the RAML example named paid.]]
+<ol start="4">
+<li><strong>Serve it.</strong> Add a <em>REST service</em> trigger, set <em>Serves</em> to <em>API contract</em> and pick the contract. The trigger gets one output for each operation, named <em>Resource · Operation name</em>. Build the operations you need and leave the rest: they answer as mocks until you build them.</li>
+</ol>
+[[img:raml-trigger-contract|REST service serving the RAML contract: three outputs on the canvas, and the operations table with each method, path and the statuses it replies with.]]
+<ol start="5">
+<li><strong>Deploy and call it.</strong> Deploy the Sutra. The gateway serves the RAML base path, here <code>/samples/api/orders-raml/v1</code>. A built operation runs the Sutra. A request that breaks the contract is refused with the reason, and no run starts.</li>
+</ol>
+[[img:raml-calls|Three calls on the gateway: Read answered by the Sutra with 200; a missing order answered with 404 and a problem body; Create with qty 0 refused with 400 and body.qty must be >= 1.]]
+<p>The gateway also serves the contract as written at <code>/api.raml</code>, and the same API as OpenAPI at <code>/openapi.yaml</code> and <code>/openapi.json</code>, so a team that works in OpenAPI can use a RAML contract without a second copy.</p>
 <p class="h">Contracts in a project</p>
 <p>Contracts are under <strong>API contracts</strong> in the explorer. Each one is a small set of files kept together: the specification (<code>api.raml</code> or <code>openapi.yaml</code>), its request and response schemas under <code>schemas/</code>, and its examples under <code>examples/</code>.</p>
 <ul>
@@ -1040,6 +1063,13 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li>The panel shows the operations by resource with their statuses, and <strong>Try it</strong> sends an example request to an operation and shows the answer the contract gives, before any Sutra exists.</li>
 <li>Saving keeps the versions (who and when) and lists what changed; <strong>Download</strong> gives the files as a zip for other tools.</li>
 </ul>
+<p>A zip of a partner's RAML contract, picked in the import window. Nothing is saved yet: the tree shows five new files, the main file, one error (an <code>!include</code> of a file the zip does not have) and a note about a file nothing refers to.</p>
+[[img:import-tree|Import an API contract: orders-raml.zip unpacked at the top. api.raml is the main file; the problems listed are a missing include (types/customer.json) and notes/old-order.json, which nothing refers to.]]
+<p>Importing into a contract that exists shows what happens to each file. Here a newer zip changes <code>api.raml</code> and <code>types/order.json</code>, leaves <code>types/new-order.json</code> as it is, and does not have the other two files, which are kept.</p>
+[[img:import-into|Import into Orders from the partner team: api.raml and types/order.json Replace, new-order.json is Unchanged, examples/orders.json and notes/old-order.json are Kept.]]
+<p>When files would be replaced or removed, SutraFlow asks first and lists them. The version before the import stays in the version list.</p>
+[[img:import-confirm|Replace files?: with Keep files the import does not have cleared, api.raml and types/order.json are replaced and examples/orders.json and notes/old-order.json are removed.]]
+
 <p>A request or reply body of a contract can be picked wherever a schema is asked for, like any other schema.</p>
 <p class="h">One REST service trigger, three ways to serve</p>
 <p>The first field of [[restService]] is <strong>Serves</strong>:</p>

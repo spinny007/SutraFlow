@@ -28,7 +28,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARGS = process.argv.slice(2);
 const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
-// --only=api takes just the screenshots of Building an API from a contract.
+// --only=api takes just the screenshots of Building an API from a contract; --only=raml the RAML
+// walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
@@ -293,6 +294,129 @@ async function main() {
       }
     };
     if (ONLY === 'api') { await apiShots(); ws.close(); return; }
+
+    // Orders API from RAML, and importing a contract: shots for the RAML walkthrough and the import tree.
+    // Both run in a throwaway project that is removed afterwards. Zips for the import come from
+    // SUTRA_GUIDE_ZIPS (a folder holding orders-raml.zip and orders-raml-update.zip).
+    const ramlSetup = async () => js(`
+      const api = async (m, u, b) => { const r = await fetch(u, { method: m, headers: { ...(b ? { 'content-type': 'application/json' } : {}), 'x-sutra': '1' }, body: b ? JSON.stringify(b) : undefined }); return r.status === 204 ? {} : r.json(); };
+      const p = await api('POST', '/api/projects', { name: 'Orders team' });
+      await api('POST', '/api/projects/' + p.id + '/samples', { ids: ['apicontracts'] });
+      const flows = await api('GET', '/api/flows?projectId=' + p.id);
+      const built = await api('GET', '/api/flows/' + flows.find(x => x.name === 'Sample: Orders API from RAML').id);
+      for (const f of flows) await api('DELETE', '/api/flows/' + f.id);
+      const schemas = await api('GET', '/api/schemas?projectId=' + p.id);
+      const c = schemas.find(x => x.name === 'Sample Orders API (RAML)');
+      for (const x of schemas) if (x.id !== c.id) await api('DELETE', '/api/schemas/' + x.id);
+      localStorage.setItem('sutra.project', p.id);
+      return { project: p.id, contract: c.id, built: built.doc || built };`);
+    const removeProject = project => js(`await (async () => { const h = { 'x-sutra': '1' };
+      const fl = await (await fetch('/api/flows?projectId=${project}')).json(); for (const f of fl) { await fetch('/api/flows/' + f.id + '/deploy', { method: 'DELETE', headers: h }); await fetch('/api/flows/' + f.id, { method: 'DELETE', headers: h }); }
+      const sc = await (await fetch('/api/schemas?projectId=${project}')).json().catch(() => []); for (const x of (Array.isArray(sc) ? sc : [])) await fetch('/api/schemas/' + x.id, { method: 'DELETE', headers: h });
+      await fetch('/api/projects/${project}', { method: 'DELETE', headers: h }); localStorage.setItem('sutra.project', 'default'); })()`);
+    const openContractsTab = `${H} [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(500);`;
+    const ramlShots = async () => {
+      const gw = String(await js(`const r = await (await fetch('/api/gateway/apis')).json(); return r.gateway?.httpPort || 8080;`));
+      const demo = await ramlSetup();
+      try {
+        await cdp('Page.reload', {}); await sleep(2500);
+        // 1. Start: New contract with RAML chosen.
+        await js(`${H} ${openContractsTab.replace(H, '')} document.querySelector('[aria-label="New in API contracts"]').click(); await wait(600);
+          btn('New contract').click(); await wait(500);
+          setText(document.getElementById('nc-name'), 'Orders API (RAML)');
+          [...document.querySelectorAll('input[name="nc-what"]')].find(x => x.parentElement.textContent.includes('RAML')).click(); await wait(400);`);
+        await shot('raml-new-contract');
+        await js(`${H} btn('Cancel').click(); await wait(200);`);
+        // The written contract: the sample's files, named Orders API (RAML), at the top level.
+        await js(`const id = '${demo.contract}'; const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+          await fetch('/api/schemas/' + id + '/rename', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Orders API (RAML)' }) });
+          await fetch('/api/schemas/' + id + '/folder', { method: 'PUT', headers: h, body: JSON.stringify({ folder: '' }) });
+          const cf = await (await fetch('/api/schemas/' + id + '/contract/files')).json(); const { [cf.main]: text, ...rest } = cf.files;
+          await fetch('/api/schemas/' + id, { method: 'PUT', headers: h, body: JSON.stringify({ name: 'Orders API (RAML)', kind: 'raml', root: cf.main, text: text.replace('title: Sample Orders API (RAML)', 'title: Orders API (RAML)'), files: rest }) }); return 1;`);
+        const t = { id: 't', type: 'restService', name: 'Orders API (RAML)', x: 60, y: 260, config: { serves: 'contract', contract: demo.contract, opsMode: 'all', policy: '' } };
+        const built = JSON.parse(JSON.stringify(demo.built).replaceAll('Sample Orders API (RAML) (API contracts > Samples)', 'Orders API (RAML)').replaceAll('Sample Orders API (RAML)', 'Orders API (RAML)'));
+        // The sample was built against an earlier version of the contract; this copy starts at the current one.
+        for (const n of built.nodes || []) if (n.config?.builtAgainst) delete n.config.builtAgainst;
+        const flow = await js(`const r = await fetch('/api/flows', { method: 'POST', headers: { 'content-type': 'application/json', 'x-sutra': '1' }, body: JSON.stringify({ doc: ${JSON.stringify({ ...built, name: 'Orders API (RAML)' })}, projectId: '${demo.project}' }) }); return (await r.json()).id;`);
+        await cdp('Page.reload', {}); await sleep(2500);
+        // 2. The editor: api.raml with its !include lines, the operations by resource.
+        await js(`${H} await openFlow('Orders API (RAML)'); await wait(600); ${openContractsTab.replace(H, '')}
+          const sec = [...document.querySelectorAll('.xsec')].find(x => x.querySelector('.xhead b')?.textContent === 'API contracts');
+          [...sec.querySelectorAll('.xitem')].find(b => b.textContent.includes('Orders API (RAML)')).click(); await wait(1500);
+          btn('Open editor').click(); await wait(1800);
+          [...document.querySelectorAll('.ce-side .tabs button')].find(b => b.textContent === 'Operations').click(); await wait(600);`);
+        await shot('raml-contract-editor');
+        // 3. Try it: the named example paid for Read, from the RAML.
+        await js(`${H} [...document.querySelectorAll('.ce-side .tabs button')].find(b => b.textContent === 'Try it').click(); await wait(500);
+          const s = document.getElementById('try-op'); const o = [...s.options].find(o => o.value === 'GET /orders/{id}'); if (o) setSel(s, o.value); await wait(400);
+          btn('Send example request').click(); await wait(1500);`);
+        await shot('raml-contract-tryit');
+        await js(`${H} btn('Close').click(); await wait(500); [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Palettes').click(); await wait(300);`);
+        // 4. The Sutra: REST service serving the RAML contract; three operations built.
+        await js(`${H} await openFlow('Orders API (RAML)'); await wait(1200); node('Orders API (RAML)').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(900);
+          const ops = document.querySelector('.restops'); const side = document.querySelector('.side .tabbody'); if (ops && side) side.scrollTop = Math.max(0, ops.offsetTop - 300);`);
+        await shot('raml-trigger-contract');
+        // 5. Deployed and called on the gateway.
+        await fetch(`${BASE}/api/flows/${flow}/deploy`, { method: 'POST' }).catch(() => {});
+        await js(`await fetch('/api/flows/${flow}/deploy', { method: 'POST', headers: { 'content-type': 'application/json', 'x-sutra': '1' }, body: '{}' }); return 1;`);
+        await sleep(1500);
+        const base = `http://127.0.0.1:${gw}/samples/api/orders-raml/v1`;
+        const calls = [];
+        for (const [method, path, body] of [['GET', '/orders/A-1001'], ['GET', '/orders/A-1999'], ['POST', '/orders', { customer: 'Asha Traders', qty: 0 }]]) {
+          const r = await fetch(base + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+          const text = await r.text();
+          let shown = text; try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch { /* text */ }
+          const heads = ['content-type', 'x-sutra-mock', 'location'].filter(h => r.headers.get(h)).map(h => `${h}: ${r.headers.get(h)}`);
+          calls.push({ cmd: `curl -i ${body ? `-X POST -H "content-type: application/json" -d '${JSON.stringify(body)}' ` : ''}${base}${path}`, status: `HTTP/1.1 ${r.status} ${r.statusText}`, heads, shown });
+        }
+        const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#f4f5f2;font:15px system-ui,sans-serif;color:#1d2a2a;padding:28px}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 18px;color:#556}
+          .c{background:#14201f;color:#d7e4e0;border-radius:8px;padding:14px 18px;margin-bottom:16px;font:13.5px Consolas,monospace;white-space:pre-wrap}.cmd{color:#8fd3b8}.st{color:#ffd479}.h{color:#9fb3c8}.t{font:600 13px system-ui;color:#1d6b55;margin:0 0 6px}</style>
+          <h1>Orders API (RAML) on the gateway</h1><p>Three calls to the deployed Sutra: a built operation, an order that does not exist, and a request that breaks the contract and starts no run.</p>
+          ${calls.map((c, i) => `<div class="t">${['Order · ReadOrder: answered by the Sutra', 'Order · ReadOrder: no such order', 'Order · CreateOrder: refused at the door'][i]}</div><div class="c"><span class="cmd">$ ${esc(c.cmd)}</span>\n<span class="st">${esc(c.status)}</span>\n<span class="h">${esc(c.heads.join('\n'))}</span>\n\n${esc(c.shown)}</div>`).join('')}`;
+        await cdp('Page.navigate', { url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) }); await sleep(1200);
+        await shot('raml-calls');
+        await go('#designer');
+      } finally { await removeProject(demo.project); }
+    };
+    const importShots = async () => {
+      const zips = process.env.SUTRA_GUIDE_ZIPS;
+      if (!zips) throw new Error('Set SUTRA_GUIDE_ZIPS to the folder with orders-raml.zip and orders-raml-update.zip');
+      const demo = await ramlSetup();
+      const pick = async (label, file) => {
+        const doc = await cdp('DOM.getDocument', { depth: 0 });
+        const n = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: `input[aria-label="${label}"]` });
+        await cdp('DOM.setFileInputFiles', { nodeId: n.nodeId, files: [path.join(zips, file)] });
+        await sleep(1800);
+      };
+      try {
+        // Start from an empty contracts list.
+        await js(`const sc = await (await fetch('/api/schemas?projectId=${demo.project}')).json(); for (const x of sc) await fetch('/api/schemas/' + x.id, { method: 'DELETE', headers: { 'x-sutra': '1' } }); return 1;`);
+        await cdp('Page.reload', {}); await sleep(2500);
+        // 1. Import a zip: the tree before anything is saved.
+        await js(`${H} ${openContractsTab.replace(H, '')} document.querySelector('[aria-label="New in API contracts"]').click(); await wait(600);
+          btn('New contract').click(); await wait(500);
+          [...document.querySelectorAll('input[name="nc-what"]')].find(x => x.parentElement.textContent.includes('Import files')).click(); await wait(300);
+          [...document.querySelectorAll('.modal button')].find(b => b.classList.contains('primary')).click(); await wait(600);`);
+        await pick('Import a zip', 'orders-raml.zip');
+        await shot('import-tree');
+        await js(`${H} [...document.querySelectorAll('.modal button')].find(b => b.textContent.trim() === 'Import').click(); await wait(2500);`);
+        // 2. Open the new contract and import into it: a zip with a changed main file and one changed schema.
+        await js(`${H} const sec = [...document.querySelectorAll('.xsec')].find(x => x.querySelector('.xhead b')?.textContent === 'API contracts');
+          [...sec.querySelectorAll('.xitem')].find(b => b.textContent.includes('Orders from the')).click(); await wait(1500);
+          btn('Import into it').click(); await wait(600);`);
+        await pick('Import a zip', 'orders-raml-update.zip');
+        await sleep(4500); // the toast of the first import goes away
+        await shot('import-into');
+        // 3. Clear "Keep files the import does not have": two files would go, two are replaced; the confirmation lists them.
+        await js(`${H} const k = [...document.querySelectorAll('.modal label.check input')][0]; if (k && k.checked) k.click(); await wait(1000);`);
+        await js(`${H} [...document.querySelectorAll('.modal button')].find(b => b.classList.contains('primary')).click(); await wait(1200);`);
+        await shot('import-confirm');
+        await js(`${H} btn('Cancel').click(); await wait(300); btn('Cancel')?.click(); await wait(300);`);
+      } finally { await removeProject(demo.project); }
+    };
+    if (ONLY === 'raml') { await ramlShots(); ws.close(); return; }
+    if (ONLY === 'import') { await importShots(); ws.close(); return; }
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);
