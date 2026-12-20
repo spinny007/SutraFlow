@@ -109,6 +109,9 @@ types:
       200:
         body:
           type: Order[]
+          example:
+            - id: A-1001
+              status: open
   /{id}:
     get:
       displayName: OrderDetails
@@ -117,6 +120,9 @@ types:
         200:
           body:
             type: Order
+            example:
+              id: A-1001
+              status: open
         404:
           description: No such order.
 `;
@@ -141,6 +147,9 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Order'
+              example:
+                - id: A-1001
+                  status: open
   /orders/{id}:
     get:
       operationId: OrderDetails
