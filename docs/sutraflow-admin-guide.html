@@ -1539,8 +1539,9 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <tr><td><b>unchanged</b></td><td>The same content as the version deployed here</td><td>No</td></tr>
 <tr><td><b>deployed again</b></td><td>The same content as here, not deployed now</td><td>No</td></tr>
 <tr><td><b>replaces</b></td><td>On this server with other content: the version here is replaced</td><td>Yes</td></tr>
-<tr><td><b>undeployed</b></td><td>Deployed here and not in the release (unless <em>keep others</em>)</td><td>Yes</td></tr>
+<tr><td><b>undeployed</b></td><td>Deployed here and not in the release (unless <em>keep others</em>), or in the release but not deployed there: a release built while a Sutra was undeployed undeploys it here too</td><td>Yes</td></tr>
 </tbody></table></div>
+<p>Only the Sutras the plan names start or stop. Other Sutras of the project that are unchanged keep running, and Sutras of other projects are not touched: their APIs keep answering and their listeners keep their connections.</p>
 <p>A changed schema also needs approval. The plan ends with a <strong>plan id</strong>: a short hash of the release and of what is on this server now. If someone changes a Sutra on the server after the plan was read, its id changes.</p>
 <p class="h">Approving</p>
 <ul>

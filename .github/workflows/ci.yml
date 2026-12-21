@@ -131,3 +131,46 @@ jobs:
       - name: Security audit (after the tests, so a new advisory still fails CI but never hides the test results)
         if: ${{ !cancelled() }}
         run: npm audit --audit-level=high
+
+  # 2.1.13: the Docker image is built on every push and pull request, once every check above has passed,
+  # and checked the way a release checks it (it starts, answers, reports its version, runs as a non-root
+  # user and stops cleanly). Nothing is pushed to a registry here; the image is kept as a build artifact.
+  docker:
+    name: Docker image (build and start)
+    needs: [linux, linux-runtime, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version
+        id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: sutraflow:${{ steps.v.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.v.outputs.version }}
+            REVISION=${{ github.sha }}
+            SOURCE=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: The image starts, answers and reports its version
+        run: |
+          docker run -d --name check -e SUTRA_ADMIN_TOKEN=check-$RANDOM$RANDOM -p 4800:4800 sutraflow:${{ steps.v.outputs.version }}
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:4800/health > health.json && break; sleep 1; done
+          cat health.json
+          test "$(node -p "require('./health.json').version")" = "${{ steps.v.outputs.version }}"
+          for u in /guide /admin-guide /design-guide /architecture /admin; do curl -fs -o /dev/null "http://127.0.0.1:4800$u"; done
+          test "$(docker exec check id -u)" != "0"
+          docker stop check
+          test "$(docker inspect check --format '{{.State.ExitCode}}')" = "0"
+      - name: Keep the image as a build artifact
+        run: docker save sutraflow:${{ steps.v.outputs.version }} | gzip > sutraflow-${{ steps.v.outputs.version }}-image.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sutraflow-${{ steps.v.outputs.version }}-docker-image
+          path: sutraflow-${{ steps.v.outputs.version }}-image.tar.gz
+          retention-days: 7

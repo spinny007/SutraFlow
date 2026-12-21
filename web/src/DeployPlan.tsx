@@ -25,14 +25,14 @@ export interface Plan {
   warnings?: string[];
   needsApproval: boolean;
   project: { name: string; exists: boolean };
-  sutras: { name: string; action: 'new' | 'unchanged' | 'deploys' | 'replaces'; current?: number }[];
+  sutras: { name: string; action: 'new' | 'unchanged' | 'deploys' | 'replaces' | 'stops'; current?: number }[];
   undeploys: string[];
   schemas: { name: string; kind: string; action: 'new' | 'unchanged' | 'replaces' }[];
   creates: { what: string; name: string; kind?: string }[];
   checklist: { what: string; name: string; kind?: string; where?: string; note: string }[];
 }
 
-const LABEL = { new: 'new', unchanged: 'unchanged', deploys: 'deployed again', replaces: 'replaces' } as const;
+const LABEL = { new: 'new', unchanged: 'unchanged', deploys: 'deployed again', replaces: 'replaces', stops: 'undeployed' } as const;
 
 export function PlanView({ plan }: { plan: Plan | null | undefined }) {
   if (!plan) return null;
@@ -40,8 +40,9 @@ export function PlanView({ plan }: { plan: Plan | null | undefined }) {
   return (
     <table className="t c-table" aria-label="Deployment plan" style={{ marginTop: 8 }}><tbody>
       <tr><th>Sutras</th><td>{plan.sutras.map(s => (
-        <div key={s.name}>{s.name} <span className={`pill ${s.action === 'replaces' ? 'warn' : s.action === 'new' ? 'ok' : ''}`}>{LABEL[s.action]}</span>
-          {s.action === 'replaces' && <span className="muted xs"> version {s.current} here</span>}</div>
+        <div key={s.name}>{s.name} <span className={`pill ${s.action === 'replaces' || s.action === 'stops' ? 'warn' : s.action === 'new' ? 'ok' : ''}`}>{LABEL[s.action]}</span>
+          {s.action === 'replaces' && <span className="muted xs"> version {s.current} here</span>}
+          {s.action === 'stops' && <span className="muted xs"> deployed here, not deployed in the package</span>}</div>
       ))}</td></tr>
       {plan.undeploys.length > 0 && <tr><th>Undeployed</th><td>{plan.undeploys.map(n => <div key={n}>{n} <span className="pill warn">not in the package</span></div>)}</td></tr>}
       {changedSchemas.length > 0 && <tr><th>Schemas</th><td>{changedSchemas.map(s => <div key={s.name}>{s.name} <span className={`pill ${s.action === 'replaces' ? 'warn' : 'ok'}`}>{s.action}</span></div>)}</td></tr>}
@@ -66,9 +67,10 @@ export const planApproved = (plan: Plan | null | undefined, typed: string) =>
 export function PlanApproval({ plan, typed, onType }: { plan: Plan | null | undefined; typed: string; onType(v: string): void }) {
   if (!plan?.needsApproval) return null;
   const n = plan.sutras.filter(s => s.action === 'replaces').length + plan.schemas.filter(s => s.action === 'replaces').length;
+  const stops = plan.sutras.filter(s => s.action === 'stops').length + plan.undeploys.length;
   return (
     <div className="warnbox" role="alert" style={{ marginTop: 8 }}>
-      This deployment {n ? `replaces ${n} ${n === 1 ? 'item' : 'items'} already deployed` : ''}{n && plan.undeploys.length ? ' and ' : ''}{plan.undeploys.length ? `undeploys ${plan.undeploys.length} Sutra${plan.undeploys.length === 1 ? '' : 's'}` : ''}.
+      This deployment {n ? `replaces ${n} ${n === 1 ? 'item' : 'items'} already deployed` : ''}{n && stops ? ' and ' : ''}{stops ? `undeploys ${stops} Sutra${stops === 1 ? '' : 's'}` : ''}.
       {' '}Type the project name, <b>{plan.project.name}</b>, to approve plan <code>{plan.planId}</code>.
       <div className="fld" style={{ marginTop: 6 }}><label htmlFor="plan-approve">Project name</label>
         <input id="plan-approve" value={typed} autoComplete="off" onChange={e => onType(e.target.value)} /></div>

@@ -290,7 +290,7 @@ function printCheck(c: any) {
 function printPlan(pl: any) {
   if (!pl) return;
   out(`Plan ${pl.planId} for ${pl.package.name} ${pl.package.version} in ${pl.project.name}${pl.project.exists ? '' : ' (new project)'}:`);
-  for (const x of pl.sutras) out(`  ${x.action === 'replaces' ? 'REPLACES' : x.action.padEnd(8)} Sutra ${x.name}${x.action === 'replaces' ? ` (version ${x.current} here)` : ''}`);
+  for (const x of pl.sutras) out(`  ${x.action === 'replaces' ? 'REPLACES' : x.action === 'stops' ? 'UNDEPLOY' : x.action.padEnd(8)} Sutra ${x.name}${x.action === 'replaces' ? ` (version ${x.current} here)` : x.action === 'stops' ? ' (deployed here, not deployed in the package)' : ''}`);
   for (const x of pl.schemas.filter((y: any) => y.action !== 'unchanged')) out(`  ${x.action === 'replaces' ? 'REPLACES' : x.action.padEnd(8)} schema ${x.name}`);
   for (const n of pl.undeploys) out(`  UNDEPLOY Sutra ${n} (not in the package)`);
   for (const c of pl.creates) out(`  create   ${c.what} ${c.name}${c.kind ? ` (${c.kind})` : ''}`);
@@ -340,6 +340,7 @@ function planMarkdown(pl: any) {
     '## Replaced or undeployed (needs approval)', '',
     ...(pl.sutras.filter((x: any) => x.action === 'replaces').map((x: any) => `- Sutra ${x.name} (version ${x.current} here)`)),
     ...(pl.schemas.filter((x: any) => x.action === 'replaces').map((x: any) => `- schema ${x.name}`)),
+    ...(pl.sutras.filter((x: any) => x.action === 'stops').map((x: any) => `- undeploys Sutra ${x.name} (not deployed in the package)`)),
     ...pl.undeploys.map((n: string) => `- undeploys Sutra ${n}`),
     ...(pl.needsApproval ? [] : ['- nothing']), '',
     '## Created', '', ...(pl.creates.length ? pl.creates.map((c: any) => `- ${c.what} ${c.name}${c.kind ? ` (${c.kind})` : ''}`) : ['- nothing']), '',

@@ -291,7 +291,8 @@ export interface DeployPlan {
   project: { name: string; exists: boolean };
   package: { name: string; version: string; checksum: string };
   /** new; unchanged; deploys (the same content as here, deployed again); replaces (other content than here: needs approval). */
-  sutras: { name: string; action: 'new' | 'unchanged' | 'deploys' | 'replaces'; current?: number; deployed: boolean }[];
+  /** stops: deployed here, marked not deployed in the package, so deploying undeploys it (needs approval, 2.1.13). */
+  sutras: { name: string; action: 'new' | 'unchanged' | 'deploys' | 'replaces' | 'stops'; current?: number; deployed: boolean }[];
   /** Sutras deployed here and not in the package: undeployed unless keepOthers. */
   undeploys: string[];
   schemas: { name: string; kind: string; action: 'new' | 'unchanged' | 'replaces' }[];
@@ -402,10 +403,12 @@ function planOf(p: Package, o: { project?: string; ops?: unknown; keepOthers?: b
     // The content here already (an undeployed Sutra deployed again): nothing of anyone's is replaced.
     const wantDraft = JSON.stringify(unpinnedDoc(normalizeDoc(remap(s.doc))));
     const sameContent = !!before && JSON.stringify(normalizeDoc(before.doc)) === wantDraft && (!before.deployed || JSON.stringify(cmp(normalizeDoc(versionDoc(id, before.deployed.version)))) === want);
-    plan.sutras.push({ name: s.name, action: !before ? 'new' : same ? 'unchanged' : sameContent ? 'deploys' : 'replaces', current: before ? (before.deployed?.version ?? before.version) : undefined, deployed: s.deployed });
+    // A Sutra running here that the package marks not deployed is undeployed by the deploy: it stops, and a person approves that.
+    // (Before 2.1.13 the plan called it "deploys" and needed no approval.)
+    plan.sutras.push({ name: s.name, action: !before ? 'new' : !s.deployed && before.deployed ? 'stops' : same ? 'unchanged' : sameContent ? 'deploys' : 'replaces', current: before ? (before.deployed?.version ?? before.version) : undefined, deployed: s.deployed });
   }
   if (!o.keepOthers) for (const f of flowsHere) if (!keep.has(f.id) && f.deployed) plan.undeploys.push(f.name);
-  plan.needsApproval = plan.sutras.some(x => x.action === 'replaces') || plan.schemas.some(x => x.action === 'replaces') || plan.undeploys.length > 0;
+  plan.needsApproval = plan.sutras.some(x => x.action === 'replaces' || x.action === 'stops') || plan.schemas.some(x => x.action === 'replaces') || plan.undeploys.length > 0;
   plan.planId = crypto.createHash('sha256').update(JSON.stringify({
     c: p.checksum, p: projName.toLowerCase(), k: !!o.keepOthers,
     s: plan.sutras.map(x => [x.name, x.action, x.current ?? null]), u: plan.undeploys, d: plan.schemas.map(x => [x.name, x.kind, x.action]),
