@@ -995,7 +995,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     scope: ['Listing the tools of another MCP server, or calling one with arguments, over HTTP or a command started on this server.'],
     outScope: ['Giving the tools to an AI agent: set the MCP client on the agent instead.'],
     use: ['A file system, GitHub, a database or search engine that has an MCP server; another SutraFlow.'],
-    steps: ['Create an MCP client connection under Resources.', 'Use <em>list tools</em> once to see the names, then <em>call a tool</em> with its arguments as JSON.'],
+    steps: ['Create an MCP client connection under Resources. When the MCP server asks for a key, pick it in <em>Bearer token</em> (sent as Authorization: Bearer) or <em>API key</em> (sent in the <em>API key header</em>, X-API-Key unless set otherwise); both take a Secret property.', 'Use <em>list tools</em> once to see the names, then <em>call a tool</em> with its arguments as JSON.'],
     output: ['<code>result</code>, <code>text</code> and <code>isError</code>; for list, <code>tools</code>. A tool error goes to <em>tool error</em>.'],
   },
   agentChannel: {

@@ -42,6 +42,8 @@ function httpSession(r: Resource, secret: Secret, signal?: AbortSignal): Session
     const h: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
     if (sessionId) h['mcp-session-id'] = sessionId;
     if (r.config.tokenSecret) h.authorization = `Bearer ${secret(r.config.tokenSecret, 'MCP server token')}`;
+    // An API key from a Secret property (2.1.13), for MCP servers whose policy asks for one, such as X-API-Key.
+    if (r.config.apiKeySecret) h[String(r.config.apiKeyHeader || 'X-API-Key').trim().toLowerCase()] = secret(r.config.apiKeySecret, 'MCP server API key');
     for (const row of Array.isArray(r.config.headers) ? r.config.headers : []) if (row?.k) h[String(row.k).toLowerCase()] = String(row.v ?? '');
     return h;
   };

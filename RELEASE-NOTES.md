@@ -1,3 +1,11 @@
+## Fixes in 2.1.14
+
+Being prepared; the full 2.1.14 notes replace this section at release.
+
+| Seen | Cause | Now |
+|---|---|---|
+| An MCP client could not send an API key from a Secret property, so it could not use an MCP server whose policy asks for an API key (such as X-API-Key) | Only Bearer token picked a secret; Headers are plain text, and a key typed there would sit in the connection unprotected | The MCP client has an API key field (a Secret property) and an API key header (X-API-Key unless set otherwise); a release lists the key among the secrets to add |
+
 ## Fixes in 2.1.13
 
 Being prepared; the full 2.1.13 notes replace this section at release.

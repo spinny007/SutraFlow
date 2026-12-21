@@ -240,6 +240,8 @@ export const RESOURCE_KINDS: ResourceKind[] = [
       F('transport', 'Connect by', 'select', 'HTTP', { options: ['HTTP', 'command'] }),
       F('url', 'Address', 'text', 'https://tools.example.com/mcp', when('transport', 'HTTP')),
       F('tokenSecret', 'Bearer token', 'secret', '', { ...when('transport', 'HTTP'), help: 'Secret property, sent as Authorization: Bearer.' }),
+      F('apiKeySecret', 'API key', 'secret', '', { ...when('transport', 'HTTP'), help: 'Secret property, sent in the API key header. For an MCP server whose API security policy asks for an API key.' }),
+      F('apiKeyHeader', 'API key header', 'text', 'X-API-Key', { ...when('transport', 'HTTP'), help: 'The header the API key is sent in.' }),
       F('headers', 'Headers', 'kv', [], when('transport', 'HTTP')),
       F('command', 'Command', 'text', 'npx -y @modelcontextprotocol/server-filesystem C:/data', { ...when('transport', 'command'), help: 'Runs as the SutraFlow server user, only when an administrator allows AI command-line tools and lists this command line (Admin Console > Server > Runtime).' }),
       F('workDir', 'Working folder', 'text', '', when('transport', 'command')),
