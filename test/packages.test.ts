@@ -92,7 +92,9 @@ test('check: missing secrets, addresses used by another project, unknown activit
   assert.ok(c.errors.some(e => /GET \/shop\/orders\/:p is already served by "Order API"/.test(e)), c.errors.join('; '));
   deleteSecret('SHOP_KEY');
   c = pk.checkPackage(p, { project: 'Shop' });
-  assert.ok(c.errors.some(e => /Missing secrets on this server: SHOP_KEY/.test(e)));
+  // 2.1.13: a secret not stored yet warns; the Sutras that need it are deployed stopped until it is added.
+  assert.ok(c.warnings.some(e => /Not stored on this server yet: SHOP_KEY/.test(e)), c.warnings.join('; '));
+  assert.ok(!c.errors.some(e => /SHOP_KEY/.test(e)));
   assert.deepEqual(c.secrets, [{ name: 'SHOP_KEY', present: false }]);
   setSecret('SHOP_KEY', 'super-secret-value-123');
   const odd = JSON.parse(JSON.stringify(p));

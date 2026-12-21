@@ -108,8 +108,11 @@ Secrets the target server needs in its vault
 ${p.manifest.secrets.map(s => `  ${s}`).join('\n') || '  none'}
 
 Deploying
-  1. Add the secrets:   sutra secret set NAME --from-env NAME --server https://prod:4800 --token ...
-  2. Edit ${BUNDLE_CONFIG} for this environment (hosts, folders, users, secret names).
+  1. Edit ${BUNDLE_CONFIG} for this environment (hosts, folders, users, secret names).
+     A Secret property may get a name of this environment instead of the one listed above.
+  2. Add the secrets:   sutra secret set NAME --from-env NAME --server https://prod:4800 --token ...
+     Secrets may also be added after deploying: Sutras that need one are deployed stopped
+     and start once it is added (Admin Console > Applications > Start).
   3. Check:             sutra check release.zip --server https://prod:4800 --token ...
   4. Deploy:            sutra deploy release.zip --server https://prod:4800 --token ...
      or upload the zip in the Admin Console under Releases.

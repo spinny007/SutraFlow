@@ -914,7 +914,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 </tbody></table>
 <p class="h">Prepare the server</p>
 <ol>
-<li><strong>Secrets</strong>: put every name the README lists in this server's vault: <code>sutra secret set ORDERS_DB --from-env ORDERS_DB</code>, or Admin Console. A missing secret stops the deploy before anything changes.</li>
+<li><strong>Secrets</strong>: put every name the README lists in this server's vault: <code>sutra secret set ORDERS_DB --from-env ORDERS_DB</code>, or Admin Console. A deployment config may point a Secret property at a name of this server instead. A secret may also be added after the deploy: the Sutras that need it are deployed <em>stopped</em>, the check and the deploy report list what is missing, and Start in Applications is refused until it is added. A Secret property that would point at another project's secret is refused by the check, before anything changes.</li>
 <li><strong>Deployment config</strong>: hosts, folders and users of this server; keep one file per environment, with <code>\${env:...}</code> for values from the server's environment.</li>
 <li><strong>Access</strong>: a system account with the Deploy permission on the project (Admin Console, System accounts) and an API token for the pipeline.</li>
 </ol>

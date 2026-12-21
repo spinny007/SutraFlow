@@ -785,7 +785,7 @@ export async function buildAdmin(): Promise<FastifyInstance> {
       const existing = target ? projects.listProjects().find((p: any) => p.name.toLowerCase() === target.toLowerCase()) : undefined;
       if (existing && !access.can(caller(req), 'deploy', existing.id)) throw new HttpError(403, `You need the Deploy permission on project ${existing.name}`);
       const config = configFor(b.package, b.config, req.body?.project) ?? null;
-      const check = checkPackage(b.package, { project: req.body?.project });
+      const check = checkPackage(b.package, { project: req.body?.project, ...(config ? { ops: config } : {}) });
       // The plan (2.1.6): what deploying would create, keep and replace, for the dialog to show before anything changes.
       let plan = null;
       try { plan = planDeploy(b.package, { project: req.body?.project, ops: config ? { ...config, project: req.body?.project || config.project } : undefined, keepOthers: !!req.body?.keepOthers }); }
@@ -817,7 +817,7 @@ export async function buildAdmin(): Promise<FastifyInstance> {
   app.post('/api/packages/check', async (req: any) => {
     try {
       const pkg = readPackage(req.body?.package);
-      return { ...checkPackage(pkg, { project: req.body?.project }), plan: planDeploy(pkg, { project: req.body?.project, ops: req.body?.ops, keepOthers: !!req.body?.keepOthers }) };
+      return { ...checkPackage(pkg, { project: req.body?.project, ...(req.body?.ops ? { ops: req.body.ops } : {}) }), plan: planDeploy(pkg, { project: req.body?.project, ops: req.body?.ops, keepOthers: !!req.body?.keepOthers }) };
     } catch (e: any) { throw bad(e.message); }
   });
   /** A package, or a release zip (base64) whose deployment config (unless ops is given) and files come with it. */
