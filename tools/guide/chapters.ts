@@ -2308,6 +2308,12 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li>Open <strong>Project &rarr; Configuration &rarr; Releases (packages)</strong>, give a version and a note (what changed), and choose <strong>Download release (.zip)</strong>, or <em>Package only (.sutra)</em>.</li>
 <li>Open the zip: check <code>README.txt</code> (Sutras, addresses, secrets) and <code>documentation.html</code>, and fill in <code>deployment-config.json</code> for the target (or hand it to the team that owns that environment).</li>
 </ol>
+<p class="h">Change the deployment config</p>
+<ul>
+<li>Edit <code>deployment-config.json</code> inside the zip and zip it again, or keep a config file per environment and give it at deploy time (<em>another deployment config</em> in Releases, <code>--config</code> on the command line). A config given at deploy time wins over the one in the zip.</li>
+<li><code>variables</code> holds the project variables by name, <code>resources</code> the connections by name with their settings, <code>logging</code> the project log. Secret variables and <code>*Secret</code> fields hold the <em>names</em> of vault secrets, never the secrets.</li>
+<li>A config creates what is missing on the target: a new project gets every value from it. A variable or connection that already exists there keeps its value; when the config has another value or type, the plan lists it in its checklist for a person to check and change by hand in the Admin Console. A release never overwrites a value someone set on that server.</li>
+</ul>
 <p class="h">Build a release from the command line</p>
 <pre># from a running studio or engine
 sutra package --project "Orders" --version 1.4.0 --note "Faster lookup" --zip --server https://studio:4800 --token $TOKEN
@@ -2330,7 +2336,8 @@ sutra package --from-git https://github.com/acme/orders.git --ref v1.4.0 --versi
 <li><strong>Designer</strong> (non-production): Releases &rarr; <em>Deploy a package here</em>.</li>
 <li><strong>Headless engines</strong> can also take packages from a folder at start (<code>SUTRA_DEPLOY_DIR</code>), for container images.</li>
 </ul>
-<p>Before anything changes the package is checked: checksum, activities this server knows, every secret present, and no REST or SOAP path already served by another project. Then everything is matched by name: the project (made when missing), schemas, connections, Sutras. Changed Sutras get a new version and are deployed; unchanged ones are left alone; Sutras of the project not in the package are undeployed (kept, not deleted) unless <em>keep others</em>. The deployment config is applied and the files written. Every deployment is recorded with who deployed it.</p>
+<p>Before anything changes the package is checked: checksum, activities this server knows, every secret present, and no REST or SOAP path already served by another project. Then everything is matched by name: the project (made when missing), schemas, connections, Sutras. Changed Sutras get a new version and are deployed; unchanged ones are left alone. Sutras of the project not in the package are undeployed (kept, not deleted) unless <em>keep others</em>, and so is a Sutra the package marks not deployed (it was undeployed where the release was built). The deployment config creates what is missing and the files are written. Every deployment is recorded with who deployed it.</p>
+<p>The plan shown before deploying lists each Sutra as <em>new</em>, <em>unchanged</em>, <em>deployed again</em>, <em>replaces</em> or <em>undeployed</em>. Replacing or undeploying needs a person: the project name typed in Releases, <code>yes</code> at <code>sutra deploy</code>, or <code>--approve &lt;plan id&gt;</code> in a pipeline. Only the Sutras the plan names start or stop: the project's other Sutras and every other project keep running and answering.</p>
 <p class="h">Check and roll back</p>
 <ul>
 <li>After a deploy: Admin Console &rarr; Applications for the Sutras and their state, Runs for failures, Alerts for rules that fire. <code>sutra test release.zip</code> runs every Sutra of a package with its test data in a throw-away server, before you deploy.</li>
