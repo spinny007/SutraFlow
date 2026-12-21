@@ -14,6 +14,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # 2.1.13: npm audit runs after the tests. From 17 Dec 2026 a new MongoDB driver advisory stopped every run
 # at the audit step, before any test ran; the drivers were upgraded and the tests now always report.
+# 2.1.13: the PostgreSQL and MySQL services below are shared by every test file. The PGlite rerun
+# (test/postgres.test.ts) no longer repeats the real-server tests at the same time, and test databases get a
+# random part in their names, so one test can no longer drop another's database mid-run.
 name: CI
 
 on:

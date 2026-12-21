@@ -178,7 +178,7 @@ const PG_ADMIN = process.env.SUTRA_TEST_PG_URL;
 test('pgvector search index: a new table gets it at once, a small knowledge base in a shared table still finds its passages, an existing table is indexed on request', { skip: PG_ADMIN ? false : 'SUTRA_TEST_PG_URL is not set' }, async () => {
   const { default: pg } = await import('pg');
   const admin = new pg.Client({ connectionString: PG_ADMIN }); await admin.connect();
-  const dbName = `sutra_vec_${Date.now()}`;
+  const dbName = `sutra_vec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   await admin.query(`CREATE DATABASE ${dbName}`);
   const u = new URL(PG_ADMIN!);
   const vdbId = saveResource({ kind: 'database', name: 'Vectors real PG', project_id: pid, config: { driver: 'postgres', host: u.hostname, port: Number(u.port || 5432), database: dbName, user: decodeURIComponent(u.username || 'postgres'), passwordSecret: u.password ? 'VEC_PG_PW' : '', poolMax: 4 } }).id;

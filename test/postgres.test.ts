@@ -29,10 +29,18 @@ import { root, startServer, waitFor } from './proc.js';
  */
 const SUITES = ['ai-policy', 'access', 'agent', 'agentchannel', 'alerts', 'azure', 'chat', 'admin', 'connectors', 'console', 'docsample', 'engine', 'expr', 'features', 'folders', 'gateway', 'gatewayapps', 'git', 'logs', 'mcp', 'observability', 'packages', 'palettes', 'process', 'project', 'pyyoutube', 'rag', 'regression', 'release', 'releases', 'remote', 'scripts', 'sutras', 'template', 'tuning', 'release211', 'connlimits', 'security210', 'contracts210', 'schema-contract-inventory', 'file-overviews'];
 
-/** The child is a test run of its own: drop the variable that makes node --test report to a parent run. */
+/**
+ * The child is a test run of its own: drop the variable that makes node --test report to a parent run, and
+ * the real database servers. Only the engine database changes in the child; the tests against a real server
+ * already ran once in the parent run. Repeating them at the same time against the same server let one copy
+ * drop the other's test database (seen in CI: "terminating connection due to administrator command" in the
+ * pgvector test).
+ */
+const REAL_SERVERS = ['SUTRA_TEST_PG_URL', 'SUTRA_TEST_MYSQL_URL', 'SUTRA_TEST_REMOTE_PG_URL', 'SUTRA_REMOTE_DB_TEST'];
 function childEnv(extra: Record<string, string>) {
   const e: Record<string, string | undefined> = { ...process.env, ...extra };
   delete e.NODE_TEST_CONTEXT;
+  for (const k of REAL_SERVERS) delete e[k];
   return e as NodeJS.ProcessEnv;
 }
 
@@ -59,7 +67,7 @@ test('every in-process suite passes on PostgreSQL (PGlite)', { timeout: 900000 }
 test('two engines share a real PostgreSQL server', { skip: !process.env.SUTRA_TEST_PG_URL && 'set SUTRA_TEST_PG_URL to run against a PostgreSQL server' }, async () => {
   // A database of its own, made and dropped here: the server's own databases are never touched.
   const { default: pg } = await import('pg');
-  const name = `sutra_cluster_test_${Date.now()}`;
+  const name = `sutra_cluster_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const admin = new pg.Client({ connectionString: process.env.SUTRA_TEST_PG_URL! });
   await admin.connect();
   await admin.query(`CREATE DATABASE ${name}`);

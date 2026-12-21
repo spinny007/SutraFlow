@@ -183,7 +183,7 @@ test('2.1.5 sample: Knowledge feed from a database: published rows become passag
   const { default: mysql } = await import('mysql2/promise');
   const u = new URL(process.env.SUTRA_TEST_MYSQL_URL!);
   const my = await mysql.createConnection({ host: u.hostname, port: Number(u.port || 3306), user: decodeURIComponent(u.username || 'root'), password: decodeURIComponent(u.password || '') });
-  const dbName = `sutra_kb_${Date.now()}`;
+  const dbName = `sutra_kb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   await my.query(`CREATE DATABASE ${dbName}`);
   try {
     await my.query(`CREATE TABLE ${dbName}.products (id VARCHAR(20) PRIMARY KEY, name VARCHAR(120), category VARCHAR(40), price DECIMAL(10,2), currency CHAR(3), url VARCHAR(200), description TEXT, published TINYINT NOT NULL DEFAULT 1)`);

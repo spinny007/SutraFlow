@@ -68,7 +68,7 @@ test('the whole move on a real PostgreSQL: stop, copy, switch, start, check', { 
   const { default: pg } = await import('pg');
   const admin = new pg.Client({ connectionString: process.env.SUTRA_TEST_PG_URL! });
   await admin.connect();
-  const dbName = `sutra_migrate_test_${Date.now()}`;
+  const dbName = `sutra_migrate_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const u = new URL(process.env.SUTRA_TEST_PG_URL!);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sutra-mig-'));
   const envFile = path.join(dir, 'sutraflow.env');
@@ -123,7 +123,7 @@ test('a failed copy changes nothing: sutraflow.env stays on SQLite and SutraFlow
   const { default: pg } = await import('pg');
   const admin = new pg.Client({ connectionString: process.env.SUTRA_TEST_PG_URL! });
   await admin.connect();
-  const dbName = `sutra_migrate_busy_${Date.now()}`;
+  const dbName = `sutra_migrate_busy_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   await admin.query(`CREATE DATABASE ${dbName}`);
   const u = new URL(process.env.SUTRA_TEST_PG_URL!); u.pathname = `/${dbName}`;
   const busy = new pg.Client({ connectionString: u.toString() });

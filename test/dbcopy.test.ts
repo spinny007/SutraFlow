@@ -66,7 +66,7 @@ test('SQLite to PostgreSQL (PGlite): every table, batches, refusal, replace, ids
 const PG = process.env.SUTRA_TEST_PG_URL;
 test('SQLite to a real PostgreSQL server', { skip: !PG && 'set SUTRA_TEST_PG_URL, for example postgres://postgres@127.0.0.1:5432/postgres' }, async () => {
   const { default: pg } = await import('pg');
-  const name = `sutra_copy_test_${Date.now()}`;
+  const name = `sutra_copy_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const admin = new pg.Client({ connectionString: PG });
   await admin.connect();
   await admin.query(`CREATE DATABASE ${name}`);

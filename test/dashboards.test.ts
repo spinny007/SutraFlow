@@ -231,7 +231,7 @@ test('sample Dashboard from JSON: filters on the page and in the address reach t
 for (const db of ['mysql', 'postgres'] as const) {
   const url = db === 'mysql' ? process.env.SUTRA_TEST_MYSQL_URL : process.env.SUTRA_TEST_PG_URL;
   test(`a dashboard on a real ${db === 'mysql' ? 'MySQL' : 'PostgreSQL'} database: the page filters reach the query as bound parameters`, { skip: url ? false : `set ${db === 'mysql' ? 'SUTRA_TEST_MYSQL_URL' : 'SUTRA_TEST_PG_URL'} to test against a real server` }, async () => {
-    const u = new URL(url!), tag = `sutra_dash_${Date.now()}`;
+    const u = new URL(url!), tag = `sutra_dash_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const user = decodeURIComponent(u.username || (db === 'mysql' ? 'root' : 'postgres')), password = decodeURIComponent(u.password || '');
     const rowsSql = "('A-1', '2026-09-03', 'North', 'Tea', 100), ('A-2', '2026-09-20', 'South', 'Cups', 50), ('A-3', '2026-10-02', 'North', 'Cups', 80), ('A-4', '2026-10-15', 'South', 'Tea', 40), ('A-5', '2026-10-30', 'North', 'Pots', 30)";
     let run: (sql: string) => Promise<any>, close: () => Promise<any>, multi: string, day: string;

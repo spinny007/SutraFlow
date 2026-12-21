@@ -35,7 +35,7 @@ if (ADMIN) {
   adminClient = new pg.Client({ connectionString: ADMIN });
   adminClient.on('error', () => {});
   await adminClient.connect();
-  dbName = `sutra_outage_${Date.now()}`;
+  dbName = `sutra_outage_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   await adminClient.query(`CREATE DATABASE ${dbName}`);
   // The proxy runs in a process of its own: the engine's synchronous calls block this one.
   const u = new URL(ADMIN);

@@ -29,7 +29,7 @@ const skip = !URL_ && 'set SUTRA_TEST_PG_URL to test against a real PostgreSQL s
 
 testEnv(20400);
 let srv: any, run: (nodes: any[], edges: any[]) => Promise<any>, conn = '';
-const dbName = `sutra_dbops_test_${Date.now()}`;
+const dbName = `sutra_dbops_test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 let admin: any;
 
 before(async () => {

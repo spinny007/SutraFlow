@@ -32,7 +32,7 @@ if (ADMIN) {
   adminClient = new pg.Client({ connectionString: ADMIN });
   adminClient.on('error', () => {});
   await adminClient.connect();
-  dbName = `sutra_asyncpg_${Date.now()}`;
+  dbName = `sutra_asyncpg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   await adminClient.query(`CREATE DATABASE ${dbName}`);
   const u = new URL(ADMIN); u.pathname = `/${dbName}`;
   process.env.SUTRA_DB = u.toString();

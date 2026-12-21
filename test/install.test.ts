@@ -287,7 +287,7 @@ test('PostgreSQL: pgvector must be enabled in the database before the install go
   // On a real PostgreSQL (SUTRA_TEST_PG_URL): a new database gets pgvector enabled by the test of the connection.
   const admin = process.env.SUTRA_TEST_PG_URL;
   if (!admin) return;
-  const u = new URL(admin), name = `sutra_install_pgv_${Date.now()}`;
+  const u = new URL(admin), name = `sutra_install_pgv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const choice = { kind: 'postgres' as const, host: u.hostname, port: Number(u.port || 5432), database: name, user: decodeURIComponent(u.username || 'postgres'), password: decodeURIComponent(u.password || ''), create: true };
   const { default: pg } = await import('pg');
   try {
