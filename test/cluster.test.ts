@@ -186,11 +186,14 @@ test('a package deployed through one engine is served by the other at once', asy
   const { A, B } = procs;
   const pid = projects.listProjects().find(p => p.name === 'Cluster')!.id;
   const f = rest(pid, 'Hello', '/hello/:n', 10);
-  const pkg = pk.buildPackage(pid, { version: '1.1.0' });
+  // Only Hello: this process undeployed the others itself before the engines deployed them, so a whole-project
+  // package from here marks them not deployed, and deploying it would stop them (2.1.13: that now needs approval).
+  const pkg = pk.buildPackage(pid, { version: '1.1.0', sutras: ['Hello'] });
   flows.undeploy(f.id);
   const r = await fetch(`${A.admin}/api/packages/deploy`, { method: 'POST', headers: H, body: JSON.stringify({ package: pkg, keepOthers: true }) });
   assert.equal(r.status, 200, await r.clone().text());
   await until('B serves /hello', async () => (await fetch(`${B.http}/hello/1`)).status === 200, 5000);
+  assert.equal((await fetch(`${B.http}/work/1`)).status, 200, 'the Sutras already deployed keep answering');
 });
 
 test('draining: a step that finishes in time completes; one that does not is handed back and finished elsewhere', async () => {
