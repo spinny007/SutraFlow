@@ -36,7 +36,9 @@ import { httpCall } from '../security/outbound.js';
 const AI = { ai: { provider: '', engine: '', model: '', inputTokens: 0, outputTokens: 0, totalTokens: 0, ms: 0 } };
 const provider = F('provider', 'AI provider', 'resource', '', { resourceKind: 'aiProvider', help: 'The model that thinks: Claude, Gemini, OpenAI, Ollama or a CLI.' });
 const memoryF = (help?: string) => F('memory', 'AI memory store', 'resource', '', { resourceKind: 'aiMemory', help: help || 'Where the conversation is kept between runs. Empty = no memory: each run starts fresh.' });
-const sessionF = F('session', 'Session id', 'text', '{{input.sessionId}}', { tpl: true, help: 'One id per conversation: a chat, ticket, email thread or customer id. Runs with the same id share the memory, one at a time.' });
+// The session of the message that started the run (2.1.13): it stays right after an AI guard or any other step,
+// which pass on their own output, not the session. Directly after the trigger it is the same value as before.
+const sessionF = F('session', 'Session id', 'text', '{{trigger.sessionId}}', { tpl: true, help: 'One id per conversation: a chat, ticket, email thread or customer id. Runs with the same id share the memory, one at a time. The default is the session of the message that started the run, also after an AI guard or other steps.' });
 const knowledgeF = F('knowledge', 'Knowledge base', 'resource', '', { resourceKind: 'aiKnowledge' });
 const memoryOf = (c: ExecCtx) => requireResource(c.raw('memory'), 'aiMemory', 'AI memory store');
 const kbOf = (c: ExecCtx) => requireResource(c.raw('knowledge'), 'aiKnowledge', 'Knowledge base');
@@ -93,7 +95,7 @@ export const agentActivities: Activity[] = [
       F('process', 'Agent Sutra', 'process', ''),
       F('use', 'Version', 'select', USE[0], { options: USE }),
       F('message', 'Message', 'text', '{{input.message}}', { tpl: true }),
-      F('sessionId', 'Session id', 'text', '{{input.sessionId}}', { tpl: true }),
+      F('sessionId', 'Session id', 'text', '{{trigger.sessionId}}', { tpl: true, help: 'The default is the session of the message that started the run, also after an AI guard or other steps.' }),
       F('note', 'Note for the agent (optional)', 'text', '', { tpl: true, help: 'Why it is handed over, for example "The customer asks for a refund".' }),
     ],
     outputHint: { answer: '', sessionId: '', status: '' },

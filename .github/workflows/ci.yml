@@ -12,6 +12,8 @@
 # License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
 # A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
 # SPDX-License-Identifier: AGPL-3.0-only
+# 2.1.13: npm audit runs after the tests. From 17 Dec 2026 a new MongoDB driver advisory stopped every run
+# at the audit step, before any test ran; the drivers were upgraded and the tests now always report.
 name: CI
 
 on:
@@ -65,11 +67,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run vendor:check:online
-      - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run clean
       - run: npm run build
       - run: npm test
+      - name: Security audit (after the tests, so a new advisory still fails CI but never hides the test results)
+        if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
 
   linux-runtime:
     # 2.1.1: the Linux release archive as an administrator uses it: setup, silent install with a Node
@@ -117,8 +121,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run clean
       - run: npm run build
       - run: npm test
+      - name: Security audit (after the tests, so a new advisory still fails CI but never hides the test results)
+        if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
