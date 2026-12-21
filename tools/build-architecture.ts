@@ -349,6 +349,7 @@ const FILES: Group[] = [
       ['web/admin/Releases.tsx', 'Releases: upload a release zip, see its check (Sutras, secrets, source, config) and its plan (2.1.6), deploy it (replacing needs the project name typed; the plan id is sent as the approval); the package history of each project with rollback.'],
       ['web/src/DeployPlan.tsx', 'The deployment plan shown before a release changes anything (2.1.6), in the Admin Console and the designer: Sutras new, unchanged, deployed again or replacing, those undeployed, changed schemas, what is created, the checklist and the plan id; PlanApproval asks for the project name when something is replaced or undeployed.'],
       ['web/admin/Audit.tsx', 'Audit log with filters, plain-word actions, details and CSV export.'],
+      ['web/admin/audit-words.ts', 'Plain words for audit entries: one per recorded action, and for Stop, Start and many-Sutra changes the words their details give (Stopped 2 Sutras).'],
       ['web/admin/console.css', 'Console layout on the studio colour tokens, light and dark, one column on phones.'],
     ],
   },
