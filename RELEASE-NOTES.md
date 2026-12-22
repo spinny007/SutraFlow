@@ -5,6 +5,7 @@ Being prepared; the full 2.1.14 notes replace this section at release.
 | Seen | Cause | Now |
 |---|---|---|
 | An MCP client could not send an API key from a Secret property, so it could not use an MCP server whose policy asks for an API key (such as X-API-Key) | Only Bearer token picked a secret; Headers are plain text, and a key typed there would sit in the connection unprotected | The MCP client has an API key field (a Secret property) and an API key header (X-API-Key unless set otherwise); a release lists the key among the secrets to add |
+| `sutra check` (and the deploy check in the Admin Console) of a release going to a server for the first time warned about problems that were not there: *Selected shared schema is missing* for a schema the release brings, and *its time limit (5 s) is not longer than the Timeout of its connection (30 s)* for a connection the release brings with a 4 s Timeout | The check looked up the release's schemas and connections on the server, where a first deploy has not put them yet; a connection that was not found counted as 30 s | The check uses the schemas in the release, and the connections as they will be after the deploy: those of the release with the deployment config applied, or the one already in the project, which a deploy keeps. Real problems are still reported |
 
 ## Fixes in 2.1.13
 
