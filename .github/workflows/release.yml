@@ -163,7 +163,7 @@ jobs:
           sbom: true
           provenance: mode=max
           cache-from: type=gha
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4 # this action has no moving v4 tag: name the full version
         if: env.PUSH == 'true'
       - name: Sign the image (keyless)
         if: env.PUSH == 'true'

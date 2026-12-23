@@ -52,10 +52,10 @@
     "jose": "^6.2.12",
     "jsonata": "^2.2.2",
     "kafkajs": "^2.2.4",
-    "mailparser": "^3.9.38",
+    "mailparser": "^3.15.9",
     "mongodb": "^7.10.1",
     "mssql": "^12.8.9",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.27.0",
     "nodemailer": "^10.1.0",
     "oracledb": "^26.0.0",
     "pg": "^8.23.1",
@@ -100,6 +100,9 @@
     "oracledb": false
   },
   "overrides": {
+    "htmlparser2": {
+      "domutils": "4.1.2"
+    },
     "@azure/identity": "4.13.0",
     "@azure/msal-node": {
       "uuid": "11.1.1"
