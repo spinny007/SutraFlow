@@ -127,9 +127,10 @@ function tablesSection() {
   }).join('')}</tbody></table>`).join('');
 }
 
-/** Expands [[img:..]], [[note:..]], [[tip:..]] and [[type]] markers. */
+/** Expands [[version]] (this version: examples never name an old one), [[img:..]], [[note:..]], [[tip:..]] and [[type]] markers. */
 function expand(html: string): string {
   return html
+    .replaceAll('[[version]]', version)
     .replace('[[commands:sutraflow]]', () => commandTable(helpText([path.join(root, 'bin', 'sutraflow.mjs'), 'help']), 'sutraflow'))
     .replace('[[commands:sutra]]', () => commandTable(helpText(['--import', 'tsx', path.join(root, 'server', 'src', 'cli.ts'), 'help']), 'sutra'))
     .replace('[[tables]]', () => tablesSection())

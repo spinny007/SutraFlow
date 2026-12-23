@@ -1,6 +1,45 @@
-## Fixes in 2.1.14
+# SutraFlow 2.1.14 release notes
 
-Being prepared; the full 2.1.14 notes replace this section at release.
+Prepared 2026-12-23. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+
+| Download | For |
+|---|---|
+| `sutraflow-2.1.14-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.1.14-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.1.14-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.1.14-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutraflow-2.1.14-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
+| `sutra-sample-shop-2.1.14.zip` | The website of the chat sample |
+
+The Docker image is `ghcr.io/spinny007/sutraflow:2.1.14`, for amd64 and arm64, signed with cosign.
+
+Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
+
+2.1.14 lets an MCP client use an API key kept in a Secret property, checks a first deploy against the schemas and connections the release itself brings, and updates the libraries that had security advisories.
+
+## In short
+
+- **MCP client, API key**: the connection has an *API key* field (a Secret property) and an *API key header* (`X-API-Key` unless set otherwise), for MCP servers whose policy asks for an API key.
+- **Release check**: `sutra check` and the deploy dialog judge each Sutra with the schemas in the release and the connections as they will be after the deploy, so a first deploy shows no warnings about things that are not wrong.
+- **Security**: *mysql2*, *mailparser*, *axios*, *semver* and *domutils* are updated; `npm audit` reports nothing.
+
+**Coming from 2.1.11?** 2.1.14 also brings everything from 2.1.12 and 2.1.13:
+
+- **Deploy first, add the secrets later** (2.1.13): Sutras whose secrets are not stored yet are deployed stopped, and start once an administrator adds them. A deployment config can rename a Secret property for its environment.
+- **Agent chat** (2.1.13): the chat page keeps the conversation after a reload, and an agent behind an AI guard remembers it.
+- **Contracts** (2.1.13): replies are checked against the contract version the Sutra serves, so saving a newer contract does not break a live API.
+- **Stop, Start and Restart for many Sutras at once** (2.1.12), and listeners that restart only when something they use changes.
+- **Importing API contracts** (2.1.12) from files, a folder or zips.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.1.14 in a folder of its own and run `bin/sutraflow upgrade` from there. 2.1.13 and 2.1.14 add no tables or settings; coming from 2.1.11 or earlier, the 2.1.12 upgrade adds one column to `deployments`. The Administration Guide, *Upgrading*, has the notes for each version.
+
+**What changes for you:**
+- **Nothing to do from 2.1.13.** If an MCP client sends an API key as plain text under *Headers*, move it to the new *API key* field.
+- **From 2.1.12 or earlier**: a deploy no longer stops because a secret is missing; read the check's warnings or the report. A release that marks a running Sutra as not deployed needs approval.
+
+## Fixes in 2.1.14
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -8,10 +47,19 @@ Being prepared; the full 2.1.14 notes replace this section at release.
 | `sutra check` (and the deploy check in the Admin Console) of a release going to a server for the first time warned about problems that were not there: *Selected shared schema is missing* for a schema the release brings, and *its time limit (5 s) is not longer than the Timeout of its connection (30 s)* for a connection the release brings with a 4 s Timeout | The check looked up the release's schemas and connections on the server, where a first deploy has not put them yet; a connection that was not found counted as 30 s | The check uses the schemas in the release, and the connections as they will be after the deploy: those of the release with the deployment config applied, or the one already in the project, which a deploy keeps. Real problems are still reported |
 | From 23 Dec 2026 the security audit failed on GitHub CI, though every test passed | Security advisories were published for libraries SutraFlow uses: *mysql2* (high: SQL injection when the MySQL server runs in the NO_BACKSLASH_ESCAPES mode), *axios* (high; certificate requests and SOAP), *domutils* (high; comes with the email reader) and *semver* (moderate) | *mysql2*, *mailparser*, *axios* and *semver* are updated within their current major versions, and *domutils* is held at 4.1.2, because the email reader has no release with the fix yet. The audit reports nothing |
 | The 2.1.14 release on GitHub had its packages but no Docker image: the image job stopped after 3 seconds with *Unable to resolve action sigstore/cosign-installer@v4* | The workflow named version `v4` of the action that installs the signing tool; that action publishes full versions only | The workflow names `v4.1.4`, so the image is built, pushed and signed |
+| The guides and the release notes of 2.1.14 still spoke of 2.1.12: *What is new in 2.1.12* in the user guide, no upgrade notes for 2.1.13 and 2.1.14, example commands that fetched the 2.1.11 image, and a release page listing the 2.1.12 downloads | Each fix updated its own topic, but the parts that sum up a release were left for later, and nothing checked them | They describe 2.1.14. The example commands take the version from the program, and a test fails when the notes, the guides or the deployment files name another version than the one being released |
 
-## Fixes in 2.1.13
+## 2.1.14 release gate
 
-Being prepared; the full 2.1.13 notes replace this section at release.
+- Full suite on SQLite with real PostgreSQL and MySQL: 818 passed, 0 failed, 13 skipped (services not configured). The in-process suites again on PGlite: 332 passed, 0 failed, 2 skipped.
+- Live checks on an SQLite and a PostgreSQL installation upgraded to this build: 67 of 67.
+- The package receipt, `docs/releases/2.1.14-packages.md`, has the details.
+
+## Previous release: 2.1.13
+
+2.1.13 lets a release be deployed before its secrets are stored, keeps an agent's conversation across reloads and behind an AI guard, and checks replies against the contract version a Sutra serves.
+
+### Fixes in 2.1.13
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -27,8 +75,11 @@ Being prepared; the full 2.1.13 notes replace this section at release.
 | CI did not build the Docker image; only a release tag did | The image was built in the release workflow only | CI builds the image once every check has passed, starts it, checks its health, version, pages and non-root user, and keeps it as a build artifact for 7 days. Nothing is pushed to a registry |
 | On GitHub CI, a real-PostgreSQL test sometimes failed with *terminating connection due to administrator command* (the pgvector knowledge test on 21 Dec 2026), while it passed alone | The PostgreSQL (PGlite) rerun of the test suites also repeated the tests against the real database server, at the same time as the main run; test databases were named by the millisecond, so one copy could drop the database the other was using | The PGlite rerun leaves the real-server tests to the main run, and every test database name has a random part. Only the tests changed, not SutraFlow |
 | From 17 Dec 2026 every CI run on GitHub failed at its security audit, before any test ran | Security advisories were published for the MongoDB driver (critical: SRV lookup could send database traffic outside the expected domain), the SQL Server driver *tedious* (high) and the web build tool *vite* (critical) | The MongoDB driver is 7.10.1, *mssql* 12.8.9 with *tedious* 20.6.0, and *vite* 8.4.4, all within their current major versions; the audit passes at high. CI now runs the audit after the tests, so a new advisory still fails the run but the test results are always there. The release workflow's artifact, Docker and cosign actions moved to their Node 24 versions |
+| An API security policy whose accepted keys were picked from a Secret property answered every call that sent a key with a 500 (*the selected stored secret is not behind a Secret property*) | The list of accepted keys was filled with the property's value instead of the name of its stored secret; signing secrets and Basic passwords the same | Accepted keys, signing secrets and Basic passwords picked from a Secret property resolve to the stored secret, and callers with the right key are let in. Stored secret names written directly keep working |
+| A new SQL script step showed two errors before anyone typed | Its example script used `:id` and `:name`, but its *Parameters* were empty | The example script and its Parameters match |
+| A new API contract showed warnings before anyone typed (one in OpenAPI, two in RAML) | The starting templates had problems of their own | The starting templates have no errors and no warnings |
 
-# SutraFlow 2.1.12 release notes
+## Previous release: 2.1.12
 
 Prepared 2026-12-09. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
@@ -43,7 +94,7 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 
 2.1.12 is about running Sutras in production, and about bringing in API contracts you already have. Many Sutras of a project can be stopped, started or restarted at once, as one change, from the Admin Console or the command line. Listeners (mailboxes, queues, folders, chat) now start again only when something they use changes: saving one connection or one stored secret restarts only the listeners that use it, and a change made on another engine of a cluster, a Restart included, does the same on the leader. The Administration Guide has a new part, *Pausing Sutras in production*.
 
-## In short
+### In short
 
 - **Stop, Start and Restart for many Sutras**: on the Admin Console's *Applications* page, tick Sutras (the header box ticks every Sutra of the project shown) and choose *Stop*, *Start* or *Restart*. The confirmation lists them; they change together as one change, so the routes, timers and listeners hear of it once. A Sutra already in that state is left alone, and Restart leaves stopped Sutras stopped. Each Sutra's outcome is reported; one that cannot change does not stop the others.
 - **From a shell**: `sutra sutras stop | start | restart` takes several Sutra names, or `--all` for every deployed Sutra of the project. New admin route `POST /api/console/sutras/bulk` (`{projectId, action, ids}`), under the Operate permission on that project.
@@ -53,7 +104,7 @@ Each comes with a `.sha256` file to check the download: `sha256sum -c <archive>.
 - **User guide, AI concepts**: a note on response time. A model call takes 500 ms or more, often seconds; a busy hosted provider can take a minute or answer 503 (seen with Gemini's flash model at 75 s while flash-lite answered in under a second).
 - **Administration Guide**: *Pausing Sutras in production* (when to stop what: maintenance on an outside system, a changed password, a misbehaving listener, an incident, engine work, changes in a cluster), and the upgrade notes for 2.1.12.
 
-## Install and upgrade
+### Install and upgrade
 
 Install as for 2.1.11. Upgrade from 2.1.0 to 2.1.11: unpack 2.1.12 in a folder of its own and run `bin/sutraflow upgrade` from there. The database changes add one column, `restarted_at`, to `deployments`; *Compare the data* reads each table on its earlier columns, so it is not counted as a change.
 
@@ -63,7 +114,7 @@ Install as for 2.1.11. Upgrade from 2.1.0 to 2.1.11: unpack 2.1.12 in a folder o
 - **API callers**: new admin route `POST /api/console/sutras/bulk`.
 - **Uploading into an existing contract** (`POST /api/contracts/upload` with an `id`) now keeps the contract's other files (send `keep: false` to replace them all, as before), and answers 409 when files would be replaced or removed until the call sends `confirmReplace: true`.
 
-## Fixes in 2.1.12
+### Fixes in 2.1.12
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -75,7 +126,7 @@ Install as for 2.1.11. Upgrade from 2.1.0 to 2.1.11: unpack 2.1.12 in a folder o
 | The New API contract window had no way to import an API you already have, and picking several files lost their folders, so `!include types/order.json` broke; a JSON Schema on its own was refused (*No specification found*) | Upload sat beside *New contract*, kept only file names, and needed a RAML or OpenAPI file | *Import* takes files, a folder (structure kept) or zips, shows the import tree with its problems before saving, and gives JSON schemas or examples alone a short specification that includes them |
 | Uploading a new version of a contract replaced all its files without a word | The upload overwrote the contract | Importing into a contract keeps its other files and asks to confirm, listing them, before any file is replaced or removed |
 
-## 2.1.12 release gate
+### 2.1.12 release gate
 
 - New test `bulk2112`: ticked Sutras and a whole project stop, start and restart as one change, and only their listeners stop or start; Sutras already in that state are left alone and Restart leaves stopped ones stopped; another project is untouched; a wrong action, a missing project or a Sutra of another project changes nothing; an operator of one project is refused on another; a saved connection or a changed stored secret restarts only the listeners that use it, and another connection or secret none; a Restart recorded on the deployment (as from another engine) restarts that Sutra only; Restart on a stopped Sutra is refused.
 - New test `contractimport2112` (8 tests): a folder with nested includes becomes a contract; missing includes, references outside the folder, URLs, bad JSON, unused and non-contract files are listed by file; a zip among the files is unpacked into its own folder and not kept, a zip alone is the whole contract; importing into a contract refuses (409) to replace or remove files without confirming and keeps the rest; JSON schemas and an example alone get a RAML or OpenAPI specification with no problems of its own; one project cannot import into another's contract. In a browser on a fresh studio: a folder import with its tree and problems, then an import into it with a zip that replaced two files, confirmed in the *Replace files?* window; and a schema-only import.

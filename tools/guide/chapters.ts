@@ -133,34 +133,39 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.1.12',
+    id: 'whats-new', title: 'What is new in 2.1.14',
     html: `
-<p>This chapter lists what changed in 2.1.12, then in 2.1.11. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix.</p>
+<p>This chapter lists what changed in 2.1.14, then in 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.1.14</p>
+<ul>
+<li><strong>MCP servers that ask for an API key.</strong> The MCP client connection has an <em>API key</em> field, picked from a Secret property, and an <em>API key header</em> (<code>X-API-Key</code> unless you change it). Before, only <em>Bearer token</em> could use a stored secret. See [[mcpCall]].</li>
+<li><strong>A first deploy is checked against what it brings.</strong> The check of a release uses the schemas inside the release, and the connections as they will be after the deploy, your deployment config included. It no longer warns about a missing schema or a short time limit that is not there.</li>
+<li><strong>Updated libraries.</strong> Libraries with published security advisories are updated, among them the MySQL driver and the email reader.</li>
+</ul>
+<p class="h">New in 2.1.13</p>
+<ul>
+<li><strong>Deploy first, add the secrets later.</strong> A release can be deployed before its secrets are stored. The Sutras that need them are deployed stopped, the report says what is missing, and <em>Start</em> works once an administrator has added it. The deployment config can also give a Secret property another name for that environment.</li>
+<li><strong>The chat page keeps the conversation.</strong> An agent's chat page and chat button show the last 200 messages again after a reload, and an answer still being worked on appears when it is ready. <em>New conversation</em> starts afresh.</li>
+<li><strong>Agents remember behind an AI guard.</strong> The <em>Session id</em> of the AI agent, the memory steps and Hand off to agent starts as <code>{{trigger.sessionId}}</code>, so a guard placed before the agent no longer makes it forget.</li>
+<li><strong>A newer contract does not touch a live API.</strong> Send HTTP response checks its reply against the contract version the Sutra serves, and <em>Align</em> marks only the reply steps that answer a changed status.</li>
+<li><strong>Policy keys from Secret properties.</strong> API security policies whose accepted keys, signing secrets or Basic passwords are picked from a Secret property let callers in.</li>
+<li><strong>Clearer audit log.</strong> It says what was done: <em>Stopped 2 Sutras</em>, <em>Started a Sutra</em>.</li>
+</ul>
+<p class="h">Changed in 2.1.13: check after the upgrade</p>
+<ul>
+<li>A release that marks a running Sutra as not deployed now needs approval before it stops that Sutra.</li>
+<li>Agent steps already on a canvas keep their <em>Session id</em>. If an AI guard sits before an agent that forgets, set it to <code>{{trigger.sessionId}}</code>.</li>
+</ul>
 <p class="h">New in 2.1.12</p>
 <ul>
 <li><strong>Pausing many Sutras at once.</strong> On the Admin Console's <em>Applications</em> page, tick Sutras (or the header box for every Sutra of the project shown) and choose <em>Stop</em>, <em>Start</em> or <em>Restart</em>. They change together, and the other Sutras keep running. From a shell: <code>sutra sutras stop</code> with several names, or <code>--all</code>.</li>
 <li><strong>Listeners restart only when something they use changes.</strong> Saving a connection or a stored secret restarts only the Sutras that listen through it (a mailbox, a broker, a folder on SFTP); a new password reaches them without a Restart. In a cluster the same holds for changes made on any engine.</li>
 <li><strong>Importing API contracts.</strong> <em>Import</em> brings in files, a whole folder or zips, and shows the import tree before saving: what each file becomes and the problems the contract would have (missing includes, references outside the folder). A zip is unpacked into a folder and not kept. JSON schemas or examples on their own get a short specification that includes them. Importing into a contract asks before it replaces or removes any file. See <em>Contracts in a project</em> in the API contracts chapter.</li>
 </ul>
-<p class="h">Changed: check your scripts after the upgrade</p>
+<p class="h">Changed in 2.1.12: check your scripts after the upgrade</p>
 <ul>
 <li><em>Restart</em> on a stopped Sutra is refused with <em>start it instead</em>; earlier it started it.</li>
 <li>Uploading into an existing contract through the admin API (<code>POST /api/contracts/upload</code> with an <code>id</code>) now keeps the files the upload does not have (send <code>keep: false</code> to drop them), and answers 409 when files would be replaced or removed, until the call sends <code>confirmReplace: true</code>.</li>
-</ul>
-<p class="h">New in 2.1.11</p>
-<ul>
-<li><strong>Publishing the contract and the API console.</strong> <em>Publish contract</em> on the REST service trigger serves the contract under the base path (<code>openapi.yaml</code>, <code>openapi.json</code>, <code>api.raml</code> for RAML, with the files it refers to) and an API console at <code>&lt;base path&gt;/console</code> with a <em>Try it</em> form, all behind the API security policy. See <a href="#ch-api-contracts">Building an API from a contract</a>.</li>
-<li><strong>Reply wait per REST service, and time-outs in order.</strong> The REST service trigger has a <em>Reply wait</em> of its own, used instead of the one in Admin, Tuning. A Sutra that calls an outside service before it replies has three clocks: the connection's <em>Timeout</em>, the step's time limit with its retries, and the Reply wait. The design check now warns when an inner one can outlast an outer one, so callers do not get 504 while the outside service is still within its time (<a href="#ch-api-contracts">Time-outs in order</a>, in Building an API from a contract). The new sample <em>Quote API calling an outside rates service</em> shows it with a free exchange-rate service.</li>
-<li><strong>Calling an API by operation.</strong> [[httpRequest]] has a new <em>Call</em> field: <em>URL</em> (as before) or <em>Operation</em>. With Operation, pick an API of the project (an API contract or a Resources service) and one of its operations by its names, such as <em>Order · ReadOrder</em>. The method, path and parameters come from the operation, the request is checked against its schema, and each reply against the response the API declares for its status. See <a href="#ch-api-contracts">Calling an API by operation</a>.</li>
-<li><strong>Mock this call.</strong> In design and test runs, a call can be answered without the service: the contract's example, a fixed reply, an error (a status, a refused connection or a timeout) or a Sutra that gets the request. <em>Only when</em> conditions choose between answers; when none applies, the service is called. Deployed runs always call the service.</li>
-<li><strong>Keeping Sutras in step with a contract.</strong> A Sutra keeps the contract version it was built against until <em>Align</em>; deployed Sutras keep the API they were deployed with; <em>Create Sutra</em> on a contract makes a Sutra that serves all of it.</li>
-<li><strong>Problems marked in the contract editor.</strong> A problem is underlined where it is written in the specification (a syntax error at its exact place, others over the key or value of their line), and its line is tinted. Point at it to read the message; the line of the cursor shows its problems under the text.</li>
-<li><strong>Samples.</strong> The API contracts samples now show OpenAPI and RAML alike: each is served built, served mock first and called by operation. New: <em>Sample: Orders API from RAML</em>, <em>Sample: Orders API from OpenAPI, mock first</em>, <em>Sample: Order client by operation</em> and its RAML twin, and <em>Sample: Employee client with mocks</em> with <em>Sample: Employee mock answer</em> (error and Sutra answers). <em>Sample: Orders API from RAML, mock first</em> moved to <code>/samples/api/orders-raml-mock/v1</code>.</li>
-</ul>
-<p class="h">Changed: check your Sutras after the upgrade</p>
-<ul>
-<li><strong>Nothing changes for Send HTTP request steps made before.</strong> They read as <em>Call: URL</em> and run as before.</li>
-<li>A package or release with a step whose <em>Mock this call</em> is on shows a warning.</li>
 </ul>`,
   },
   {
@@ -2481,7 +2486,7 @@ stages:
   post { success { archiveArtifacts 'release.zip' } }
 }</pre>
 <p class="h">Container images</p>
-<p>For immutable production, bake the release into an engine image: <code>FROM sutraflow:2.1.9</code>, <code>COPY release.zip /deploy/</code>, and start it with <code>SUTRA_MODE=engine SUTRA_DEPLOY_DIR=/deploy</code>; the engine deploys every package in the folder at start. A new release is a new image.</p>
+<p>For immutable production, bake the release into an engine image: <code>FROM sutraflow:[[version]]</code>, <code>COPY release.zip /deploy/</code>, and start it with <code>SUTRA_MODE=engine SUTRA_DEPLOY_DIR=/deploy</code>; the engine deploys every package in the folder at start. A new release is a new image.</p>
 [[tip:Good practice|One zip, many environments: build once, deploy the same artifact to UAT and production.<br>Give each environment its own system account and token, with Deploy on the project only.<br>Let the pipeline fail on <code>sutra check</code> before anything changes; keep rollback one command away.<br>Store the zip with the pipeline run: it is the record of exactly what went live.]]`,
   },
   {
@@ -2751,9 +2756,9 @@ tools/migrate-to-postgres.sh --url "postgres://sutra:password@db.example.com:543
 <p class="h">Headless engines</p>
 <p>The same program started with <code>SUTRA_MODE=engine</code> runs Sutras without the studio: no designer pages and no editing. It keeps <code>/health</code>, <code>/ready</code> and <code>/metrics</code>, the Admin Console at <code>/admin</code> for its users, and an automation API for API tokens (the admin token or system account tokens). Packages in <code>SUTRA_DEPLOY_DIR</code> are deployed when it starts; a package that cannot be deployed stops the start.</p>
 <p class="h">Docker</p>
-<pre>docker build -t sutraflow:2.1.9 .
+<pre>docker build -t sutraflow:[[version]] .
 docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=... \\
-           -v ./deploy:/deploy:ro -p 8080:8080 sutraflow:2.1.9</pre>
+           -v ./deploy:/deploy:ro -p 8080:8080 sutraflow:[[version]]</pre>
 <p>The image runs as a non-root user, checks its own health, and writes JSON logs. <code>docker-compose.yml</code> has a studio and an engine; <code>docker-compose.cluster.yml</code> has PostgreSQL, a studio and two engines.</p>
 <p class="h">Clusters</p>
 <p>Several engines share one database (<code>SUTRA_DB=postgres://...</code>), each with its own <code>SUTRA_ENGINE_ID</code> and all with the same <code>SUTRA_MASTER_KEY</code>.</p>
