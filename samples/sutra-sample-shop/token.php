@@ -17,7 +17,7 @@ header('Cache-Control: no-store');
 header('Content-Type: text/plain; charset=utf-8');
 
 $user = $_SESSION['user'] ?? null;
-if (!$user) { http_response_code(401); exit(''); }
+if (!$user || (isset($_SERVER['HTTP_X_SHOP_CHAT']) && $_SERVER['HTTP_X_SHOP_CHAT'] !== ($_SESSION['chatScope'] ?? null))) { http_response_code(401); exit(''); }
 // No secret set yet (config.local.php): no token, and the chat says the website is not set up.
 if (!chat_ready()) { http_response_code(503); exit(''); }
 

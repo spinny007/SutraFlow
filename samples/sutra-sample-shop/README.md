@@ -106,3 +106,7 @@ For a SutraFlow on another server:
 ## Licence
 
 GNU Affero General Public License v3.0 only (AGPL-3.0-only); see `LICENSE`. A commercial licence is available from the author of SutraFlow (MixAgile.com).
+
+## Waiting for an approval
+
+Keep the chat open while a request is waiting. The answer appears in the same place when it is ready. If the server renews the conversation ID, earlier messages stay visible for this shop login. The agent may need you to repeat details from the earlier conversation. Choose **New conversation** to clear the display. This does not cancel an approval already in progress.

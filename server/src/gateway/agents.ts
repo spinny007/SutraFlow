@@ -316,14 +316,17 @@ textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padd
 <div id="log" role="log" aria-live="polite"></div>
 <form id="f"><textarea id="t" rows="2" placeholder="Type a message" aria-label="Message"></textarea><button id="s">Send</button></form>
 <script>
-const key='sutra-chat-${a.name}';let session='',visitor='',login='';try{session=localStorage.getItem(key)||'';visitor=localStorage.getItem(key+'-visitor')||''}catch(e){}
+// The shop supplies a fresh random storage scope at sign-in. It is independent of the server conversation token.
+const shop=/^#shop-[a-f0-9]{32}$/.test(location.hash)?location.hash:'';
+const key='sutra-chat-${a.name}'+shop;let session='',visitor='',login='';try{session=localStorage.getItem(key)||'';visitor=localStorage.getItem(key+'-visitor')||''}catch(e){}
 // The website's login (2.1.5): inside the chat button's frame, the page asks the website for its current access token.
 const framed=window.parent!==window;let wait=null;
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data&&e.data.type==='sutra-chat-token'&&wait){wait(String(e.data.token||''));wait=null}});
-const ask=()=>framed?new Promise(r=>{wait=r;window.parent.postMessage({type:'sutra-chat-token-request'},'*');setTimeout(()=>{if(wait){wait('');wait=null}},4000)}):Promise.resolve('');
+const ask=()=>framed?new Promise(r=>{const finish=v=>r(v);wait=finish;window.parent.postMessage({type:'sutra-chat-token-request'},'*');setTimeout(()=>{if(wait===finish){wait('');wait=null}},4000)}):Promise.resolve('');
 const hdr=x=>Object.assign(x||{},visitor?{'x-sutra-visitor':visitor}:{},login?{authorization:'Bearer '+login}:{});const keep=r=>{const v=r.headers.get('x-sutra-visitor');if(v&&v!==visitor){visitor=v;try{localStorage.setItem(key+'-visitor',v)}catch(e){}}};
 // A request with the current login; a refused one (401) asks the website for a fresh token and tries once more.
-async function send(url,opt){if(!login)login=await ask();let r=await fetch(url,Object.assign({},opt,{headers:hdr(opt&&opt.headers)}));if(r.status===401&&framed){login=await ask();if(login)r=await fetch(url,Object.assign({},opt,{headers:hdr(opt&&opt.headers)}))}return r}
+let requesting=null;const current=()=>requesting||(requesting=ask().finally(()=>{requesting=null}));
+async function send(url,opt){if(!login)login=await current();let r=await fetch(url,Object.assign({},opt,{headers:hdr(opt&&opt.headers)}));if(r.status===401&&framed){login=await current();if(login)r=await fetch(url,Object.assign({},opt,{headers:hdr(opt&&opt.headers)}))}return r}
 const log=document.getElementById('log'),t=document.getElementById('t'),s=document.getElementById('s');
 const add=(c,x)=>{const d=document.createElement('div');d.className='m '+c;d.textContent=x;log.appendChild(d);log.scrollTop=log.scrollHeight;return d};
 const show=(d,o)=>{d.className='m b';d.textContent=o.status==='error'?'Sorry, something went wrong: '+(o.error||''):typeof o.answer==='string'?o.answer:JSON.stringify(o.answer,null,2);if(o.status==='needs a person')d.textContent+='\\n(A person will follow up.)'};
@@ -331,15 +334,18 @@ const show=(d,o)=>{d.className='m b';d.textContent=o.status==='error'?'Sorry, so
 // still being worked on, so a reload shows the conversation again and picks the pending answer up.
 const hk=key+'-log';
 const save=()=>{try{const m=[...log.children].filter(d=>!d.classList.contains('w')||d.dataset.job).slice(-200).map(d=>d.dataset.job?{c:'b',x:d.textContent,job:d.dataset.job}:{c:d.classList.contains('u')?'u':'b',x:d.textContent});localStorage.setItem(hk,JSON.stringify({s:session,m}))}catch(e){}};
-async function poll(d,job){for(let i=0;i<120;i++){await new Promise(r=>setTimeout(r,3000));if(!d.isConnected)return;try{const r=await send(location.pathname.replace(/\\/$/,'')+'/jobs/'+job,{});keep(r);
-if(r.status===404){d.className='m b';delete d.dataset.job;d.textContent='This answer is no longer available. Please ask again.';save();return}const o=await r.json();if(o.status!=='working'){delete d.dataset.job;show(d,o);save();return}}catch(e){}}
+async function poll(d,job){for(let i=0;shop||i<120;i++){await new Promise(r=>setTimeout(r,i<120?3000:15000));if(!d.isConnected)return;try{const r=await send(location.pathname.replace(/\\/$/,'')+'/jobs/'+job,{});keep(r);if(!d.isConnected)return;
+if(r.status===404){d.className='m b';delete d.dataset.job;d.textContent='This answer is no longer available. Please ask again.';save();return}
+// A login that just ended or a server that restarts is not the answer: ask again (2.2.2).
+if(!r.ok){if(r.status===401)login='';continue}const o=await r.json();if(!d.isConnected)return;if(o.status!=='working'){delete d.dataset.job;show(d,o);save();return}}catch(e){}}
 d.textContent='Still working. Reload the page later.';save()}
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();const m=t.value.trim();if(!m)return;t.value='';add('u',m);const d=add('b w','Thinking...');s.disabled=true;
 try{const r=await send(location.pathname.replace(/\\/$/,'')+'/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m,sessionId:session})});keep(r);
 if(r.status===401||r.status===403){d.className='m b';d.textContent=r.status===401?'Please sign in on the website to chat.':'This chat is not open to your account.';return}const o=await r.json();
-// A renewed conversation (expired, or a token that is no longer valid) starts afresh: the earlier messages are not part of it.
-if(o.sessionId){if(o.conversationRenewed||(session&&o.sessionId!==session)){while(log.firstChild&&log.firstChild!==d.previousSibling)log.firstChild.remove()}session=o.sessionId;try{localStorage.setItem(key,session)}catch(e){}}
-if(o.status==='working'){d.textContent='Working on it...';d.dataset.job=o.job;poll(d,o.job)}else show(d,o)}catch(err){d.className='m b';d.textContent='Could not reach the agent.'}finally{save();s.disabled=false;t.focus()}};
+// Keep the shop transcript and pending jobs on renewal. Only the new token goes to the server.
+if(!d.isConnected)return;
+if(o.sessionId){if(!shop&&(o.conversationRenewed||(session&&o.sessionId!==session))){while(log.firstChild&&log.firstChild!==d.previousSibling)log.firstChild.remove()}session=o.sessionId;try{localStorage.setItem(key,session)}catch(e){}}
+if(o.status==='working'){d.textContent=shop&&o.waitingFor==='a person'?'Waiting for approval...':'Working on it...';d.dataset.job=o.job;poll(d,o.job)}else show(d,o)}catch(err){d.className='m b';d.textContent='Could not reach the agent.'}finally{save();s.disabled=false;t.focus()}};
 t.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('f').requestSubmit()}});
 document.getElementById('n').onclick=e=>{e.preventDefault();session='';log.textContent='';try{localStorage.removeItem(key);localStorage.removeItem(hk)}catch(x){}t.focus()};
 try{const h=JSON.parse(localStorage.getItem(hk)||'null');if(h&&session&&h.s===session&&Array.isArray(h.m))for(const x of h.m){const d=add(x.job?'b w':x.c==='u'?'u':'b',String(x.x||''));if(x.job){d.dataset.job=String(x.job);poll(d,d.dataset.job)}}}catch(e){}
@@ -349,12 +355,12 @@ function widget(a: AgentEntry, origin: string) {
   return `(function(){if(window.__sutraChat_${a.name.replace(/-/g, '_')})return;window.__sutraChat_${a.name.replace(/-/g, '_')}=1;
 var b=document.createElement('button');b.textContent=${JSON.stringify(a.title)};b.setAttribute('aria-label','Open chat: '+${JSON.stringify(a.title)});
 b.style.cssText='position:fixed;right:20px;bottom:20px;z-index:99999;border:0;border-radius:24px;padding:12px 18px;background:#0d6e5f;color:#fff;font:15px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';
-var f=null;b.onclick=function(){if(f){f.style.display=f.style.display==='none'?'block':'none';return}f=document.createElement('iframe');f.src=${JSON.stringify(`${origin}/chat/${a.name}`)};f.title=${JSON.stringify(a.title)};
+var f=null;b.onclick=function(){if(f){f.style.display=f.style.display==='none'?'block':'none';return}f=document.createElement('iframe');f.src=${JSON.stringify(`${origin}/chat/${a.name}`)};var scope=window.SutraChat&&window.SutraChat.chatScope;if(/^[a-f0-9]{32}$/.test(scope))f.src+='#shop-'+scope;f.title=${JSON.stringify(a.title)};
 f.style.cssText='position:fixed;right:20px;bottom:76px;z-index:99999;width:min(380px,calc(100vw - 40px));height:min(560px,calc(100vh - 110px));border:1px solid #dde3e8;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);background:#fff';document.body.appendChild(f)};
 // The website's login (2.1.5): window.SutraChat = { token: () => accessToken } (a value or a promise).
 // Only this widget's own frame is answered, and the token is sent to the SutraFlow address only.
 window.addEventListener('message',function(e){if(!f||e.source!==f.contentWindow||!e.data||e.data.type!=='sutra-chat-token-request')return;
 var c=window.SutraChat||{};Promise.resolve(typeof c.token==='function'?c.token():(c.token||'')).then(function(t){f.contentWindow.postMessage({type:'sutra-chat-token',token:String(t||'')},${JSON.stringify(origin)})},function(){f.contentWindow.postMessage({type:'sutra-chat-token',token:''},${JSON.stringify(origin)})})});
-window.SutraChat=window.SutraChat||{};window.SutraChat.reload=function(){if(f)f.src=f.src};
+window.SutraChat=window.SutraChat||{};window.SutraChat.reload=function(){if(!f)return;var u=f.src;f.src='about:blank';setTimeout(function(){f.src=u},50)};
 document.body.appendChild(b)})();`;
 }

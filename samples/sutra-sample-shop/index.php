@@ -19,6 +19,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $known = USERS[$name] ?? null;
     if ($known && hash_equals($known['password'], (string)($_POST['password'] ?? ''))) {
         session_regenerate_id(true);
+        $_SESSION['chatScope'] = bin2hex(random_bytes(16));
         $_SESSION['user'] = ['sub' => $known['sub'], 'name' => $known['name'], 'role' => $known['role']];
         header('Location: index.php');
         exit;
@@ -26,6 +27,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $error = 'That user name and password do not match.';
 }
 $user = $_SESSION['user'] ?? null;
+if ($user) $_SESSION['chatScope'] ??= bin2hex(random_bytes(16));
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 $mixed = $https && str_starts_with(SUTRAFLOW_URL, 'http://');
@@ -107,7 +109,8 @@ $skills = [
   </div>
   <script>
     // SutraFlow's chat button asks for the current login token; this page gets a fresh one from token.php.
-    window.SutraChat = { token: () => fetch('token.php', { credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.text() : '') };
+    const chatScope = <?= json_encode($_SESSION['chatScope']) ?>;
+    window.SutraChat = { chatScope, token: () => fetch('token.php', { headers: { 'X-Shop-Chat': chatScope }, credentials: 'same-origin', cache: 'no-store' }).then(r => r.ok ? r.text() : '') };
   </script>
   <script src="<?= $h(SUTRAFLOW_URL) ?>/chat/<?= $h(rawurlencode(CHAT_AGENT)) ?>/widget.js" async></script>
 <?php endif; ?>
