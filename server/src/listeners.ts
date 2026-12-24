@@ -45,6 +45,11 @@ export interface ListenerContext {
   fire(input: unknown, onFinish?: (status: string, runId: string) => void, runId?: string): Promise<string>;
   status(state: 'ok' | 'error', message: string): void;
   /**
+   * The connection of a listener that had started was lost for good (2.2.2): it is stopped and started
+   * again, with the same waits as a start that failed. For clients that do not reconnect by themselves.
+   */
+  lost(message: string): void;
+  /**
    * One poll (or fetch) under the connection limits of the connections this trigger selects, and of the
    * connections behind them: a short lease, renewed while fn runs. With no room the poll is skipped,
    * the status says why, and the result is undefined. Subscriptions do not use it: they hold no permit.
@@ -68,6 +73,8 @@ type Entry = { key: string; sig: string; live: boolean; stop?: () => void | Prom
 const entries = new Map<string, Entry>();
 /** Retrying a listener that failed to start: 5 s, doubling to a minute at most. */
 export const listenerRetry = { firstMs: 5000, maxMs: 60000 };
+/** How long a rebuild waits for listeners to start. One whose server does not answer goes on starting by itself (2.2.2). */
+export const listenerStart = { waitMs: 20000 };
 export const listenerStatus = new Map<string, { flow: string; step: string; type: string; state: string; message: string; at: string }>();
 
 let rebuilding: Promise<void> = Promise.resolve();
@@ -161,6 +168,7 @@ async function rebuild(all: boolean) {
   for (const e of going) { e.live = false; entries.delete(e.key); }
   for (const key of [...listenerStatus.keys()]) if (!refused.has(key) && (!want.has(key) || !entries.has(key))) listenerStatus.delete(key);
   await Promise.all(going.map(async e => { try { await e.stop?.(); } catch { /* best effort */ } }));
+  const starting: Promise<void>[] = [];
   for (const [key, { d, n, resolved, sig }] of want) {
     if (entries.has(key)) continue;
     const start = starters.get(n.type)!;
@@ -172,10 +180,23 @@ async function rebuild(all: boolean) {
     };
     const act = engine.activity(n.type);
     const connections = act ? selectedConnections(act.fields, resolved.config || {}) : [];
-    let skipped = false;
+    let skipped = false, polling = false;
     const ctx: ListenerContext = {
       flowId: d.flowId, projectId: d.projectId, version: d.version, doc: d.doc, node: resolved, status,
+      lost: message => {
+        // Once per start: a cut connection reports itself more than once (its channel, its socket).
+        const stop = entry.stop;
+        if (!entry.live || !stop) return;
+        entry.stop = undefined;
+        status('error', `${message}; connecting again in ${Math.round(listenerRetry.firstMs / 1000)} s`);
+        void (async () => { try { await stop(); } catch { /* already gone */ } })();
+        setTimeout(() => { if (entry.live) void begin(1); }, listenerRetry.firstMs).unref?.();
+      },
       withConnection: async fn => {
+        // One poll at a time (2.2.2): with the network down a poll takes longer than the time between two,
+        // and the next ones piled up behind it, each starting the same runs when the network came back.
+        if (polling) return undefined;
+        polling = true;
         let ran = false, r: any;
         try {
           r = await withConnectionLease(asyncDatabase(), connections, engine.id, `Listener: ${d.doc.name} / ${n.name}`, signal => { ran = true; return fn(signal); }, {
@@ -186,7 +207,7 @@ async function rebuild(all: boolean) {
           if (ran) throw e;
           skipped = true; status('error', `Connection limits could not be checked: ${e?.message || e}; this poll was skipped`);
           return undefined;
-        }
+        } finally { polling = false; }
         if (ran && skipped) { skipped = false; status('ok', 'Listening'); }
         return r;
       },
@@ -200,21 +221,28 @@ async function rebuild(all: boolean) {
     // minute, until it starts or it is stopped. Found with the 2.1.0 soak: after a database cut moved
     // the leader, the ActiveMQ listener did not start again and messages waited.
     const begin = async (attempt: number): Promise<void> => {
+      // Some clients try for a long time before they report anything: the trigger says that it is not connected yet.
+      const slow = setTimeout(() => status('error', 'Still connecting: the server has not answered yet'), listenerStart.waitMs);
+      slow.unref?.();
       try {
         // A listener and the polls it schedules run as its project (timers keep the context).
         const stop = await inProject(d.projectId, () => start(ctx));
         if (!entry.live) { await Promise.resolve(stop()).catch(() => {}); return; }
         entry.stop = stop;
-        if (!listenerStatus.get(key) || listenerStatus.get(key)!.state !== 'error' || attempt > 0) status('ok', 'Listening');
+        if (!listenerStatus.get(key) || listenerStatus.get(key)!.state !== 'error' || attempt > 0 || /^Still connecting/.test(listenerStatus.get(key)!.message)) status('ok', 'Listening');
       } catch (e: any) {
         if (!entry.live) return;
         const wait = Math.min(listenerRetry.maxMs, listenerRetry.firstMs * 2 ** attempt);
         status('error', `${e?.message || String(e)}; trying again in ${Math.round(wait / 1000)} s`);
         setTimeout(() => { if (entry.live) void begin(attempt + 1); }, wait).unref?.();
-      }
+      } finally { clearTimeout(slow); }
     };
-    await begin(0);
+    starting.push(begin(0));
   }
+  // Side by side, and not longer than the wait: one server that does not answer held up every trigger after it.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([Promise.all(starting), new Promise<void>(r => { timer = setTimeout(r, listenerStart.waitMs); timer.unref?.(); })]);
+  clearTimeout(timer);
 }
 
 export async function stopListeners() {
@@ -283,9 +311,13 @@ registerListener('fileTrigger', c => {
             // A file is handled only after its run succeeds. Failed durable creation, a failed run,
             // or cancellation leaves the unchanged file eligible for another attempt next poll.
             k.inFlight = true;
+            const { size, mtime } = k;
             const runId = await c.fire(
               { event, path: f.path, name: f.name, relativePath: f.name, folder, extension: ext, size: f.size, modifiedAt: f.modifiedAt, ...(await read(f.path)) },
               status => {
+                // Changed or removed while this run worked (2.2.2): what it handled is not what is there now,
+                // which gets a run of its own. Marking it as handled here lost the change.
+                if (known!.get(f.path) !== k || k.size !== size || k.mtime !== mtime) { if (status === 'done') (k as any).modified = true; return; }
                 k.inFlight = false;
                 if (status === 'done') {
                   try { save(f.path, k); k.reported = true; }

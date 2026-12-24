@@ -402,6 +402,8 @@ function migrate(d = getDb()) {
   fillRunStages(d);
   add('tasks', 'released', 'released integer not null default 0');
   add('tasks', 'owner', 'owner text');
+  // 2.2.2: what the step did, in a line (the check an If made, the text a Log wrote), beside the data it passed on.
+  add('tasks', 'note', 'note text');
   // Users, system accounts and their sign-in state.
   add('deployments', 'tuning', 'tuning text');
   add('runs', 'priority', 'priority integer not null default 0');

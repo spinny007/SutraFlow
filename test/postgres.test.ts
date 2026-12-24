@@ -46,7 +46,8 @@ function childEnv(extra: Record<string, string>) {
 
 function runSuites(env: Record<string, string>) {
   return new Promise<{ code: number | null; out: string }>(res => {
-    const c = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', '--test', '--test-timeout=180000',
+    // Each file has a PostgreSQL of its own in memory: one per core ran into time limits on a busy computer.
+    const c = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', '--test', '--test-concurrency=4', '--test-timeout=180000',
       '--test-skip-pattern=command line', ...SUITES.map(s => path.join('test', `${s}.test.ts`))], { cwd: root, env: childEnv(env) });
     let out = '';
     c.stdout.on('data', d => (out += d)); c.stderr.on('data', d => (out += d));

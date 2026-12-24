@@ -89,6 +89,8 @@ function kafkaClient(r: Resource, secret: Secret) {
   const c = r.config;
   return new Kafka({
     clientId: c.clientId || 'sutraflow', brokers: c.brokers, ssl: kafkaTlsOptions(c, secret), logLevel: logLevel.NOTHING,
+    // The library gives up after 1 second: too short for TLS to a broker on another continent, whose consumer then stopped (2.2.2).
+    connectionTimeout: 10000, authenticationTimeout: 10000,
     sasl: c.sasl && c.sasl !== 'none' ? { mechanism: c.sasl, username: c.user, password: secret(c.passwordSecret, 'Kafka password') } : undefined,
   });
 }
@@ -96,7 +98,9 @@ function rabbitConnection(r: Resource, secret: Secret) {
   const u = new URL(r.config.url || 'amqp://localhost:5672/');
   if (r.config.user) { u.username = encodeURIComponent(r.config.user); u.password = encodeURIComponent(r.config.passwordSecret ? secret(r.config.passwordSecret, 'RabbitMQ password') : ''); }
   if (r.config.vhost && r.config.vhost !== '/') u.pathname = '/' + encodeURIComponent(r.config.vhost);
-  return { url: u.toString(), socket: u.protocol === 'amqps:' ? brokerTlsOptions(r.config, secret, 'RabbitMQ') : undefined };
+  // A network that goes silent gives no error: the heartbeat ends such a connection within a minute, and connecting has a limit (2.2.2).
+  if (!u.searchParams.has('heartbeat')) u.searchParams.set('heartbeat', '30');
+  return { url: u.toString(), socket: { timeout: 15000, ...(u.protocol === 'amqps:' ? brokerTlsOptions(r.config, secret, 'RabbitMQ') : {}) } };
 }
 function amqpConnect(r: Resource, secret: Secret, reconnect = true, role = 'connection') {
   const rhea = require('rhea');
@@ -113,11 +117,14 @@ function amqpConnect(r: Resource, secret: Secret, reconnect = true, role = 'conn
   // below; this listener makes a transient duplicate-client rejection during a
   // fast durable-listener replacement non-fatal to the engine process.
   container.on('connection_error', () => {});
+  // The same for a queue, topic or session the broker refuses (2.2.2): the step or the listener reports it.
+  container.on('error', () => {});
   const conn = container.connect({
     host: r.config.host, port: Number(r.config.port) || 5672, transport: r.config.tls ? 'tls' : 'tcp',
     username: r.config.user || undefined, password: r.config.passwordSecret ? secret(r.config.passwordSecret, 'AMQP password') : undefined,
     ...(r.config.tls ? brokerTlsOptions(r.config, secret, 'AMQP 1.0') : {}),
     reconnect, initial_reconnect_delay: 500, max_reconnect_delay: 30000,
+    idle_time_out: 30000, // the broker sends something at least this often; a silent connection is opened again (2.2.2)
   });
   return { container, conn, rhea };
 }
@@ -162,8 +169,14 @@ async function publisher(b: Broker, r: Resource, secret: Secret) {
         const amqp = require('amqplib');
         const o = rabbitConnection(r, secret);
         const conn = await amqp.connect(o.url, o.socket);
-        conn.on('close', () => producers.delete(key));
-        return conn.createConfirmChannel();
+        // The next message opens a new connection. Without the 'error' listeners a cut stopped the engine (2.2.2).
+        const forget = () => { if (producers.get(key) === p) producers.delete(key); };
+        conn.on('error', forget); conn.on('close', forget);
+        const ch = await conn.createConfirmChannel();
+        // The broker closes only the channel when it refuses a message (an exchange that does not exist).
+        const channelGone = () => { forget(); conn.close().catch(() => {}); };
+        ch.on('error', channelGone); ch.on('close', channelGone);
+        return ch;
       }
       const { conn } = amqpConnect(r, secret, true, `publisher-${process.pid}`);
       await new Promise<void>((res, rej) => {
@@ -348,13 +361,12 @@ export const busActivities: Activity[] = [
     type: 'busConfirm', palette: 'bus', name: 'Confirm message', glyph: '✓', ports: ['out'],
     desc: 'Acknowledges the message that started this run (Queue / topic trigger with Acknowledge: explicit), or rejects / requeues it.',
     fields: [F('action', 'Action', 'select', 'confirm', { options: ['confirm', 'requeue', 'reject (dead-letter)'], help: 'confirm removes or commits the delivery; requeue asks for another delivery; reject does not return it to the source. Configure a broker dead-letter route if rejected messages must be retained.' })],
-    outputHint: { confirmed: true, action: 'confirm' },
     passThrough: true,
     execute: async c => {
       const p = pending.get(c.runId);
       const a = c.raw('action') || 'confirm';
       if (!p) {
-        if (c.scope.run?.source === 'test' || c.scope.run?.source === 'debug') { c.log('info', 'Test run: no message to confirm'); return { out: c.input }; }
+        if (c.scope.run?.source === 'test' || c.scope.run?.source === 'debug') { c.log('info', 'Test run: no message to confirm'); return { out: c.input, note: 'Test run: no message to confirm' }; }
         throw new Error('This run was not started by a Queue / topic trigger with Acknowledge: explicit, or the message was already confirmed');
       }
       // Record the decision before settling. A very fast broker callback can let the run
@@ -363,8 +375,9 @@ export const busActivities: Activity[] = [
       p.decision = a === 'confirm' ? 'confirm' : a === 'requeue' ? 'requeue' : 'reject';
       if (p.decision === 'confirm') await p.confirm(); else if (p.decision === 'requeue') await p.requeue(); else await p.reject();
       pending.delete(c.runId);
-      c.log('info', `Message ${a === 'confirm' ? 'confirmed' : a}`);
-      return { out: c.input };
+      const did = `Message ${{ confirm: 'confirmed', requeue: 'sent back to the queue' }[a as string] || 'rejected'}`;
+      c.log('info', did);
+      return { out: c.input, note: did };
     },
   },
 ];
@@ -517,6 +530,8 @@ registerListener('busSubscribe', async c => {
     // engine (engines joining, a restart), the new owner started at "latest" and skipped what had arrived
     // meanwhile (found with the 2.1.0 soak: 3 of 8 messages without a run). The topic's end is recorded as
     // the group's starting point first, so every later owner resumes from there.
+    // Partitions whose starting point the broker would not take before the group exists: saved after joining.
+    let toRecord: { partition: number; offset: string }[] = [];
     if (!cfg.fromBeginning) {
       const admin = client.admin();
       try {
@@ -526,7 +541,8 @@ registerListener('busSubscribe', async c => {
         if (unset.size) {
           const ends = (await admin.fetchTopicOffsets(dest)).filter((e: any) => unset.has(e.partition));
           // Refused while another engine of the group is already consuming: that engine recorded it.
-          await admin.setOffsets({ groupId, topic: dest, partitions: ends.map((e: any) => ({ partition: e.partition, offset: e.high })) }).catch(() => {});
+          const places = ends.map((e: any) => ({ partition: e.partition, offset: e.high, metadata: '' }));
+          await admin.setOffsets({ groupId, topic: dest, partitions: places }).catch(() => { toRecord = places; });
         }
       } catch { /* a topic made later: the consumer starts at its beginning anyway */ } finally { await admin.disconnect().catch(() => {}); }
     }
@@ -540,7 +556,7 @@ registerListener('busSubscribe', async c => {
       const done = () => {
         if (!joined || !fetching) return;
         if (readyTimer) clearTimeout(readyTimer);
-        offJoin(); offFetch(); resolve();
+        offJoin(); offFetch(); offCrash(); resolve();
       };
       const offJoin = consumer.on(consumer.events.GROUP_JOIN, () => { joined = true; done(); });
       // GROUP_JOIN precedes offset initialisation. Publishing before the first fetch
@@ -548,11 +564,33 @@ registerListener('busSubscribe', async c => {
       // fromBeginning=false. FETCH means the initial broker round trip is complete;
       // only then is the deployed trigger genuinely ready for new messages.
       const offFetch = consumer.on(consumer.events.FETCH, () => { fetching = true; done(); });
-      readyTimer = setTimeout(() => { offJoin(); offFetch(); reject(new Error(`Timed out starting Kafka consumer group ${cfg.groupId || 'sutraflow'}`)); }, 30000);
+      // Stopped for good while starting: the reason at once, not a time limit half a minute later.
+      const offCrash = consumer.on(consumer.events.CRASH, (e: any) => { if (e.payload?.restart) return; if (readyTimer) clearTimeout(readyTimer); offJoin(); offFetch(); reject(e.payload?.error || new Error('The Kafka consumer stopped')); });
+      readyTimer = setTimeout(() => { offJoin(); offFetch(); offCrash(); reject(new Error(`Timed out starting Kafka consumer group ${cfg.groupId || 'sutraflow'}`)); }, 60000);
       readyTimer.unref?.();
     });
+    // The client library writes "no note" on a confirm as null. Kafka accepts that, some compatible brokers
+    // close the connection on it, so nothing was ever confirmed there (2.2.2). Every confirm is written here,
+    // with an empty note; automatic ones once per batch, as the library does it.
+    const confirmed = new Set<number>();
+    const confirm = (topic: string, partition: number, offset: string) => { confirmed.add(partition); return consumer.commitOffsets([{ topic, partition, offset, metadata: '' }]); };
+    let mine: number[] = [];
+    if (toRecord.length) consumer.on(consumer.events.GROUP_JOIN, (e: any) => { mine = e.payload?.memberAssignment?.[dest] || []; });
+    const handled = new Map<string, { topic: string; partition: number; offset: string }>();
+    let confirming: Promise<void> = Promise.resolve();
+    const confirmHandled = () => confirming = confirming.then(async () => {
+      for (const [k, o] of [...handled]) {
+        // One that fails is kept, and goes with the next batch.
+        await confirm(o.topic, o.partition, o.offset).then(() => { if (handled.get(k) === o) handled.delete(k); }, () => {});
+      }
+    });
+    if (auto) {
+      consumer.on(consumer.events.END_BATCH_PROCESS, () => { void confirmHandled(); });
+      // Another engine may own the partition from here on: an older place must not be written over its own.
+      consumer.on(consumer.events.GROUP_JOIN, () => handled.clear());
+    }
     await consumer.run({
-      autoCommit: auto,
+      autoCommit: false,
       partitionsConsumedConcurrently: n,
       eachMessage: async ({ topic, partition, message, pause }: any) => {
         const headers = Object.fromEntries(Object.entries(message.headers || {}).map(([k, v]: any) => [k, v?.toString()]));
@@ -562,7 +600,8 @@ registerListener('busSubscribe', async c => {
         const input = { ...receivedMessage(message.value, type), properties: props, destination: topic, key: message.key?.toString(), partition, offset: message.offset,
           headers: { messageId, correlationId, replyTo, type: jt, contentType, timestamp: new Date(Number(message.timestamp)).toISOString(), redelivered: count > 1, deliveryCount: count } };
         let requeued: string | false = false;
-        const commit = () => consumer.commitOffsets([{ topic, partition, offset: (BigInt(message.offset) + 1n).toString() }]);
+        const next = (BigInt(message.offset) + 1n).toString();
+        const commit = () => confirm(topic, partition, next);
         await handle(c, cfg, input, { ack: commit, reject: commit, requeue: (why?: string) => { requeued = why || 'failed'; } }, count, `kafka:${topic}:${partition}:${message.offset}`);
         if (requeued) {
           if (requeued !== 'duplicate') deliveryAttempts.set(attemptKey, count);
@@ -570,19 +609,51 @@ registerListener('busSubscribe', async c => {
           throw new Error(requeued === 'duplicate' ? `Offset ${message.offset} is still being handled by an earlier run; partition ${partition} checks again in 5 seconds` : 'Sutra failed; the message will be processed again');
         }
         deliveryAttempts.delete(attemptKey);
+        if (auto) handled.set(`${topic}:${partition}`, { topic, partition, offset: next });
       },
     });
     // A consumer that did not get ready is stopped, so the next try does not run beside it.
     await ready.catch(async e => { await consumer.disconnect().catch(() => {}); throw e; });
+    if (toRecord.length) {
+      // Some brokers know a group only once it has a member (2.2.2). Without a saved place, a line cut before the
+      // first confirm made the trigger join again at "latest" and skip what had arrived. Another engine may have
+      // saved a later place meanwhile, so the broker is asked once more.
+      const admin = client.admin();
+      try {
+        await admin.connect();
+        const now = (await admin.fetchOffsets({ groupId, topics: [dest] }))[0]?.partitions || [];
+        const unset = new Set(now.filter((p: any) => String(p.offset) === '-1').map((p: any) => p.partition));
+        for (const p of toRecord) if (unset.has(p.partition) && mine.includes(p.partition) && !confirmed.has(p.partition)) await consumer.commitOffsets([{ topic: dest, partition: p.partition, offset: p.offset, metadata: '' }]);
+      } catch { /* the first confirm saves the place */ } finally { await admin.disconnect().catch(() => {}); }
+    }
+    // The client connects again by itself after most errors; after the others it stopped without a word (2.2.2).
+    consumer.on(consumer.events.CRASH, (e: any) => {
+      const why = `Connection to Kafka lost: ${e.payload?.error?.message || 'the consumer stopped'}`;
+      if (e.payload?.restart) c.status('error', `${why}; connecting again`); else { stopHolds(c); c.lost(why); }
+    });
+    consumer.on(consumer.events.GROUP_JOIN, () => c.status('ok', `Consuming ${dest} as ${cfg.groupId}`));
     c.status('ok', `Consuming ${dest} as ${cfg.groupId}`);
-    return () => { stopHolds(c); return consumer.disconnect(); };
+    return async () => { stopHolds(c); if (auto) await confirmHandled(); return consumer.disconnect(); };
   }
 
   if (b === 'rabbitmq') {
     const amqp = require('amqplib');
     const o = rabbitConnection(r, secret);
     const conn = await amqp.connect(o.url, o.socket);
-    const ch = await conn.createChannel();
+    // RabbitMQ's client does not connect again by itself: a cut stopped the engine, and one that was
+    // caught would have left a listener that hears nothing (2.2.2).
+    let started = false, stopping = false, cut = '';
+    const gone = (why: string) => {
+      if (stopping) return;
+      cut ||= why;
+      if (started) { stopHolds(c); c.lost(`Connection to RabbitMQ lost: ${cut}`); }
+    };
+    conn.on('error', (e: Error) => gone(e.message)); conn.on('close', () => gone('the connection was closed'));
+    const stopAll = async () => { stopping = true; stopHolds(c); try { await ch?.close(); } catch { /* closed */ } try { await conn.close(); } catch { /* closed */ } };
+    let ch: any;
+    try {
+    ch = await conn.createChannel();
+    ch.on('error', (e: Error) => gone(e.message)); ch.on('close', () => gone('the broker closed the channel'));
     let queue = dest;
     if (cfg.destinationType === 'topic') {
       // A topic is a binding on amq.topic: durable name = durable queue, otherwise a temporary one.
@@ -602,7 +673,7 @@ registerListener('busSubscribe', async c => {
       shrink: () => { extra = Math.max(0, extra - 1); ch.prefetch(n + extra).catch(() => {}); },
     };
     await ch.consume(queue, async (msg: any) => {
-      if (!msg) return;
+      if (!msg) return gone(`${queue} was deleted`);
       const p = msg.properties;
       const deaths = Array.isArray(p.headers?.['x-death']) ? p.headers['x-death'].reduce((a: number, d: any) => a + (Number(d.count) || 0), 0) : 0;
       const identity = p.messageId ? `rabbitmq:${dest}:${p.messageId}` : '';
@@ -619,8 +690,11 @@ registerListener('busSubscribe', async c => {
         hold,
       }, count, identity);
     }, { noAck: auto });
+    if (cut) throw new Error(`Connection to RabbitMQ lost: ${cut}`);
+    started = true;
     c.status('ok', `Consuming ${cfg.destinationType === 'topic' ? 'topic' : 'queue'} ${dest}`);
-    return async () => { stopHolds(c); await ch.close().catch(() => {}); await conn.close().catch(() => {}); };
+    return stopAll;
+    } catch (e) { await stopAll(); throw e; } // a start that failed keeps no connection
   }
 
   // A queue listener's name includes this engine, so a new leader never collides with the one letting go;
@@ -672,7 +746,10 @@ registerListener('busSubscribe', async c => {
     stopHolds(c); await closeAmqpConnection(conn).catch(() => {});
     throw e;
   });
-  return async () => { stopHolds(c); await closeAmqpConnection(conn); };
+  // The broker let go of the queue or topic (deleted, access taken away) while the connection stays up.
+  let stopping = false;
+  receiver.on('receiver_close', (ctx: any) => { if (!stopping) c.lost(`${source.address} was closed by the broker: ${ctx?.receiver?.error?.description || 'no reason given'}`); });
+  return async () => { stopping = true; stopHolds(c); await closeAmqpConnection(conn); };
 });
 
 /** Test connection: connects to the broker and disconnects. */

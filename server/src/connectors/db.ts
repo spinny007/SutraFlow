@@ -196,7 +196,7 @@ async function open(r: Resource, secret: (n: string, w?: string) => string): Pro
   switch (driver) {
     case 'postgres': {
       const { Pool } = require('pg');
-      const pool = new Pool({ host: c.host, port: Number(c.port) || 5432, database: c.database, user: c.user, password: pass(), ssl, max });
+      const pool = new Pool({ host: c.host, port: Number(c.port) || 5432, database: c.database, user: c.user, password: pass(), ssl, max, keepAlive: true, keepAliveInitialDelayMillis: 30000 });
       // A server that restarts, or an administrator, closes connections nobody is using at that moment.
       // Without a listener Node counts that as an uncaught error and the engine stops (seen before 2.2.1).
       pool.on('error', lost(r));
