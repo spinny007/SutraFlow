@@ -710,6 +710,15 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>Waiting work (approvals, timers, queued runs, steps waiting to retry, runs waiting for a connection) is kept in the database and taken up by the new version when it starts.</li>
 <li>During the upgrade the gateway does not answer: callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade every engine's folder before starting any (below).</li>
 </ul>
+<p class="h">Upgrading to 2.2.1: WhatsApp, Telegram, Facebook Page and YouTube</p>
+<ul>
+<li>No new tables or settings. The upgrade goes straight to 2.2.1 from 2.1.0 or later; from before 2.2.0, read the part on 2.2.0 below too.</li>
+<li><strong>Facebook connections</strong>: press <em>Reconnect account</em> once on each. Sign-ins made before last only some hours. On a server without the studio, use <code>sutra connect</code> or a long-lived token.</li>
+<li><strong>Telegram triggers</strong> now handle what was sent while the server was down, up to 24 hours back. The first start after the upgrade begins with new messages, as before.</li>
+<li><strong>Long Telegram messages</strong>: plain text over 4096 characters arrives as several messages, and a caption over 1024 characters fails the step. Before, the rest was cut off.</li>
+<li><strong>GitHub triggers whose <em>How</em> is a property</strong> with the value <em>signed messages</em> now have their address on the gateway. Before, GitHub got 404.</li>
+<li>For public addresses, rights and firewall rules, see <a href="#ch-prod-connections">Connections on production servers</a>.</li>
+</ul>
 <p class="h">Upgrading to 2.2.0: step names in mappings, new connections, and email triggers</p>
 <ul>
 <li>The upgrade adds one table, <code>trigger_state</code> (how far a GitHub or email trigger has read). No settings change. The upgrade goes straight to 2.2.0 from 2.1.0 or later.</li>

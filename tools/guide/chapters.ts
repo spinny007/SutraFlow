@@ -133,9 +133,23 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.0',
+    id: 'whats-new', title: 'What is new in 2.2.1',
     html: `
-<p>This chapter lists what changed in 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.1</p>
+<ul>
+<li><strong>WhatsApp</strong>: [[whatsapp]] sends messages, templates, files, buttons and lists from your business number, and [[whatsappTrigger]] starts a Sutra when somebody writes.</li>
+<li><strong>Telegram</strong>: buttons, albums, locations, editing and deleting messages, and saving received files ([[telegram]]). [[telegramTrigger]] has an output for pressed buttons and carries on after a restart.</li>
+<li><strong>Facebook Page</strong>: photos, videos, planned posts, and comments ([[facebookPage]]); [[facebookTrigger]] starts for new comments and posts. The connection can use a <strong>long-lived token</strong> in place of a sign-in.</li>
+<li><strong>YouTube</strong>: comments, playlists, captions and deleting a video ([[youtube]]); [[youtubeTrigger]] starts for new comments and videos.</li>
+<li><strong>New samples</strong>: WhatsApp order status, Telegram approval, Facebook comment alert, and YouTube comment helper.</li>
+</ul>
+<p class="h">Changed in 2.2.1: check after the upgrade</p>
+<ul>
+<li><strong>Facebook connections</strong>: press <em>Reconnect account</em> once. The new sign-in lasts about 60 days in place of some hours, and the Pages used with it go on working after that.</li>
+<li>A [[telegramTrigger]] handles what was sent while the server was down. Before, those messages were lost.</li>
+<li>A plain [[telegram]] message over 4096 characters goes out in parts, and a caption over 1024 characters is an error. Before, the rest was cut off without a word.</li>
+</ul>
 <p class="h">New in 2.2.0</p>
 <ul>
 <li><strong>Mappings say where each value comes from.</strong> Every reference in the selected field carries the number and colour of its source step, and a list below names the steps. See <a href="#read-a-mapping">How to read a mapping</a>.</li>
@@ -2073,9 +2087,9 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p><em>Python scripts</em> in New Sutra &rarr; Samples adds an inline script with parameters and a script file (<code>sales_report.py</code>, in the project's files folder, found through the project variable <code>SCRIPTS_FOLDER</code>).</p>`,
   },
   {
-    id: 'social', title: 'YouTube, GitHub, WordPress and other services',
+    id: 'social', title: 'WhatsApp, Telegram, Facebook, YouTube, GitHub and other services',
     html: `
-<p>The Apps and social palette works with YouTube ([[youtube]]), Twitch ([[twitch]], [[twitchLiveTrigger]]), Discord ([[discord]], [[discordTrigger]]), Telegram ([[telegram]], [[telegramTrigger]]), Facebook Pages ([[facebookPage]]), Google Drive and Sheets, Dropbox, and any other service with OAuth through [[oauthRequest]].</p>
+<p>The Apps and social palette works with WhatsApp ([[whatsapp]], [[whatsappTrigger]]), YouTube ([[youtube]], [[youtubeTrigger]]), Twitch ([[twitch]], [[twitchLiveTrigger]]), Discord ([[discord]], [[discordTrigger]]), Telegram ([[telegram]], [[telegramTrigger]]), Facebook Pages ([[facebookPage]], [[facebookTrigger]]), Google Drive and Sheets, Dropbox, and any other service with OAuth through [[oauthRequest]].</p>
 <p class="h">Accounts: OAuth, not passwords</p>
 <p>These services do not accept a user name and password from other programs; an account is connected once with OAuth, and SutraFlow keeps its tokens encrypted and refreshes them. For each service:</p>
 <ol>
@@ -2084,8 +2098,35 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li>Add an <strong>OAuth connection</strong>: the service, the client id, the client secret (from a Secret property), and the scopes.</li>
 <li>Sign in: <strong>Connect account</strong> in the studio. <strong>Test connection</strong> then names the account, YouTube channel or Twitch user.</li>
 </ol>
+<p class="h">API key or token</p>
+<p>An API key names a program, not a person, so it can at most read public data. Posting, answering and statistics need a token:</p>
+<table class="t"><thead><tr><th>Service</th><th>What SutraFlow uses</th><th>How long it lasts</th></tr></thead><tbody>
+<tr><td>Facebook Page</td><td>A sign-in, or a long-lived token kept as a secret. There is no API key.</td><td>Sign-in about 60 days; the Page token taken with it has no end date. The token of a system user can be made without one.</td></tr>
+<tr><td>YouTube, YouTube Analytics</td><td>A Google sign-in. A Google API key can read public videos only.</td><td>Renewed by itself, once the Google app is published.</td></tr>
+<tr><td>WhatsApp</td><td>An access token of a system user.</td><td>No end date when made that way; the one on the API Setup page ends within a day.</td></tr>
+<tr><td>Telegram</td><td>The bot token from @BotFather.</td><td>Until you replace it.</td></tr>
+</tbody></table>
+<p>A token without an end date still stops when somebody withdraws it, or after some security events, such as a changed password. Keep each one in a Secret property; every other setting of these connections and steps can be a project or engine property too.</p>
+<p class="h">WhatsApp</p>
+<p>SutraFlow uses Meta's WhatsApp Cloud API, with a phone number of its own. It does not use the phone app or WhatsApp Desktop, and a number used in the normal app has to be moved first.</p>
+<ol>
+<li>At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, create an app of the business kind and add <em>WhatsApp</em>. <em>API Setup</em> gives a free test number that can write to up to five numbers you enter there.</li>
+<li>From <em>API Setup</em>, copy the <strong>Phone number ID</strong> and the <strong>WhatsApp Business Account ID</strong> to a WhatsApp connection.</li>
+<li>In Meta Business settings &gt; <em>System users</em>, make a system user, give it the app and the WhatsApp account, and generate a token with <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>. Put it in a Secret property and pick that under <em>Access token</em>.</li>
+<li><strong>Test connection</strong> names the number.</li>
+<li>To receive messages, add the <em>App secret</em> and a <em>Verify token</em>, and follow [[whatsappTrigger]]. The gateway must have a public https address.</li>
+</ol>
+[[img:whatsapp-connection|The WhatsApp connection. The token, the app secret and the verify token are picked from Secret properties.]]
+[[img:whatsapp-buttons|A WhatsApp message with buttons. The text after = comes back in the trigger when the button is pressed.]]
+<p>You may write freely to a person for 24 hours after that person last wrote to you. Later, only a template that Meta has approved can be sent.</p>
 <p class="h">Discord and Telegram</p>
 <p>These use keys, not OAuth. <strong>Discord</strong>: a webhook address (Channel settings &gt; Integrations &gt; Webhooks) posts to one channel with nothing to install; a bot (discord.com/developers &gt; Applications &gt; Bot) sends to any channel it is invited to and, with Message Content Intent on, lets [[discordTrigger]] answer commands such as <code>!status A-1001</code>. <strong>Telegram</strong>: @BotFather's <code>/newbot</code> gives a token; [[telegramTrigger]] receives messages by long polling, so the server needs no public address. Keep the webhook address and bot tokens as secrets: on production, set them in that server's vault.</p>
+<p>Buttons turn a Telegram chat into a small form: the bot sends a request with <em>Approve</em> and <em>Reject</em>, the press starts the Sutra through the <em>button</em> output, and <em>edit message</em> writes the decision in the message.</p>
+[[img:telegram-approval|The sample Telegram approval: the request with its buttons above, the decision below.]]
+<p class="h">Comments on Facebook and YouTube</p>
+<p>[[facebookTrigger]] and [[youtubeTrigger]] check at intervals, so the server needs no public address. Anybody can write a comment: let a person read an answer before it is posted, above all when AI wrote it. Both samples do.</p>
+[[img:facebook-trigger|The Facebook Page trigger. The Page id comes from a project property.]]
+[[img:youtube-comments|The sample YouTube comment helper: AI drafts, a person decides, and only then the answer is posted.]]
 <p class="h">Videos from Google Drive to YouTube</p>
 <p>YouTube uploads a file on the server. For videos kept in Google Drive, put [[googleDrive]] first with <em>download</em> and <em>Save to: server file</em> (streamed, so large videos are fine), then [[youtube]] <em>upload video</em> with <code>{{input.path}}</code>. The sample <em>Publish Drive videos to YouTube</em> does it for every new video in a Drive folder and removes the server copy afterwards. Upload as private, check, then publish with <em>update video</em> or <em>Publish at</em>.</p>
 <p class="h">Templates</p>
@@ -2102,7 +2143,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p class="h">Website samples</p>
 <p><em>GitHub: new issue to the team chat</em>, <em>Weather alert</em>, <em>Article with an image to WordPress and Joomla</em> and <em>Website form to action</em> are in the folder Samples/Websites and services.</p>
 <p class="h">Social media samples</p>
-<p><em>YouTube: publish from Google Drive, weekly analytics</em>, <em>Twitch: going live</em>, <em>Discord: order status bot</em> and <em>Telegram: order status bot and alerts</em> in New Sutra &rarr; Samples (folder Samples/Social media).</p>`,
+<p><em>YouTube: publish from Google Drive, weekly analytics</em>, <em>YouTube: comment helper</em>, <em>Twitch: going live</em>, <em>Discord: order status bot</em>, <em>Telegram: order status bot and alerts</em>, <em>Telegram: approve with a button</em>, <em>WhatsApp: order status</em> and <em>Facebook: new comment to the team</em> in New Sutra &rarr; Samples (folder Samples/Social media).</p>`,
   },
   {
     id: 'oauth-setup', title: 'OAuth connections step by step: Google, Microsoft, Dropbox, Facebook, Twitch',
@@ -2196,9 +2237,17 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li>Open <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> &rarr; <em>Create app</em>; choose the business use case and connect your business portfolio.</li>
 <li>Add <em>Facebook Login for Business</em>; under its <em>Settings</em>, <em>Valid OAuth Redirect URIs</em>: the connection's redirect address.</li>
 <li><em>App settings</em> &rarr; <em>Basic</em>: copy the <strong>App ID</strong> and <strong>App secret</strong>.</li>
-<li>Scopes: <code>pages_show_list pages_read_engagement pages_manage_posts</code>. In <em>Development</em> mode they work for people with a role on the app; others need App Review.</li>
-<li>In the designer: Service <strong>facebook</strong>; <em>Connect account</em> with a Page administrator. Facebook gives no refresh token: the sign-in lasts about 60 days, then <em>Reconnect account</em>.</li>
+<li>Scopes: <code>pages_show_list pages_read_engagement pages_manage_posts</code>; for comments also <code>pages_read_user_content pages_manage_engagement</code>; for a trigger with signed messages also <code>pages_manage_metadata</code>. In <em>Development</em> mode they work for people with a role on the app; others need App Review.</li>
+<li>In the designer: Service <strong>facebook</strong>; <em>Connect account</em> with a Page administrator. The sign-in lasts about 60 days; Facebook has no way to renew it without a person, so use <em>Reconnect account</em> then. The Page token taken with it has no end date: a Page already used goes on working.</li>
 </ol>
+<p><strong>Without a sign-in: a long-lived token.</strong> Put the token in a Secret property and pick it under <em>Long-lived token</em>. No client ID or secret is needed for posting. It can be:</p>
+<ul>
+<li>the token of a <strong>system user</strong> (Meta Business settings &gt; <em>System users</em>), with the Page assigned to it. Choose <em>Never</em> for its end if Meta offers that. This suits a server best;</li>
+<li>a <strong>Page token</strong> taken from a long-lived one: it has no end date;</li>
+<li>a <strong>person's long-lived token</strong>, about 60 days: in Meta's Access Token Debugger, <em>Extend Access Token</em> makes one from a short one.</li>
+</ul>
+<p><strong>Test connection</strong> names the Page or Pages and, when the client ID and secret of the app are set, the day the token ends. A new token in the secret is used at once.</p>
+[[img:facebook-connection|The Facebook connection with a long-lived token from a Secret property.]]
 <p>The Page ID is on the Page under <em>About</em> &rarr; <em>Page transparency</em>, or in Meta Business Suite &rarr; <em>Settings</em> &rarr; <em>Business assets</em>. Use it in [[facebookPage]].</p>
 
 <p class="h">Twitch</p>
@@ -2230,7 +2279,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <table class="t"><thead><tr><th>Message</th><th>Cause and remedy</th></tr></thead><tbody>
 <tr><td><code>redirect_uri_mismatch</code></td><td>The provider's app does not list the exact address the connection shows (http or https, port, path). Add it under the redirect URIs (Google: not under JavaScript origins), wait a few minutes, connect again.</td></tr>
 <tr><td><code>access_denied</code>, <em>app not verified</em>, <em>not a test user</em></td><td>The account is not a test user of a Google app in Testing, or a Facebook app in Development mode has no role for it. Add it, or publish the app.</td></tr>
-<tr><td><code>invalid_grant</code>, <em>No refresh token</em></td><td>The sign-in ended: a Google app in Testing (7 days), a revoked access, a changed password, Facebook's 60 days. <em>Reconnect account</em>; publish the Google app or make it Internal.</td></tr>
+<tr><td><code>invalid_grant</code>, <em>No refresh token</em></td><td>The sign-in ended: a Google app in Testing (7 days), a revoked access, a changed password, Facebook's 60 days. <em>Reconnect account</em>, or for Facebook use a long-lived token; publish the Google app or make it Internal.</td></tr>
 <tr><td><code>AADSTS50194</code> (Microsoft)</td><td>A single-organisation app signs in at <em>common</em>: set the connection's Tenant to the Directory (tenant) ID.</td></tr>
 <tr><td><code>AADSTS7000215</code> (Microsoft)</td><td>The secret is the Secret ID or expired: copy the secret's Value, or make a new one.</td></tr>
 <tr><td>403 <em>insufficient permissions</em> or <em>scope</em></td><td>The scopes in the connection or the app's permissions do not cover the operation. Add them, then <em>Reconnect account</em> (new scopes need a new sign-in).</td></tr>
@@ -2246,19 +2295,31 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>Passwords, keys, client secrets, access tokens</td><td>A connection takes them from a Secret project property (<code>{{gv.NAME}}</code>) or an engine Secret property (<code>{{ev.NAME}}</code>), whose value is the <em>name</em> of a stored secret. The package lists the names (README, Releases check); put the values in the production vault with <code>sutra secret set NAME --from-env NAME</code> from the pipeline's secret store, or Resources &gt; Secrets. A missing secret stops the deploy before anything changes, and so does a stored secret named directly instead of through a Secret property (a project can read only the secrets behind its own and the engine's Secret properties).</td></tr>
 <tr><td>Other settings (hosts, factory, workspace, folders)</td><td>The deployment config of that environment; any value may read <code>\${env:NAME}</code>.</td></tr>
 <tr><td>Azure identities</td><td>Best: a managed identity on the production server (no secret). Else a service principal per environment, its secret in that server's vault.</td></tr>
-<tr><td>OAuth accounts (Google, YouTube, Twitch, Dropbox, Facebook, Microsoft)</td><td>One of: <strong>sutra connect</strong> (below); a <strong>refresh token secret</strong> on the connection; or Connect account in that server's studio. Tokens are encrypted with that server's master key and never leave it.</td></tr>
+<tr><td>OAuth accounts (Google, YouTube, Twitch, Dropbox, Facebook, Microsoft)</td><td>One of: <strong>sutra connect</strong> (below); a <strong>refresh token secret</strong> on the connection (Facebook: a <strong>long-lived token</strong>); or Connect account in that server's studio. Tokens are encrypted with that server's master key and never leave it.</td></tr>
 </tbody></table>
 <p>Setting up each provider's app (client ID, secret, redirect address, scopes) and signing in, step by step: <a href="#ch-oauth-setup">OAuth connections step by step</a>.</p>
-<p class="h">GitHub, WordPress, Joomla, weather and email</p>
+<p class="h">GitHub, WordPress, WhatsApp, Telegram, Facebook and others</p>
 <table class="t"><thead><tr><th>Service</th><th>Secret to add on each server</th><th>Smallest rights</th><th>Address the server must reach</th></tr></thead><tbody>
 <tr><td>GitHub</td><td>Fine-grained access token; for signed messages also the webhook secret</td><td>Only the repositories used, with read, or read and write, for Issues, Pull requests, Contents or Actions</td><td><code>api.github.com</code>, port 443</td></tr>
 <tr><td>WordPress</td><td>Application password of a user made for SutraFlow</td><td>Role Author, or Editor to change the posts of others</td><td>The site, https</td></tr>
 <tr><td>Joomla</td><td>API token of a user made for SutraFlow</td><td>Sign in to the API, and create, edit and publish articles and media. The plugins Web Services - Content, Web Services - Media and API Authentication - Token must be on</td><td>The site, https</td></tr>
+<tr><td>WhatsApp</td><td>Access token of a system user; to receive messages also the app secret and the verify token</td><td><code>whatsapp_business_messaging</code>; <code>whatsapp_business_management</code> for templates</td><td><code>graph.facebook.com</code> and <code>lookaside.fbsbx.com</code> (received files), port 443</td></tr>
+<tr><td>Facebook Page</td><td>Client secret, or a long-lived token; for signed messages the client secret and the verify token</td><td>The scopes for the operations used, on the one Page</td><td><code>graph.facebook.com</code> and <code>graph-video.facebook.com</code> (videos), port 443</td></tr>
+<tr><td>Telegram</td><td>Bot token</td><td>A bot of its own for each server: one bot has one listener</td><td><code>api.telegram.org</code>, port 443</td></tr>
 <tr><td>Weather</td><td>None for Open-Meteo without a key; else the API key</td><td></td><td><code>api.open-meteo.com</code> and <code>geocoding-api.open-meteo.com</code>, or <code>api.openweathermap.org</code></td></tr>
 <tr><td>Email</td><td>Mailbox password; Gmail: an app password</td><td>A mailbox of its own for the Sutras</td><td>IMAP port 993; SMTP port 587 or 465</td></tr>
 </tbody></table>
 <p>Tokens can end: note the end date of a GitHub token, and replace the secret before it. Every connection that uses it follows at once, without a new deploy.</p>
 <p>The GitHub trigger works without opening the server to the internet: it asks GitHub at intervals. For <em>signed messages</em>, GitHub must reach the gateway over https on the path of the trigger. A message without the right signature is refused with 401; without a webhook secret on the connection, all are refused with 503.</p>
+<p class="h">Messages from Meta: a public address</p>
+<p>The WhatsApp trigger always needs an https address that Meta can reach; the Facebook trigger needs one only for signed messages.</p>
+<ol>
+<li>Give the gateway a public name with a certificate from a known authority: Meta refuses a self-signed one. Usually a reverse proxy takes port 443 and passes only the path of the trigger to the gateway. Never publish the studio (port 4800).</li>
+<li>Pass the body on unchanged, up to 3 MB: Meta signs the exact text.</li>
+<li>Deploy the Sutra first, then enter the address and the verify token in the Meta app: Meta checks the address at that moment. 403 means that the verify token is not the same, 404 that nothing is deployed at that path, 503 that a secret is missing on the connection.</li>
+<li>Use a separate Meta app, or at least a separate number, for the test server: a Meta app has one address.</li>
+</ol>
+<p><strong>Meta API version.</strong> Meta ends each version about two years after the next one comes out. SutraFlow [[version]] uses v27.0 and never changes it by itself on a running server. <strong>Test connection</strong> says when Meta answers with another version than the one asked for; then upgrade SutraFlow, or set <em>API version</em> on the connection.</p>
 [[img:github-connection|The GitHub connection. The token and the webhook secret are picked from Secret properties; their values never show.]]
 <p class="h">sutra connect</p>
 <pre>sutra connect "Sample Google (Drive and YouTube)" --project Media --server https://prod-engine:4800 --token $TOKEN</pre>

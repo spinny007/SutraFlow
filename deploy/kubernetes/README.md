@@ -1,4 +1,4 @@
-# SutraFlow on Kubernetes (2.2.0)
+# SutraFlow on Kubernetes (2.2.1)
 
 Plain manifests with Kustomize (built into `kubectl`). A Helm chart is planned.
 

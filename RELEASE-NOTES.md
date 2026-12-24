@@ -1,23 +1,64 @@
-# SutraFlow 2.2.0 release notes
+# SutraFlow 2.2.1 release notes
 
 Prepared 2026-12-24. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.0-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.0-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.0-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.0-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutraflow-2.2.0-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
-| `sutra-sample-shop-2.2.0.zip` | The website of the chat sample |
+| `sutraflow-2.2.1-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.1-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.1-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.1-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.1.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.0`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.1`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.0 shows where every mapped value comes from, connects GitHub, WordPress, Joomla and weather services, answers and files emails, and fixes email triggers that could start many runs for one email.
+2.2.1 connects WhatsApp, and lets Sutras do more with Telegram, Facebook Pages and YouTube, with triggers that lose nothing when the server restarts. It also repairs the Facebook connection, which used a version of Meta's API that has ended.
 
 ## In short
+
+- **WhatsApp**: messages, approved templates, files, buttons, lists and reactions through Meta's Cloud API, and a trigger for messages and delivery reports.
+- **Telegram**: buttons, albums, locations, editing and deleting messages, and saving received files. The trigger has an output for pressed buttons.
+- **Facebook Page**: photos, videos, planned posts, and comments; a trigger for new comments and posts. A **long-lived token** kept as a secret can take the place of a sign-in.
+- **YouTube**: comments, playlists, captions and deleting a video; a trigger for new comments and videos.
+- **Every setting can be a property**, in steps, triggers and connections alike, also the choices that show or hide other settings.
+- **New sample Sutras**: *WhatsApp order status*, *Telegram approval*, *Facebook comment alert* and *YouTube comment helper*.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.1 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables. The Administration Guide, *Upgrading*, has the notes for each version.
+
+**What changes for you:**
+- **Facebook connections**: press *Reconnect account* once. Sign-ins made before last only some hours.
+- **Telegram triggers** handle what was sent while the server was down, up to 24 hours back.
+- **Long Telegram messages**: plain text over 4096 characters goes out in parts; a caption over 1024 characters fails the step.
+- **The guides** are in the package as before; the separate documents archive is no longer on the release page.
+
+## Fixes in 2.2.1
+
+| Seen | Cause | Now |
+|---|---|---|
+| Facebook connections used version 19.0 of Meta's API, which ended on 21 May 2026. Meta answered with a later version, which ends on 21 January 2027 | The version was written in three places and never raised | Version 27.0, in one place, with a setting on the connection. *Test connection* says when Meta answers with another version |
+| A Facebook sign-in stopped working after some hours, though the guide said 60 days | Facebook's first token is a short one, and it was not exchanged | It is exchanged for one of about 60 days. The Page token taken with it is kept, encrypted, and has no end date |
+| Messages sent to a Telegram bot while the server restarted, or while its Sutra was being deployed again, never started a run | At each start the trigger skipped everything that was waiting | The place reached is saved; Telegram keeps messages for 24 hours |
+| A Telegram message over 4096 characters arrived cut off, and the step still said it was sent. Captions over 1024 characters the same | The text was cut to Telegram's limit without a word | A plain message goes out in parts; a caption that is too long is an error that says so |
+| A GitHub trigger whose *How* was a property with the value *signed messages* had no address: GitHub got 404 | The gateway looked at the setting as written, not at the value of the property | The value counts, for the GitHub trigger and the new ones |
+| When a setting such as *Operation* was a property, the settings that depend on it disappeared from the step | They were compared with the name of the property | They are all shown, because the value may differ on each server |
+
+## Not tested against the real service
+
+- WhatsApp, Telegram, Facebook Pages and YouTube, for want of test accounts: every step and trigger was tested with stand-in servers that answer as the services' documentation says, signed messages included. Checked with Meta itself, without an account: which version answers, and that it takes the token in a header.
+
+## 2.2.1 release gate
+
+- New test `social221`: WhatsApp, Telegram, Facebook Page and YouTube steps and triggers against stand-in servers: limits, errors without tokens, wrong signatures, repeated deliveries, many messages in one delivery, restarts, the exchange of the Facebook token, a long-lived token from a secret, every setting as a property, and the four samples.
+- The guide pictures and the new forms looked at in a browser.
+- Full suite on SQLite, with real PostgreSQL and MySQL servers: 882 results, 867 passed, 13 skipped, 2 failed at first. One was a real fault, two steps of a new sample too close together, and is fixed. The other was a test of connection limits in the PostgreSQL round that timed out while the computer was busy. After that, the sample suites and the whole PostgreSQL round, `social221` included, passed. Type checks clean.
+
+## Previous release: 2.2.0
+
+2.2.0 shows where every mapped value comes from, connects GitHub, WordPress, Joomla and weather services, answers and files emails, and fixes email triggers that could start many runs for one email.
 
 - **Mapping**: each reference in the selected field has the number and colour of its source step, with a list of the steps below. References use step names (`steps.Find customer.name`); `nodes.` keeps working. Pipes and functions are dragged onto a value.
 - **GitHub**: issues, comments, pull requests, files, releases and workflow runs, and a trigger, at intervals or by signed messages.
@@ -26,7 +67,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Email**: a reply in the same conversation; search, read, move and mark. The email trigger creates the folder it moves emails to.
 - **New sample Sutras**, among them *Website form to action*, which reads Metro Form Builder entries. Bundled samples and guides use step names.
 
-## Install and upgrade
+### Upgrading to 2.2.0
 
 Upgrade from 2.1.0 or later: unpack 2.2.0 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds one table, `trigger_state`. The Administration Guide, *Upgrading*, has the notes for each version.
 
@@ -36,7 +77,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.0 in a folder of its own and run `bin/su
 - **`| json` with a missing value** inside a larger text writes `null`.
 - **Releases made with 2.2.0** use `steps.` and need a 2.2.0 server.
 
-## Fixes in 2.2.0
+### Fixes in 2.2.0
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -52,12 +93,12 @@ Upgrade from 2.1.0 or later: unpack 2.2.0 in a folder of its own and run `bin/su
 | During a move from SQLite to PostgreSQL, the *Database* page could show *idle* for an instant | The page read the status file while it was being rewritten | The file is swapped in whole |
 | The guide's example `number:2` did not round | `number` turns text into a number | The guide uses `round:2` |
 
-## Not tested against the real service
+### Not tested against the real service in 2.2.0
 
 - GitHub's signed messages, which need a public address: tested with GitHub's published example and a stand-in. Releases and workflow runs in the GitHub trigger, and *start workflow*: tested with stand-ins only.
 - The paid Open-Meteo service.
 
-## 2.2.0 release gate
+### 2.2.0 release gate
 
 - New test `mapping220`: references by step name in templates, formulas, JSONata and line conditions; renaming; a step put on a line; pipes and functions; numbers and sources.
 - New test `connectors220`: GitHub, its trigger and signed messages, Open-Meteo, OpenWeather, WordPress and Joomla, against stand-in servers.
@@ -68,7 +109,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.0 in a folder of its own and run `bin/su
 - The studio looked at in a browser from 800 to 1920 px, light and dark.
 - Full suite on SQLite, with real PostgreSQL and MySQL servers: 865 results, 852 passed, 13 skipped, 0 failed. PostgreSQL round: 367 results, 365 passed, 2 skipped, 0 failed. Type checks clean.
 
-## Previous release: 2.1.14
+## Earlier release: 2.1.14
 
 2.1.14 lets an MCP client use an API key kept in a Secret property, checks a first deploy against the schemas and connections the release itself brings, and updates the libraries that had security advisories.
 

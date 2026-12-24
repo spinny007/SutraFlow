@@ -29,10 +29,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARGS = process.argv.slice(2);
 const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=api takes just the screenshots of Building an API from a contract; --only=raml the RAML
-// walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections.
+// walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
+// --only=social WhatsApp, Telegram, Facebook and YouTube.
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import or connectors.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors or social.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -450,11 +451,41 @@ async function main() {
         await shot('github-connection');
       } finally { await removeProject(project); await go('#designer'); }
     };
+    // 2.2.1: WhatsApp, Telegram, Facebook and YouTube, from their samples in a throwaway project.
+    const socialShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const p = await (await fetch('/api/projects', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Social tour' }) })).json();
+        await fetch('/api/projects/' + p.id + '/samples', { method: 'POST', headers: h, body: JSON.stringify({ ids: ['whatsapp', 'tgapproval', 'fbcomment', 'ytcomment'] }) });
+        const x = await (await fetch('/api/projects/' + p.id)).json();
+        const vars = [...x.config.variables, { name: 'FACEBOOK_PAGE_TOKEN', type: 'secret', value: '', description: 'Token of the system user' }];
+        const ok = async r => { if (!r.ok) throw new Error(await r.text()); };
+        await ok(await fetch('/api/projects/' + p.id, { method: 'PUT', headers: h, body: JSON.stringify({ name: p.name, config: { ...x.config, variables: vars } }) }));
+        const list = await (await fetch('/api/resources?projectId=' + p.id)).json(), fb = list.find(r => r.name === 'Sample Facebook');
+        await ok(await fetch('/api/resources/' + fb.id, { method: 'PUT', headers: h, body: JSON.stringify({ ...fb, config: { ...fb.config, longTokenSecret: '{{gv.FACEBOOK_PAGE_TOKEN}}' } }) }));
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      try {
+        await go('?tour#designer');
+        const open = (flow, step) => js(`${H} if (!await openFlow('Sample: ${flow}')) throw new Error('No sample ${flow}'); node('${step}').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(900);`);
+        const whole = flow => js(`${H} if (!await openFlow('Sample: ${flow}')) throw new Error('No sample ${flow}'); document.querySelector('.react-flow__pane')?.click(); await wait(300); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800);`);
+        await open('WhatsApp order status', 'Offer the last orders');
+        await js(`${H} tab('Input').click(); await wait(900); [...document.querySelectorAll('.trow')].find(r => r.textContent.trim().startsWith('Buttons'))?.click(); await wait(1200);`); await shot('whatsapp-buttons');
+        await whole('Telegram approval'); await shot('telegram-approval');
+        await open('Facebook comment alert', 'New comment'); await shot('facebook-trigger');
+        await whole('YouTube comment helper'); await shot('youtube-comments');
+        const connection = (kind, name) => js(`${H} [...document.querySelectorAll('.list li button')].find(b => b.textContent.trim().startsWith('${kind}'))?.click(); await wait(700); [...document.querySelectorAll('button')].find(b => b.textContent.includes('${name}'))?.click(); await wait(1200);`);
+        await go('?tour#resources');
+        await connection('WhatsApp', 'Sample WhatsApp'); await shot('whatsapp-connection');
+        await connection('OAuth', 'Sample Facebook');
+        await js(`${H} [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith('Long-lived token'))?.scrollIntoView({ block: 'center' }); await wait(400);`); await shot('facebook-connection');
+      } finally { await removeProject(project); await go('#designer'); }
+    };
+    if (ONLY === 'social') { await socialShots(); ws.close(); return; }
     if (ONLY === 'raml') { await ramlShots(); ws.close(); return; }
     if (ONLY === 'connectors') { await connectorShots(); ws.close(); return; }
     if (ONLY === 'import') { await importShots(); ws.close(); return; }
 
     await connectorShots();
+    await socialShots();
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);
