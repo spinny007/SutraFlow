@@ -2101,7 +2101,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p class="h">API key or token</p>
 <p>An API key names a program, not a person, so it can at most read public data. Posting, answering and statistics need a token:</p>
 <table class="t"><thead><tr><th>Service</th><th>What SutraFlow uses</th><th>How long it lasts</th></tr></thead><tbody>
-<tr><td>Facebook Page</td><td>A sign-in, or a long-lived token kept as a secret. There is no API key.</td><td>Sign-in about 60 days; the Page token taken with it has no end date. The token of a system user can be made without one.</td></tr>
+<tr><td>Facebook Page</td><td>A sign-in, or a long-lived token kept as a secret. There is no API key.</td><td>Sign-in about 60 days; the Page token taken with it has no end date. The token of a system user can be made without one. See <a href="#facebook-token">which token, and how to get it</a>.</td></tr>
 <tr><td>YouTube, YouTube Analytics</td><td>A Google sign-in. A Google API key can read public videos only.</td><td>Renewed by itself, once the Google app is published.</td></tr>
 <tr><td>WhatsApp</td><td>An access token of a system user.</td><td>No end date when made that way; the one on the API Setup page ends within a day.</td></tr>
 <tr><td>Telegram</td><td>The bot token from @BotFather.</td><td>Until you replace it.</td></tr>
@@ -2240,13 +2240,41 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li>Scopes: <code>pages_show_list pages_read_engagement pages_manage_posts</code>; for comments also <code>pages_read_user_content pages_manage_engagement</code>; for a trigger with signed messages also <code>pages_manage_metadata</code>. In <em>Development</em> mode they work for people with a role on the app; others need App Review.</li>
 <li>In the designer: Service <strong>facebook</strong>; <em>Connect account</em> with a Page administrator. The sign-in lasts about 60 days; Facebook has no way to renew it without a person, so use <em>Reconnect account</em> then. The Page token taken with it has no end date: a Page already used goes on working.</li>
 </ol>
-<p><strong>Without a sign-in: a long-lived token.</strong> Put the token in a Secret property and pick it under <em>Long-lived token</em>. No client ID or secret is needed for posting. It can be:</p>
-<ul>
-<li>the token of a <strong>system user</strong> (Meta Business settings &gt; <em>System users</em>), with the Page assigned to it. Choose <em>Never</em> for its end if Meta offers that. This suits a server best;</li>
-<li>a <strong>Page token</strong> taken from a long-lived one: it has no end date;</li>
-<li>a <strong>person's long-lived token</strong>, about 60 days: in Meta's Access Token Debugger, <em>Extend Access Token</em> makes one from a short one.</li>
-</ul>
-<p><strong>Test connection</strong> names the Page or Pages and, when the client ID and secret of the app are set, the day the token ends. A new token in the secret is used at once.</p>
+<p class="h" id="facebook-token">Facebook: which token, and how to get it</p>
+<p>Facebook has no API key. A connection uses one of these:</p>
+<table class="t"><thead><tr><th>Option</th><th>How long it lasts</th><th>Good for</th></tr></thead><tbody>
+<tr><td><strong>Connect account</strong> (the steps above)</td><td>The sign-in about 60 days; a Page already used goes on working after that</td><td>A studio with a browser</td></tr>
+<tr><td><strong>A. Token of a system user</strong></td><td>No end date, or 60 days: you choose when making it. Some businesses are offered 60 days only</td><td>Servers. It belongs to the business, not to a person who may leave</td></tr>
+<tr><td><strong>B. Your own long-lived token</strong></td><td>About 60 days</td><td>A test</td></tr>
+<tr><td><strong>C. Page token</strong> taken from B</td><td>No end date</td><td>One Page, when there is no business account</td></tr>
+</tbody></table>
+<p>The permissions are the same for all: <code>pages_show_list pages_read_engagement pages_manage_posts</code> for posting; also <code>pages_read_user_content pages_manage_engagement</code> for comments; also <code>pages_manage_metadata</code> for a trigger with signed messages.</p>
+<p><strong>A. Token of a system user</strong></p>
+<ol>
+<li>You need a Meta business account that owns the Page, and an app connected to that business (steps 1 and 2 above).</li>
+<li>Open <a href="https://business.facebook.com/settings" target="_blank" rel="noopener">business.facebook.com/settings</a> &rarr; <em>Users</em> &rarr; <em>System users</em> &rarr; <em>Add</em>.</li>
+<li><em>Assign assets</em>: give the system user the Page, with full control, and the app.</li>
+<li><em>Generate token</em>: choose the app, <em>Never</em> as its end if Meta offers it, and the permissions above.</li>
+<li>Copy the token at once: Meta shows it one time only.</li>
+</ol>
+<p><strong>B. Your own long-lived token</strong></p>
+<ol>
+<li>Open the <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a>, choose the app, add the permissions above, and press <em>Generate Access Token</em>. This one lasts an hour or two.</li>
+<li>Paste it in the <a href="https://developers.facebook.com/tools/debug/accesstoken" target="_blank" rel="noopener">Access Token Debugger</a> and press <em>Extend Access Token</em>. The new one lasts about 60 days.</li>
+</ol>
+<p><strong>C. Page token</strong></p>
+<ol>
+<li>Make token B, and paste it in the field <em>Access Token</em> of the Graph API Explorer.</li>
+<li>Run <code>me/accounts</code>. The answer lists your Pages; the <code>access_token</code> beside a Page is its token. It works for that Page only.</li>
+</ol>
+<p><strong>Use token A, B or C in SutraFlow</strong></p>
+<ol>
+<li>Make a Secret property, such as <code>FACEBOOK_PAGE_TOKEN</code>, and enter the token as its value.</li>
+<li>On the OAuth connection, choose the Service <strong>facebook</strong> and pick the property under <em>Long-lived token</em>. Posting needs no client ID or secret; signed messages need the client secret.</li>
+<li><strong>Test connection</strong> names the Page or Pages. With the client ID and secret of the app it also tells the day the token ends.</li>
+<li>To replace a token, change the value of the property. The new one is used at once, without a new deploy.</li>
+</ol>
+[[tip:Guidelines|A token is a password: keep it in a Secret property only.<br>A token without an end date can still be withdrawn by Meta or by you, for example after a changed password or when the app is removed. The step then says that the token is not valid.<br>While the Meta app is in <em>Development</em> mode, it works only for people with a role on the app, and other people may not see its posts. Set it to <em>Live</em> for real use; Meta may ask for App Review first.<br>Meta moves its menus now and then, so a button may have a slightly different name.]]
 [[img:facebook-connection|The Facebook connection with a long-lived token from a Secret property.]]
 <p>The Page ID is on the Page under <em>About</em> &rarr; <em>Page transparency</em>, or in Meta Business Suite &rarr; <em>Settings</em> &rarr; <em>Business assets</em>. Use it in [[facebookPage]].</p>
 

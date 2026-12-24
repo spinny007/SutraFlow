@@ -831,7 +831,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     use: ['Publishing announcements, also planned ones.', 'Answering or hiding comments.'],
     steps: ['Pick the connection and the Page id. <strong>Test connection</strong> lists the Pages with their ids.', 'Pick the operation and fill its fields.'],
     output: ['<code>id</code> and <code>url</code> of the post or comment; <code>posts</code> or <code>items</code>, and <code>count</code>, for lists.'],
-    guide: ['A post or comment is never sent again by itself when Facebook\'s answer is lost, because it may be out already.', 'The connection needs a sign-in or a long-lived token: Facebook has no API key. See <a href="#ch-oauth-setup">Facebook Pages</a>.'],
+    guide: ['A post or comment is never sent again by itself when Facebook\'s answer is lost, because it may be out already.', 'The connection needs a sign-in or a long-lived token: Facebook has no API key. See <a href="#facebook-token">which token, and how to get it</a>.'],
   },
   facebookTrigger: {
     scope: ['New comments on the posts of a Page, and new posts of the Page.', 'Two ways: check at intervals, which needs no public address, or receive Meta\'s signed messages on the gateway.'],
