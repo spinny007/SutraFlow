@@ -167,9 +167,10 @@ export function joomlaClient(r: Resource, secret: Secret, signal?: AbortSignal) 
 }
 const STATES: Record<string, number> = { draft: 0, published: 1, archived: 2 };
 const stateName = (s: unknown) => (Number(s) === 1 ? 'published' : Number(s) === 2 ? 'archived' : Number(s) === -2 ? 'trashed' : 'draft');
-const shapeArticle = (d: any) => {
-  const a = d?.attributes || {};
-  return { id: Number(a.id ?? d?.id), title: a.title || '', alias: a.alias || '', intro: a.introtext || '', full: a.fulltext || '', state: stateName(a.state), categoryId: Number(d?.relationships?.category?.data?.id) || 0, language: a.language || '*', introImage: a.images?.image_intro || '', fullImage: a.images?.image_fulltext || '', created: a.created || '', modified: a.modified || '' };
+/** `text`: older Joomla versions send the whole text in one field and leave out introtext and fulltext. `publishedAt` is UTC. */
+const shapeArticle = (d: any, site: string) => {
+  const a = d?.attributes || {}, id = Number(a.id ?? d?.id);
+  return { id, url: `${site}/index.php?option=com_content&view=article&id=${id}`, title: a.title || '', alias: a.alias || '', intro: a.introtext || '', full: a.fulltext || '', text: a.text || `${a.introtext || ''}${a.fulltext || ''}`, state: stateName(a.state), categoryId: Number(d?.relationships?.category?.data?.id) || 0, language: a.language || '*', introImage: a.images?.image_intro || '', fullImage: a.images?.image_fulltext || '', created: a.created || '', modified: a.modified || '', publishedAt: String(a.publish_up || '').replace(' ', 'T') };
 };
 
 const wpConn = F('connection', 'WordPress site', 'resource', '', { resourceKind: 'wordpress' });
@@ -288,7 +289,7 @@ export const cmsActivities: Activity[] = [
       F('listState', 'With state', 'select', 'any', { options: ['any', 'draft', 'published', 'archived'], ...when('op', 'list') }),
       F('limit', 'Up to', 'number', 20, { ...when('op', 'list'), help: 'At most 1000.' }),
     ],
-    outputHint: { id: 0, title: '', alias: '', intro: '', full: '', state: '', categoryId: 0, introImage: '', fullImage: '', items: [{ id: 0, title: '', state: '' }], count: 0 },
+    outputHint: { id: 0, url: '', title: '', alias: '', intro: '', full: '', text: '', state: '', categoryId: 0, introImage: '', fullImage: '', publishedAt: '', items: [{ id: 0, url: '', title: '', state: '', publishedAt: '' }], count: 0 },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the Joomla site']),
       ...(cfg.op === 'create' && !String(cfg.title || '').trim() ? ['Title is not set'] : []),
@@ -334,24 +335,24 @@ export const cmsActivities: Activity[] = [
       };
       if (op === 'list') {
         const st = c.raw('listState');
-        const items = (await pages('content/articles', { 'filter[search]': text(c, 'search'), ...(st && st !== 'any' ? { 'filter[state]': STATES[st] } : {}) }, Math.min(1000, Math.max(1, Number(c.raw('limit')) || 20)))).map(shapeArticle);
+        const items = (await pages('content/articles', { 'filter[search]': text(c, 'search'), ...(st && st !== 'any' ? { 'filter[state]': STATES[st] } : {}) }, Math.min(1000, Math.max(1, Number(c.raw('limit')) || 20)))).map(d => shapeArticle(d, j.site));
         return { out: { items, count: items.length } };
       }
       const read = async (id: number) => (await j.call('GET', `content/articles/${id}`)).data;
-      if (op === 'get') return { out: shapeArticle(await read(idOf(c, 'Article'))) };
+      if (op === 'get') return { out: shapeArticle(await read(idOf(c, 'Article')), j.site) };
       const image = await imageOf(c);
       if (op === 'upload image') { if (!image) throw new Error('Choose where the image comes from'); return { out: await upload(image) }; }
       if (op === 'replace image') {
         const id = idOf(c, 'Article'), old = text(c, 'oldImage').trim();
         if (!old) throw new Error('Image to replace is not set');
         if (!image) throw new Error('Choose where the image comes from');
-        const now = shapeArticle(await read(id));
+        const now = shapeArticle(await read(id), j.site);
         const local = old.startsWith(`${j.site}/`) ? old.slice(j.site.length + 1) : old;
         const swap = (src: string, alt?: string) => { const a = replaceImage(now.intro, local, src, { alt }), b = replaceImage(now.full, local, src, { alt }); return { intro: a.html, full: b.html, count: a.count + b.count }; };
         if (!swap('x').count) throw new Error(`The text of "${now.title}" has no image ${old}`);
         const m = await upload(image), done = swap(m.path, m.alt);
         const saved = await j.call('PATCH', `content/articles/${id}`, { body: { introtext: done.intro, fulltext: done.full } });
-        return { out: { ...shapeArticle(saved.data), replaced: done.count, image: m } };
+        return { out: { ...shapeArticle(saved.data, j.site), replaced: done.count, image: m } };
       }
       const create = op === 'create', state = create ? c.raw('state') || 'draft' : c.raw('newState') || 'leave as is';
       const id = create ? 0 : idOf(c, 'Article');
@@ -373,7 +374,7 @@ export const cmsActivities: Activity[] = [
       }
       if (!Object.keys(body).length) throw new Error('Nothing to change: fill at least one field');
       const saved = await j.call(create ? 'POST' : 'PATCH', create ? 'content/articles' : `content/articles/${id}`, { body });
-      return { out: { ...shapeArticle(saved.data), ...(m ? { image: m } : {}) } };
+      return { out: { ...shapeArticle(saved.data, j.site), ...(m ? { image: m } : {}) } };
     },
   },
 ];
