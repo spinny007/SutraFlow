@@ -199,7 +199,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     use: ['An amount over a limit, a missing field, a status that must be approved.'],
     other: [['Many conditions, first or all matches', 'router'], ['One value with many cases', 'switch']],
     steps: ['Fill in the left value, the comparison and the right value.', 'Connect <em>true</em> and <em>false</em>. A branch that is not taken is skipped, and [[merge]] waits correctly for it.'],
-    output: ['The input, unchanged.'],
+    output: ['The input, unchanged. Result shows the check with its values: <code>20 greater than 59: false</code>.'],
   },
   switch: {
     scope: ['One value compared with a list of cases; one output per case plus <em>default</em>.'],
@@ -207,7 +207,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     use: ['Routing by status, country, message type or operation.'],
     other: [['Conditions on different fields', 'router']],
     steps: ['Set the value, for example <code>{{input.status}}</code>.', 'List the cases. Each becomes an output.', 'Connect <em>default</em> for anything else.'],
-    output: ['The input, unchanged.'],
+    output: ['The input, unchanged. Result shows the value and the case it matched.'],
   },
   router: {
     scope: ['Named conditions, each with its own output, plus <em>otherwise</em>.', 'First match only, or every match (fan-out).'],
@@ -215,7 +215,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     use: ['Content-based routing: each message goes where its content says.'],
     other: [['A single yes/no', 'if']],
     steps: ['Add one row per route: a name and a formula that is true or false, for example <code>{input.amount} > 1000</code>.', 'Choose <em>first match</em> or <em>all matches</em>.', 'Connect each route and <em>otherwise</em>.'],
-    output: ['The input, unchanged, on each matched route.'],
+    output: ['The input, unchanged, on each matched route. Result shows each route that was tried, with true or false.'],
   },
   forEach: {
     scope: ['Running the connected steps once for every item of a list.', 'A maximum item count as a safety limit.'],
@@ -237,7 +237,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     outScope: ['Waiting for a person: use [[approval]].'],
     use: ['Backing off before a retry, sending a reminder tomorrow morning.'],
     steps: ['Enter the milliseconds, or a date in <em>Or until</em> such as <code>{{input.dueAt}}</code>.'],
-    output: ['The input, unchanged.'],
+    output: ['The input, unchanged. Result shows how long it waited.'],
   },
   approval: {
     scope: ['Pausing a run until the people it names approve or reject, in the Approval Center (<code>/approvals</code>), on a computer or a phone.', 'Approvers by role and by account (accounts may come from the data); any one of them, all of them, or a number of them; one rejection rejects.', 'Details shown to the approvers as labelled fields; a comment required on rejection (or always).', 'A due time that escalates to other roles or goes on through an <em>expired</em> output; reminders and email notices through an SMTP connection.'],
@@ -252,7 +252,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     outScope: ['Values kept between runs: use an administrator-managed Project property, a Memory table or a database.'],
     use: ['Counters, a running total, a value chosen in one branch and used in another.'],
     steps: ['General offers <strong>Variable storage</strong>: choose declared/plain storage to update a Sutra variable (for example test), or record-by-ID storage for grouped values. Select a known name or enter a custom name, then its value on General; Input edits the same configuration and supports mapping.', 'Give a <strong>Record ID</strong> (new steps start with 1): every step with the same ID adds to one record, another ID makes another, so all values of a run sit in one structure: <code>{ "1": { "name": "Jane Doe", "role": "admin" }, "2": { "who": "jane.doe@example.com" } }</code>. An ID may come from the data, for example <code>{{input.orderId}}</code>, for one record per order in a For-Each.', 'Add a row per variable: name and value.', 'Read them later as <code>{vars.1.name}</code> in any formula, or with [[getVar]]: everything, or one ID.', 'Without a Record ID (steps made before 2.1.3) the variables are plain: <code>{vars.name}</code>.'],
-    output: ['The input, unchanged, so the steps after it still have the earlier data. What it set is written to its log, one line per variable (<code>1.batch = batch-0930</code>), shown on its Output tab under <em>Log</em> after a test.'],
+    output: ['The input, unchanged, so the steps after it still have the earlier data. What it set is written to its log, one line per variable (<code>1.batch = batch-0930</code>), and shown on its Output tab under <em>Result</em> after a test.'],
   },
   getVar: {
     scope: ['A snapshot of every Local variable and its latest value, or one named Local variable.'],
@@ -384,7 +384,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     outScope: ['Alerts to people: use [[emailSend]].'],
     use: ['Recording business events: received, processed, skipped.'],
     steps: ['Write the message with references and choose the level.'],
-    output: ['The input, unchanged.'],
+    output: ['The input, unchanged. Result shows the level and the text it wrote.'],
   },
   validate: {
     scope: ['Checking that required fields are present and not empty.', 'Optional JSON Schema/XSD validation using the same contracts as Map/Parse/Render, including types, patterns and formats.'],
@@ -550,7 +550,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     outScope: ['Sutras not started by [[busSubscribe]] in explicit mode.'],
     use: ['Acknowledging only after the step that must not be lost, such as saving an order or sending the reply; sending a message back or to the dead-letter queue on purpose.'],
     steps: ['Set the subscriber\'s acknowledgement mode to explicit.', 'Place Confirm message after the last operation that must finish before the broker may remove the message.', 'Choose confirm, requeue or reject (dead-letter). Put one on every path that ends the run; a run that ends without one is treated as failed.', 'Do not confirm early when a later failure must cause redelivery.'],
-    output: ['The input, unchanged.'],
+    output: ['The input, unchanged. Result shows what was done with the message.'],
   },
   /* ---------------- Email ---------------- */
   emailSend: {
@@ -756,7 +756,7 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     outScope: ['Deleting articles, menus, modules and extensions.', 'Content of page builders that keep it outside the article text.'],
     use: ['The same article on several sites.', 'A new picture in an existing article.'],
     steps: ['In the Joomla administrator, enable the plugins Web Services - Content, Web Services - Media and API Authentication - Token. Copy the token from your user profile, tab Joomla API Token.', 'Add a Joomla site connection: the site address without /administrator, and the token from a Secret property. The address must use https, except on this computer or a private network.', 'Pick the operation. New articles are unpublished unless State says published. When updating, an empty field stays unchanged.'],
-    output: ['The article: <code>id</code>, <code>title</code>, <code>alias</code>, <code>intro</code>, <code>full</code>, <code>state</code>, <code>categoryId</code>, <code>introImage</code>, <code>fullImage</code>; <code>image</code> when one was uploaded; <code>replaced</code> says how many images in the text changed.'],
+    output: ['The article: <code>id</code>, <code>url</code>, <code>title</code>, <code>alias</code>, <code>intro</code>, <code>full</code>, <code>state</code>, <code>categoryId</code>, <code>introImage</code>, <code>fullImage</code>; <code>image</code> when one was uploaded; <code>replaced</code> says how many images in the text changed.', '<code>text</code> has the whole text, and <code>publishedAt</code> the time in UTC from which visitors can read it. For an article planned for later, this time is still to come.'],
     guide: ['An uploaded image never overwrites another one: a second <code>shop.jpg</code> is saved as <code>shop-2.jpg</code>.'],
   },
   twitch: {
@@ -826,12 +826,12 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     guide: ['A non-zero exit code or a traceback fails the step with the last lines of the error.'],
   },
   facebookPage: {
-    scope: ['Posts with a text and a link, with up to ten photos, or with a video: at once, or at a set time up to 30 days ahead.', 'Reading, changing and deleting posts.', 'Comments: listing them, commenting on a post, answering, hiding, showing and deleting.'],
-    outScope: ['Personal profiles and groups: Meta gives programs no way to post there.', 'Reels, stories, Messenger, Instagram and Page statistics.'],
-    use: ['Publishing announcements, also planned ones.', 'Answering or hiding comments.'],
+    scope: ['Posts with a text and a link, with up to ten photos, or with a video: at once, or at a set time up to 30 days ahead.', 'Reading, changing and deleting posts.', 'Comments: listing them, commenting on a post, answering, hiding, showing and deleting.', 'Statistics of the Page, day by day, and of a single post.'],
+    outScope: ['Personal profiles and groups: Meta gives programs no way to post there.', 'Reels, stories, Messenger and Instagram.'],
+    use: ['Publishing announcements, also planned ones.', 'Answering or hiding comments.', 'A weekly report: how many people saw the Page, and which post did best.'],
     steps: ['Pick the connection and the Page id. <strong>Test connection</strong> lists the Pages with their ids.', 'Pick the operation and fill its fields.'],
-    output: ['<code>id</code> and <code>url</code> of the post or comment; <code>posts</code> or <code>items</code>, and <code>count</code>, for lists.'],
-    guide: ['A post or comment is never sent again by itself when Facebook\'s answer is lost, because it may be out already.', 'The connection needs a sign-in or a long-lived token: Facebook has no API key. See <a href="#facebook-token">which token, and how to get it</a>.'],
+    output: ['<code>id</code> and <code>url</code> of the post or comment; <code>posts</code> or <code>items</code>, and <code>count</code>, for lists.', '<em>page statistics</em>: <code>items</code> has a line for each day with <code>views</code>, <code>viewers</code>, <code>engagements</code>, <code>pageViews</code>, <code>followers</code>, <code>newFollowers</code>, <code>lostFollowers</code> and <code>videoViews</code>, and <code>total</code> has their sums.', '<em>post statistics</em>: <code>views</code>, <code>viewers</code>, <code>clicks</code>, <code>reactions</code>, <code>comments</code> and <code>shares</code> since the post was made.'],
+    guide: ['A post or comment is never sent again by itself when Facebook\'s answer is lost, because it may be out already.', 'The connection needs a sign-in or a long-lived token: Facebook has no API key. See <a href="#facebook-token">which token, and how to get it</a>.', 'Statistics need the scope <code>read_insights</code>. Meta gives them only for Pages with at least 100 likes or followers, and updates them about once a day.', 'There is no total for <code>viewers</code>: a person who came on two days would be counted twice.', 'Meta withdraws a figure now and then. The step then leaves it out and says so in its note, and the other figures still come.'],
   },
   facebookTrigger: {
     scope: ['New comments on the posts of a Page, and new posts of the Page.', 'Two ways: check at intervals, which needs no public address, or receive Meta\'s signed messages on the gateway.'],
@@ -840,6 +840,54 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     steps: ['Pick the connection and the Page id; it may be a project property.', 'For intervals: set how often to check (at least 30 seconds) and how many of the newest posts to watch.', 'For signed messages: set the <em>Client secret</em> and a <em>Verify token</em> on the connection, choose the path and deploy. In the Meta app: Webhooks &gt; Page, with the public gateway address and that path, the same verify token, and the field <em>feed</em>. SutraFlow connects the Page to the app itself, which needs the scope <code>pages_manage_metadata</code>.'],
     output: ['<code>event</code>, <code>pageId</code>, <code>postId</code>, <code>commentId</code>, <code>parentId</code>, <code>message</code>, <code>from</code>, <code>url</code>, <code>at</code>; <code>data</code> has everything Facebook sent.'],
     guide: ['The Page\'s own comments start nothing unless you tick it, so a Sutra that answers does not start itself.', 'Only what happens after the first deployment starts the Sutra. The place reached is saved, so a restart neither misses nor repeats a comment.', 'Facebook leaves out the name of the writer when the app does not have the permissions for it.'],
+  },
+  linkedin: {
+    scope: ['Posts as the signed-in person or as a company page: text, a link with its title and picture, one to twenty images, an MP4 video, a document (PDF, Word, PowerPoint) or a poll.', 'Changing the text of a post, and deleting a post.', 'Comments: listing, writing, answering and deleting them.', 'The posts of a company page, its followers and its statistics in total or by day.'],
+    outScope: ['Messages, advertising, and the posts of a person: LinkedIn opens those only to approved partners.', 'Posts planned for later: start the Sutra with a [[timer]] at that time.'],
+    use: ['Publishing announcements, articles and price lists.', 'Answering the comments on a company page.'],
+    steps: ['Pick the connection. <strong>Test connection</strong> names the person and, when allowed, the pages with their ids.', 'Pick the operation, and whether to post as the person or as a company page.', 'Fill the fields. Files are files on the server, for example saved there by an earlier step.'],
+    output: ['<code>id</code> (<code>urn:li:share:...</code>) and <code>url</code> of the post or comment. Keep the id to change or delete it later.', '<code>items</code> and <code>count</code> for lists; <code>followers</code>, <code>totals</code> and <code>rows</code> for statistics.'],
+    guide: ['LinkedIn does not read the title and picture of a link by itself: fill <em>Title</em>, <em>Description</em> and <em>Picture</em>.', 'Write the text as people should read it. <code>#word</code> becomes a hashtag, and <code>@[Name](urn:li:organization:12345)</code> a mention.', 'A post or comment is never sent again by itself when the answer of LinkedIn is lost, because it may be out already.', 'The sign-in ends after about 60 days: see <a href="#linkedin-setup">how to set LinkedIn up</a>.'],
+  },
+  linkedinTrigger: {
+    scope: ['New comments on the posts of a LinkedIn company page.'],
+    outScope: ['Comments on the posts of a person, likes, and messages.', 'Comments on posts older than the number of posts to watch.'],
+    use: ['Telling the team about a new comment, and answering it after a person has written the answer.'],
+    steps: ['Pick the connection and the Page id; it may be a project property.', 'Set how often to check and how many posts to watch. Each check uses one call, and one more for every post: five posts every 30 minutes use 288 calls a day. The developer portal of LinkedIn shows what your app may use.', 'Deploy.'],
+    output: ['<code>event</code>, <code>pageId</code>, <code>postId</code>, <code>commentId</code>, <code>parentId</code>, <code>text</code>, <code>fromId</code>, <code>url</code>, <code>at</code>; <code>data</code> has everything LinkedIn sent.'],
+    guide: ['The comments of the page itself start nothing unless you tick it, so a Sutra that answers does not start itself.', 'Only what happens after the first deployment starts the Sutra. The place reached is saved, so a restart neither misses nor repeats a comment.', 'LinkedIn gives the id of the writer, not the name.', 'When the calls of the day are used up, the trigger says so and goes on by itself.'],
+  },
+  x: {
+    scope: ['Posts as the signed-in account: text, one to twenty images, a GIF, a video or a poll.', 'Replies to posts that mention or quote your account, and deleting a post.', 'Your own posts with likes, replies, reposts and impressions, and for the last 30 days also the clicks.', 'The posts that mention your account.'],
+    outScope: ['Quoting a post, and answering strangers who did not mention you: X opens those only to its Enterprise customers.', 'Direct messages, and changing a post.', 'Posts planned for later: start the Sutra with a [[timer]] at that time.'],
+    use: ['Publishing announcements and new articles.', 'Answering people who mention you, after a person has read the answer.', 'A weekly report of what was read.'],
+    steps: ['Pick the connection. <strong>Test connection</strong> names the account.', 'Pick the operation and fill the fields. Images and videos are files on the server, for example saved there by an earlier step.', 'Test the step once. A test posts for real, and you can remove the post with <em>delete post</em>.'],
+    output: ['<code>id</code> and <code>url</code> of the post. Keep the id to answer or delete it later.', '<code>items</code> and <code>count</code> for lists. Each item has <code>text</code>, <code>url</code>, <code>createdAt</code>, <code>likes</code>, <code>replies</code>, <code>reposts</code>, <code>quotes</code>, <code>bookmarks</code> and <code>impressions</code>, and with <em>Also clicks</em> also <code>linkClicks</code> and <code>profileClicks</code>.'],
+    guide: ['X charges for every call, and a post with a link costs more than ten times as much as one without: see <a href="#x-prices">what X charges</a>.', 'The step counts a text as X does: a link has 23 characters, and an emoji or a Chinese sign 2. A text that is too long stops the step before anything is sent. Nothing is cut off.', 'A post is never sent again by itself when the answer of X is lost, because it may be out already. If you run the failed run again with the same text, X can recognise the request and give its first answer; this is not guaranteed, so look at the account first.', 'X refuses the same text twice in a short time. Put something that changes into it, such as the date.'],
+  },
+  wix: {
+    scope: ['Blog: writing, changing, publishing and listing articles. You may write in HTML, Markdown or plain text.', 'Images: putting a picture from the server or from the web into the site.', 'Contacts: finding, creating and updating people.', 'Orders: finding them, and marking one as sent with its tracking number.', 'Products: finding them, and changing their stock by SKU.', 'Form entries, and the data collections of the site.'],
+    outScope: ['Changing pages or the design of the site.', 'Creating products, taking payments and paying money back.', 'Videos.'],
+    use: ['Publishing the same article on Wix, WordPress and LinkedIn.', 'Keeping the stock in the shop the same as in your warehouse.', 'Telling the buyer that the parcel is on its way.'],
+    steps: ['Pick the connection. <strong>Test connection</strong> names the site and tells you what the key may use. See <a href="#wix-setup">how to set it up</a>.', 'Pick the operation and fill the fields that appear.', 'Test the step once. A new article starts as a draft, so nobody sees your test.'],
+    output: ['An article: <code>id</code>, <code>title</code>, <code>url</code> and <code>status</code>. Keep the id if you want to change it later.', 'A list: <code>items</code> and <code>count</code>.', 'A contact: <code>existed</code> tells whether it was there before.', 'An order marked as sent: <code>trackingLink</code>, and <code>already</code> when it had been done before.', 'Stock: <code>quantity</code> and <code>inStock</code> after the change.', 'Added data items: <code>ids</code>, and <code>failed</code> with the rows Wix refused.'],
+    guide: ['For a picture inside the text, first use <em>Images: upload image</em>, and then put the <code>url</code> you get into the article.', 'Wix takes long articles in parts. The step cuts the text between paragraphs and puts it together again, so you do not have to think about it.', 'Marking an order as sent twice does no harm. The step sees that it was done, and only sends what is still open.', 'Wix has two generations of its store. The step finds out which one your site has.', 'An article is never sent again by itself when the answer of Wix is lost. Look at the blog before you run the step again.'],
+  },
+  wixTrigger: {
+    scope: ['New orders, form entries, contacts and blog articles. You choose which, and each has its own output.'],
+    outScope: ['Changes to something that is already there, such as an order that was sent or cancelled.'],
+    use: ['Telling the team about a new order, and saving it in a table.', 'Answering a form entry.'],
+    steps: ['Pick the connection.', 'Tick what should start the Sutra.', 'Connect an output for each kind you ticked.', 'Deploy.'],
+    output: ['<code>event</code> is <code>order</code>, <code>form</code>, <code>contact</code> or <code>article</code>.', 'An order: <code>number</code>, <code>total</code>, <code>currency</code>, <code>payment</code>, <code>buyer</code>, <code>shipTo</code> and <code>items</code>.', 'A form entry: <code>form</code>, and <code>values</code> with the labels of the form, such as <code>values["First name"]</code>.', '<code>data</code> has everything Wix sent.'],
+    guide: ['Only what comes in after the first deployment starts the Sutra. The place reached is saved, so a restart neither misses nor repeats an order.', 'Tick <em>Only paid orders</em> if you want to wait for the money. The order then starts the Sutra when it is paid, up to 60 days later.', 'If the key may not read the forms themselves, entries still come, but <code>values</code> has the technical names of the fields.', 'A form entry with a payment counts when it is paid within an hour. After that, find it with [[wix]] <em>Forms: read entries</em>.'],
+  },
+  xTrigger: {
+    scope: ['New posts that mention your account, including answers to your posts.'],
+    outScope: ['Likes, new followers and direct messages.'],
+    use: ['Telling the team that somebody wrote to you, and answering after a person has approved the answer.'],
+    steps: ['Pick the connection.', 'Set how often to check. 900 seconds, which is every 15 minutes, suits most accounts.', 'Deploy.'],
+    output: ['<code>event</code>, <code>postId</code>, <code>text</code>, <code>fromId</code>, <code>replyTo</code>, <code>conversationId</code>, <code>url</code>, <code>at</code>; <code>data</code> has everything X sent.', '<code>fromUser</code> and <code>fromName</code> are filled only when <em>Names of the authors</em> is ticked, because X charges for each name.'],
+    guide: ['Your own posts start nothing, so a Sutra that answers does not start itself.', 'Only what happens after the first deployment starts the Sutra. The place reached is saved, so a restart neither misses nor repeats a mention.', 'You pay for each mention once a day, however often the trigger looks at it.', 'X gives only the newest 800 mentions. If more arrive between two checks, the older ones cannot be read, and the trigger tells you so. A busy account needs a shorter time between checks.', 'When X allows no more calls for a while, or your credit is used up, the trigger says so and goes on by itself later.'],
   },
   /* ---------------- Custom ---------------- */
   jsCode: {

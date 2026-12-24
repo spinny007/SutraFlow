@@ -26,13 +26,13 @@ export const ADMIN_ONLY_CHAPTERS: Chapter[] = [
   {
     id: 'redeploy-approval', title: 'Redeploying needs a person',
     html: `
-<p>A newer version of a Sutra is the point of a release, so a deployment may replace what is deployed, but never without someone seeing what is replaced and saying yes. Before anything changes, every deployment works out its <strong>plan</strong>:</p>
+<p>The purpose of a release is to replace an older version of a Sutra with a newer one. This must never happen unnoticed. A person sees what will be replaced, and agrees. For this reason, every deployment first works out its <strong>plan</strong>:</p>
 <table class="t"><thead><tr><th>Each Sutra is</th><th>Meaning</th><th>Needs approval</th></tr></thead><tbody>
 <tr><td><b>new</b></td><td>Not on this server yet</td><td>No</td></tr>
 <tr><td><b>unchanged</b></td><td>The same content as the version deployed here</td><td>No</td></tr>
 <tr><td><b>deployed again</b></td><td>The same content as here, not deployed now</td><td>No</td></tr>
 <tr><td><b>replaces</b></td><td>On this server with other content: the version here is replaced</td><td>Yes</td></tr>
-<tr><td><b>undeployed</b></td><td>Deployed here and not in the release (unless <em>keep others</em>), or in the release but not deployed there: a release built while a Sutra was undeployed undeploys it here too</td><td>Yes</td></tr>
+<tr><td><b>undeployed</b></td><td>The Sutra is deployed here but is not in the release, and <em>keep others</em> is not set. Or it is in the release but was undeployed where the release was built, and is therefore undeployed here too.</td><td>Yes</td></tr>
 </tbody></table>
 <p>Only the Sutras the plan names start or stop. Other Sutras of the project that are unchanged keep running, and Sutras of other projects are not touched: their APIs keep answering and their listeners keep their connections.</p>
 <p>A changed schema also needs approval. The plan ends with a <strong>plan id</strong>: a short hash of the release and of what is on this server now. If someone changes a Sutra on the server after the plan was read, its id changes.</p>
@@ -41,19 +41,19 @@ export const ADMIN_ONLY_CHAPTERS: Chapter[] = [
 <li><strong>Admin Console, Releases</strong>, and the designer's Releases page: the plan is shown under the release. When it replaces or undeploys something, <em>Deploy</em> stays off until the project's name is typed.</li>
 <li><strong>Terminal</strong>: <code>sutra deploy release.zip</code> shows the plan and asks you to type <code>yes</code>. Anything else stops it.</li>
 <li><strong>Pipeline</strong>: <code>sutra check release.zip</code> prints the plan and its id, a person approves it at the pipeline's manual gate, then <code>sutra deploy release.zip --approve &lt;plan id&gt;</code> deploys. Without <code>--approve</code>, a deployment that replaces something stops with <strong>exit code 3</strong>. With an id that no longer matches, it is refused and nothing changes.</li>
-<li><strong>Release palette</strong>: the <em>Check package</em> step outputs <code>plan</code>; give <code>plan.planId</code> to <em>Deploy package</em>'s <em>Approved plan</em>, after an Approval step.</li>
+<li><strong>Release palette</strong>: the <em>Check package</em> step outputs the <code>plan</code>. After an Approval step, pass <code>plan.planId</code> to <em>Approved plan</em> of the <em>Deploy package</em> step.</li>
 </ul>
 <p>Packages in <code>SUTRA_DEPLOY_DIR</code>, <code>sutra test</code> and rollbacks count as approved: the person who put the file there, or asked for the rollback, approved it. Every deployment records who approved it, and the plan id, in the audit log.</p>
 <p class="h">Connections and properties are never overwritten</p>
-<p>A deployment creates the connections, project properties and logging settings that are missing. Those already on the server are kept exactly as they are and listed in the plan's <strong>checklist</strong>: name, type, where it points (host, address or file, without credentials) and which fields the release or config file has different values for. Values are never shown. <code>--checklist checklist.md</code> writes the checklist as Markdown for the team that verifies it.</p>
-[[tip:Good practice|Read the checklist after every deploy to a new environment: a connection kept from before may point at the wrong host.<br>Approve in the pipeline, not by hand on the server: the approval is then recorded with the run.]]`,
+<p>A deployment creates the connections, project properties and logging settings that are missing. Those already on the server are kept exactly as they are and appear in the <strong>checklist</strong> of the plan. It shows the name, the type, where it points (host, address or file, without credentials), and the fields for which the release or config file has different values. The values themselves are never shown. <code>--checklist checklist.md</code> writes the checklist as Markdown for the team that verifies it.</p>
+[[tip:Good practice|Read the checklist after every deployment to a new environment. A connection that was already there may point at the wrong host.<br>Approve in the pipeline and not by hand on the server, so that the approval is recorded with the run.]]`,
   },
   {
     id: 'config-files', title: 'Configuration as files',
     html: `
 <p>A server's settings and its projects' connections can be kept in Git as a config file (YAML or JSON) and put on any server with one command. This lets the team that runs servers set up test and production the same way, from a pipeline.</p>
 <table class="t"><thead><tr><th>Part</th><th>Holds</th></tr></thead><tbody>
-<tr><td><code>server</code></td><td>Engine properties, roles, system accounts (without tokens), connections shared by all projects, gateway options, firewall, trusted proxies, script and release policies, gateway plans and apps (without keys), alert channels and rules, server knowledge bases and their grants, and <code>engines</code>: engine tuning and status levels for all engines (an engine's own values stay in the Admin Console, since engine ids differ between servers)</td></tr>
+<tr><td><code>server</code></td><td>Engine properties, roles, system accounts (without tokens) and connections shared by all projects. Gateway options, firewall, trusted proxies, gateway plans and apps (without keys). Script and release policies, alert channels and rules, server knowledge bases and their grants. <code>engines</code> holds the engine tuning and status levels for all engines. The values of a single engine stay in the Admin Console, because engine ids differ between servers.</td></tr>
 <tr><td><code>projects</code></td><td>Each project's properties, logging and connections</td></tr>
 </tbody></table>
 <p>People are never in a config file: they come from single sign-on or the Admin Console. Single sign-on and certificates are set on each server.</p>
@@ -62,14 +62,14 @@ export const ADMIN_ONLY_CHAPTERS: Chapter[] = [
 sutra config check config/sutraflow.yaml --env config/env/prod.yaml                   # what would be created; changes nothing
 sutra config apply config/sutraflow.yaml --env config/env/prod.yaml --checklist checklist.md</pre>
 <ul>
-<li><strong>Apply creates only what is missing.</strong> Everything to create is created together: if one item cannot be created (an unknown kind, a connection naming one that does not exist, a Sutra not deployed yet), the apply stops with an error and <em>nothing</em> is created.</li>
+<li><strong>Apply creates only what is missing.</strong> All new items are created together. If one of them cannot be created, the apply stops with an error and <em>nothing</em> is created. Typical reasons are an unknown kind, a connection that refers to one that does not exist, or a Sutra that is not deployed yet.</li>
 <li><strong>What is already there is never changed.</strong> Engine tuning and status levels count as there once any value is saved on the server. It is listed in the checklist (name, type, where it points, the fields with other values) for a person to check by hand. <code>--checklist</code> writes it as Markdown.</li>
 <li><strong>Check</strong> runs the same steps and then undoes them, so it finds every error an apply would. Use it in pull requests.</li>
-<li>In a terminal, apply shows what it will create and asks first; <code>--yes</code> skips the question in pipelines. Each item created is written to the audit log.</li>
-<li>Permissions follow what the file holds: Deploy on its projects, Users and roles for roles and system accounts, Gateway for plans, apps and the firewall, Alerts for alerts, Server settings for the rest.</li>
+<li>In a terminal, apply shows what it will create and asks before it does so. In a pipeline, <code>--yes</code> skips the question. Each item created is written to the audit log.</li>
+<li>The permissions needed depend on the content of the file. Projects need Deploy, and roles and system accounts need Users and roles. Plans, apps and the firewall need Gateway, and alerts need Alerts. Everything else needs Server settings.</li>
 </ul>
 <p class="h">Environment files and secrets</p>
-<p>Keep one config file for what every environment has, and a small environment file per environment (<code>--env env/prod.yaml</code>) for what differs: hosts, users, folders, secrets. The environment file is merged over the config file; lists are matched by name. A value can be:</p>
+<p>Keep one config file for everything the environments have in common. Add a small environment file for each environment (<code>--env env/prod.yaml</code>) with what differs, such as hosts, users, folders and secrets. The environment file is merged over the config file, and lists are matched by name. A value can be:</p>
 <table class="t"><thead><tr><th>Written as</th><th>Example</th><th>Read</th></tr></thead><tbody>
 <tr><td>The value</td><td><code>value: s3cret</code></td><td>As it is; for a secret, <code>config check</code> warns unless <code>--allow-plain-secrets</code></td></tr>
 <tr><td><code>\${env:NAME}</code></td><td><code>value: \${env:ERP_DB_PASSWORD}</code></td><td>From the environment where <code>sutra config</code> runs: the CI system's secret variables</td></tr>
@@ -124,7 +124,7 @@ projects:
 <table class="t"><thead><tr><th>In the image</th><th>Not in the image (it stays per environment)</th></tr></thead><tbody>
 <tr><td>The SutraFlow program (studio, engine, gateway, Admin Console, the <code>sutra</code> command), Node.js 24, the guides, the samples</td><td>Your projects and Sutras, connections, properties, secrets, people, runs: all in the <strong>database</strong>. Releases come with <code>sutra deploy</code>, settings with <code>sutra config apply</code>.</td></tr>
 </tbody></table>
-<p><strong>The image is the same for every project and every environment.</strong> You never build an image per project, per application or per environment. Development, test and production run the same <code>sutraflow:[[version]]</code>; what differs is the database each one points at, its master key, and the releases and settings deployed into it.</p>
+<p><strong>The image is the same for every project and every environment.</strong> You never build an image for a project, an application or an environment. Development, test and production all run the same <code>sutraflow:[[version]]</code>. They differ in the database they use, in their master key, and in the releases and settings deployed into them.</p>
 <table class="t"><thead><tr><th>When this changes</th><th>New image?</th><th>What to do instead</th></tr></thead><tbody>
 <tr><td>A new Sutra, or a new version of one</td><td>No</td><td>Deploy a release (<a href="#ch-add-application">Adding an application</a>)</td></tr>
 <tr><td>A new project (application)</td><td>No</td><td>Deploy its release; apply its config file</td></tr>
@@ -153,9 +153,9 @@ projects:
 </ol>
 <p>For a studio and an engine together, or a cluster with PostgreSQL, use the Compose files instead: copy <code>deploy/docker/env.example</code> to <code>.env</code>, fill it in, and run <code>docker compose -f deploy/docker/compose.cluster.yml --env-file .env up -d</code>. From a release package, <code>sutraflow docker cluster up</code> does the same and makes the <code>.env</code> for you.</p>
 <p class="h">A production install with Compose, step by step</p>
-<p>A fresh studio and engine from the official image, in its own folder, on ports chosen in <code>.env</code> (here 4900 and 4901, so it does not clash with another SutraFlow on 4800). The screenshots are from a real install on Windows with Docker Desktop; the commands are the same in a Linux shell.</p>
+<p>This example sets up a new studio and engine from the official image, in a folder of its own. The ports are chosen in <code>.env</code>. Here they are 4900 and 4901, so that they do not clash with another SutraFlow on 4800. The screenshots come from an installation on Windows with Docker Desktop. The commands are the same in a Linux shell.</p>
 <ol>
-<li><strong>Remove an old image (only if there is one).</strong> Stopped containers made from it go first (<code>docker rm &lt;name&gt;</code>); their volumes stay.<br><code>docker images</code> then <code>docker rmi sutraflow:2.1.9</code></li>
+<li><strong>Remove an old image, if there is one.</strong> First remove the stopped containers made from it with <code>docker rm &lt;name&gt;</code>. Their volumes stay.<br>Then run <code>docker images</code> and <code>docker rmi sutraflow:2.1.9</code>.</li>
 </ol>
 [[img:docker-remove-old|An image built earlier on this machine, removed before pulling the official one.]]
 <ol start="2">
@@ -167,14 +167,14 @@ projects:
 <li><strong>Write <code>.env</code></strong> beside it. Two values you make up yourself, nobody hands them to you:
 <ul>
 <li><code>SUTRA_ADMIN_TOKEN</code>: the password of the admin API, any long random text. The containers read it on start and accept exactly that value from then on.</li>
-<li><code>SUTRA_MASTER_KEY</code>: the vault key, 32 random bytes in Base64. <strong>Back it up</strong>: without it the secrets cannot be read.</li>
+<li><code>SUTRA_MASTER_KEY</code> is the key of the vault, 32 random bytes in Base64. <strong>Back it up.</strong> Without it, the secrets cannot be read.</li>
 </ul>
 In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $t = New-Object byte[] 24; $r.GetBytes($t); $k = New-Object byte[] 32; $r.GetBytes($k)</code><br><code>"SUTRA_ADMIN_TOKEN=" + (($t | ForEach-Object { $_.ToString('x2') }) -join '')</code><br><code>"SUTRA_MASTER_KEY=" + [Convert]::ToBase64String($k)</code><br>On Linux: <code>openssl rand -hex 24</code> and <code>openssl rand -base64 32</code>. Add the rest from <code>env.example</code>: the image, the version, the environment name and the ports.</li>
 </ol>
 [[img:docker-master-key|Making the master key and the admin token (blurred here). A master key must be 32 bytes: the last command checks it.]]
 <p><strong>The master key, before the first start:</strong></p>
 <ul>
-<li>Make it once per environment (development, test and production each have their own) and put it in <code>.env</code> before <code>docker compose up</code>: the engine encrypts every secret with it from the first one on.</li>
+<li>Create it once for each environment. Development, test and production each have their own. Put it into <code>.env</code> before <code>docker compose up</code>, because the engine encrypts every secret with it from the first one on.</li>
 <li>Check it: <code>[Convert]::FromBase64String("&lt;key&gt;").Length</code> must answer <code>32</code>.</li>
 <li><strong>Back it up</strong> at once, apart from the server: a password manager or your secret store. A backup of the database is useless without it, and a new key cannot read the secrets saved with the old one.</li>
 <li>Never change it on a running environment, and never copy production's key to test.</li>
@@ -197,7 +197,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 </ol>
 [[img:docker-ready|Both healthy, published on the ports from .env, and ready.]]
 <ol start="7">
-<li><strong>The studio: create the administrator.</strong> Open <code>http://localhost:4900/</code>. The first visit asks for the administrator: a name and a password (twice).</li>
+<li><strong>The studio: create the administrator.</strong> Open <code>http://localhost:4900/</code>. On the first visit, the page asks for the name of the administrator and a password, which is entered twice.</li>
 </ol>
 [[img:docker-studio-setup|First visit to the studio: Create the administrator.]]
 <p>The designer (the editor) opens at once, signed in. It is only in the studio.</p>
@@ -205,7 +205,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p>The Admin Console is at <code>http://localhost:4900/admin</code>, with the same sign-in.</p>
 [[img:docker-studio-console|The studio's Admin Console.]]
 <ol start="8">
-<li><strong>The engine: make its first administrator</strong> on the command line. The engine is headless: no designer (<code>/</code> answers 404), and it does not offer to create the administrator in the browser.<br><code>docker compose exec -e ADMIN_PW="&lt;first password&gt;" engine sutra user add admin --role administrator --password-from-env ADMIN_PW</code></li>
+<li><strong>The engine: create its first administrator</strong> on the command line. The engine is headless. It has no designer (<code>/</code> answers 404), and it does not offer to create the administrator in the browser.<br><code>docker compose exec -e ADMIN_PW="&lt;first password&gt;" engine sutra user add admin --role administrator --password-from-env ADMIN_PW</code></li>
 </ol>
 [[img:docker-engine-admin|The engine's first administrator, made inside the container (no token to type).]]
 <ol start="9">
@@ -216,7 +216,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 [[img:docker-engine-new-password|Choose your password: replaces the one given on the command line.]]
 [[img:docker-engine-console|The engine's Admin Console: one engine, the leader, ready; the gateway listening.]]
 <ol start="10">
-<li><strong>A system account for pipelines</strong>, with only the role it needs, and its token (shown once: put it in the pipeline's secret store). Tokens expire and can be revoked one by one; the admin token in <code>.env</code> cannot.<br><code>docker compose exec engine sutra user add ci-deployer --system --role deployer</code><br><code>docker compose exec engine sutra token create ci-deployer --name pipeline --expires-days 90</code></li>
+<li><strong>Create a system account for pipelines</strong> with only the role it needs, and a token for it. The token is shown once, so put it into the secret store of the pipeline at once. Tokens expire and can be revoked one by one. This is not possible with the admin token in <code>.env</code>.<br><code>docker compose exec engine sutra user add ci-deployer --system --role deployer</code><br><code>docker compose exec engine sutra token create ci-deployer --name pipeline --expires-days 90</code></li>
 </ol>
 [[img:docker-system-account|A system account and its token (hidden here), listed and revoked.]]
 <p>People and system accounts can also be managed in the Admin Console, on the <em>Users</em> and <em>System accounts</em> pages.</p>
@@ -233,7 +233,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td><b>Studio</b></td><td>Asked for on the first visit (<em>Create the administrator</em>); signed in at once</td><td>The same name and password for the designer and its Admin Console</td></tr>
 <tr><td><b>Engine</b></td><td>Made on the command line (<code>sutra user add ... --role administrator</code>); the browser does not offer it</td><td><code>/admin</code>; the first sign-in asks for a new password (not with <code>--keep-password</code>)</td></tr>
 </tbody></table>
-<p><strong>Separate accounts.</strong> The studio and the engine each have their own database, so their people and system accounts are separate: an administrator of the studio cannot sign in to the engine, and the other way round. Make the people each one needs on each. In a cluster (<code>compose.cluster.yml</code>, Kubernetes) all engines share one PostgreSQL database and therefore one set of accounts.</p>
+<p><strong>Separate accounts.</strong> The studio and the engine each have their own database, and therefore their own people and system accounts. An administrator of the studio cannot sign in to the engine, and the other way round. Create the people that each of them needs. In a cluster (<code>compose.cluster.yml</code>, Kubernetes), all engines share one PostgreSQL database and one set of accounts.</p>
 <p><strong>A forgotten password or a locked account</strong>, from the server (use <code>studio</code> instead of <code>engine</code> for a studio account):<br><code>docker compose exec -e NEW_PW="&lt;new password&gt;" engine sutra user password admin --password-from-env NEW_PW</code><br><code>docker compose exec engine sutra user unlock admin</code></p>
 <p class="h">People, system accounts and roles in containers</p>
 <table class="t"><thead><tr><th>Kind</th><th>Who</th><th>Signs in with</th></tr></thead><tbody>
@@ -249,7 +249,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td><code>viewer</code></td><td>Read what it is granted, change nothing (a person's default)</td></tr>
 <tr><td><code>apiCaller</code></td><td>Call gateway services (a system account's default)</td></tr>
 </tbody></table>
-<p>Without <code>--project</code> a role applies to all projects; with <code>--project "Orders"</code> to that project only. Run the commands in the container that should hold the account.</p>
+<p>Without <code>--project</code>, a role applies to all projects. With <code>--project "Orders"</code>, it applies to that project only. Run the commands in the container that should hold the account.</p>
 <table class="t"><thead><tr><th>Task</th><th>Command</th></tr></thead><tbody>
 <tr><td>Add a person (the password through a variable, not in the command history; they choose their own at the first sign-in)</td><td><code>docker compose exec -e NEW_PW="&lt;first password&gt;" engine sutra user add priya --role operator --display "Priya Shah" --email priya@example.com --password-from-env NEW_PW</code></td></tr>
 <tr><td>List people and system accounts</td><td><code>docker compose exec engine sutra user list</code></td></tr>
@@ -262,11 +262,12 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td>Rotate tokens</td><td><code>docker compose exec engine sutra token list ci-orders</code>, then <code>... sutra token revoke ci-orders &lt;token id&gt;</code></td></tr>
 </tbody></table>
 <p>A brand-new project is not on the engine yet: for its first deploy, give the pipeline's account <code>deployer</code> without <code>--project</code>, or deploy once with the admin token.</p>
-<p><strong>Using a token.</strong> Inside a container <code>sutra</code> needs none: it uses that container's own <code>SUTRA_ADMIN_TOKEN</code>, which the compose files and manifests set. A container started by hand without it answers <em>A token is required</em>: add <code>-e SUTRA_ADMIN_TOKEN=...</code> to <code>docker run</code>, or pass <code>--token</code>. From another machine or a pipeline: <code>sutra status --server http://localhost:4901 --token &lt;token&gt;</code>, or set <code>SUTRA_SERVER</code> and <code>SUTRA_ADMIN_TOKEN</code> once. A system account's token can do only what its role allows. Do not hand out the admin token from <code>.env</code>: it acts as an administrator and can only be replaced by changing <code>.env</code> and restarting.</p>
+<p><strong>Using a token.</strong> Inside a container, <code>sutra</code> needs no token, because it uses the <code>SUTRA_ADMIN_TOKEN</code> of that container, which the compose files and manifests set. If you started a container by hand without it, the command answers <em>A token is required</em>. In that case, add <code>-e SUTRA_ADMIN_TOKEN=...</code> to <code>docker run</code>, or pass <code>--token</code>.</p>
+<p>From another machine or a pipeline, use <code>sutra status --server http://localhost:4901 --token &lt;token&gt;</code>, or set <code>SUTRA_SERVER</code> and <code>SUTRA_ADMIN_TOKEN</code> once. The token of a system account can do only what its role allows. Do not give the admin token from <code>.env</code> to others. It acts as an administrator, and can only be replaced by changing <code>.env</code> and restarting.</p>
 <p class="h">Deploying a Sutra package to the engine</p>
 <ul>
-<li><b>By the drop folder:</b> put the <code>.sutra</code> file in the folder named by <code>SUTRA_DEPLOY_FOLDER</code> (<code>C:\\sutra-production\\deploy-drop</code> above), then <code>docker compose restart engine</code>. Packages there are deployed when the engine starts; the pipeline that put them there had them approved.</li>
-<li><b>With a plan and an approval:</b><br><code>docker compose cp orders-1.4.0.sutra engine:/tmp/</code><br><code>docker compose exec engine sutra check /tmp/orders-1.4.0.sutra</code><br><code>docker compose exec engine sutra deploy /tmp/orders-1.4.0.sutra --approve &lt;plan id&gt;</code><br><code>check</code> lists what is new, unchanged, replaced and undeployed and gives the plan id; nothing is replaced without it (<a href="#ch-redeploy-approval">Redeploying needs a person</a>).</li>
+<li><b>With the drop folder:</b> put the <code>.sutra</code> file into the folder that <code>SUTRA_DEPLOY_FOLDER</code> names (<code>C:\\sutra-production\\deploy-drop</code> above). Then run <code>docker compose restart engine</code>. Packages in this folder are deployed when the engine starts. Their approval is the task of the pipeline that put them there.</li>
+<li><b>With a plan and an approval:</b><br><code>docker compose cp orders-1.4.0.sutra engine:/tmp/</code><br><code>docker compose exec engine sutra check /tmp/orders-1.4.0.sutra</code><br><code>docker compose exec engine sutra deploy /tmp/orders-1.4.0.sutra --approve &lt;plan id&gt;</code><br><code>check</code> lists what is new, unchanged, replaced and undeployed, and gives the plan id. Nothing is replaced without this id (<a href="#ch-redeploy-approval">Redeploying needs a person</a>).</li>
 </ul>
 <p class="h">Running it day to day (Compose)</p>
 <table class="t"><thead><tr><th>Task</th><th>Command, in the install folder</th></tr></thead><tbody>
@@ -279,7 +280,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td>Remove the containers, keep the data</td><td><code>docker compose down</code></td></tr>
 <tr><td>Remove everything <strong>including the data</strong></td><td><code>docker compose down -v</code>: cannot be undone</td></tr>
 </tbody></table>
-<p>The data is in the Docker volumes (<code>sutraflow-production_studio-data</code> and <code>sutraflow-production_engine-data</code> above); stopping, upgrading and <code>down</code> keep it. From an unpacked release package, <code>sutraflow docker up</code> (Windows: <code>bin\\sutraflow.cmd docker up</code>) uses the same Compose file and makes <code>.env</code> with the admin token and the master key on first use; the ports and the other settings can be added to it afterwards.</p>
+<p>The data is in the Docker volumes, above <code>sutraflow-production_studio-data</code> and <code>sutraflow-production_engine-data</code>. It is kept when you stop, upgrade or run <code>down</code>. From an unpacked release package, <code>sutraflow docker up</code> (Windows: <code>bin\\sutraflow.cmd docker up</code>) uses the same Compose file. On first use, it creates <code>.env</code> with the admin token and the master key. You can add the ports and the other settings to it afterwards.</p>
 <p class="h">Commands you need every day</p>
 <table class="t"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
 <tr><td><code>docker ps</code></td><td>Running containers, their ports, and <em>healthy</em> once <code>/health</code> answers</td></tr>
@@ -299,16 +300,16 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <li>Make or pull the new image, for example <code>sutraflow:[[version]]</code>.</li>
 <li>Stop every engine and the studio: <code>docker compose stop</code>, or in Kubernetes <code>kubectl -n sutraflow-prod scale deploy/sutraflow-engine --replicas=0</code> (and the studio, if any).</li>
 <li>Change the tag: <code>SUTRA_VERSION</code> in <code>.env</code>, or <code>newTag</code> in the overlay's <code>kustomization.yaml</code>.</li>
-<li>Start: <code>docker compose up -d</code>, or <code>kubectl apply -k deploy/kubernetes/overlays/prod</code> (which also sets the replicas back). The first engine to start makes the database changes; the others wait for it.</li>
+<li>Start with <code>docker compose up -d</code>, or with <code>kubectl apply -k deploy/kubernetes/overlays/prod</code>, which also restores the number of replicas. The first engine to start makes the database changes, and the others wait for it.</li>
 <li>Check: <code>sutra status</code> shows the new version on every engine.</li>
 </ol>
 <p>Restarts with the <em>same</em> version (a changed setting, a moved node, <code>kubectl rollout restart</code>) are rolling and lose nothing: each engine drains before it stops and the others keep serving.</p>
-[[tip:Remember|One image for everything; projects travel as releases, settings as config files.<br>The database and the master key are the environment: back them up, and never share them between test and production.]]`,
+[[tip:Remember|There is one image for everything. Projects travel as releases, and settings as config files.<br>The database and the master key are the environment. Back them up, and never share them between test and production.]]`,
   },
   {
     id: 'lifecycle', title: 'From development to production, step by step',
     html: `
-<p>How an application (a SutraFlow project and its Sutras) moves from a designer's machine to test (UAT) and to production, with or without Docker, by hand or by a pipeline. The steps are the same whichever way the servers run; only where the commands are typed changes.</p>
+<p>This chapter follows an application, which is a SutraFlow project with its Sutras, from the machine of a designer to test (UAT) and to production. It covers servers with and without Docker, and deployments by hand and by a pipeline. The steps are always the same. Only the place where you type the commands differs.</p>
 <p class="h">Three things travel separately</p>
 <table class="t"><thead><tr><th>What</th><th>Who makes it</th><th>How it travels</th><th>How often</th></tr></thead><tbody>
 <tr><td><b>The SutraFlow program</b></td><td>The SutraFlow release</td><td>A release package (installer zip or tar.gz) for servers without Docker; the image for containers</td><td>When you upgrade SutraFlow</td></tr>
@@ -326,18 +327,18 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p class="h">The path of one application, step by step</p>
 <ol>
 <li><strong>Design and try</strong> in the development studio: Sutras, their test data, the project's connections pointing at development systems.</li>
-<li><strong>Build a release</strong>: Designer, <em>Releases</em>, <em>Build</em> (choose the version), or from Git in a pipeline: <code>sutra package --from-git . --version 1.4.0 --out orders-1.4.0.zip</code>. The release holds the Sutras, not the passwords.</li>
-<li><strong>First time only: write the config files.</strong> Export what the project uses from development:<br><code>sutra config export --project "Orders" --out config/orders.yaml</code><br>Commit it to Git. Then write a small environment file per environment, <code>config/env/uat.yaml</code> and <code>config/env/prod.yaml</code>, with that environment's hosts and users, and secrets as <code>\${env:NAME}</code> (read from the pipeline's secret store) or <code>file:/run/secrets/name</code>. Add <code>--server-settings</code> to the export the first time you set up a whole server (gateway options, roles, system accounts, alerts). See <a href="#ch-config-files">Configuration as files</a>.</li>
+<li><strong>Build a release.</strong> In the Designer, open <em>Releases</em>, choose <em>Build</em> and enter the version. In a pipeline, build it from Git with <code>sutra package --from-git . --version 1.4.0 --out orders-1.4.0.zip</code>. The release holds the Sutras, but no passwords.</li>
+<li><strong>The first time only, write the config files.</strong> Export what the project uses from development and commit the file to Git:<br><code>sutra config export --project "Orders" --out config/orders.yaml</code><br>Then write a small environment file for each environment, <code>config/env/uat.yaml</code> and <code>config/env/prod.yaml</code>, with its hosts and users. Give secrets as <code>\${env:NAME}</code>, which is read from the secret store of the pipeline, or as <code>file:/run/secrets/name</code>. When you set up a whole server for the first time, add <code>--server-settings</code> to the export. It includes the gateway options, roles, system accounts and alerts. See <a href="#ch-config-files">Configuration as files</a>.</li>
 <li><strong>Test / UAT</strong>:
   <ol>
   <li><code>sutra config check config/orders.yaml --env config/env/uat.yaml</code>: what would be created, and the checklist of what is already there. Changes nothing.</li>
   <li><code>sutra config apply config/orders.yaml --env config/env/uat.yaml</code>: creates the missing connections, properties and secrets.</li>
   <li><code>sutra check orders-1.4.0.zip</code>: the plan (new, unchanged, <em>replaces</em>, undeployed) and its plan id.</li>
-  <li><code>sutra deploy orders-1.4.0.zip</code>: asks for <code>yes</code> if something is replaced; in a pipeline <code>--approve &lt;plan id&gt;</code> after the approval gate.</li>
+  <li><code>sutra deploy orders-1.4.0.zip</code> asks for <code>yes</code> if something is replaced. In a pipeline, use <code>--approve &lt;plan id&gt;</code> after the approval gate.</li>
   <li>Testers use the APIs, approvals and dashboards on UAT.</li>
   </ol></li>
-<li><strong>Production</strong>: the same four commands with <code>--env config/env/prod.yaml</code> and the <em>same</em> <code>orders-1.4.0.zip</code>. Never rebuild a release for production: what was tested is what goes live.</li>
-<li><strong>Later versions</strong>: only steps 2, 4 and 5. The config apply creates only what is new (a connection added in 1.5.0, say) and lists everything else for checking; nothing set by hand on a server is overwritten.</li>
+<li><strong>Production</strong> uses the same four commands with <code>--env config/env/prod.yaml</code> and the <em>same</em> <code>orders-1.4.0.zip</code>. Never rebuild a release for production. What was tested is what goes live.</li>
+<li><strong>Later versions</strong> need only steps 2, 4 and 5. The config apply creates what is new, for example a connection added in 1.5.0, and lists everything else for checking. It does not overwrite anything that was set by hand on a server.</li>
 </ol>
 <p>Each command talks to a server's admin port: give <code>--server https://uat-engine:4800 --token &lt;token&gt;</code>, or set <code>SUTRA_SERVER</code> and <code>SUTRA_ADMIN_TOKEN</code> once. The token is a system account's (<code>sutra token create ci-deployer</code>), with Deploy on the project. A brand-new project needs Deploy on all projects (or the admin token) the first time.</p>
 <p class="h">Three ways to deploy, the same result</p>
@@ -349,7 +350,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p>A fourth way suits fixed set-ups: put <code>.sutra</code> packages in the deploy folder (<code>SUTRA_DEPLOY_DIR</code>, <code>/deploy</code> in the image). Engines deploy them when they start. It is how an engine-only appliance carries its applications, but it has no approval step, so use it only where the folder is controlled.</p>
 <p class="h">"Silent" for the program, and for applications</p>
 <ul>
-<li><strong>Installing SutraFlow</strong> without a browser: on a VM, <code>sutraflow install --config install.json</code> (<a href="#ch-install-silent">Silent installation</a>); in Docker, the environment variables are the installation: there is nothing else to run.</li>
+<li><strong>Installing SutraFlow</strong> without a browser: on a VM, use <code>sutraflow install --config install.json</code> (<a href="#ch-install-silent">Silent installation</a>). In Docker, the environment variables are the installation, and there is nothing else to run.</li>
 <li><strong>Deploying applications</strong> without a browser: the <code>sutra</code> commands above.</li>
 <li><strong>The first administrator</strong> of an engine-only server: <code>sutra user add admin --role administrator --password-from-env ADMIN_PW</code> on the server (with Docker, <code>docker exec -e ADMIN_PW=... &lt;engine&gt; sutra user add ...</code>). A studio asks for it on its first visit instead.</li>
 </ul>
@@ -360,31 +361,31 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td>On a runner with Node.js 24 and the release package</td><td>VMs, Docker or Kubernetes</td><td>Use <code>bin/sutraflow cli</code> from the unpacked package of the server's version</td></tr>
 <tr><td>Inside Kubernetes</td><td>Kubernetes</td><td>The Job in <code>deploy/kubernetes/jobs/config-and-deploy.yaml</code> runs the config apply and the approved deploy from inside the cluster, so the admin port never leaves it</td></tr>
 </tbody></table>
-[[tip:Good practice|Keep the config file, the environment files and the pipeline in the project's Git repository; secrets only in the CI secret store.<br>Number releases (1.4.0, 1.4.1) and keep the zips: an earlier zip is the way back.<br>Read the checklist after the first deployment to each environment: a connection kept from before may still point at the wrong host.]]`,
+[[tip:Good practice|Keep the config file, the environment files and the pipeline in the Git repository of the project. Keep secrets only in the CI secret store.<br>Number the releases (1.4.0, 1.4.1) and keep the zips. An earlier zip is the way back.<br>Read the checklist after the first deployment to each environment. A connection that was already there may still point at the wrong host.]]`,
   },
   {
     id: 'add-application', title: 'Adding an application to a running cluster',
     html: `
-<p>A cluster is running, in Docker, in Kubernetes or on VMs, and a new application (a new project) must go live, or a new version of an existing one. <strong>No new image, no new container and no restart are needed.</strong> The application goes into the shared database through any one engine, and every engine serves it within one heartbeat (5 seconds).</p>
+<p>A cluster is running in Docker, in Kubernetes or on VMs. Now a new application, which means a new project, or a new version of an existing one has to go live. <strong>You need no new image, no new container and no restart.</strong> Any one engine brings the application into the shared database, and every engine serves it within one heartbeat (5 seconds).</p>
 <p class="h">What you need</p>
 <ul>
 <li>The release zip from the designers, for example <code>billing-1.0.0.zip</code>.</li>
 <li>The project's config file and the environment file for this environment (<a href="#ch-lifecycle">From development to production</a>, step 3), with its secrets in environment variables or files.</li>
-<li>The admin address of any engine, and a token: a system account's with Deploy on all projects for a new project (on the project for a new version), or the cluster's <code>SUTRA_ADMIN_TOKEN</code>.</li>
+<li>You need the admin address of any engine, and a token. It can be the token of a system account. A new project requires Deploy on all projects, and a new version requires Deploy on that project. The <code>SUTRA_ADMIN_TOKEN</code> of the cluster also works.</li>
 </ul>
 <p class="h">The steps</p>
 <ol>
 <li><strong>Tell <code>sutra</code> where the cluster is</strong> (once per terminal):<br><code>SUTRA_SERVER=http://&lt;admin address&gt;</code>, <code>SUTRA_ADMIN_TOKEN=&lt;token&gt;</code> (PowerShell: <code>$env:SUTRA_SERVER = "..."</code>).</li>
 <li><strong>Check the settings</strong>: <code>sutra config check billing.yaml --env env/prod.yaml</code>. It lists what will be created and stops on any problem (a missing environment variable, a connection naming one that does not exist).</li>
-<li><strong>Create them</strong>: <code>sutra config apply billing.yaml --env env/prod.yaml --checklist checklist.md</code>. All or nothing; existing items are kept and listed in <code>checklist.md</code>.</li>
+<li><strong>Create them</strong> with <code>sutra config apply billing.yaml --env env/prod.yaml --checklist checklist.md</code>. Either all of them are created or none. Existing items are kept and listed in <code>checklist.md</code>.</li>
 <li><strong>Check the release</strong>: <code>sutra check billing-1.0.0.zip</code>. For a new project every Sutra is <em>new</em>, so no approval is needed. For a new version, the Sutras it <em>replaces</em> are listed, with the plan id.</li>
 <li><strong>Deploy</strong>: <code>sutra deploy billing-1.0.0.zip</code> (type <code>yes</code> when asked), or <code>--approve &lt;plan id&gt;</code> in a pipeline.</li>
-<li><strong>Verify</strong>: Admin Console, <em>Applications</em> shows the project and its Sutras deployed; <em>Engines</em> shows every engine alive; call one of its APIs through the load balancer or Ingress.</li>
+<li><strong>Verify</strong> the result in the Admin Console. <em>Applications</em> shows the project with its deployed Sutras, and <em>Engines</em> shows that every engine is alive. Then call one of the APIs through the load balancer or Ingress.</li>
 </ol>
-<p>The Admin Console way is the same in pages: <em>Releases</em>, upload, read the plan and checklist, <em>Deploy</em>. Settings that the release needs and the server lacks show in the checklist; create them with <code>sutra config apply</code> or in the Admin Console before the Sutras run.</p>
+<p>You can do the same in the Admin Console. Open <em>Releases</em>, upload the file, read the plan and the checklist, and choose <em>Deploy</em>. Settings that the release needs and the server does not have appear in the checklist. Create them with <code>sutra config apply</code> or in the Admin Console before the Sutras run.</p>
 <p class="h">Where the admin address is</p>
 <table class="t"><thead><tr><th>Cluster</th><th>Admin address for the steps</th></tr></thead><tbody>
-<tr><td>Docker Compose on one machine</td><td><code>http://localhost:4800</code> (the studio in <code>compose.cluster.yml</code>), or run the commands inside an engine container: <code>docker compose cp billing-1.0.0.zip engine-1:/tmp/</code> then <code>docker compose exec engine-1 sutra deploy /tmp/billing-1.0.0.zip</code> (inside a container, <code>sutra</code> needs no address or token: it uses that container's own engine and <code>SUTRA_ADMIN_TOKEN</code>)</td></tr>
+<tr><td>Docker Compose on one machine</td><td><code>http://localhost:4800</code>, the studio in <code>compose.cluster.yml</code>. Or run the commands inside an engine container: <code>docker compose cp billing-1.0.0.zip engine-1:/tmp/</code>, then <code>docker compose exec engine-1 sutra deploy /tmp/billing-1.0.0.zip</code>. There, <code>sutra</code> needs no address or token. It uses the engine and the <code>SUTRA_ADMIN_TOKEN</code> of that container.</td></tr>
 <tr><td>Kubernetes, from your laptop</td><td><code>kubectl -n sutraflow-prod port-forward svc/sutraflow-engine 4800:4800</code> in one terminal; then <code>http://localhost:4800</code> in another</td></tr>
 <tr><td>Kubernetes, from a pipeline</td><td>The Job in <code>deploy/kubernetes/jobs/config-and-deploy.yaml</code>: it runs inside the namespace, with the release address and the approved plan id</td></tr>
 <tr><td>VMs</td><td>Any engine's admin port on the private network, for example <code>https://engine-1.internal:4801</code></td></tr>
@@ -398,14 +399,14 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td>Files it reads or writes</td><td>If every engine must see them, a shared volume at <code>/data/files</code> (ReadWriteMany in Kubernetes, a shared drive on VMs)</td></tr>
 <tr><td>Timers and folder or mailbox listeners</td><td>Nothing to do: the leader runs them, once for the cluster</td></tr>
 </tbody></table>
-[[note:Many applications, one cluster|A cluster runs any number of projects. They share the engines and the database; roles keep each team to its own projects. Give a project its own cluster only when it must be isolated (separate data, a separate network) or sized on its own.]]`,
+[[note:Many applications, one cluster|A cluster runs any number of projects. They share the engines and the database, and roles limit each team to its own projects. A project needs its own cluster only if it must be isolated, with separate data or a separate network, or if it must be sized on its own.]]`,
   },
   {
     id: 'cluster-console', title: 'One Admin Console for the whole cluster',
     html: `
-<p>Every engine of a cluster, and the studio, serves the Admin Console on its admin port. They all read the same database, so <strong>each one shows the whole cluster</strong>: every engine, every project and deployed Sutra, every run, the queue, the gateway, people and the audit log. It does not matter which one you open. The Admin Console is not the leader's: the leader only runs timers and listeners (<a href="#ch-cluster">Setting up a cluster</a>).</p>
+<p>Every engine of a cluster, and the studio, serves the Admin Console on its admin port. They all read the same database, so <strong>each one shows the whole cluster</strong>. You see every engine, every project and deployed Sutra, every run, the queue, the gateway, the people and the audit log, whichever one you open. The Admin Console does not belong to the leader. The leader only runs timers and listeners (<a href="#ch-cluster">Setting up a cluster</a>).</p>
 <p class="h">Give people one address</p>
-<p>Put the admin ports of all engines behind one address on your private network (an internal load balancer, an internal Ingress, or a VPN host name) with <code>/ready</code> as the health check. A sign-in is a cookie signed with a key kept in the shared database, so it is valid on every engine: when an engine stops, the load balancer sends the next page to another engine and the person stays signed in.</p>
+<p>Put the admin ports of all engines behind one address in your private network, with <code>/ready</code> as the health check. This can be an internal load balancer, an internal Ingress or a VPN host name. The sign-in is a cookie, signed with a key from the shared database, so it is valid on every engine. When an engine stops, the load balancer sends the next page to another one, and the person stays signed in.</p>
 <table class="t"><thead><tr><th>Cluster</th><th>The Admin Console</th></tr></thead><tbody>
 <tr><td>One machine (studio and engine)</td><td><code>http://localhost:4800</code>, or the engine's <code>4801</code></td></tr>
 <tr><td>VMs</td><td>An internal load balancer over every engine's admin port (<code>4801</code>), for example <code>https://sutra-admin.internal</code></td></tr>
@@ -425,7 +426,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p>Every step is several database round trips, and the cluster's leader, queue and heartbeats run through the database. Put PostgreSQL in the same data centre or cloud region as the engines, with a round trip of about 2 ms or less (<code>SELECT 1</code> from an engine machine). A managed PostgreSQL in the engines' region is ideal.</p>
 <table class="t"><thead><tr><th>Measured 4 November 2026, image 2.1.6, two engines</th><th>Round trip</th><th>Result</th></tr></thead><tbody>
 <tr><td>PostgreSQL 18.2 on the same machine</td><td>0.4 ms</td><td>Ready in 4 s; 120 simultaneous calls answered in 3.9 s, steps shared by both engines, each step once; leader killed: 8 of 8 slow calls answered, new leader in 5.6 s; <code>docker stop</code> drained and exited 0</td></tr>
-<tr><td>Hosted PostgreSQL 17.2 over the internet (through the provider's connection pooler)</td><td>75 ms</td><td>Started, deployed once, elected one leader, no errors, but each call took 3 to 8 s instead of 0.15 s, and 120 calls at once were not answered within 60 s</td></tr>
+<tr><td>Hosted PostgreSQL 17.2 over the internet (through the provider's connection pooler)</td><td>75 ms</td><td>The cluster started, deployed once, elected one leader and showed no errors. But each call took 3 to 8 s instead of 0.15 s, and 120 calls at once were not answered within 60 s.</td></tr>
 </tbody></table>
 <p>A database far away works for a Sutra's own <em>database connections</em> (Resources, Database connection), where a few queries per run are fine. It is not suitable as the engines' own <code>SUTRA_DB</code>.</p>`,
   },
@@ -456,7 +457,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
   {
     id: 'containers', title: 'Containers and Kubernetes',
     html: `
-<p>SutraFlow runs from one image: studio, engine or both, chosen with <code>SUTRA_MODE</code>. The image is the same for every environment; settings come from environment variables and config files, and releases from <code>sutra deploy</code>.</p>
+<p>SutraFlow runs from one image, as studio, as engine or as both. <code>SUTRA_MODE</code> decides which. The image is the same for every environment. Settings come from environment variables and config files, and releases from <code>sutra deploy</code>.</p>
 <table class="t"><thead><tr><th>Image from</th><th>How</th></tr></thead><tbody>
 <tr><td>The official registry</td><td><code>ghcr.io/spinny007/sutraflow:[[version]]</code> (also <code>2.1</code> and <code>latest</code>), for amd64 and arm64. It is signed with cosign (keyless) and carries an SBOM and provenance. <code>deploy/docker/README.md</code> gives the verify command.</td></tr>
 <tr><td>Your registry</td><td>Copy the official image, or build on it: <code>FROM ghcr.io/spinny007/sutraflow:[[version]]</code></td></tr>
@@ -468,22 +469,23 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p class="h">Kubernetes</p>
 <p><code>deploy/kubernetes</code> holds Kustomize files:</p>
 <ul>
-<li><strong>base</strong>: engines with readiness and liveness checks, a disruption budget, and a network policy that opens the gateway but keeps the admin API inside;</li>
-<li><strong>overlays/test</strong>: one engine and the optional studio;</li>
-<li><strong>overlays/prod</strong>: three engines, an autoscaler and an Ingress;</li>
+<li><strong>base</strong> has engines with readiness and liveness checks, a disruption budget, and a network policy that opens the gateway but keeps the admin API inside.</li>
+<li><strong>overlays/test</strong> has one engine and the optional studio.</li>
+<li><strong>overlays/prod</strong> has three engines, an autoscaler and an Ingress.</li>
 <li><strong>jobs/config-and-deploy.yaml</strong>: a Job that applies the config file and deploys an approved release.</li>
 </ul>
 <pre>kubectl -n sutraflow-test create secret generic sutraflow --from-literal=SUTRA_ADMIN_TOKEN=... --from-literal=SUTRA_MASTER_KEY=... --from-literal=SUTRA_DB=postgres://...
 kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <p class="h">Memory in a container</p>
-<p>Node memory is the engine's heap; Node needs memory outside it too (buffers, code, threads). Set it to about 70 % of the container's memory limit. In a container the image starts Node directly, so set <code>NODE_OPTIONS=--max-old-space-size=&lt;MB&gt;</code> and <code>SUTRA_MEMORY_MB</code> to the same number (the engine then knows the value it was started with); <code>ENGINE_MEMORY_MB</code> is for the <code>sutraflow</code> launcher. An engine reads its container's limit (cgroup v2 or v1) and, when Node memory is above about 75 % of it, warns in its start log, on the Engines page and in <code>sutra engines health</code>, with a suggested value. It never changes anything: you decide. The Kubernetes templates set both beside the container limit (2 GiB: 1,408 MB), and the Docker Compose files show them as a comment.</p>
+<p>Node memory is the heap of the engine. Node also needs memory outside it, for buffers, code and threads. Set the Node memory to about 70 % of the memory limit of the container. In a container, the image starts Node directly. Therefore set <code>NODE_OPTIONS=--max-old-space-size=&lt;MB&gt;</code> and <code>SUTRA_MEMORY_MB</code> to the same number, so that the engine knows the value it was started with. <code>ENGINE_MEMORY_MB</code> is only for the <code>sutraflow</code> launcher.</p>
+<p>An engine reads the limit of its container (cgroup v2 or v1). When Node memory is above about 75 % of it, the engine warns in its start log, on the Engines page and in <code>sutra engines health</code>, and suggests a value. It never changes anything by itself. The Kubernetes templates set both values beside the container limit (2 GiB: 1,408 MB). The Docker Compose files show them as a comment.</p>
 <table class="t"><thead><tr><th>Container memory limit</th><th>Node memory (--max-old-space-size)</th><th>Cache memory at 25 %</th></tr></thead><tbody>
 <tr><td>1 GB</td><td>704 MB</td><td>176 MB</td></tr>
 <tr><td>2 GB</td><td>1,408 MB</td><td>352 MB</td></tr>
 <tr><td>4 GB</td><td>2,816 MB</td><td>704 MB</td></tr>
 <tr><td>8 GB</td><td>5,696 MB</td><td>1,424 MB</td></tr>
 </tbody></table>
-<p>Engines in a cluster share one PostgreSQL database and one master key; back the key up. Behind an Ingress, put the controller's address range in <code>server.gateway.trustedProxies</code> in the config file, so callers' addresses are read correctly. Project files that every engine must see need a shared (ReadWriteMany) volume at <code>/data/files</code>.</p>`,
+<p>The engines of a cluster share one PostgreSQL database and one master key. Back up the key. Behind an Ingress, enter the address range of the controller in <code>server.gateway.trustedProxies</code> of the config file, so that the addresses of the callers are read correctly. If every engine must see the project files, mount a shared volume (ReadWriteMany) at <code>/data/files</code>.</p>`,
   },
   {
     id: 'ci-pipelines', title: 'CI/CD pipelines',
@@ -497,12 +499,12 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <li><strong>Deploy</strong>: <code>sutra config apply --yes</code> (creates what is missing), then <code>sutra deploy release.zip --approve &lt;plan id&gt;</code>.</li>
 </ol>
 <p>The pipeline signs in with a system account's token (<code>sutra token create</code>), kept in the CI system's secret store with the environment's secrets. The account needs Deploy on the projects, plus Users or Server settings only if the config file sets those. Set <code>SUTRA_CI_USER</code> to the person who started the pipeline so the audit log names them.</p>
-[[tip:Good practice|One config file for every environment, one small environment file each; all in Git, secrets in the CI secret store.<br>Promote the same release zip from test to production; never rebuild it for production.]]`,
+[[tip:Good practice|Use one config file for all environments and one small environment file for each. Keep them all in Git, and the secrets in the CI secret store.<br>Promote the same release zip from test to production. Never rebuild it for production.]]`,
   },
   {
     id: 'admin-role', title: 'What administrators do',
     html: `
-<p>SutraFlow has two kinds of people. <strong>Designers</strong> build Sutras in the studio and release them; the <em>SutraFlow User Guide</em> is theirs. <strong>Administrators</strong> install and upgrade SutraFlow, run its engines, look after its database, people and security, and receive releases on test and production servers. This guide is theirs.</p>
+<p>Two groups of people work with SutraFlow. <strong>Designers</strong> build Sutras in the studio and release them. The <em>SutraFlow User Guide</em> is written for them. <strong>Administrators</strong> install and upgrade SutraFlow and run its engines. They look after its database, people and security, and they receive releases on test and production servers. This guide is written for them.</p>
 <table class="t"><thead><tr><th>Task</th><th>Where</th></tr></thead><tbody>
 <tr><td>Choose a set-up: one server, PostgreSQL, a cluster, Docker</td><td><a href="#ch-plan">Planning a server</a></td></tr>
 <tr><td>Install a server, by pages in the browser or silently from a file</td><td><a href="#ch-install">The web installer</a>, <a href="#ch-install-silent">Silent installation</a></td></tr>
@@ -518,7 +520,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <tr><td>Health, metrics, traces and logs</td><td><a href="#ch-monitoring">Monitoring</a></td></tr>
 </tbody></table>
 <p>Designers who also run their own development machine need only <a href="#ch-install">The web installer</a> and <a href="#ch-install-dev">Development machines</a>.</p>
-[[note:Who is an administrator|An account with the Administrator role on all projects. The installer makes the first one; more are added under Admin Console, Users. Some tasks need only part of it: the Engines, Gateway, Users and roles, Audit and Server settings permissions are separate, so an operations team can run the servers without designing anything.]]`,
+[[note:Who is an administrator|An administrator has an account with the Administrator role on all projects. The installer creates the first one, and you add more under Admin Console, Users. Some tasks need only part of this role. Engines, Gateway, Users and roles, Audit and Server settings are separate permissions, so an operations team can run the servers without designing anything.]]`,
   },
   {
     id: 'plan', title: 'Planning a server',
@@ -533,7 +535,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 </tbody></table>
 <p>The installer asks for each of these. Moving from SQLite to PostgreSQL later takes a minute (<a href="#ch-move-postgres">Moving to PostgreSQL</a>), so starting small is safe.</p>
 <p class="h">Do I need a web server (Apache, IIS, nginx, Laragon, WAMP, LAMP)?</p>
-<p><strong>No.</strong> SutraFlow has web servers of its own: the studio port serves the designer, Admin Console, Approval Center, the guides and the admin API; the gateway ports serve the deployed Sutras (REST, SOAP, WebSocket, MCP, AI agents) over HTTP and HTTPS, with certificates of your own or from Let's Encrypt, renewed automatically. It needs no PHP and no Apache. Laragon, WAMP or LAMP are only a convenient way to get Node.js, PostgreSQL and MySQL on one machine (<a href="#ch-install-dev">Development machines</a>).</p>
+<p><strong>No.</strong> SutraFlow has its own web servers. The studio port serves the designer, the Admin Console, the Approval Center, the guides and the admin API. The gateway ports serve the deployed Sutras (REST, SOAP, WebSocket, MCP, AI agents) over HTTP and HTTPS. The certificates are your own, or come from Let's Encrypt and are renewed automatically. SutraFlow needs no PHP and no Apache. Laragon, WAMP or LAMP are only a convenient way to get Node.js, PostgreSQL and MySQL on one machine (<a href="#ch-install-dev">Development machines</a>).</p>
 <p>Put a web server or load balancer <em>in front of</em> SutraFlow (a reverse proxy) only when one of these applies:</p>
 <table class="t"><thead><tr><th>When</th><th>Why a web server in front helps</th></tr></thead><tbody>
 <tr><td>Ports 80 and 443 are already used by Apache, IIS or nginx on the machine</td><td>Only one program can listen on a port: the existing web server keeps them and passes SutraFlow's addresses (a host name or a path) on to its ports.</td></tr>
@@ -542,9 +544,10 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <tr><td>A friendly local address on a developer machine, such as <code>http://sutra.test</code></td><td>Laragon's Apache gives every project a <code>.test</code> name; SutraFlow keeps its own port behind it.</td></tr>
 <tr><td>The studio must be reached from other machines</td><td>The studio listens on <code>127.0.0.1</code> by default. A proxy with its own access rules (VPN, single sign-on, IP allow list) is safer than opening the admin port directly.</td></tr>
 </tbody></table>
-<p>Otherwise leave it out: a proxy is one more thing to configure, secure and keep running, and SutraFlow's gateway already handles TLS, Let's Encrypt, security policies, rate limits and request size limits itself. When you do use one:</p>
+<p>In all other cases, leave it out. A proxy is one more component to configure, secure and keep running. The gateway of SutraFlow already handles TLS, Let's Encrypt, security policies, rate limits and limits for the size of requests. If you do use a proxy:</p>
 <ul>
-<li><strong>List the proxy as trusted</strong>: Admin Console &rarr; Gateway &rarr; Firewall &rarr; <em>Trusted proxies</em>, or <code>sutra gateway proxies --trusted 127.0.0.1</code>. From a trusted proxy SutraFlow reads <code>X-Forwarded-For</code> (the caller's address, for the firewall, IP rules, rate limits, logs and sign-in attempts) and <code>X-Forwarded-Proto</code> (HTTPS that the proxy ended, for <em>Require HTTPS</em> and secure cookies); from anyone else it ignores both, so a caller cannot claim another address. Without a trusted proxy, SutraFlow sees the proxy's address for every caller, and a call that reaches it over plain HTTP counts as not HTTPS. List only proxies that replace these headers with their own, and never an address range that callers can reach directly.</li>
+<li><strong>List the proxy as trusted</strong> under Admin Console &rarr; Gateway &rarr; Firewall &rarr; <em>Trusted proxies</em>, or with <code>sutra gateway proxies --trusted 127.0.0.1</code>. From a trusted proxy, SutraFlow reads two headers. <code>X-Forwarded-For</code> gives the address of the caller for the firewall, IP rules, rate limits, logs and sign-in attempts. <code>X-Forwarded-Proto</code> says that the caller used HTTPS up to the proxy, which matters for <em>Require HTTPS</em> and secure cookies. From anybody else, SutraFlow ignores both headers, so a caller cannot claim another address.
+<p>Without a trusted proxy, SutraFlow sees the address of the proxy for every caller, and a call that arrives over plain HTTP does not count as HTTPS. List only proxies that replace these headers with their own. Never list an address range that callers can reach directly.</p></li>
 <li><strong>Or forward to the gateway's HTTPS port</strong> (8443): a call that reaches SutraFlow's own HTTPS port is HTTPS without a trusted proxy. Turn <em>Require HTTPS</em> off on a policy only when the link from the proxy to SutraFlow is private and the proxy is not trusted.</li>
 <li>Pass <code>/.well-known/acme-challenge/</code> through unchanged if SutraFlow renews its own certificates, keep long-running requests open (AI agents and approvals can take minutes), and allow WebSocket upgrades.</li>
 </ul>
@@ -555,51 +558,64 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <tr><td>IIS (URL Rewrite, Application Request Routing)</td><td>A reverse-proxy rule to <code>http://127.0.0.1:8080/{R:1}</code>; under <em>Server variables</em> allow <code>HTTP_X_FORWARDED_PROTO</code> and set it to <code>https</code> in the rule; ARR adds <code>X-Forwarded-For</code> when <em>Preserve client IP</em> is on. Enable the WebSocket Protocol feature for WebSocket services.</td></tr>
 </tbody></table>
 <p class="h">A release unpacked in a web folder</p>
-<p>Every release carries an <code>.htaccess</code> (Apache) and a <code>web.config</code> (IIS) that refuse everything in the folder except one page, <code>install-sutraflow.html</code>. Unpacked under a web root (Laragon's <code>www</code>, <code>htdocs</code>, <code>wwwroot</code>), the web server never serves <code>sutraflow.env</code>, the data folder or the keys; opening the folder in a browser shows that page, which says how to install and start SutraFlow. An upgrade keeps a site's own <code>.htaccess</code> and <code>web.config</code>, and adds the release's when there is none.</p>
-[[tip:Guidelines|Keep the studio on 127.0.0.1: port 4800 is for your team (designer, Admin Console, admin API). Everything others call goes through the gateway ports.<br>Back up the data folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read (<a href="#ch-data">Where SutraFlow keeps its data</a>).]]`,
+<p>Every release contains an <code>.htaccess</code> for Apache and a <code>web.config</code> for IIS. They refuse everything in the folder except the page <code>install-sutraflow.html</code>. Even if you unpack SutraFlow under a web root, such as <code>www</code> of Laragon, <code>htdocs</code> or <code>wwwroot</code>, the web server never serves <code>sutraflow.env</code>, the data folder or the keys. When you open the folder in a browser, this page tells you how to install and start SutraFlow. An upgrade keeps your own <code>.htaccess</code> and <code>web.config</code>, and adds those of the release only if there are none.</p>
+[[tip:Good practice|Keep the studio on 127.0.0.1. Port 4800 is for your team, with the designer, the Admin Console and the admin API. Everything that others call goes through the gateway ports.<br>Back up the data folder, and above all <code>data/master.key</code>. Without it, the encrypted secrets cannot be read (<a href="#ch-data">Where SutraFlow keeps its data</a>).]]`,
   },
   {
     id: 'install', title: 'The web installer',
     html: `
-<p>Each release comes as <code>sutraflow-&lt;version&gt;-windows.zip</code> and <code>sutraflow-&lt;version&gt;-linux.tar.gz</code>, already built, each with a <code>.sha256</code> file; the <code>-offline</code> archives have the runtime packages inside, for servers without access to the npm registry. A package holds only what runs SutraFlow: the built studio and server, the launcher, samples, deployment templates, the database move scripts, guides and licences. It has no tests, sources or build tools. The runtime packages are kept to their code, data and licences: <code>sutraflow setup</code>, the offline archive and the container image remove type definitions, source maps, test and example folders and native binaries for other systems with <code>bin/prune-runtime.mjs</code>, then check that every package still loads.</p>
+<p>Each release is available as <code>sutraflow-&lt;version&gt;-windows.zip</code> and <code>sutraflow-&lt;version&gt;-linux.tar.gz</code>. Both are already built, and each has a <code>.sha256</code> file. The <code>-offline</code> archives also contain the runtime packages, for servers without access to the npm registry.</p>
+<p>A package holds only what is needed to run SutraFlow: the built studio and server, the launcher, samples, deployment templates, the scripts to move the database, the guides and the licences. It has no tests, sources or build tools. The runtime packages are reduced to their code, data and licences. <code>sutraflow setup</code>, the offline archive and the container image use <code>bin/prune-runtime.mjs</code> to remove type definitions, source maps, test and example folders, and native binaries for other systems. They then check that every package still loads.</p>
 <ol>
 <li>Check the download: <code>sha256sum -c sutraflow-VERSION-linux.tar.gz.sha256</code>, or on Windows <code>Get-FileHash sutraflow-VERSION-windows.zip -Algorithm SHA256</code> against the <code>.sha256</code> file.</li>
 <li>Unpack it into an empty folder: <code>tar -xzf sutraflow-VERSION-linux.tar.gz -C /opt</code>, or on Windows with Explorer or 7-Zip into <code>C:\\SutraFlow</code>.</li>
 <li>In that folder run <code>bin/sutraflow install</code> (Windows: <code>bin\\sutraflow.cmd install</code>).</li>
 </ol>
-<p>The installer starts on this machine only, at <code>127.0.0.1</code> on a free port from 4790, with a one-time address that it opens in the browser (<code>--no-open</code> prints it instead; <code>--port</code> chooses the port). Nobody else, and no other web page in the browser, can drive it. Nothing changes until you choose <strong>Install</strong> on the Review page.</p>
+<p>The installer can be reached only from this machine. It runs at <code>127.0.0.1</code> on a free port from 4790 and opens a one-time address in the browser. <code>--no-open</code> prints the address instead, and <code>--port</code> chooses the port. Nobody else can use it, and no other web page in the browser can either. Nothing changes until you choose <strong>Install</strong> on the Review page.</p>
 <p class="h">Welcome</p>
-<p>The system check: Node.js version, a folder it can write, the runtime packages and free disk space. A missing requirement stops it here with what to do. Choose <strong>Install</strong> for a new SutraFlow in this folder, or <strong>Upgrade</strong> to bring another installation up to this version (or to put this version back over a damaged one) (<a href="#ch-upgrade">Upgrading</a>).</p>
+<p>The system check looks at the Node.js version, a folder it can write to, the runtime packages and the free disk space. If a requirement is missing, the installer stops here and says what to do. Choose <strong>Install</strong> for a new SutraFlow in this folder. Choose <strong>Upgrade</strong> to bring another installation up to this version, or to repair a damaged one with the same version (<a href="#ch-upgrade">Upgrading</a>).</p>
 [[img:install-welcome|Welcome: the system check, and Install or Upgrade.]]
 <p class="h">Administrator</p>
-<p>The first account, which manages users, roles, projects and the server: user name, optional email, and a password of at least 12 characters with upper and lower case letters and digits, typed twice. It is not made when the database already holds accounts.</p>
+<p>The first account manages users, roles, projects and the server. Enter a user name, an email if you wish, and a password, which you type twice. The password needs at least 12 characters with upper and lower case letters and digits. If the database already holds accounts, no account is created.</p>
 [[img:install-admin|Administrator: the first account.]]
 <p class="h">Database</p>
 <ul>
-<li><strong>SQLite</strong>: a file in the data folder, <code>sutra.db</code> or a name you give. Nothing to install. SQLite has no user names or passwords: the file is protected by the data folder's permissions, and SutraFlow's vault encrypts the secrets inside it with <code>data/master.key</code>.</li>
-<li><strong>PostgreSQL</strong>: host, port, database, user, password and SSL (<em>off</em> on this machine or a trusted network, <em>require</em> to encrypt, <em>verify</em> to also check the certificate, for hosted PostgreSQL). <em>Create it when missing</em> makes the database when the user may (CREATEDB). <strong>pgvector</strong> is required by default: <strong>Test connection</strong> enables it in the database when it is installed on the server, or says how to install it; choose <em>Continue without pgvector</em> only when no knowledge base will be kept in PostgreSQL. Next stays closed until the test passes. The password is kept in <code>sutraflow.env</code> as <code>SUTRA_DB_PASSWORD</code>, readable by this server's account only, apart from the address.</li>
+<li><strong>SQLite</strong> is a file in the data folder, named <code>sutra.db</code> unless you choose another name. There is nothing to install. SQLite has no user names or passwords. The permissions of the data folder protect the file, and the vault encrypts the secrets inside it with <code>data/master.key</code>.</li>
+<li><strong>PostgreSQL</strong> needs the host, port, database, user, password and the SSL mode. Choose <em>off</em> on this machine or a trusted network, <em>require</em> to encrypt, and <em>verify</em> to check the certificate as well, for hosted PostgreSQL. <em>Create it when missing</em> creates the database if the user is allowed to (CREATEDB).
+<p><strong>pgvector</strong> is required by default. <strong>Test connection</strong> enables it if it is installed on the server, and otherwise explains how to install it. Choose <em>Continue without pgvector</em> only if you will not keep a knowledge base in PostgreSQL. You can go on only after the test has passed. The password is stored separately from the address, in <code>sutraflow.env</code> as <code>SUTRA_DB_PASSWORD</code>. Only the account of this server can read the file.</p></li>
 </ul>
 [[img:install-database|Database: PostgreSQL tested, with pgvector enabled in the new database.]]
 <p class="h">Server</p>
-<p>Where SutraFlow listens: <em>127.0.0.1</em> (this machine, recommended; put a proxy in front to reach it from elsewhere) or <em>0.0.0.0</em>; the environment (development, test or production: a production server takes Sutras only from releases); the studio port (4800) and the gateway ports (8080 and 8443). <em>A headless engine beside it</em> adds a second process on the same database, with its own ports. <strong>Check ports</strong> tests each one; a busy port gets a free one suggested, and <strong>Use the free ports</strong> takes them.</p>
-<p><strong>Server name and HTTPS</strong>: <em>Server name</em> is the address people and callers use when it is not the listening address, behind a proxy or a DNS name (<code>https://sutra.example.com</code>): single sign-on, OAuth and links use it (<code>SUTRA_PUBLIC_URL</code>). <em>Gateway certificate</em> chooses the HTTPS port's certificate: <em>Off</em>; <em>Self-signed</em> for testing; <em>My certificate files</em> (the certificate with its chain and the private key, as PEM files on this server: checked against each other, and the key kept encrypted in the vault); or <em>Let's Encrypt</em> with the domain names, a contact email, staging or production, and agreement to its subscriber agreement (the gateway's HTTP port must answer as port 80 for those names while the certificate is made and renewed). Everything is changed later in the Admin Console (Server, Gateway &amp; TLS).</p>
-<p><strong>Node memory</strong>: each engine is its own Node.js process with its own memory. 0 lets Node.js decide; the page shows this machine's memory and a suggested size, and <strong>Use N MB</strong> takes it. It can be changed later in the Admin Console (Engines, Tuning) and applies at a restart.</p>
+<p>Choose where SutraFlow listens. <em>127.0.0.1</em> means this machine only and is recommended. Put a proxy in front of it if it must be reached from elsewhere. The alternative is <em>0.0.0.0</em>. Then choose the environment: development, test or production. A production server accepts Sutras only from releases. The studio port is 4800, and the gateway ports are 8080 and 8443.</p>
+<p><em>A headless engine beside it</em> adds a second process on the same database, with its own ports. <strong>Check ports</strong> tests each port and suggests a free one if it is in use. <strong>Use the free ports</strong> accepts the suggestions.</p>
+<p><strong>Server name and HTTPS.</strong> The <em>Server name</em> is the address that people and callers use if it differs from the listening address, for example behind a proxy or with a DNS name (<code>https://sutra.example.com</code>). Single sign-on, OAuth and links use it (<code>SUTRA_PUBLIC_URL</code>). The <em>Gateway certificate</em> is the certificate of the HTTPS port:</p>
+<ul>
+<li><em>Off</em> uses none, and <em>Self-signed</em> is for testing.</li>
+<li><em>My certificate files</em> takes the certificate with its chain and the private key, as PEM files on this server. The installer checks that they belong together, and keeps the key encrypted in the vault.</li>
+<li><em>Let's Encrypt</em> needs the domain names, a contact email, the choice of staging or production, and your consent to its subscriber agreement. The HTTP port of the gateway must answer as port 80 for these names while the certificate is made and renewed.</li>
+</ul>
+<p>You can change all of this later in the Admin Console (Server, Gateway &amp; TLS).</p>
+<p><strong>Node memory.</strong> Each engine is a Node.js process with its own memory. With 0, Node.js decides. The page shows the memory of this machine and suggests a size, which <strong>Use N MB</strong> accepts. You can change it later in the Admin Console (Engines, Tuning). The change takes effect after a restart.</p>
 [[img:install-server|Server: ports checked free, an engine beside the studio, and Node memory.]]
 <p class="h">Cluster</p>
-<p>The engines that share the work through one database. The <strong>cluster name</strong> is shown in the Admin Console. Each engine has a name (this server's and the one beside it are filled in from the computer name) and <strong>May lead</strong>: the leader runs timers, listeners, recovery and housekeeping, and is elected among the engines that may lead; another takes over when it stops. Allowing only one fixes the leader, without failover, and the page says so. With PostgreSQL, <strong>Add an engine on another machine</strong> adds engines with their own ports and memory; each gets a settings file to copy to its machine. Names, the cluster name and who may lead are changed later in Admin Console, Engines.</p>
-<p><strong>Steps at once</strong> per engine: how many steps it runs at the same moment; 0 takes the recommendation for that machine (written as <code>STUDIO_WORKERS</code>, <code>ENGINE_WORKERS</code>, and in each further engine's settings file). <strong>Heartbeat</strong>: how often each engine reports in; an engine silent for three beats is taken as stopped and its steps go to the others (<code>SUTRA_HEARTBEAT_MS</code>, 5 seconds by default). <strong>Finish steps on stop</strong>: how long a stopping engine lets its running steps finish (<code>SUTRA_DRAIN_MS</code>, 30 seconds). When the studio and an engine beside it start, the install checks that both beat in the shared database (<em>Engines see each other</em>).</p>
-<p>An engine added after the install gets its settings file from the installed server: <code>sutraflow engine-file shop-3 [--host 0.0.0.0] [--port 4801] [--http 9080] [--https 9443] [--workers 12]</code> writes <code>sutraflow-engine-shop-3.env</code> beside <code>sutraflow.env</code>: the same database address (without its password: set <code>SUTRA_DB_PASSWORD</code> on that machine), heartbeat, drain and environment, and the engine's own name and ports. Put it beside the same release on the new machine as <code>sutraflow.env</code>, copy <code>data/master.key</code>, and <code>sutraflow start engine</code>; it shows in Engines once it beats. PostgreSQL only.</p>
+<p>These are the engines that share the work through one database. The <strong>cluster name</strong> is shown in the Admin Console. Each engine has a name. For this server and the engine beside it, it is filled in from the computer name.</p>
+<p><strong>May lead</strong> decides which engines can become the leader. The leader runs timers, listeners, recovery and housekeeping. If it stops, another engine that may lead takes over. If you allow only one engine, it is always the leader and there is no failover, and the page tells you so. With PostgreSQL, <strong>Add an engine on another machine</strong> adds engines with their own ports and memory. Each gets a settings file that you copy to its machine. You can change the names and who may lead later in Admin Console, Engines.</p>
+<p><strong>Steps at once</strong> says how many steps an engine runs at the same moment. With 0, it uses the recommendation for its machine. The value is written as <code>STUDIO_WORKERS</code>, as <code>ENGINE_WORKERS</code>, and into the settings file of each further engine. <strong>Heartbeat</strong> says how often each engine reports (<code>SUTRA_HEARTBEAT_MS</code>, 5 seconds by default). An engine that misses three beats counts as stopped, and its steps go to the others. <strong>Finish steps on stop</strong> says how long an engine that is stopping lets its steps finish (<code>SUTRA_DRAIN_MS</code>, 30 seconds). When the studio and an engine beside it start, the installer checks that both report to the shared database (<em>Engines see each other</em>).</p>
+<p>To add an engine after the installation, create its settings file on the installed server: <code>sutraflow engine-file shop-3 [--host 0.0.0.0] [--port 4801] [--http 9080] [--https 9443] [--workers 12]</code>. This writes <code>sutraflow-engine-shop-3.env</code> beside <code>sutraflow.env</code>. It contains the same database address, heartbeat, drain time and environment, and the engine's own name and ports. It does not contain the password, so set <code>SUTRA_DB_PASSWORD</code> on the new machine.</p>
+<p>On the new machine, put the file beside the same release and name it <code>sutraflow.env</code>. Copy <code>data/master.key</code>, and run <code>sutraflow start engine</code>. The engine appears under Engines after its first heartbeat. This works with PostgreSQL only.</p>
 [[img:install-cluster|Cluster: its name, the engines and who may lead, with an engine on another machine.]]
 <p class="h">Review</p>
-<p>Everything once more, with the server name and the gateway certificate. <strong>Add the sample Sutras</strong> makes a project named <em>Samples</em> with every sample to learn from (none is deployed), the same as adding them from New Sutra, Samples; they can be added or removed later with their data (<a href="#ch-samples-data">Samples and their data</a>). <strong>Save answers as a config file</strong> writes <code>sutraflow-install.json</code>: the same choices for a silent install of the next server (<a href="#ch-install-silent">Silent installation</a>). Its passwords are environment variables to set there, never the passwords themselves. <em>Start SutraFlow when installed</em> starts the studio, and the engine beside it when there is one.</p>
+<p>This page shows everything once more, including the server name and the gateway certificate. <strong>Add the sample Sutras</strong> creates a project named <em>Samples</em> with every sample. None of them is deployed. It is the same as adding them from New Sutra, Samples, and you can add or remove them later with their data (<a href="#ch-samples-data">Samples and their data</a>).</p>
+<p><strong>Save answers as a config file</strong> writes your choices to <code>sutraflow-install.json</code>, for a silent installation of the next server (<a href="#ch-install-silent">Silent installation</a>). It never contains passwords, only the names of environment variables that you set there. <em>Start SutraFlow when installed</em> starts the studio, and the engine beside it if there is one.</p>
 [[img:install-review|Review: the choices, saving them as a config file, and starting when installed.]]
 <p class="h">Install and Done</p>
-<p>Each step with its result: settings file, data folder, the master key, tables and the administrator, the admin token, and the start. When it is done the page gives the address to sign in at, a settings file for each further engine, and the installer's log (also kept in <code>data/logs/installer.log</code>). The installer then locks itself (<code>data/install.lock</code>), so it cannot be run over a working installation; <code>sutraflow install --reset</code> removes the lock.</p>
-<p><strong>Keep these in a safe place</strong>: when the install made a new <strong>master key</strong> and <strong>admin token</strong>, the last page shows them once, each with a Copy button and the file it is kept in. The master key unlocks the vault: without it, the passwords and keys stored in SutraFlow cannot be read, so keep a copy away from the server, in a password manager. The admin token runs the <code>sutra</code> command and the launcher against this server. Tick <em>I have kept a copy</em> and choose <em>Hide them</em>: the installer forgets them. They are never written to the installer's log or the saved answers. A key or token already in the data folder (an install over kept data) is kept and not shown.</p>
+<p>Each step appears with its result: the settings file, the data folder, the master key, the tables and the administrator, the admin token, and the start. At the end, the page shows the address to sign in at, a settings file for each further engine, and the log of the installer, which is also kept in <code>data/logs/installer.log</code>. The installer then locks itself with <code>data/install.lock</code>, so that nobody runs it over a working installation. <code>sutraflow install --reset</code> removes the lock.</p>
+<p><strong>Keep these in a safe place.</strong> If the installation created a new <strong>master key</strong> and <strong>admin token</strong>, the last page shows them once, each with a Copy button and the name of its file. The master key opens the vault. Without it, the passwords and keys stored in SutraFlow cannot be read, so keep a copy away from the server, in a password manager. The admin token lets the <code>sutra</code> command and the launcher work with this server.</p>
+<p>Tick <em>I have kept a copy</em> and choose <em>Hide them</em>, and the installer forgets them. They are never written to its log or to the saved answers. If the data folder already contains a key or token, because you install over existing data, it is kept and not shown.</p>
 <p class="h" id="keys">The master key and the admin token</p>
-<p>The installer makes two small files in the data folder. Both are secrets; treat them like the keys to the server.</p>
+<p>The installer creates two small files in the data folder. Both are secrets, and must be protected like the keys to the server.</p>
 <table class="t"><thead><tr><th></th><th>Master key (<code>data/master.key</code>)</th><th>Admin token (<code>data/admin-token.txt</code>)</th></tr></thead><tbody>
-<tr><td>What it is</td><td>The key that encrypts every secret SutraFlow stores: database passwords, API keys, OAuth tokens, Git tokens, certificate private keys, the gateway's TLS key.</td><td>A full-rights key for the admin API, used without a password by the <code>sutra</code> command and the launcher (<code>sutraflow stop</code>, <code>status</code>, <code>cli</code>), and by scripts and CI pipelines that manage this server.</td></tr>
+<tr><td>What it is</td><td>The key that encrypts every secret SutraFlow stores: database passwords, API keys, OAuth tokens, Git tokens, certificate private keys, the gateway's TLS key.</td><td>A key for the admin API with full rights. The <code>sutra</code> command and the launcher use it without a password (<code>sutraflow stop</code>, <code>status</code>, <code>cli</code>), and so do scripts and CI pipelines that manage this server.</td></tr>
 <tr><td>If it is lost</td><td>The stored secrets can never be read again, and every connection has to be entered again by hand. This happens after a disk failure, a move to a new server, or a restore of a backup without the key. There is no way to recover it.</td><td>Nothing is lost: make a new one (below).</td></tr>
 <tr><td>If someone else gets it</td><td>With a copy of the database or its backups, they can read every stored secret. Change the passwords and keys of the connections.</td><td>They can manage the server through the admin API. Make a new one at once.</td></tr>
 <tr><td>Cluster</td><td>Every engine must have the same key: copy the file, or set <code>SUTRA_MASTER_KEY</code> on every engine from your secret store.</td><td>Each machine has its own; engines on other machines use their own token, or <code>SUTRA_ADMIN_TOKEN</code>.</td></tr>
@@ -609,7 +625,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <p>That is why the installer shows both once on its last page: copy the master key into a password manager before you leave the page. The silent installer prints only where the files are. An upgrade keeps both files and backs up the data folder with them.</p>
 [[img:install-progress|Installing: each step as it runs.]]
 [[img:install-done|Done: where to sign in, the log, and the installer locked.]]
-[[tip:After installing|Keep a copy of <code>data/master.key</code> away from the server: it unlocks the vault, and without it the stored secrets are lost (<a href="#ch-install">The master key and the admin token</a>).<br>Start SutraFlow with the machine: <code>sutraflow service</code> prints a Windows scheduled task or a Linux systemd unit.<br>Sign in to the Admin Console and add the people who will use it (Users).]]`,
+[[tip:After installing|Keep a copy of <code>data/master.key</code> away from the server. It opens the vault, and without it the stored secrets are lost (<a href="#ch-install">The master key and the admin token</a>).<br>Let SutraFlow start with the machine. <code>sutraflow service</code> prints a Windows scheduled task or a Linux systemd unit.<br>Sign in to the Admin Console and add the people who will use it (Users).]]`,
   },
   {
     id: 'install-silent', title: 'Silent installation',
@@ -626,18 +642,18 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
   "start": true
 }</pre>
 <ul>
-<li>The whole file is checked first: every problem (a weak password, a busy port, a database that cannot be reached, pgvector missing) is reported at once, before anything changes.</li>
+<li>The whole file is checked first. All problems are reported at once, before anything changes, for example a weak password, a port in use, a database that cannot be reached, or a missing pgvector.</li>
 <li><code>--dry-run</code> checks the file and prints the plan.</li>
 <li>Exit code 0 when done, 1 when a step failed, 2 when the file is wrong. Progress goes to the terminal and to <code>data/logs/installer.log</code>.</li>
 <li>Settings files for further cluster engines are written beside it as <code>sutraflow-engine-&lt;name&gt;.env</code>.</li>
-<li>The master key and admin token are not printed (a silent install's output often ends up in a build log): the last line says where they are, <code>data/master.key</code> and <code>data/admin-token.txt</code>. Copy the master key to a safe place from there (see <em>The master key and the admin token</em> in <a href="#ch-install">The web installer</a>).</li>
+<li>The master key and admin token are not printed, because the output of a silent installation often ends up in a build log. The last line says where they are: <code>data/master.key</code> and <code>data/admin-token.txt</code>. Copy the master key from there to a safe place (see <em>The master key and the admin token</em> in <a href="#ch-install">The web installer</a>).</li>
 </ul>
 <p class="h">Silent upgrade</p>
 <pre>bin/sutraflow upgrade --config upgrade.json [--dry-run]
 { "from": "/opt/sutraflow", "backupDir": "/backups/sutraflow", "start": true }</pre>
-<p>Run it from the new release's folder; the steps are those of <a href="#ch-upgrade">Upgrading</a>, with the same exit codes. To put the same version's program files back over a damaged installation, add <code>"reinstall": true</code>: see <em>Reinstalling the same version</em> in <a href="#ch-upgrade">Upgrading</a>.</p>
+<p>Run it from the folder of the new release. The steps and exit codes are those of <a href="#ch-upgrade">Upgrading</a>. To repair a damaged installation with the program files of the same version, add <code>"reinstall": true</code>. See <em>Reinstalling the same version</em> in <a href="#ch-upgrade">Upgrading</a>.</p>
 <p class="h">Samples in scripts</p>
-<p>The install file's <code>"samples": true</code> adds the sample Sutras (default <code>false</code>: leave it off for production). The upgrade file takes <code>"samples"</code>: <code>keep</code> (default), <code>add</code> (when there are none), <code>remove</code> (the samples and their <code>sample_</code> data) or <code>refresh</code> (remove, then add the new version's). They run after the data has been compared, so a sample connection that cannot be reached does not undo the upgrade: it is reported, its sample data stays, and <code>sutraflow samples remove</code> can be run again.</p>
+<p>In the install file, <code>"samples": true</code> adds the sample Sutras. The default is <code>false</code>, which is right for production. In the upgrade file, <code>"samples"</code> can be <code>keep</code> (the default), <code>add</code> (if there are none), <code>remove</code> (the samples and their <code>sample_</code> data) or <code>refresh</code> (remove them, then add those of the new version). This happens after the data has been compared. A sample connection that cannot be reached therefore does not undo the upgrade. It is reported and its sample data stays, and you can run <code>sutraflow samples remove</code> again.</p>
 <pre># Upgrade a production server and make sure no samples are left (Linux)
 cd /opt/releases/sutraflow-[[version]]
 cat > upgrade.json &lt;&lt;'JSON'
@@ -657,8 +673,15 @@ bin/sutraflow samples remove</pre>`,
   {
     id: 'samples-data', title: 'Samples and their data',
     html: `
-<p>The samples are Sutras to learn from. Everything they store is named <code>sample_&lt;objective&gt;</code>: the MySQL database <code>sample_sutraflow</code> with its tables <code>sample_sales_orders</code>, <code>sample_products</code>, <code>sample_customers</code> and <code>sample_orders</code>, the SQLite file <code>sample_sutraflow.sqlite</code>, the MongoDB collection <code>sample_orders</code>, counters such as <code>sample_channel_orders</code>, queues such as <code>sample_orders.in</code>, and the folders <code>sample_csv</code>, <code>sample_inbox</code>, <code>sample_outbox</code>, <code>sample_documents</code>, <code>sample_scripts</code> and <code>sample_validation</code> in the project's files folder (project properties such as <code>SAMPLE_CSV_FOLDER</code> name them). That is how the installer tells sample data from a site's own data. Sutras keep the names <em>Sample: ...</em> and connections <em>Sample ...</em>.</p>
-<p>A new install adds no samples unless <strong>Add the sample Sutras</strong> is ticked on its Review page; no knowledge base, no AI provider and no sample data is set up by default.</p>
+<p>The samples are Sutras to learn from. Everything they store has a name that begins with <code>sample_</code> and says what it is for (<code>sample_&lt;objective&gt;</code>). This is how the installer tells sample data from your own data. The names are:</p>
+<ul>
+<li>the MySQL database <code>sample_sutraflow</code> with the tables <code>sample_sales_orders</code>, <code>sample_products</code>, <code>sample_customers</code> and <code>sample_orders</code>,</li>
+<li>the SQLite file <code>sample_sutraflow.sqlite</code> and the MongoDB collection <code>sample_orders</code>,</li>
+<li>counters such as <code>sample_channel_orders</code> and queues such as <code>sample_orders.in</code>,</li>
+<li>the folders <code>sample_csv</code>, <code>sample_inbox</code>, <code>sample_outbox</code>, <code>sample_documents</code>, <code>sample_scripts</code> and <code>sample_validation</code> in the files folder of the project. Project properties such as <code>SAMPLE_CSV_FOLDER</code> refer to them.</li>
+</ul>
+<p>Sutras are named <em>Sample: ...</em> and connections <em>Sample ...</em>.</p>
+<p>A new installation adds no samples unless you tick <strong>Add the sample Sutras</strong> on its Review page. By default, it sets up no knowledge base, no AI provider and no sample data.</p>
 <p class="h">When to add them, and when not</p>
 <table class="t"><thead><tr><th>Server</th><th>Samples</th><th>Why</th></tr></thead><tbody>
 <tr><td>A designer's own machine, training, a proof of concept</td><td>Add</td><td>Working examples of every palette, ready to copy into real Sutras; the chat, knowledge and dashboard samples show how AI applications are put together (Design Guide, <em>Designing an AI application from the samples</em>).</td></tr>
@@ -667,18 +690,26 @@ bin/sutraflow samples remove</pre>`,
 <tr><td>A server that had them and goes live</td><td>Remove</td><td><code>sutraflow samples list</code>, check the list, then <code>sutraflow samples remove</code>, or choose <em>Remove</em> on the upgrade's Review page.</td></tr>
 <tr><td>A server upgraded with samples kept</td><td>Refresh when the new samples are wanted</td><td>Samples are the project's own copies and an upgrade keeps them; <em>Refresh</em> removes them and adds the new version's.</td></tr>
 </tbody></table>
-<p>Samples never send anything on their own: none is deployed when added, and the ones that need an outside service (a database, an AI provider, a broker) are placeholders until their <em>Sample ...</em> connection is filled in.</p>
+<p>Samples never send anything on their own. None is deployed when it is added. Those that need an outside service, such as a database, an AI provider or a broker, are placeholders until you fill in their <em>Sample ...</em> connection.</p>
 <p class="h">Adding or removing them later</p>
-<p>Run <code>bin/sutraflow install</code> and choose <strong>Samples</strong> on the first page (the installer of the same version as the installation). <strong>Installation</strong> finds it (this folder unless you give another); on <strong>Review</strong> choose <strong>Add</strong> or <strong>Remove</strong>, then <strong>List</strong>: it reads what is there and changes nothing.</p>
+<p>Run <code>bin/sutraflow install</code> of the same version as the installation, and choose <strong>Samples</strong> on the first page. <strong>Installation</strong> finds the installation in this folder, unless you enter another one. On <strong>Review</strong>, choose <strong>Add</strong> or <strong>Remove</strong>, and then <strong>List</strong>. The list only reads what is there and changes nothing.</p>
 <ul>
 <li><strong>Add</strong> makes the project <em>Samples</em> with every sample, as on install. A site that has them already is told so: remove them first to add them fresh.</li>
-<li><strong>Remove</strong> lists, and then deletes: the sample Sutras (deployed or not); the <em>Sample ...</em> connections nothing else uses, with their knowledge, AI memory and memory tables; sample schemas and counters; the project properties the samples added that nothing uses; <code>sample_</code> files and folders in each project's files folder and the data folder; the project <em>Samples</em> when it is empty. Through each <em>Sample ...</em> database, MongoDB, SFTP or FTP connection it drops the <code>sample_</code> databases, schemas, tables, views, procedures, collections, files and folders there. A database connection that names its database is worked in that database only.</li>
+<li><strong>Remove</strong> first lists and then deletes the following:
+<ul>
+<li>the sample Sutras, deployed or not, and the sample schemas and counters,</li>
+<li>the <em>Sample ...</em> connections that nothing else uses, with their knowledge, AI memory and memory tables,</li>
+<li>the project properties that the samples added and nothing uses,</li>
+<li><code>sample_</code> files and folders in the files folder of each project and in the data folder,</li>
+<li>the project <em>Samples</em>, if it is empty.</li>
+</ul>
+<p>In each <em>Sample ...</em> database, MongoDB, SFTP or FTP connection, it also drops the <code>sample_</code> databases, schemas, tables, views, procedures, collections, files and folders. If a database connection names a database, only this database is touched.</p></li>
 <li>Kept: anything not named as sample data, and a <em>Sample ...</em> connection one of your own Sutras uses (listed as kept, with the Sutra).</li>
-<li>Earlier versions' sample names are recognised: the MySQL database <code>sutraflow_samples</code> (its sample tables and procedure, and the database when nothing else is in it), <code>samples.sqlite</code>, the collection <code>sutraflow_sample_orders</code>, counters <code>sample-...</code>, the folder <code>validation-samples</code>, the sample documents and script, <code>C:/sutra/samples</code>, <code>inbox</code> and <code>outbox</code>, and <code>outbox/orders.csv</code> and <code>archive/orders-*.csv</code> on a Sample SFTP or FTP server.</li>
-<li>Not reached: messages in sample queues and topics on brokers, and data in cloud services (Firebase, Dropbox, Google, YouTube); remove them there. Placeholder connections never filled in (an <code>example.com</code> host, no password) are skipped.</li>
+<li>The sample names of earlier versions are recognised too. These are the MySQL database <code>sutraflow_samples</code> with its sample tables and procedure, <code>samples.sqlite</code>, the collection <code>sutraflow_sample_orders</code>, counters named <code>sample-...</code>, and the folder <code>validation-samples</code>. They also include the sample documents and script, <code>C:/sutra/samples</code>, <code>inbox</code> and <code>outbox</code>, and on a Sample SFTP or FTP server <code>outbox/orders.csv</code> and <code>archive/orders-*.csv</code>. The MySQL database itself is dropped only if nothing else is in it.</li>
+<li>Some things cannot be reached: messages in sample queues and topics on brokers, and data in cloud services (Firebase, Dropbox, Google, YouTube). Remove them there. Placeholder connections that were never filled in, with an <code>example.com</code> host or no password, are skipped.</li>
 </ul>
 [[img:install-samples|The Samples mode: Remove, then List shows everything named as sample data before anything changes.]]
-<p>Tick <em>I have read the list</em> and choose <strong>Remove samples</strong>: SutraFlow is stopped (the studio and the engine beside it), the samples are removed, and it starts again. Removing cannot be undone: back up first if in doubt. Other engines of a cluster keep the sample Sutras they loaded until they restart.</p>
+<p>Tick <em>I have read the list</em> and choose <strong>Remove samples</strong>. SutraFlow stops, with the engine beside the studio, removes the samples and starts again. This cannot be undone, so make a backup first if you are in doubt. Other engines of a cluster keep the sample Sutras they have loaded until they restart.</p>
 <p class="h">From the command line</p>
 <pre>bin/sutraflow samples list   [--folder /opt/sutraflow]
 bin/sutraflow samples add    [--folder /opt/sutraflow] [--no-start]
@@ -690,29 +721,38 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
   {
     id: 'upgrade', title: 'Upgrading',
     html: `
-<p>Unpack the new release <em>beside</em> the installation (a folder of its own, never over it) and run <code>bin/sutraflow upgrade</code> from the new folder (Windows: <code>bin\\sutraflow.cmd upgrade</code>). The installer opens in the browser with <strong>Upgrade</strong> chosen. It upgrades installations of 2.1.0 or later; an older one is upgraded by hand (below).</p>
+<p>Unpack the new release <em>beside</em> the installation, in a folder of its own, and never over it. Run <code>bin/sutraflow upgrade</code> from the new folder (Windows: <code>bin\\sutraflow.cmd upgrade</code>). The installer opens in the browser with <strong>Upgrade</strong> chosen. It upgrades installations of 2.1.0 or later. An older one is upgraded by hand, as described below.</p>
 <p class="h">Example: a Laragon installation from 2.1.7 to [[version]]</p>
-<p>SutraFlow runs from <code>C:\\laragon\\www\\sutra</code> (studio on 4810, data in <code>C:\\laragon\\data\\sutraflow</code>, PostgreSQL). The new release goes into a folder of its own; the installation is never unzipped over.</p>
+<p>In this example, SutraFlow runs from <code>C:\\laragon\\www\\sutra</code> with the studio on 4810, its data in <code>C:\\laragon\\data\\sutraflow</code>, and PostgreSQL. The new release goes into a folder of its own. Never unzip it over the installation.</p>
 <ol>
 <li>Unpack <code>sutraflow-[[version]]-windows-x64-offline.zip</code> anywhere else, for example <code>C:\\SutraFlow-[[version]]</code>.</li>
-<li>From that folder run <code>bin\\sutraflow.cmd upgrade</code>. The installer opens in the browser with <strong>Upgrade</strong> chosen; choose <strong>Next</strong>.</li>
+<li>From that folder, run <code>bin\\sutraflow.cmd upgrade</code>. The installer opens in the browser with <strong>Upgrade</strong> chosen. Choose <strong>Next</strong>.</li>
 <li>On <strong>Installation</strong> give <code>C:\\laragon\\www\\sutra</code> and choose <strong>Check</strong>: it shows 2.1.7, its PostgreSQL database and data folder.</li>
-<li>On <strong>Review</strong> keep the backup folder empty (it becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.7-&lt;time&gt;</code>) and <em>Start it again</em> ticked; choose <strong>Upgrade</strong>. Each step shows as it runs; <em>Program files free</em> opens every old program file (some 21,000 in an offline package before 2.1.11, a third of that from 2.1.11 on) and can take a few minutes on Windows while antivirus looks at each one.</li>
-<li>When <strong>Done</strong> says 2.1.7 to [[version]], SutraFlow answers on 4810 again with the new version. <code>C:\\SutraFlow-[[version]]</code> can be deleted; 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
+<li>On <strong>Review</strong>, leave the backup folder empty. It then becomes <code>C:\\laragon\\www\\sutra\\backups\\2.1.7-&lt;time&gt;</code>. Keep <em>Start it again</em> ticked and choose <strong>Upgrade</strong>. You see each step while it runs. <em>Program files free</em> opens every old program file. An offline package before 2.1.11 has some 21,000 of them, and later ones a third of that. On Windows, this can take a few minutes while the antivirus program looks at each file.</li>
+<li>When <strong>Done</strong> says 2.1.7 to [[version]], SutraFlow answers on 4810 again with the new version. You can delete <code>C:\\SutraFlow-[[version]]</code>, because 4810 keeps running from <code>C:\\laragon\\www\\sutra</code>.</li>
 </ol>
 <p>Apache, a terminal or Explorer open in <code>C:\\laragon\\www\\sutra</code> can stay open. Unzipping over the installation yourself is the manual way below: it has no backup and no way back of its own.</p>
 <p class="h">Deployed Sutras and work in flight</p>
 <ul>
 <li>Deployed Sutras stay deployed at their versions: they are in the database, which the upgrade keeps (and compares).</li>
 <li>Samples already added to projects are the projects' own copies and stay as they are. Adding a sample again from <em>New Sutra, Samples</em> gives the new version, as new Sutras with new ids, beside the old ones.</li>
-<li><strong>Samples</strong> on the Review page: <em>Keep</em> (default), <em>Add when none</em>, <em>Remove</em> (the samples and their <code>sample_</code> data, after the upgrade) or <em>Refresh</em> (remove, then add this version's). Production servers choose <em>Remove</em> if they ever had samples; see <a href="#ch-samples-data">Samples and their data</a> for what is removed. Earlier versions' sample names are recognised.</li>
+<li><strong>Samples</strong> on the Review page offers four choices. <em>Keep</em> is the default, and <em>Add when none</em> adds them if there are none. <em>Remove</em> deletes the samples and their <code>sample_</code> data after the upgrade. <em>Refresh</em> removes them and adds those of this version. On a production server that ever had samples, choose <em>Remove</em>. The sample names of earlier versions are recognised. See <a href="#ch-samples-data">Samples and their data</a> for what is removed.</li>
 <li>The stop is graceful: running steps finish first.</li>
-<li>Waiting work (approvals, timers, queued runs, steps waiting to retry, runs waiting for a connection) is kept in the database and taken up by the new version when it starts.</li>
-<li>During the upgrade the gateway does not answer: callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade every engine's folder before starting any (below).</li>
+<li>Work that is waiting is kept in the database, and the new version continues it when it starts. This includes approvals, timers, queued runs, steps that wait to retry, and runs that wait for a connection.</li>
+<li>During the upgrade, the gateway does not answer. Callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade the folder of every engine before you start any of them, as described below.</li>
+</ul>
+<p class="h">Upgrading to 2.2.2: LinkedIn, X, Wix, and lost connections</p>
+<ul>
+<li>The upgrade adds one column, <code>note</code> in the table <code>tasks</code>, for the Result line of each step. There are no new tables or settings. You can upgrade to 2.2.2 directly from 2.1.0 or later. If you come from a version before 2.2.1, also read the parts below.</li>
+<li><strong>Lost connections</strong>: an engine keeps running when a broker, a mail server or a database cuts a connection. The error log then has a line that begins with <em>A connection was lost (the engine keeps running)</em>. If a monitoring rule looked for a restarted engine to notice a broken broker, let it look at the state of the triggers instead.</li>
+<li><strong>Sign-ins (OAuth)</strong>: in a cluster, one engine renews a sign-in and the others use the result. Upgrade every engine before you start any of them, as always.</li>
+<li><strong>Facebook statistics</strong> need the scope <code>read_insights</code>. Add it to the connection and press <em>Reconnect account</em>. Connections that do not use statistics need nothing.</li>
+<li><strong>X</strong> charges for each call. Set a spending limit at X before a Sutra that uses it goes live.</li>
+<li>For the addresses a firewall must allow for LinkedIn, X and Wix, see <a href="#ch-prod-connections">Connections on production servers</a>.</li>
 </ul>
 <p class="h">Upgrading to 2.2.1: WhatsApp, Telegram, Facebook Page and YouTube</p>
 <ul>
-<li>No new tables or settings. The upgrade goes straight to 2.2.1 from 2.1.0 or later; from before 2.2.0, read the part on 2.2.0 below too.</li>
+<li>There are no new tables or settings. You can upgrade to 2.2.1 directly from 2.1.0 or later. If you come from a version before 2.2.0, also read the part on 2.2.0 below.</li>
 <li><strong>Facebook connections</strong>: press <em>Reconnect account</em> once on each. Sign-ins made before last only some hours. On a server without the studio, use <code>sutra connect</code> or a long-lived token.</li>
 <li><strong>Telegram triggers</strong> now handle what was sent while the server was down, up to 24 hours back. The first start after the upgrade begins with new messages, as before.</li>
 <li><strong>Long Telegram messages</strong>: plain text over 4096 characters arrives as several messages, and a caption over 1024 characters fails the step. Before, the rest was cut off.</li>
@@ -722,7 +762,7 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <p class="h">Upgrading to 2.2.0: step names in mappings, new connections, and email triggers</p>
 <ul>
 <li>The upgrade adds one table, <code>trigger_state</code> (how far a GitHub or email trigger has read). No settings change. The upgrade goes straight to 2.2.0 from 2.1.0 or later.</li>
-<li>Existing Sutras work as they are. References written with <code>nodes.</code> keep working; the designer writes <code>steps.</code> from now on. Do not deploy a release made with 2.2.0 to an older server: it does not know <code>steps.</code></li>
+<li>Existing Sutras work as they are. References written with <code>nodes.</code> keep working, and the designer now writes <code>steps.</code>. Do not deploy a release made with 2.2.0 to an older server, because it does not know <code>steps.</code></li>
 <li><strong>Email triggers set to <em>leave</em></strong> now start one run for each email, not one at every check. At the first check after the upgrade, each email that is unread then starts one more run. Stop the Sutra first if that matters, and mark old emails read.</li>
 <li><strong>Email triggers set to <em>move</em></strong> create the folder if it is missing. Before, the email stayed unread and started a run at every check, while the trigger showed no problem. To be told instead, untick <em>Create the mailbox if missing</em>.</li>
 <li><strong><code>| json</code> with a missing value</strong> inside a larger text now writes <code>null</code>. A receiver that expected broken or empty text there needs a look.</li>
@@ -730,15 +770,15 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 </ul>
 <p class="h">Upgrading to 2.1.14: API keys for MCP servers, and updated libraries</p>
 <ul>
-<li>Nothing to do: no new tables or settings. From 2.1.11 or 2.1.12, read the parts on 2.1.13 and 2.1.12 below too; the upgrade goes straight to 2.1.14.</li>
+<li>There is nothing to do, because there are no new tables or settings. If you come from 2.1.11 or 2.1.12, also read the parts on 2.1.13 and 2.1.12 below. You can upgrade to 2.1.14 directly.</li>
 <li>Libraries with published security advisories are updated, among them the MySQL driver. This matters most if a MySQL server runs in the <code>NO_BACKSLASH_ESCAPES</code> mode.</li>
-<li>If an MCP client connection carries an API key as plain text under <em>Headers</em>, move it to a Secret property and pick it in the new <em>API key</em> field. Releases then list the key among the secrets to add.</li>
+<li>An MCP client connection may contain an API key as plain text under <em>Headers</em>. If so, move it to a Secret property and choose this property in the new <em>API key</em> field. Releases then list the key among the secrets to add.</li>
 <li><code>sutra check</code> no longer warns about a missing schema or a short time limit when a first deploy brings the schema or the connection itself. Pipelines that ignored those warnings can take warnings seriously again.</li>
 </ul>
 <p class="h">Upgrading to 2.1.13: releases whose secrets come later</p>
 <ul>
 <li>Nothing to do: no new tables or settings.</li>
-<li><strong>A deploy no longer stops because a secret is missing.</strong> The Sutras that need it are deployed <em>stopped</em> and listed in the report; <em>Start</em> is refused until the secret is added in the Admin Console. Pipelines that relied on the deploy failing should read the check's warnings or the report.</li>
+<li><strong>A missing secret no longer stops a deployment.</strong> The Sutras that need it are deployed <em>stopped</em> and listed in the report. <em>Start</em> is refused until the secret has been added in the Admin Console. If a pipeline relied on the deployment failing, let it read the warnings of the check or the report.</li>
 <li><strong>A release that marks a running Sutra as not deployed needs approval</strong>: the project name typed, or <code>sutra deploy --approve</code> with the plan id. Before, the Sutra was stopped without asking.</li>
 <li>Build releases for new servers again with 2.1.13 or later: such a release carries its project's id, so its Secret properties are accepted there. For an older release, give the Secret properties names of the environment in the deployment config.</li>
 <li>Replies are checked against the contract version the Sutra serves. Sutras that answered 500 after a newer contract was saved answer again without a new deploy.</li>
@@ -746,45 +786,45 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 </ul>
 <p class="h">Upgrading to 2.1.12: pausing many Sutras, and fewer listener restarts</p>
 <ul>
-<li>Nothing to do. The upgrade adds one column, <code>restarted_at</code>, to deployments (when a Sutra was last restarted); <em>Compare the data</em> reads each table on its earlier columns, so the new column is not counted as a change.</li>
+<li>There is nothing to do. The upgrade adds one column to deployments, <code>restarted_at</code>, which says when a Sutra was last restarted. <em>Compare the data</em> reads each table on its earlier columns, so the new column does not count as a change.</li>
 <li>Saving a connection or a stored secret now restarts only the listeners that use it, where 2.1.11 restarted every listener. A changed password reaches a running mailbox or broker listener without a Restart.</li>
-<li><em>Restart</em> on a stopped Sutra is refused with <em>start it instead</em>; in 2.1.11 it started it.</li>
+<li><em>Restart</em> on a stopped Sutra is refused with <em>start it instead</em>. In 2.1.11, it started the Sutra.</li>
 <li>Scripts that stop Sutras one by one can pass several names, or <code>--all</code>, to <code>sutra sutras stop</code>.</li>
-<li>Scripts that upload into an existing API contract (<code>POST /api/contracts/upload</code> with an <code>id</code>): the upload now adds to the contract and keeps its other files (send <code>keep: false</code> for the old behaviour of replacing them all), and replacing or removing files needs <code>confirmReplace: true</code>, else the answer is 409 with the files listed. <code>POST /api/contracts/import/preview</code> shows the same import tree without saving.</li>
+<li>This concerns scripts that upload into an existing API contract (<code>POST /api/contracts/upload</code> with an <code>id</code>). The upload now adds to the contract and keeps its other files. For the old behaviour, which replaced them all, send <code>keep: false</code>. Replacing or removing files needs <code>confirmReplace: true</code>. Without it, the answer is 409 with a list of the files. <code>POST /api/contracts/import/preview</code> shows the same import tree without saving.</li>
 </ul>
 <p class="h">Upgrading to 2.1.11: calling APIs by contract</p>
 <ul>
-<li>Nothing to do: no new tables or settings. Send HTTP request steps made before read as <em>Call: URL</em> and run as before.</li>
-<li><strong>From 2.1.7 or earlier, upgrade with the installer of 2.1.11 or later.</strong> The installers of 2.1.8 to 2.1.10 compared whole rows after the database changes, so the column 2.1.8 adds to stored secrets read as a change: such an upgrade stopped at <em>Compare the data</em> with <em>Changed by the upgrade: secrets</em> and put the old version back, unharmed. 2.1.11 compares each table on the columns it had before.</li>
-<li>REST services keep the <em>Reply wait</em> in Tuning until one is given its own (<em>Reply wait (ms)</em> on the trigger). The design check may now warn about Sutras whose outside calls, retries included, can outlast it; they run as before.</li>
-<li><strong>Mock this call</strong> answers calls in design and test runs only; deployed runs always call the service. Package checks, release checks and deployment plans warn about steps where it is left on.</li>
-<li>To let a chain of Sutras run on a test environment before a service exists, point the test environment's HTTP connection at the contract's mock service (<code>/mock/&lt;project&gt;/&lt;contract&gt;</code>), with mock services allowed (below).</li>
+<li>There is nothing to do, because there are no new tables or settings. Send HTTP request steps from earlier versions show <em>Call: URL</em> and run as before.</li>
+<li><strong>From 2.1.7 or earlier, upgrade with the installer of 2.1.11 or later.</strong> The installers of 2.1.8 to 2.1.10 compared whole rows after the database changes. The column that 2.1.8 adds to stored secrets then looked like a change. Such an upgrade stopped at <em>Compare the data</em> with <em>Changed by the upgrade: secrets</em> and restored the old version, unharmed. Since 2.1.11, each table is compared on the columns it had before.</li>
+<li>REST services use the <em>Reply wait</em> from Tuning until you give one its own (<em>Reply wait (ms)</em> on the trigger). The design check may now warn about Sutras whose outside calls, including retries, can take longer. They run as before.</li>
+<li><strong>Mock this call</strong> answers calls in design and test runs only. Deployed runs always call the service. Package checks, release checks and deployment plans warn about steps where it is still on.</li>
+<li>A chain of Sutras can run on a test environment before a service exists. Point the HTTP connection of the test environment at the mock service of the contract (<code>/mock/&lt;project&gt;/&lt;contract&gt;</code>), and allow mock services as described below.</li>
 </ul>
 <p class="h">Upgrading to 2.1.10: API contracts and mock services</p>
 <ul>
-<li>Nothing to do for existing Sutras: every REST service trigger made before reads as <em>Serves: One operation</em> and runs as before.</li>
-<li>API contracts are kept in the <code>schemas</code> table (kinds <code>openapi</code> and <code>raml</code>); packages, release zips, config files and Git carry them like other schemas.</li>
+<li>There is nothing to do for existing Sutras. Every REST service trigger from an earlier version shows <em>Serves: One operation</em> and runs as before.</li>
+<li>API contracts are kept in the <code>schemas</code> table (kinds <code>openapi</code> and <code>raml</code>). Packages, release zips, config files and Git carry them like other schemas.</li>
 <li>A new table, <code>api_idempotency</code>, keeps the first reply to a Create sent with an <code>Idempotency-Key</code>, for 24 hours. It is made at start-up on SQLite and PostgreSQL, and cleared as it ages.</li>
 <li><strong>Mock services are off</strong> until an administrator allows them (below). Unbuilt operations of a deployed API answer 501 on a production environment whatever the trigger says.</li>
-<li><strong>Deployed APIs keep their contract.</strong> Each deployed version of a Resources or API contract trigger keeps the API it was deployed with (the contract's files and the project schemas they include). Saving the contract changes nothing live until the Sutra is deployed again. On the first start of an engine, deployed versions are pinned to the API they already serve; the log lists any Sutra whose contract was saved after it was deployed (<em>test it and deploy it again</em>).</li>
-<li><strong>Sutras keep the contract version they were built against</strong> until someone aligns them in the designer; deploy publishes that version. On upgrade, drafts record the version current at their last save. Package checks and deploy plans list contract warnings (removed operations with steps, an older version, steps to check) for the Sutras they deploy.</li>
+<li><strong>Deployed APIs keep their contract.</strong> Each deployed version of a trigger with Resources or an API contract keeps the API it was deployed with, including the files of the contract and the project schemas they include. Saving the contract changes nothing live until the Sutra is deployed again. When an engine starts for the first time, it fixes deployed versions to the API they already serve. The log lists any Sutra whose contract was saved after it was deployed (<em>test it and deploy it again</em>).</li>
+<li><strong>Sutras keep the contract version they were built against</strong> until someone aligns them in the designer, and a deployment publishes that version. The upgrade records for each draft the version that was current when it was last saved. Package checks and deploy plans list the contract warnings of the Sutras they deploy: removed operations with steps, an older version, and steps to check.</li>
 <li><strong>Contracts keep a copy of the project schemas they include</strong>, stored with each version. A changed project schema shows a notice on the contract (<em>Compare</em>, <em>Refresh</em>) and changes nothing by itself. Contracts saved before the upgrade read their included schemas as they are until their next save. Versions a Sutra was built against or deployed with are never pruned.</li>
-<li>A package of chosen Sutras now carries the project schemas their contracts include, and is refused at build when a contract would not read with the package's own schemas.</li>
+<li>A package of chosen Sutras now carries the project schemas that their contracts include. The build is refused if a contract could not be read with the schemas in the package.</li>
 <li>The studio MCP server has four more tools for API contracts (<em>list_contracts</em>, <em>get_contract</em>, <em>contract_changes</em>, <em>align_sutra</em>), and <em>create_sutra</em> can start from a contract. They follow the token's roles as the others do: reading needs View, creating and aligning Design.</li>
 </ul>
 <p class="h">Mock services</p>
-<p>Designers can serve an API contract as a mock on the gateway, under <code>/mock/&lt;project&gt;/&lt;contract&gt;/...</code>, so the teams that will call an API can start before it is built. A mock service answers from the contract's examples, checks requests against the contract, always sits behind an API security policy, starts no runs and reads no stored data; its requests are in the gateway request log.</p>
+<p>Designers can serve an API contract as a mock on the gateway, under <code>/mock/&lt;project&gt;/&lt;contract&gt;/...</code>. The teams that will call the API can then start before it is built. A mock service answers from the examples of the contract and checks requests against it. It always needs an API security policy, starts no runs and reads no stored data. Its requests are in the request log of the gateway.</p>
 <ul>
 <li>Allow them in <strong>Admin Console &rarr; Gateway &rarr; APIs &rarr; Allow mock services</strong> (gateway option <code>allowMocks</code>, off by default). Until then, and always on an engine whose environment is <code>production</code>, <code>/mock/</code> answers 404.</li>
 <li>Allow them on development and test engines only. The environment setting of the engine is what keeps them off production, so check it is set.</li>
-<li>Unbuilt operations of a deployed API also answer as mocks (<code>X-Sutra-Mock: true</code>) outside production, and honour <code>Prefer: code=..., example=...</code> and <code>?__example=</code>; on production they answer 501 and ignore both.</li>
+<li>Outside production, operations of a deployed API that are not built yet also answer as mocks (<code>X-Sutra-Mock: true</code>). They follow <code>Prefer: code=..., example=...</code> and <code>?__example=</code>. In production, they answer 501 and ignore both.</li>
 </ul>
 <p class="h">Upgrading to 2.1.9: memory tables and engine health</p>
 <ul>
-<li>The memory tables of an engine now share its <em>cache memory</em>, by default 25 % of its Node memory. An engine memory limit saved before 2.1.9 (Operate, Memory tables) is kept as the engines' <em>Cache memory (fixed)</em> in Engines, Tuning, so nothing changes for it; the old default of 2,048 MB is not carried over and the share applies. Project limits you saved stay; projects without one may use half of the cache memory.</li>
-<li>Memory figures are now estimated memory, about twice the data. If the tables already loaded are above the cache memory, the Engines page and <code>sutra engines health</code> warn and name the largest tables. They keep working; only loads and Set Memory that make them bigger are refused. Give the engines more cache memory or Node memory, or load fewer rows.</li>
+<li>The memory tables of an engine now share its <em>cache memory</em>, by default 25 % of its Node memory. If you saved an engine memory limit before 2.1.9 (Operate, Memory tables), it is kept as <em>Cache memory (fixed)</em> in Engines, Tuning, and nothing changes. The old default of 2,048 MB is not carried over, and the share applies instead. Project limits that you saved stay. Projects without a limit may use half of the cache memory.</li>
+<li>Memory figures now show the estimated memory, about twice the size of the data. If the loaded tables exceed the cache memory, the Engines page and <code>sutra engines health</code> warn and name the largest tables. The tables keep working. Only loads and Set Memory steps that make them bigger are refused. Give the engines more cache memory or Node memory, or load fewer rows.</li>
 <li>Back-pressure is on by default: an engine at 80 % of its Node memory stops taking new steps until it is below 70 %. See <a href="#ch-engine-health">Engine health and back-pressure</a> to change the levels or switch it off.</li>
-<li>In a container, give Node its memory with <code>NODE_OPTIONS=--max-old-space-size</code> beside the container limit; see <em>Memory in a container</em> in <a href="#ch-containers">Containers and Kubernetes</a>.</li>
+<li>In a container, set the memory of Node with <code>NODE_OPTIONS=--max-old-space-size</code> beside the container limit. See <em>Memory in a container</em> in <a href="#ch-containers">Containers and Kubernetes</a>.</li>
 </ul>
 <p class="h">Engines and the cluster after installing</p>
 <p>The upgrade keeps every engine and cluster setting as it is. They are changed at any time, without upgrading, in the Admin Console:</p>
@@ -798,8 +838,8 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>An engine on another machine</td><td>Cluster page writes its settings file</td><td>Install the same version there with the same <code>SUTRA_DB</code> and a copy of <code>data/master.key</code>, then <code>sutraflow start engine</code> (<a href="#ch-cluster">Setting up a cluster</a>)</td></tr>
 </tbody></table>
 <p class="h">Installation</p>
-<p>Give the folder of the installation, for example <code>C:\\laragon\\www\\sutra</code> or <code>/opt/sutraflow</code>, and choose <strong>Check</strong>: it shows the version, the database, the data folder and the address found there, and whether it can be upgraded to this version.</p>
-<p>Ports need not be given. The upgrade reads them, with the data folder and the database, from the installation's own <code>sutraflow.env</code>, uses them to stop and start it and to check that it answers, and keeps them. This holds for SutraFlow started through its launcher (<code>sutraflow start</code>, the Laragon Procfile, the Windows task or systemd unit of <code>sutraflow service</code>). A process started by hand with other settings in its environment cannot be reached by the upgrade: stop it yourself first.</p>
+<p>Enter the folder of the installation, for example <code>C:\\laragon\\www\\sutra</code> or <code>/opt/sutraflow</code>, and choose <strong>Check</strong>. The page shows the version, the database, the data folder and the address found there, and whether it can be upgraded to this version.</p>
+<p>You do not have to enter the ports. The upgrade reads them from <code>sutraflow.env</code> of the installation, together with the data folder and the database. It uses them to stop and start SutraFlow and to check that it answers, and does not change them. This works if SutraFlow was started through its launcher: <code>sutraflow start</code>, the Laragon Procfile, or the Windows task or systemd unit of <code>sutraflow service</code>. The upgrade cannot reach a process that was started by hand with other settings. Stop such a process yourself first.</p>
 [[img:upgrade-installation|Installation: the folder checked, with its version, database, data folder and address.]]
 <p class="h">Review</p>
 <p>The version from and to, the backup folder (empty means <code>backups</code> inside the installation) and what happens to the samples. Nothing changes until you choose <strong>Upgrade</strong> (<strong>Reinstall</strong> for the same version).</p>
@@ -807,26 +847,26 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <p class="h">What the upgrade does</p>
 <ol>
 <li><strong>Snapshot of the data</strong>: every table's row count and a checksum, read without changing anything.</li>
-<li><strong>Stop</strong>: the studio and the engine beside it stop gracefully: no new work, running steps finish (the engine beside the studio stops too, so nothing runs on a program or database that is changing).</li>
-<li><strong>Program files free</strong>: every program file must be replaceable. A file another program holds without sharing stops the upgrade here, before anything changes, with the file and, on Windows, the process that holds it (its id and name), so you can stop that program and run the upgrade again. A folder that is merely open, a web server such as Apache or IIS serving from it, a terminal or Explorer in it, does not stop it.</li>
-<li><strong>Backup</strong> into <code>backups/&lt;old version&gt;-&lt;time&gt;</code>: the data folder with <code>master.key</code>, <code>sutraflow.env</code>, and for PostgreSQL a <code>pg_dump</code> that is read back with <code>pg_restore --list</code> before anything changes (a backup that cannot be read stops the upgrade here). Without <code>pg_dump</code> on the machine, SutraFlow copies the database itself.</li>
-<li><strong>Move the old runtime aside</strong> into the backup, and <strong>install</strong> the new one. A folder another program is in cannot be moved on Windows: it is copied into the backup and its files are replaced in place instead, and the step says which. The data folder, <code>sutraflow.env</code> and a site's own <code>.htaccess</code> and <code>web.config</code> stay where they are.</li>
-<li><strong>New settings</strong> are added to <code>sutraflow.env</code> with their defaults; your values are kept.</li>
+<li><strong>Stop.</strong> The studio and the engine beside it stop in an orderly way. They take no new work, and running steps finish. The engine stops too, so that nothing runs on a program or database that is changing.</li>
+<li><strong>Program files free.</strong> Every program file must be replaceable. If another program holds a file without sharing it, the upgrade stops here, before anything changes. It names the file and, on Windows, the process that holds it with its id and name. Stop that program and run the upgrade again. A folder that is only open does not stop the upgrade, for example in a terminal or Explorer, or because Apache or IIS serves from it.</li>
+<li><strong>Backup</strong> into <code>backups/&lt;old version&gt;-&lt;time&gt;</code>. It contains the data folder with <code>master.key</code>, and <code>sutraflow.env</code>. For PostgreSQL, it also contains a <code>pg_dump</code>, which is read back with <code>pg_restore --list</code> before anything changes. If the backup cannot be read, the upgrade stops here. If the machine has no <code>pg_dump</code>, SutraFlow copies the database itself.</li>
+<li><strong>Move the old runtime aside</strong> into the backup, and <strong>install</strong> the new one. On Windows, a folder that another program is using cannot be moved. It is copied into the backup, its files are replaced in place, and the step says which folder it was. The data folder, <code>sutraflow.env</code> and your own <code>.htaccess</code> and <code>web.config</code> stay where they are.</li>
+<li><strong>New settings</strong> are added to <code>sutraflow.env</code> with their defaults. Your own values are kept.</li>
 <li><strong>Database changes</strong> of the new version, then <strong>Compare the data</strong> with the snapshot: every table must hold what it held.</li>
-<li><strong>Samples</strong> (when chosen): removed, added or refreshed; a problem here is reported and the upgrade is kept.</li>
+<li><strong>Samples</strong> are removed, added or refreshed if you chose so. A problem here is reported, and the upgrade is kept.</li>
 <li><strong>Start</strong> and <strong>Check</strong>: the studio, and the engine beside it if it was running, start again and must answer with the new version.</li>
 </ol>
 [[img:upgrade-progress|Upgrading: each step with its result.]]
 [[img:upgrade-done|Done: from and to, and where the backup is.]]
 <p class="h">When a step fails</p>
-<p>The previous version is put back: the old runtime, the data folder and <code>sutraflow.env</code> from the backup, the database from its dump, and the previous version started again. The page and <code>data/logs/installer.log</code> say which step failed and why. A database restore waits at most a minute for tables another process still holds (an engine on another machine of the cluster) and then reports that the database was not restored, with the backup to restore by hand, instead of waiting for ever.</p>
+<p>The previous version is restored. The old runtime, the data folder and <code>sutraflow.env</code> come back from the backup, the database from its dump, and the previous version starts again. The page and <code>data/logs/installer.log</code> say which step failed and why. Another process may still hold tables of the database, for example an engine on another machine of the cluster. The restore waits for them for at most a minute. It then reports that the database was not restored, and names the backup to restore by hand.</p>
 <p class="h">Reinstalling the same version (a repair)</p>
-<p>When an installation already runs the version of the package, <strong>Check</strong> says so, and the upgrade does not run by itself. If its program files are damaged or were changed by hand (a deleted folder, an edited file, a failed copy), tick <em>Reinstall</em> on the Installation page and choose <strong>Reinstall</strong> on Review: the same steps as an upgrade put this package's program files in place again.</p>
+<p>If an installation already has the version of the package, <strong>Check</strong> says so, and the upgrade does not run by itself. Its program files may be damaged or changed by hand, for example by a deleted folder, an edited file or a failed copy. In that case, tick <em>Reinstall</em> on the Installation page and choose <strong>Reinstall</strong> on Review. The same steps as in an upgrade then restore the program files of this package.</p>
 <ul>
-<li>The data folder, <code>sutraflow.env</code>, the database, deployed Sutras and a site's own <code>.htaccess</code> or <code>web.config</code> stay; they are backed up and compared all the same.</li>
+<li>The data folder, <code>sutraflow.env</code>, the database, the deployed Sutras and your own <code>.htaccess</code> or <code>web.config</code> stay. They are still backed up and compared.</li>
 <li>The old program files go into the backup (<code>backups/&lt;version&gt;-&lt;time&gt;/runtime</code>), so a file changed on purpose can be taken back from there.</li>
 <li>An installation whose launcher (<code>bin/sutraflow.mjs</code>) is missing can be reinstalled too, as long as its <code>package.json</code> and <code>sutraflow.env</code> are there. If its launcher cannot stop it, the reinstall goes on only when SutraFlow is not answering on its address.</li>
-<li>Settings the package has and the installation lacks are added with their defaults; there are no database changes within one version.</li>
+<li>Settings that the package has and the installation does not are added with their defaults. Within one version, there are no database changes.</li>
 <li>A failed step puts the previous files back, as for an upgrade.</li>
 <li>An installation newer than the package is never taken back to an older version.</li>
 </ul>
@@ -841,31 +881,31 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <ol>
 <li>Stop gracefully: <code>sutraflow stop all</code>.</li>
 <li>Back up the data folder (with <code>master.key</code>) and, for PostgreSQL, the database (<code>pg_dump -Fc</code>).</li>
-<li>Unpack the new release beside the old one; bring over <code>sutraflow.env</code> and the data folder (or keep <code>SUTRA_DATA_DIR</code> pointing at it).</li>
+<li>Unpack the new release beside the old one. Copy <code>sutraflow.env</code> and the data folder to it, or let <code>SUTRA_DATA_DIR</code> point to the existing one.</li>
 <li><code>sutraflow setup</code> (installs the runtime packages unless the release is offline), then <code>sutraflow start</code>. The database is upgraded at start.</li>
 </ol>
-[[tip:Before an upgrade|Read the release notes' <em>What changes for you</em>.<br>Make sure the backup folder has room for the data folder and a dump of the database.<br>Keep the backup until the new version has run for a while: it is the way back.]]`,
+[[tip:Before an upgrade|Read <em>What changes for you</em> in the release notes.<br>Make sure that the backup folder has room for the data folder and a dump of the database.<br>Keep the backup until the new version has run for a while. It is the way back.]]`,
   },
   {
     id: 'install-dev', title: 'Development machines: Laragon and Linux',
     html: `
 <p class="h">Windows: Laragon</p>
-<p>For development and proofs of concept on Windows, <strong>Laragon</strong> is a convenient base: one installer brings Apache, MySQL, PostgreSQL, PHP, Node.js and HeidiSQL, starts them from one window, and keeps everything under <code>C:\\laragon</code>. The DB Ops samples use its MySQL as it comes (127.0.0.1:3306, user root, no password), and SutraFlow can keep its own data in its PostgreSQL.</p>
+<p>For development and proofs of concept on Windows, <strong>Laragon</strong> is a convenient base. One installer brings Apache, MySQL, PostgreSQL, PHP, Node.js and HeidiSQL. You start them from one window, and everything is under <code>C:\\laragon</code>. The DB Ops samples use its MySQL as it is installed (127.0.0.1:3306, user root, no password). SutraFlow can keep its own data in its PostgreSQL.</p>
 <ol>
 <li>Install Laragon (the full edition) and click <strong>Start All</strong>.</li>
-<li>Unpack a release into <code>C:\\laragon\\www\\sutra</code> and run <code>bin\\sutraflow.cmd install</code>; or copy <code>deploy/laragon/sutraflow.env</code> beside it for the usual Laragon layout: studio on 4810 (gateway 8090), engine on 4811 (gateway 8091), data in <code>C:\\laragon\\data\\sutraflow</code> outside the web folder.</li>
+<li>Unpack a release into <code>C:\\laragon\\www\\sutra</code> and run <code>bin\\sutraflow.cmd install</code>. Or copy <code>deploy/laragon/sutraflow.env</code> beside it for the usual Laragon layout. The studio is then on 4810 (gateway 8090) and the engine on 4811 (gateway 8091). The data is in <code>C:\\laragon\\data\\sutraflow</code>, outside the web folder.</li>
 <li>For <code>http://sutra.test</code>, copy <code>deploy/laragon/01-sutra.conf</code> to <code>C:\\laragon\\etc\\apache2\\sites-enabled</code>: it loads Apache's proxy modules and forwards the name to the studio.</li>
 <li>Let Laragon start it: Menu &gt; Procfile, add <code>SutraFlow: autorun C:\\laragon\\www\\sutra\\bin\\sutraflow.cmd start --foreground PWD=www/sutra</code>.</li>
 <li>Every other command is the launcher: <code>bin\\sutraflow.cmd status</code>, <code>stop all</code>, <code>start engine</code>, <code>cli sutras list</code>, <code>open admin</code>.</li>
 </ol>
 <p class="h">HeidiSQL and PostgreSQL</p>
-<p>HeidiSQL needs the PostgreSQL client library to open a PostgreSQL session; without it the connection fails with a missing <code>libpq.dll</code>. Choose the library in the session's <em>Library</em> field from <code>C:\\laragon\\bin\\postgresql\\&lt;version&gt;\\bin\\libpq.dll</code>, or copy <code>libpq.dll</code> with the <code>libcrypto-*.dll</code> and <code>libssl-*.dll</code> (and, when present, <code>libiconv-*.dll</code> and <code>libintl-*.dll</code>) from that folder into <code>C:\\laragon\\bin\\heidisql</code>. pgAdmin and DBeaver bring their own drivers.</p>
+<p>HeidiSQL needs the PostgreSQL client library to open a PostgreSQL session. Without it, the connection fails and reports that <code>libpq.dll</code> is missing. In the session, choose <code>C:\\laragon\\bin\\postgresql\\&lt;version&gt;\\bin\\libpq.dll</code> in the <em>Library</em> field. Or copy <code>libpq.dll</code> from that folder into <code>C:\\laragon\\bin\\heidisql</code>, together with <code>libcrypto-*.dll</code> and <code>libssl-*.dll</code>, and with <code>libiconv-*.dll</code> and <code>libintl-*.dll</code> if they are there. pgAdmin and DBeaver bring their own drivers.</p>
 <p class="h">pgvector for Laragon's PostgreSQL</p>
-<p>A knowledge base stored in PostgreSQL needs the <strong>pgvector</strong> extension, and the installer requires it unless you go on without it. Laragon's PostgreSQL does not include it; add a Windows build for the same major version:</p>
+<p>A knowledge base in PostgreSQL needs the <strong>pgvector</strong> extension. The installer requires it, unless you choose to continue without it. The PostgreSQL of Laragon does not include it, so add a Windows build for the same major version:</p>
 <ol>
 <li>Find the version: in Laragon's terminal run <code>postgres -V</code> (for example 18).</li>
-<li>Download a Windows x64 build of pgvector for that version. pgvector itself publishes source only; community builds exist (for example the <em>pgvector_pgsql_windows</em> releases on GitHub). Use one you trust.</li>
-<li>Stop PostgreSQL in Laragon; copy <code>lib\\vector.dll</code> into <code>C:\\laragon\\bin\\postgresql\\&lt;version&gt;\\lib\\</code> and the files of <code>share\\extension\\</code> into <code>C:\\laragon\\bin\\postgresql\\&lt;version&gt;\\share\\extension\\</code>; start it again.</li>
+<li>Download a Windows x64 build of pgvector for that version. pgvector itself publishes only its source. There are builds from the community, for example the <em>pgvector_pgsql_windows</em> releases on GitHub. Use one that you trust.</li>
+<li>Stop PostgreSQL in Laragon. Copy <code>lib\\vector.dll</code> into <code>C:\\laragon\\bin\\postgresql\\&lt;version&gt;\\lib\\</code>, and the files of <code>share\\extension\\</code> into <code>C:\\laragon\\bin\\postgresql\\&lt;version&gt;\\share\\extension\\</code>. Then start PostgreSQL again.</li>
 <li>Check: <code>SELECT name, default_version FROM pg_available_extensions WHERE name = 'vector';</code> returns a row. The installer's Test connection then enables it.</li>
 </ol>
 <p class="h">Linux</p>
@@ -881,7 +921,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
   {
     id: 'launcher', title: 'The sutraflow command and server settings',
     html: `
-<p>Every way of running SutraFlow uses one launcher: <code>bin/sutraflow</code> on Linux and macOS, <code>bin\\sutraflow.cmd</code> on Windows (<code>sutraflow</code> after <code>npm install -g</code>). Its settings are in <code>sutraflow.env</code> beside it, written by the installer (ports, <code>SUTRA_DATA_DIR</code>, <code>SUTRA_DB</code>, <code>SUTRA_NODE</code> and any other <code>SUTRA_</code> setting); <code>SUTRAFLOW_ENV</code> points it at another settings file.</p>
+<p>Every way to run SutraFlow uses the same launcher. It is <code>bin/sutraflow</code> on Linux and macOS, <code>bin\\sutraflow.cmd</code> on Windows, and <code>sutraflow</code> after <code>npm install -g</code>. The installer writes its settings to <code>sutraflow.env</code> beside it. These are the ports, <code>SUTRA_DATA_DIR</code>, <code>SUTRA_DB</code>, <code>SUTRA_NODE</code> and any other <code>SUTRA_</code> setting. With <code>SUTRAFLOW_ENV</code>, the launcher uses another settings file.</p>
 <table class="t"><thead><tr><th>Where you type</th><th>How to run it</th></tr></thead><tbody>
 <tr><td>Windows PowerShell, in the SutraFlow folder</td><td><code>bin\\sutraflow.cmd status</code></td></tr>
 <tr><td>Windows PowerShell, in <code>bin</code></td><td><code>.\\sutraflow.cmd status</code>: PowerShell runs nothing from the current folder by its name alone, so <code>sutraflow status</code> there answers "not recognized"</td></tr>
@@ -903,7 +943,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 </tbody></table>
 <p>The full list, read from the launcher itself, is in the <a href="#ch-commands">Command reference</a>.</p>
 <p class="h">Server settings</p>
-<p>Set in <code>sutraflow.env</code> (or the environment of a service or container). The installer writes the first ones; Admin Console, Engines, Tuning changes several of them while SutraFlow runs, and its values win until cleared.</p>
+<p>Set these in <code>sutraflow.env</code>, or in the environment of a service or container. The installer writes the first ones. Several of them can be changed while SutraFlow runs, under Admin Console, Engines, Tuning. Those values take precedence until you clear them.</p>
 <table class="t"><thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>SUTRA_MODE</code></td><td><code>studio</code></td><td><code>studio</code>, or <code>engine</code> (headless)</td></tr>
 <tr><td><code>SUTRA_ENVIRONMENT</code></td><td>development (studio), production (engine)</td><td><code>development</code>, <code>test</code> or <code>production</code>: shown on every log line and audit entry; a production server takes Sutras only from releases</td></tr>
@@ -919,7 +959,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_WORKERS</code></td><td>by machine</td><td>Steps run at once (4 on 1 vCPU / 1 GB up to 32 on 8 cores); 0 serves only, running no steps</td></tr>
 <tr><td><code>SUTRA_MEMORY_WORKERS</code></td><td>0</td><td>Steps at once for Sutras that run in memory; 0 means the same as <code>SUTRA_WORKERS</code></td></tr>
 <tr><td><code>SUTRA_VISITOR_DAYS</code></td><td>30</td><td>How long a chat visitor's signed identity lasts (agent channels without a policy); renewed while the visitor keeps coming back.</td></tr>
-<tr><td><code>SUTRA_STREAM_BUFFER_MB</code></td><td>8</td><td>A streaming step (batches of a big file) waits while the steps it handed on hold more input than this, so many workers do not hold many big batches at once; one batch always goes on. Raise it for more batches in parallel, lower it to keep memory down.</td></tr>
+<tr><td><code>SUTRA_STREAM_BUFFER_MB</code></td><td>8</td><td>A streaming step, which reads a big file in batches, waits while the steps it has handed work to hold more input than this. This prevents many workers from holding many big batches at once. One batch can always continue. Raise the value for more batches in parallel, and lower it to save memory.</td></tr>
 <tr><td><code>SUTRA_POLL_MS</code></td><td>by machine</td><td>How often an idle engine looks for due steps (200 to 500 ms)</td></tr>
 <tr><td><code>SUTRA_SETTINGS_REFRESH_MS</code></td><td>by machine</td><td>How long an engine keeps Project and Engine properties; 0 reads them again for every step</td></tr>
 <tr><td><code>SUTRA_PG_POOL</code></td><td>half of <code>SUTRA_WORKERS</code> (4 to 20)</td><td>Connections of an engine's PostgreSQL pool; keep engines &times; (pool + 1) under <code>max_connections</code></td></tr>
@@ -939,7 +979,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
   {
     id: 'deploy-releases', title: 'Receiving releases on a server',
     html: `
-<p>Designers build releases (<em>User Guide: Releases</em>); administrators put them on test and production servers. A release moves a whole project unchanged: the same file goes from test to UAT to production, and each server keeps its own deployment config and its own secrets.</p>
+<p>Designers build releases (<em>User Guide: Releases</em>), and administrators bring them to test and production servers. A release moves a whole project without changes. The same file goes from test to UAT and to production. Each server keeps its own deployment config and its own secrets.</p>
 <table class="t"><thead><tr><th>In a release zip</th><th>Holds</th></tr></thead><tbody>
 <tr><td><code>package.sutra</code></td><td>Every Sutra at its version, connections and API policies with secret <em>names</em> only, schemas, project variables and logging, with a checksum</td></tr>
 <tr><td><code>deployment-config.json</code></td><td>What differs per server, to fill in: connection settings, project variables, logging; values may read <code>\${env:NAME}</code></td></tr>
@@ -948,21 +988,25 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 </tbody></table>
 <p class="h">Prepare the server</p>
 <ol>
-<li><strong>Secrets</strong>: put every name the README lists in this server's vault: <code>sutra secret set ORDERS_DB --from-env ORDERS_DB</code>, or Admin Console. A deployment config may point a Secret property at a name of this server instead. A secret may also be added after the deploy: the Sutras that need it are deployed <em>stopped</em>, the check and the deploy report list what is missing, and Start in Applications is refused until it is added. A Secret property that would point at another project's secret is refused by the check, before anything changes.</li>
-<li><strong>Deployment config</strong>: hosts, folders and users of this server; keep one file per environment, with <code>\${env:...}</code> for values from the server's environment.</li>
+<li><strong>Secrets.</strong> Put every name that the README lists into the vault of this server, with <code>sutra secret set ORDERS_DB --from-env ORDERS_DB</code> or in the Admin Console. A deployment config can also point a Secret property to another name on this server.
+<p>You can add a secret after the deployment too. The Sutras that need it are deployed <em>stopped</em>. The check and the deploy report list what is missing, and Start in Applications is refused until it has been added. If a Secret property would point to the secret of another project, the check refuses it before anything changes.</p></li>
+<li><strong>Deployment config.</strong> It contains the hosts, folders and users of this server. Keep one file for each environment, and use <code>\${env:...}</code> for values from the environment of the server.</li>
 <li><strong>Access</strong>: a system account with the Deploy permission on the project (Admin Console, System accounts) and an API token for the pipeline.</li>
 </ol>
 <p class="h">Deploy</p>
 <ul>
-<li><strong>Admin Console, Releases</strong>: choose the zip; read its check (Sutras and addresses, secrets present or missing, where it was built from, its config and files) and its plan (what it creates, replaces and keeps); change the project name or give another config; <strong>Deploy</strong>. Replacing Sutras already deployed needs the project's name typed (<em>Redeploying needs a person</em>). Below, every project's package history with <em>Roll back</em> and <em>Deploy again</em>.</li>
+<li><strong>Admin Console, Releases.</strong> Choose the zip and read its check: the Sutras and addresses, the secrets that are present or missing, where it was built, and its config and files. Then read its plan, which shows what it creates, replaces and keeps. If necessary, change the project name or choose another config. Then choose <strong>Deploy</strong>. If Sutras are replaced, you type the name of the project (<em>Redeploying needs a person</em>). Below, you find the package history of every project with <em>Roll back</em> and <em>Deploy again</em>.</li>
 <li><strong>Command line</strong>: <code>sutra check release.zip</code> (the plan and its id), then <code>sutra deploy release.zip [--config prod.json] [--approve &lt;plan id&gt;]</code>, with <code>--server https://engine:4800 --token $TOKEN</code> for a remote server. <code>sutra history</code>, <code>sutra rollback --project "Orders" [--to &lt;id&gt;]</code>.</li>
-<li><strong>Headless engines</strong> deploy the packages in <code>SUTRA_DEPLOY_DIR</code> at start, in file-name order; a package already deployed is skipped, and one that cannot be deployed stops the start, so a bad release never serves half-deployed.</li>
+<li><strong>Headless engines</strong> deploy the packages in <code>SUTRA_DEPLOY_DIR</code> when they start, in the order of the file names. A package that is already deployed is skipped. If a package cannot be deployed, the engine does not start. A bad release is therefore never half deployed.</li>
 </ul>
 [[img:console-releases|Admin Console, Releases: deploy a release zip, and each project's packages with Roll back.]]
-<p>Before anything changes the package is checked: checksum, activities this server knows, every secret present, and no REST or SOAP path or MCP skill already served by another project. Then everything is matched by name: the project (made when missing), schemas, connections, Sutras. Changed Sutras get a new version; unchanged ones are left alone, so deploying the same package twice changes nothing; Sutras of the project not in the package are undeployed (kept, not deleted) unless <em>keep others</em>. Every deployment is recorded with who deployed it, and a rollback is itself a deployment.</p>
-<p>Deployment changes are taken one at a time: a deploy, an undeploy, a package, a rollback, or a stop, start or restart in the Admin Console waits for the change before it, and answers when its listeners (mailboxes, queues, folders, chat) are stopped or started, 15 seconds at most. A package reaches the listeners as one change, after all its Sutras are in. Undeploying a Sutra stops only its own listeners and lets go of what they held; the others keep running. A Sutra's listeners start again only when something they use changed: a new version, its settings or project properties, a connection it selects (or a connection behind that one), or a stored secret those select. Saving one connection or one secret restarts only the listeners that use it; the others keep running. <em>Restart</em> in the Admin Console (Applications) stops and starts that Sutra's listeners, and only those, with the current connections; <em>Stop</em> and <em>Start</em> answer once they have stopped or started. Changes made on another engine of the cluster reach the leader within a heartbeat and follow the same rules, a Restart pressed there included. Only a new leader (or an engine resuming after back-pressure) starts every listener again.</p>
+<p>Before anything changes, the package is checked. The checksum must be right, this server must know all activities, and the secrets are looked up. No other project may already serve one of the REST or SOAP paths or MCP skills. Then the project, the schemas, the connections and the Sutras are matched by name. The project is created if it does not exist.</p>
+<p>Changed Sutras get a new version. Unchanged ones are left alone, so deploying the same package twice changes nothing. Sutras of the project that are not in the package are undeployed but not deleted, unless you choose <em>keep others</em>. Every deployment is recorded with the person who did it. A rollback is a deployment too.</p>
+<p><strong>One change at a time.</strong> A deployment, an undeployment, a package, a rollback, and a stop, start or restart in the Admin Console each wait for the change before them. They answer when their listeners (mailboxes, queues, folders, chat) have stopped or started, after 15 seconds at most. A package reaches the listeners as one change, after all its Sutras are in.</p>
+<p><strong>Only what changed.</strong> Undeploying a Sutra stops only its own listeners and releases what they held. The listeners of a Sutra start again only if something they use has changed: a new version, its settings or project properties, a connection it uses (or a connection behind that one), or a stored secret. If you save one connection or one secret, only the listeners that use it restart. All others keep running.</p>
+<p><strong>In the Admin Console</strong> (Applications), <em>Restart</em> stops and starts the listeners of that Sutra only, with the current connections. <em>Stop</em> and <em>Start</em> answer when the listeners have stopped or started. Changes made on another engine of the cluster, including a Restart, reach the leader within a heartbeat and follow the same rules. Every listener starts again only on a new leader, or on an engine that resumes after back-pressure.</p>
 <p class="h">Pausing Sutras in production</p>
-<p>Tick Sutras on the <em>Applications</em> page (the box in the header ticks every Sutra of the project shown) and choose <em>Stop</em>, <em>Start</em> or <em>Restart</em>: they change together as one change, and the confirmation lists them. A Sutra already in that state is left alone, and Restart leaves stopped Sutras stopped. From a shell: <code>sutra sutras stop "Read orders" "Read returns" --project Orders</code>, or every deployed Sutra of the project with <code>sutra sutras stop --project Orders --all</code>. Stopping needs the Operate permission on the project.</p>
+<p>On the <em>Applications</em> page, tick the Sutras and choose <em>Stop</em>, <em>Start</em> or <em>Restart</em>. The box in the header ticks every Sutra of the project shown. The confirmation lists the Sutras, and they change together. A Sutra that is already in that state is left alone, and Restart does not start stopped Sutras. From a shell, use <code>sutra sutras stop "Read orders" "Read returns" --project Orders</code>, or <code>sutra sutras stop --project Orders --all</code> for every deployed Sutra of the project. You need the Operate permission on the project.</p>
 <table class="t"><thead><tr><th>When</th><th>Good practice</th></tr></thead><tbody>
 <tr><td>Maintenance on an outside system (a mail server, a broker, a partner's SFTP)</td><td>Stop the Sutras that use it first, and start them when it is back; nothing fails meanwhile. Queued messages, mail and files wait at their source; messages on a topic without a durable subscription, and WebSocket messages, are missed while stopped.</td></tr>
 <tr><td>A password or address of a connection changes</td><td>Save the connection or the secret: only the listeners that use it start again, with the new value. No Restart is needed. Do it at a quiet time if the change could break the connection.</td></tr>
@@ -975,11 +1019,11 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <p class="h">Production servers</p>
 <p>A server with <code>SUTRA_ENVIRONMENT=production</code> refuses Deploy from the designer: it gets Sutras only from releases. <code>sutra test release.zip</code> runs every Sutra of a package with its test data in a throw-away server before it goes anywhere.</p>
 <p class="h">The first administrator of a headless engine</p>
-<p>A headless engine has no first-start page, so nobody who reaches it can claim it. The installer makes the administrator; on an engine installed by hand, add one on the server, then sign in at <code>/admin</code>:</p>
+<p>A headless engine has no page for the first start, so nobody who reaches it can take it over. The installer creates the administrator. On an engine installed by hand, create one on the server, and then sign in at <code>/admin</code>:</p>
 <pre>sutra user add admin --role administrator --password-from-env ADMIN_PASSWORD
 sutra user add ci-orders --system --role deployer --project "Orders"
 sutra token create ci-orders --name github --expires-days 90</pre>
-[[tip:Good practice|Promote the same zip from UAT to production; never rebuild it for production.<br>Give each environment its own system account and token, with Deploy on the project only.<br>Keep the zips: they are the record of what went live, and the way back.]]`,
+[[tip:Good practice|Promote the same zip from UAT to production. Never rebuild it for production.<br>Give each environment its own system account and token, with Deploy on the project only.<br>Keep the zips. They are the record of what went live, and the way back.]]`,
   },
   {
     id: 'monitoring', title: 'Monitoring, runs and housekeeping',
@@ -991,44 +1035,46 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 </tbody></table>
 <p class="h">Metrics</p>
 <ul>
-<li><code>sutra_runs_started_total{sutra,source,stage}</code>, <code>sutra_runs_finished_total{sutra,status,stage}</code>, <code>sutra_run_duration_seconds{sutra,status,stage}</code>; <code>stage</code> is <code>design</code> or <code>runtime</code>, so dashboards can leave out tests with <code>stage="runtime"</code></li>
+<li><code>sutra_runs_started_total{sutra,source,stage}</code>, <code>sutra_runs_finished_total{sutra,status,stage}</code>, <code>sutra_run_duration_seconds{sutra,status,stage}</code>. The <code>stage</code> is <code>design</code> or <code>runtime</code>, so a dashboard can leave out tests with <code>stage="runtime"</code>.</li>
 <li><code>sutra_steps_total{activity,outcome}</code> (done, error handled by an error output, failed), <code>sutra_step_duration_seconds</code>, <code>sutra_step_retries_total</code></li>
 <li><code>sutra_gateway_requests_total{kind,status}</code>, <code>sutra_gateway_request_duration_seconds</code></li>
 <li><code>sutra_tasks{status}</code>, <code>sutra_engine_running_steps</code>, <code>sutra_engine_workers</code>, <code>sutra_engine_leader</code>, <code>sutra_engines_alive</code>, <code>sutra_listeners{state}</code>, <code>sutra_info{version,mode,engine}</code></li>
-<li>PostgreSQL pool: <code>sutra_db_pool_connections</code>, <code>sutra_db_pool_waiting</code>, <code>sutra_db_pool_acquire_ms</code>, <code>sutra_db_transaction_ms</code>; <code>sutra_event_loop_delay_ms</code></li>
-<li>Engine health: <code>sutra_engine_memory_mb{of=used|limit}</code>, <code>sutra_engine_cache_mb{of=used|share}</code>, <code>sutra_engine_cache_table_mb{table}</code>, <code>sutra_engine_cpu_percent</code>, <code>sutra_engine_taking_work</code> (1, or 0 while back-pressure pauses the engine) and <code>sutra_engine_status{kpi}</code> (0 green, 1 amber, 2 red; <code>kpi="engine"</code> is the engine's colour). See <a href="#ch-engine-health">Engine health and back-pressure</a>.</li>
+<li>PostgreSQL pool: <code>sutra_db_pool_connections</code>, <code>sutra_db_pool_waiting</code>, <code>sutra_db_pool_acquire_ms</code>, <code>sutra_db_transaction_ms</code>, and <code>sutra_event_loop_delay_ms</code></li>
+<li>Engine health: <code>sutra_engine_memory_mb{of=used|limit}</code>, <code>sutra_engine_cache_mb{of=used|share}</code>, <code>sutra_engine_cache_table_mb{table}</code> and <code>sutra_engine_cpu_percent</code>. <code>sutra_engine_taking_work</code> is 1, or 0 while back-pressure pauses the engine. <code>sutra_engine_status{kpi}</code> is 0 for green, 1 for amber and 2 for red, and <code>kpi="engine"</code> is the colour of the engine. See <a href="#ch-engine-health">Engine health and back-pressure</a>.</li>
 </ul>
 <p class="h">Traces and logs</p>
 <ul>
-<li>Set <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> (an OpenTelemetry collector, Jaeger, Tempo, Honeycomb): a run is one trace with a span per step (activity, outcome, attempt, engine, error), across engines; a caller's <code>traceparent</code> is continued and every gateway answer carries the run's.</li>
+<li>Set <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> to an OpenTelemetry collector, Jaeger, Tempo or Honeycomb. Each run is then one trace across all engines, with a span for each step (activity, outcome, attempt, engine, error). If a caller sends a <code>traceparent</code>, the trace continues it. Every answer of the gateway carries the one of the run.</li>
 <li><code>SUTRA_LOG_FORMAT=json</code> writes one JSON object per line on standard output: time, level, engine, project, Sutra, run, step, message. Each project's own log file stays as configured.</li>
-<li>The launcher's output log of each process: <code>&lt;data&gt;/logs/studio.out.log</code>, <code>engine.out.log</code>; the installer's: <code>installer.log</code>.</li>
+<li>The output of each process, written by the launcher, is in <code>&lt;data&gt;/logs/studio.out.log</code> and <code>engine.out.log</code>. The log of the installer is <code>installer.log</code>.</li>
 </ul>
 <p class="h">Design runs and runtime runs</p>
 <p>Every run records its <strong>stage</strong>:</p>
 <ul>
-<li><strong>design</strong>: a test or debug run from the designer, any run of a draft (version 0), and a Sutra called by a design run;</li>
+<li><strong>design</strong> is a test or debug run from the designer, any run of a draft (version 0), and a Sutra that a design run calls.</li>
 <li><strong>runtime</strong>: deployed work, started by its trigger, the Run API or a runtime caller.</li>
 </ul>
-<p>Runs started by hand also record the <strong>client</strong>: <em>studio</em>, <em>api</em> or <em>cli</em> (the <code>sutra</code> command sends <code>x-sutra-client: cli</code>); automatic starts have none. One rule decides the stage, so every figure agrees: the Admin Console Overview and Applications, alerts, Traceability, the Operator view and the runs-at-once limit count runtime runs only. Traceability shows runtime runs by default with a <em>Stage</em> filter (Runtime, Design, All); the designer's Runs shows all, with the same filter. The upgrade to 2.1.7 fills the stage of older runs from their source and version, in batches, on SQLite and PostgreSQL.</p>
+<p>Runs started by hand also record the <strong>client</strong>: <em>studio</em>, <em>api</em> or <em>cli</em> (the <code>sutra</code> command sends <code>x-sutra-client: cli</code>). Automatic starts have none.</p>
+<p>One rule decides the stage, so all figures agree. The Overview and Applications of the Admin Console, the alerts, Traceability, the Operator view and the runs-at-once limit count runtime runs only. Traceability has a <em>Stage</em> filter (Runtime, Design, All) that is set to Runtime. Runs in the designer has the same filter and shows all. The upgrade to 2.1.7 fills in the stage of older runs from their source and version, in batches, on SQLite and PostgreSQL.</p>
 <p class="h">Runs and housekeeping</p>
 <ul>
-<li>Finished <strong>design</strong> runs older than <code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code> (7; engine tuning <em>Keep design runs</em>; <code>sutra engines tune --design-retention-days</code>) are deleted first, so tests do not fill the database; 0 leaves them to the runtime retention below. Runtime runs are not affected.</li>
-<li>Finished runs (done, failed, cancelled) older than <code>SUTRA_RUN_RETENTION_DAYS</code> (30; 0 keeps everything, per Sutra in its tuning) are deleted with their steps by the leader, about once a minute. Waiting runs, such as approvals and timers, are never deleted. Admin Console, Engines, <em>Delete old runs now</em> runs it at once.</li>
-<li><strong>Run again from the failed step</strong> (Admin Console, Traceability or Applications, Runs; <code>sutra runs resubmit &lt;id&gt;</code>): the failed step runs again with the same input; everything the earlier steps produced is kept.</li>
-<li>Audit entries older than <code>SUTRA_AUDIT_RETENTION_DAYS</code> (365) are deleted the same way; Admin Console, Audit log has the retention and clearing.</li>
+<li>Finished <strong>design</strong> runs are deleted first, so that tests do not fill the database. They are kept for <code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code> (7). You can also set this with <em>Keep design runs</em> in the engine tuning or with <code>sutra engines tune --design-retention-days</code>. With 0, they are kept as long as runtime runs. Runtime runs are not affected.</li>
+<li>Finished runs (done, failed, cancelled) are kept for <code>SUTRA_RUN_RETENTION_DAYS</code> (30). With 0, everything is kept. Each Sutra can have its own value in its tuning. About once a minute, the leader deletes older runs with their steps. Waiting runs, such as approvals and timers, are never deleted. <em>Delete old runs now</em> under Admin Console, Engines does it at once.</li>
+<li><strong>Run again from the failed step</strong> is in the Admin Console under Traceability and under Applications, Runs, and on the command line as <code>sutra runs resubmit &lt;id&gt;</code>. The failed step runs again with the same input. Everything the earlier steps produced is kept.</li>
+<li>Audit entries older than <code>SUTRA_AUDIT_RETENTION_DAYS</code> (365) are deleted in the same way. You can set the retention and clear entries under Admin Console, Audit log.</li>
 </ul>
 <p>Alerts that tell people when something goes wrong (failed runs, slow runs, gateway errors, engines down, work waiting, certificates ending) are set in the Admin Console: <a href="#ch-console">Alerts</a>.</p>`,
   },
   {
     id: 'engine-health', title: 'Engine health and back-pressure',
     html: `
-<p>Every engine measures itself each second and shows a colour in the Admin Console: <strong>Good</strong> (green), <strong>Strained</strong> (amber) or <strong>Critical</strong> (red). The colour is the engine's worst KPI at its <em>status levels</em>. Colour is never the only sign: the word and the value that set it are shown too (<em>Strained: Node memory 64 %</em>). Health is part of the Admin Console only; the designer shows none.</p>
+<p>Every engine measures itself each second and shows a colour in the Admin Console: <strong>Good</strong> (green), <strong>Strained</strong> (amber) or <strong>Critical</strong> (red). The colour is that of its worst KPI, compared with the <em>status levels</em>. You also see the word and the value behind it, for example <em>Strained: Node memory 64 %</em>. Only the Admin Console shows the health. The designer does not.</p>
 <p class="h">Where to see it</p>
 <ul>
-<li><strong>Engines</strong>: each engine's status, whether it takes work, its cache memory used, and <em>KPIs</em> to see every figure with its levels. Tiles at the top show the cluster's colour with what set it (for example <em>Gateway errors 7 % (critical)</em> while every engine is good), the engines per colour, and the cluster KPIs. <code>sutra engines health</code> starts with the same line. Warnings below them say when the memory tables' limits add up to more than the cache memory, when engines on one machine may use more Node memory than it has, or when Node memory is too large for a container.</li>
+<li><strong>Engines</strong> shows the status of each engine, whether it takes work, and how much cache memory it uses. <em>KPIs</em> shows every figure with its levels. Tiles at the top show the colour of the cluster and its reason, the number of engines in each colour, and the KPIs of the cluster. A cluster can be red while every engine is good, for example with <em>Gateway errors 7 % (critical)</em>. <code>sutra engines health</code> starts with the same line.
+<p>Below the tiles, you find warnings. They appear when the limits of the memory tables add up to more than the cache memory, when the engines of one machine may use more Node memory than it has, and when Node memory is too large for a container.</p></li>
 <li><strong>Overview</strong>: the Engines, Work queue and Gateway tiles take the same colours.</li>
-<li><code>sutra engines health</code> shows the same from a command line, starting with the cluster's colour and why; <code>/metrics</code> has <code>sutra_engine_status</code>.</li>
+<li><code>sutra engines health</code> shows the same on the command line, beginning with the colour of the cluster and its reason. <code>/metrics</code> has <code>sutra_engine_status</code>.</li>
 </ul>
 <p class="h">KPIs and their default levels</p>
 <table class="t"><thead><tr><th>KPI</th><th>Amber from</th><th>Red from</th><th>Of</th></tr></thead><tbody>
@@ -1044,15 +1090,16 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <tr><td>Gateway answer time (95th percentile, 10 min)</td><td>1,000 ms</td><td>2,000 ms</td><td>the cluster</td></tr>
 <tr><td>Gateway certificate</td><td>ends within 30 days</td><td>ends within 14 days</td><td>the cluster</td></tr>
 </tbody></table>
-<p><strong>Status levels</strong> (Admin Console, Server, Runtime; or at the bottom of Engines) change any level for the whole server. On the Engines page an engine may get its own levels, for example a small engine whose memory runs higher; an engine without its own levels uses the server's. Changes apply at once, also to figures shown already, and need the Server settings permission. From a command line: <code>sutra engines levels --kpi memory --amber 65 --red 80</code>, or <code>--engine &lt;id&gt;</code> for one engine.</p>
+<p>You can change any level for the whole server under <strong>Status levels</strong> (Admin Console, Server, Runtime, or at the bottom of Engines). On the Engines page, an engine can also get its own levels, for example a small one whose memory runs higher. All others use those of the server. Changes apply at once, also to the figures already shown, and need the Server settings permission. On the command line, use <code>sutra engines levels --kpi memory --amber 65 --red 80</code>, with <code>--engine &lt;id&gt;</code> for one engine.</p>
 <p class="h">Cache memory</p>
-<p>Memory tables of an engine together use at most its <em>cache memory</em>: by default 25 % of its Node memory (<code>ENGINE_MEMORY_MB</code> or <code>STUDIO_MEMORY_MB</code> with the launcher, <code>NODE_OPTIONS=--max-old-space-size</code> in a container), so set the engine's memory once and the cache follows. Engines, Tuning sets another share (<em>Cache memory (share)</em>, 5 to 50 %) or a fixed size (<em>Cache memory (fixed)</em>), for all engines or one; <code>sutra engines tune --cache-percent 20</code> or <code>--cache-mb 512</code>. A value you set is kept: SutraFlow never changes it. A fixed size above half of an engine's Node memory is refused. The cache memory is a ceiling, not a reservation: runs use what the tables leave. A project may use half of it unless you give the project its own limit (Operate, Memory tables).</p>
+<p>All memory tables of an engine together use at most its <em>cache memory</em>. By default, this is 25 % of its Node memory (<code>ENGINE_MEMORY_MB</code> or <code>STUDIO_MEMORY_MB</code> with the launcher, <code>NODE_OPTIONS=--max-old-space-size</code> in a container). You set the memory of the engine once, and the cache follows.</p>
+<p>Under Engines, Tuning, you can set another share (<em>Cache memory (share)</em>, 5 to 50 %) or a fixed size (<em>Cache memory (fixed)</em>), for all engines or for one. The commands are <code>sutra engines tune --cache-percent 20</code> and <code>--cache-mb 512</code>. A fixed size above half of the Node memory is refused. SutraFlow never changes a value that you have set. The cache memory is an upper limit and not a reservation, so runs can use what the tables leave. A project may use half of it, unless you give the project its own limit (Operate, Memory tables).</p>
 <p class="h">Back-pressure</p>
-<p>When an engine's Node memory reaches <em>Stop taking work at</em> (80 % by default, two measurements in a row), it stops claiming new steps; other engines take them. Steps already running finish, and runs in memory go on. When memory falls below <em>Resume at</em> (70 %), it claims steps again. The pause and the resume are in the engine's log with the value that caused them, and the Engines page shows <em>takes no new work</em> with the reason. While paused:</p>
+<p>When the Node memory of an engine reaches <em>Stop taking work at</em> (80 % by default) in two measurements in a row, the engine takes no new steps, and other engines take them. Steps that are already running finish, and runs in memory continue. When the memory falls below <em>Resume at</em> (70 %), the engine takes steps again. Its log records the pause and the resume with the value that caused them, and the Engines page shows <em>takes no new work</em> with the reason. During the pause:</p>
 <ul>
-<li>Folder, mailbox, queue and Drive listeners of the leader stop fetching; messages and files wait where they are and are taken after the resume. Schedules still add their runs to the queue.</li>
+<li>The folder, mailbox, queue and Drive listeners of the leader stop fetching. Messages and files wait where they are and are taken afterwards. Schedules still add their runs to the queue.</li>
 <li>While the engine is red, memory tables do not grow and memory-only tables give up their least recently used rows.</li>
-<li>SutraFlow never restarts or kills an engine on its own. A long pause raises the <em>Taking no work</em> alert; you decide (more memory, another engine, a drain).</li>
+<li>SutraFlow never restarts or stops an engine on its own. A long pause raises the <em>Taking no work</em> alert, and you decide what to do: add memory, add an engine, or drain this one.</li>
 </ul>
 <table class="t"><thead><tr><th>Setting (Engines, Tuning)</th><th>Default</th><th>What it does</th></tr></thead><tbody>
 <tr><td>Back-pressure</td><td>on</td><td>Off: the engine takes work whatever its memory</td></tr>
@@ -1064,35 +1111,35 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <p>Every change applies within a heartbeat without a restart and is in the audit log. From a command line: <code>sutra engines tune --pressure on --pressure-stop 85 --pressure-resume 70 --pressure-not-ready never --pressure-gateway queue</code>.</p>
 <p class="h">REST, SOAP, MCP and WebSocket services under back-pressure</p>
 <ul>
-<li>While <em>another</em> engine takes work, nothing changes for callers: the gateway that received the request writes its run, another engine runs it, and the reply reaches the caller as usual, only a little later.</li>
-<li>When <strong>every</strong> engine is paused, with <em>refuse</em> (the default) a service that waits for a reply answers at once with <strong>503</strong> and <code>Retry-After: 10</code>: a SOAP fault for SOAP, a JSON-RPC error (code -32000) for an MCP tool call, and a refused upgrade for a new WebSocket connection. No run is written, so a client that retries makes no second run. With <em>queue</em> the request waits in the queue as before; a pause longer than the reply wait gives the caller 504 while its run still runs later.</li>
-<li>A Sutra that runs in memory runs only on the engine that received the request, so a paused engine answers its requests with 503 even while other engines take work (with <em>refuse</em>). Put engines behind a load balancer that uses <code>/ready</code>, so requests go to engines that take work.</li>
+<li>As long as <em>another</em> engine takes work, callers notice nothing except a small delay. The gateway that received the request writes the run, another engine runs it, and the reply reaches the caller as usual.</li>
+<li>If <strong>every</strong> engine is paused, the setting <em>refuse</em> (the default) answers at once. A service that waits for a reply returns <strong>503</strong> with <code>Retry-After: 10</code>. This is a SOAP fault for SOAP, a JSON-RPC error (code -32000) for an MCP tool call, and a refused upgrade for a new WebSocket connection. No run is written, so a client that tries again does not create a second run. With <em>queue</em>, the request waits in the queue. If the pause is longer than the reply wait, the caller gets 504, and the run still runs later.</li>
+<li>A Sutra that runs in memory runs only on the engine that received the request. With <em>refuse</em>, a paused engine therefore answers such requests with 503, even if other engines take work. Use a load balancer that checks <code>/ready</code>, so that requests go to engines that take work.</li>
 <li>WebSocket connections already open stay open. <code>/health</code>, <code>/ready</code>, <code>/metrics</code>, the Admin Console, sign-in and the Approval Center are always served.</li>
 </ul>
 <p class="h">Alerts</p>
-<p>Two alert rule kinds use the same levels, so colours and alerts never disagree: <strong>Engine health</strong> (an engine red, or amber, for at least N minutes; default red for 2 minutes) and <strong>Taking no work</strong> (an engine paused longer than N minutes; default 10). A stopped engine is the <em>Engines</em> rule's.</p>
-[[tip:Sizing|Give an engine enough Node memory for its runs plus its cache memory, and leave room for the system. If an engine is often amber on memory, give it more Node memory (Engines, Tuning, then Restart) or add an engine; lowering the cache memory helps when its memory tables are the reason (the Engines page shows cache used).]]`,
+<p>Two kinds of alert rules use the same levels, so colours and alerts always agree. <strong>Engine health</strong> reports an engine that is red, or amber, for at least N minutes. The default is red for 2 minutes. <strong>Taking no work</strong> reports an engine that is paused for longer than N minutes. The default is 10. An engine that has stopped is reported by the <em>Engines</em> rule.</p>
+[[tip:Sizing|Give an engine enough Node memory for its runs and its cache memory, and leave room for the system.<br>If the memory of an engine is often amber, give it more Node memory (Engines, Tuning, then Restart) or add an engine.<br>If its memory tables are the reason, reduce the cache memory. The Engines page shows how much of it is used.]]`,
   },
   {
     id: 'admin-trouble', title: 'Troubleshooting servers',
     html: `
 <table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
 <tr><td>Upgrade: "Changed by the upgrade: secrets" at <em>Compare the data</em>, then the old version put back</td><td>An installer of 2.1.8 to 2.1.10 upgrading from 2.1.7 or earlier read the column 2.1.8 adds to stored secrets as changed data. Nothing was lost: the backup was put back and the old version started. Upgrade with the installer of 2.1.11 or later, which names the table and what changed (rows or values) if data really did change.</td></tr>
-<tr><td>Upgrade: the page stays on one step for minutes</td><td><em>Program files free</em> opens each old program file to see that none is held by another program; with antivirus this takes a few minutes for an offline package before 2.1.11. The installer of 2.1.11 keeps the page updated meanwhile and checks several files at once (earlier ones showed the step before until it ended), and installations of 2.1.11 on have a third of the files to check.</td></tr>
+<tr><td>Upgrade: the page stays on one step for minutes</td><td><em>Program files free</em> opens each old program file to make sure that no other program holds it. With an antivirus program, this takes a few minutes for an offline package before 2.1.11. The installer of 2.1.11 checks several files at once and keeps the page up to date. Earlier ones showed the previous step until this one ended. Installations of 2.1.11 or later have only a third of the files.</td></tr>
 <tr><td>Upgrade: "It already runs [[version]], the version of this package"</td><td>Nothing to upgrade. If the installation is damaged, tick <em>Reinstall</em> (or <code>"reinstall": true</code> in <code>upgrade.json</code>) to put the package's program files back (<a href="#ch-upgrade">Upgrading</a>).</td></tr>
 <tr><td>Install from an unpacked package does not ask for a folder</td><td>Install puts SutraFlow in the folder the package was unpacked to. To bring an existing installation to the package's files, use <em>Upgrade</em> (or <em>Reinstall</em> for the same version) and give that installation's folder.</td></tr>
 <tr><td>PowerShell: "The term 'sutraflow' is not recognized"</td><td>PowerShell runs nothing from the current folder by its name alone: in <code>bin</code> type <code>.\\sutraflow.cmd</code>, or from the SutraFlow folder <code>bin\\sutraflow.cmd</code> (<a href="#ch-launcher">The sutraflow command</a>).</td></tr>
 <tr><td>The installer says SutraFlow is already installed in this folder</td><td>It locked itself after the install (<code>data/install.lock</code>). To bring another installation up to this version, choose Upgrade; to install again here, <code>sutraflow install --reset</code> first.</td></tr>
 <tr><td>Test connection in the installer: pgvector is not installed</td><td>Install pgvector on the PostgreSQL server (<a href="#ch-install-dev">Development machines</a> for Laragon and Linux), or choose <em>Continue without pgvector</em> when no knowledge base will be kept in PostgreSQL.</td></tr>
 <tr><td>A port is in use</td><td>Another program, or another SutraFlow, listens there. Use the suggested free port; <code>sutraflow status</code> shows what each SutraFlow process uses.</td></tr>
-<tr><td>The upgrade stopped at Program files free</td><td>A program holds files of the installation without sharing; the message names the files and, on Windows, the process (id and name). Stop that program (a SutraFlow process started by hand, an editor with a file open, an indexer) or let it finish, and run the upgrade again: nothing was changed. Web servers, terminals and Explorer windows in the folder do not need closing.</td></tr>
+<tr><td>The upgrade stopped at Program files free</td><td>A program holds files of the installation without sharing them. The message names the files and, on Windows, the process with its id and name. It can be a SutraFlow process started by hand, an editor with a file open, or an indexer. Stop it or let it finish, and run the upgrade again. Nothing was changed. You do not have to close web servers, terminals or Explorer windows in the folder.</td></tr>
 <tr><td>The upgrade stopped at Backup</td><td>The dump could not be read back, or the backup folder is full: nothing was changed. Free space, or give another backup folder.</td></tr>
 <tr><td>The upgrade failed and put the previous version back</td><td>The page and <code>data/logs/installer.log</code> name the step and the reason; the backup is in <code>backups/&lt;version&gt;-&lt;time&gt;</code>. Fix the cause and run the upgrade again.</td></tr>
 <tr><td>"The database was not restored" after a failed upgrade</td><td>A process still held its tables (an engine on another machine). Stop every engine of the cluster and restore the dump from the backup by hand: <code>pg_restore --clean --if-exists -d &lt;database&gt; database.dump</code>.</td></tr>
 <tr><td>An engine does not start; the log ends with the Node.js version</td><td>That line only ends a crash: read the error above it in <code>&lt;data&gt;/logs/&lt;name&gt;.out.log</code>. A Node memory size too large for the machine is one cause; lower it in <code>sutraflow.env</code> (<code>STUDIO_MEMORY_MB</code>, <code>ENGINE_MEMORY_MB</code>).</td></tr>
 <tr><td>Timers and listeners stopped in a cluster</td><td>No engine that may lead is alive. Admin Console, Engines shows the leader and <em>never leads</em>; allow another engine to lead, or start one that may.</td></tr>
 <tr><td>Secrets cannot be read after a move or a restore</td><td>The master key differs. Use the same <code>data/master.key</code> (or <code>SUTRA_MASTER_KEY</code>) as the server the data came from.</td></tr>
-<tr><td>Callers get 403 behind a proxy</td><td>The proxy forwards to the gateway's HTTP port while the policy requires HTTPS: list the proxy under <em>Trusted proxies</em> and have it send <code>X-Forwarded-Proto: https</code>, or forward to the HTTPS port (<a href="#ch-plan">Planning a server</a>).</td></tr>
+<tr><td>Callers get 403 behind a proxy</td><td>The proxy forwards to the HTTP port of the gateway, but the policy requires HTTPS. List the proxy under <em>Trusted proxies</em> and let it send <code>X-Forwarded-Proto: https</code>, or forward to the HTTPS port (<a href="#ch-plan">Planning a server</a>).</td></tr>
 <tr><td>Every caller has the proxy's address in the request log, or one caller's rate limit stops everyone</td><td>The proxy is not trusted, so <code>X-Forwarded-For</code> is ignored: list its address under Gateway &rarr; Firewall &rarr; <em>Trusted proxies</em>.</td></tr>
 <tr><td>Let's Encrypt fails</td><td>Port 80 on the domain must reach the gateway's HTTP port.</td></tr>
 </tbody></table>`,
@@ -1100,7 +1147,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
   {
     id: 'command-guide', title: 'The command line by task',
     html: `
-<p>SutraFlow has two commands. This chapter groups them by the task you have, says what each does and when to use it, and gives an example you can copy. The full list of every option, read from the commands themselves, is in <a href="#ch-commands">Command reference</a>; <code>sutraflow help</code> and <code>sutra help</code> print it too.</p>
+<p>SutraFlow has two commands. This chapter groups them by task. For each, it says what the command does and when to use it, and gives an example to copy. The complete list of options is in the <a href="#ch-commands">Command reference</a>, which is read from the commands themselves. <code>sutraflow help</code> and <code>sutra help</code> print it too.</p>
 <table class="t"><thead><tr><th>Command</th><th>Works on</th><th>Use it for</th></tr></thead><tbody>
 <tr><td><code>sutraflow</code></td><td>This machine: the SutraFlow folder, its processes and its settings file</td><td>Installing, upgrading, starting and stopping, logs, Docker, moving the database</td></tr>
 <tr><td><code>sutra</code></td><td>What is inside SutraFlow: projects, packages, people, secrets, deployed Sutras, runs, engines</td><td>Releases, people and secrets, and every Admin Console action from a shell or a pipeline</td></tr>
@@ -1109,7 +1156,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <ul>
 <li><strong>sutraflow</strong>: <code>bin\\sutraflow.cmd</code> on Windows, <code>bin/sutraflow</code> on Linux and macOS, from the SutraFlow folder (or <code>sutraflow</code> after <code>npm install -g</code>).</li>
 <li><strong>sutra on this machine</strong>: <code>sutraflow cli &lt;command&gt;</code> runs it against the local studio, already signed in with the local admin token. Use this on the server itself.</li>
-<li><strong>sutra on another server</strong> (pipelines, a jump host): add <code>--server https://engine:4800 --token &lt;API token&gt;</code>, or set <code>SUTRA_SERVER</code> and <code>SUTRA_ADMIN_TOKEN</code> once. The token is an API token of a system account; it can do only what the account's roles allow.</li>
+<li><strong>sutra on another server</strong>, from a pipeline or a jump host: add <code>--server https://engine:4800 --token &lt;API token&gt;</code>, or set <code>SUTRA_SERVER</code> and <code>SUTRA_ADMIN_TOKEN</code> once. Use the API token of a system account. It can do only what the roles of the account allow.</li>
 <li><strong>Exit codes</strong>: 0 success, 1 failure, 2 wrong usage, so scripts and pipelines can stop on an error.</li>
 </ul>
 
@@ -1227,23 +1274,24 @@ sutra agents clear-expired</pre>
 sutra gateway key create "Partner A" --expires-days 365
 sutra gateway firewall --deny "203.0.113.9"
 sutra alerts test ops-teams</pre>
-[[tip:Good practice|On the server, use <code>sutraflow cli</code>; from elsewhere, a system account with only the roles the job needs and a token that expires.<br>Run <code>--dry-run</code> (install, upgrade) and <code>sutra check</code> (releases) before the real thing.<br>Keep the commands a change needs in the change record: they are the exact steps, and the way back.]]`,
+[[tip:Good practice|On the server, use <code>sutraflow cli</code>. From elsewhere, use a system account that has only the roles the job needs, with a token that expires.<br>Before the real run, use <code>--dry-run</code> (install, upgrade) and <code>sutra check</code> (releases).<br>Keep the commands of a change in its change record. They are the exact steps, and the way back.]]`,
   },
   {
     id: 'knowledge-admin', title: 'Knowledge admin: server knowledge bases',
     html: `
-<p>A knowledge base (RAG) is designed in a project: its store, its vector model, its passages. <strong>Knowledge admin</strong> in the Admin Console (Server permission) turns one into a <strong>server knowledge base</strong> that other projects use without copying it, keeps parts of it in step with where the documents live, and offers it to outside assistants. The project it was made in is its <em>home project</em> and keeps full use.</p>
+<p>A knowledge base (RAG) is designed in a project, with its store, its vector model and its passages. In <strong>Knowledge admin</strong> of the Admin Console (Server permission), you turn it into a <strong>server knowledge base</strong>. Other projects can then use it without a copy, parts of it can be kept in step with the original documents, and outside assistants can search it. The project where it was made is its <em>home project</em> and keeps full use of it.</p>
 <p class="h">Areas</p>
-<p>An <strong>area</strong> is a folder of sources in the knowledge base: <code>products</code> holds <code>products/P-101</code>, <code>hr</code> holds <code>hr/Leave policy.pdf</code>. Grants, managed sources and the MCP tool each name an area; empty means the whole base. Steps keep working as before: a search with no filter searches every area the project may see.</p>
+<p>An <strong>area</strong> is a folder of sources in the knowledge base. For example, <code>products</code> holds <code>products/P-101</code>, and <code>hr</code> holds <code>hr/Leave policy.pdf</code>. Grants, managed sources and the MCP tool each name an area. If it is empty, they mean the whole base. Steps work as before. A search without a filter searches every area that the project may see.</p>
 <p class="h">Who may use it</p>
 <table class="t"><thead><tr><th>Setting</th><th>Search</th><th>Add and remove</th></tr></thead><tbody>
 <tr><td>Not a server knowledge base</td><td>Home project only</td><td>Home project only</td></tr>
 <tr><td>Server, <em>Every project</em></td><td>Every project, the whole base</td><td>Home project, and projects granted <em>May add and remove</em> in their areas</td></tr>
 <tr><td>Server, <em>Granted projects only</em></td><td>Each granted project, in its granted areas</td><td>Only in areas granted with <em>May add and remove</em></td></tr>
 </tbody></table>
-<p>Removing everything, rebuilding vectors and building the search index stay with the home project and administrators. The checks are made by the engine on every step, agent tool and API call, not by the designer: a Sutra that tries to change an area it was not granted fails with the reason. A granted knowledge base appears in the project's knowledge base lists marked with its home project and areas; its own connections (the pgvector database, the AI provider for vectors) are used through it and never offered to the project.</p>
+<p>Only the home project and administrators can remove everything, rebuild the vectors and build the search index. The engine checks this on every step, agent tool and API call, and does not rely on the designer. A Sutra that tries to change an area without a grant fails, and says why. A granted knowledge base appears in the lists of the project with its home project and areas. Its own connections, such as the pgvector database and the AI provider for vectors, are used through it and never offered to the project.</p>
 <p class="h">Managed sources</p>
-<p>A managed source keeps one area in step with where the documents or records live. It runs on the <strong>leader engine</strong> only, on its schedule (minutes, or a cron expression with seconds first) or when you press <em>Sync now</em>, one source after another. Each sync lists the items, reads only the new and changed ones (a file whose size and time did not change is not even read; a row whose text did not change makes no vectors), and removes the items gone from the source. An item that cannot be read keeps its passages and is named in the sync history. A listing that comes back empty while the area holds items removes nothing: a missing folder or a lost connection must not empty a knowledge base.</p>
+<p>A managed source keeps one area in step with the original documents or records. It runs only on the <strong>leader engine</strong>, on its schedule or when you press <em>Sync now</em>, one source after another. The schedule is a number of minutes or a cron expression with the seconds first.</p>
+<p>Each sync lists the items and reads only those that are new or changed. A file whose size and time are the same is not read, and a row whose text is the same makes no vectors. Items that are gone from the source are removed. An item that cannot be read keeps its passages and is named in the history. If a list comes back empty although the area holds items, nothing is removed, because a missing folder or a lost connection must not empty a knowledge base.</p>
 <table class="t"><thead><tr><th>Reads</th><th>Settings</th><th>Item</th></tr></thead><tbody>
 <tr><td>Files in a server folder</td><td>Full path, file names (<code>*.pdf</code>), sub-folders, largest file</td><td>The path in the folder</td></tr>
 <tr><td>SFTP or FTP folder</td><td>A connection of the home project, folder, file names, sub-folders</td><td>The path in the folder</td></tr>
@@ -1254,15 +1302,16 @@ sutra alerts test ops-teams</pre>
 <tr><td>HTTP API (JSON)</td><td>An HTTP connection or a full address, where the list is, the key field, the text, the details</td><td>The key of the element</td></tr>
 <tr><td>Sutra of a project</td><td>The project whose Sutras write the area</td><td>Whatever those Sutras add; nothing is synced here</td></tr>
 </tbody></table>
-<p>Connections are those of the home project, with its properties and connection limits. <em>History</em> shows the last 50 syncs of a source: found, added, changed, unchanged, removed and failed, with notes. <em>Re-index</em> forgets what was read and reads every item again, after you changed the text or details of a source. <em>Remove</em> takes the source and the passages it added. The same is on the command line: <code>sutra knowledge list</code>, <code>sutra knowledge sync "&lt;base&gt;" "&lt;source&gt;" [--reindex]</code>, <code>sutra knowledge runs "&lt;base&gt;" "&lt;source&gt;"</code>.</p>
+<p>The connections are those of the home project, with its properties and connection limits. <em>History</em> shows the last 50 syncs of a source with the number of items found, added, changed, unchanged, removed and failed, and with notes. After you have changed the text or details of a source, use <em>Re-index</em>. It forgets what was read and reads every item again. <em>Remove</em> removes the source and the passages it added. The commands are <code>sutra knowledge list</code>, <code>sutra knowledge sync "&lt;base&gt;" "&lt;source&gt;" [--reindex]</code> and <code>sutra knowledge runs "&lt;base&gt;" "&lt;source&gt;"</code>.</p>
 <p class="h">One writer per area</p>
-<p>Each area has one writer: an enabled managed source, a Sutra exported from one, or one project granted <em>May add and remove</em>. Knowledge admin refuses a second writer on the same area or on an area inside it, and says who writes it now. Two writers would undo each other's work: a sync removes what another writer added.</p>
+<p>Each area has one writer. This is an enabled managed source, a Sutra exported from one, or one project with the grant <em>May add and remove</em>. Knowledge admin refuses a second writer for the same area or for an area inside it, and says who writes it now. Two writers would undo each other's work, because a sync removes what another writer has added.</p>
 <p class="h">Export as Sutra</p>
-<p>Database, folder and web page sources can be exported as a Sutra of ordinary steps (Timer, read, For each, Add to knowledge, Remove knowledge keeping only what is still there) in the home project, for a designer to change: another filter, more details, a step that cleans the text. The managed sync of the source stops at once, and the exported Sutra may change <em>only</em> its area, although it runs in the home project; the engine enforces it. Deploy it to run on its schedule. For SharePoint, Google Drive, SFTP and APIs, start from the knowledge feed samples and use a <em>Sutra of a project</em> source to give that project the area.</p>
+<p>You can export database, folder and web page sources as a Sutra in the home project. It consists of ordinary steps: Timer, read, For each, Add to knowledge, and Remove knowledge that keeps only what is still there. A designer can then change it, for example with another filter, more details or a step that cleans the text. The managed sync of the source stops at once. Deploy the Sutra to run it on its schedule.</p>
+<p>The exported Sutra may change <em>only</em> its area, although it runs in the home project. The engine enforces this. For SharePoint, Google Drive, SFTP and APIs, start from the knowledge feed samples, and give the project the area with a <em>Sutra of a project</em> source.</p>
 <p class="h">The MCP search tool</p>
-<p>A server knowledge base can be a search tool on an MCP server connection of its home project, for Claude, ChatGPT, Copilot and other assistants: give the tool a name (<code>search_policies</code>), a description that tells the assistant when to use it, and an area. The MCP server must have a security policy: who passes it may search, and only that area. Assistants get the closest passages with their sources and write the answer themselves; no AI model is needed on the server.</p>
+<p>A server knowledge base can be a search tool for Claude, ChatGPT, Copilot and other assistants, on an MCP server connection of its home project. Give the tool a name (<code>search_policies</code>), an area, and a description that tells the assistant when to use it. The MCP server must have a security policy. Everybody who passes it may search, but only in that area. The assistant gets the closest passages with their sources and writes the answer itself, so the server needs no AI model.</p>
 <p class="h">Using a server knowledge base</p>
-<p><strong>From a granted project.</strong> The knowledge base appears in the project's knowledge base pickers as <em>Company knowledge (server knowledge from HR project: products)</em>, with <em>may change</em> after an area granted May add and remove; it is not copied and is not in the project's explorer. Steps use it like their own:</p>
+<p><strong>From a granted project.</strong> The knowledge base appears in the lists of the project as <em>Company knowledge (server knowledge from HR project: products)</em>. If the area was granted with May add and remove, <em>may change</em> follows. It is not copied, and it is not in the explorer of the project. Steps use it like their own:</p>
 <table><tr><th>Step</th><th>Granted to search</th><th>Granted May add and remove</th></tr>
 <tr><td>[[knowledgeSearch]], [[knowledgeAsk]], an agent's knowledge tool</td><td>Finds passages in the granted areas only; a source filter outside them fails and lists the granted areas</td><td>The same</td></tr>
 <tr><td>[[knowledgeAdd]], [[knowledgeRemove]]</td><td>Fails: <em>may search the knowledge base but not change it</em></td><td>Works when the source is in the area (<code>products/P-101</code>); outside it fails and names the area</td></tr></table>
@@ -1270,20 +1319,20 @@ sutra alerts test ops-teams</pre>
 <p><strong>From an assistant (MCP).</strong> With the tool on an MCP server connection at <code>/mcp/knowledge</code> and a policy that asks for an API key in <code>X-API-Key</code>, the gateway answers at <code>https://&lt;gateway&gt;/mcp/knowledge</code>. Check it with curl:</p>
 <pre>curl -X POST https://sutra.example.com/mcp/knowledge -H "content-type: application/json" -H "accept: application/json, text/event-stream" -H "X-API-Key: %KB_KEY%" -d "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"method\\":\\"tools/list\\"}"
 curl -X POST https://sutra.example.com/mcp/knowledge -H "content-type: application/json" -H "accept: application/json, text/event-stream" -H "X-API-Key: %KB_KEY%" -d "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":2,\\"method\\":\\"tools/call\\",\\"params\\":{\\"name\\":\\"search_products\\",\\"arguments\\":{\\"question\\":\\"warranty of P-101\\",\\"top\\":5}}}"</pre>
-<p>The tool takes <code>question</code> and an optional <code>top</code> (1 to 20, 5 when not given) and returns <code>passages</code>, each with <code>text</code>, <code>source</code>, <code>score</code> and, when known, <code>url</code> and <code>title</code>. A wrong key gets 401. Claude Desktop (<code>claude_desktop_config.json</code>), through the <code>mcp-remote</code> bridge, with the key from an environment variable:</p>
+<p>The tool takes a <code>question</code> and an optional <code>top</code> (1 to 20, by default 5). It returns <code>passages</code>, each with <code>text</code>, <code>source</code> and <code>score</code>, and with <code>url</code> and <code>title</code> if they are known. A wrong key gets 401. This is the entry for Claude Desktop (<code>claude_desktop_config.json</code>), through the <code>mcp-remote</code> bridge and with the key from an environment variable:</p>
 <pre>{ "mcpServers": { "company-knowledge": { "command": "npx",
   "args": ["-y", "mcp-remote", "https://sutra.example.com/mcp/knowledge", "--header", "X-API-Key:\${KB_KEY}"],
   "env": { "KB_KEY": "the key from the policy" } } } }</pre>
 <p>More on MCP connections and assistants: user guide, <a href="#ch-mcp">AI tools on the gateway</a>.</p>
-<p><strong>From the command line.</strong> <code>sutra knowledge list</code> shows each knowledge base with its home project, sharing, grants and sources; <code>sutra knowledge sync "Company knowledge" "Products table"</code> asks a sync; <code>sutra knowledge runs "Company knowledge" "Products table"</code> shows its last syncs (<a href="#ch-command-guide">The command line by task</a>).</p>
+<p><strong>From the command line.</strong> <code>sutra knowledge list</code> shows each knowledge base with its home project, sharing, grants and sources. <code>sutra knowledge sync "Company knowledge" "Products table"</code> requests a sync, and <code>sutra knowledge runs "Company knowledge" "Products table"</code> shows the last ones (<a href="#ch-command-guide">The command line by task</a>).</p>
 <p class="h">Setting one up</p>
 <ol>
 <li>In the designer, make the knowledge base in the project that will own it (for example <em>Company knowledge</em>): a vector database such as PostgreSQL (pgvector) for anything large.</li>
 <li>Admin Console, <strong>Knowledge admin</strong>: <em>Manage</em>, turn on <em>Server knowledge base</em>, choose who may search it.</li>
-<li>Add a managed source per area (<code>hr</code> from the HR SharePoint library every hour, <code>products</code> from the product table every 30 minutes) and press <em>Sync now</em> once; read its history.</li>
+<li>Add a managed source for each area. In this example, <code>hr</code> comes from the HR library in SharePoint every hour, and <code>products</code> from the product table every 30 minutes. Press <em>Sync now</em> once and read the history.</li>
 <li>Grant the projects that need it: the shop project <code>products</code> to search, the HR project <code>hr</code> to search.</li>
 <li>Optionally offer it as an MCP tool behind a policy.</li>
 </ol>
-[[tip:Good practice|Grant areas, not the whole base: a project sees only what its callers may see.<br>Keep personal and confidential documents in their own knowledge base, not an area of a shared one.<br>After changing the vector model, Rebuild vectors in Knowledge admin; searches find little until it ends.]]`,
+[[tip:Good practice|Grant areas and not the whole base. A project should see only what its callers may see.<br>Keep personal and confidential documents in a knowledge base of their own, and not in an area of a shared one.<br>After you change the vector model, use Rebuild vectors in Knowledge admin. Until it is done, searches find little.]]`,
   },
 ];

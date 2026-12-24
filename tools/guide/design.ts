@@ -29,53 +29,58 @@ const BASE: Chapter[] = [
   {
     id: 'dg-about', title: 'About this guide', part: 'Foundations',
     html: `
-<p>This guide sets the standards for designing Sutras: how to structure a project, name things, build functions and transformations, expose APIs and web services, connect systems, design microservices, handle errors and release safely. The <em>SutraFlow User Guide</em> says what each activity and screen does; this guide says how to put them together so that the result is correct, secure, fast and easy for the next person to look after.</p>
-<table class="t"><thead><tr><th>Reader</th><th>Use this guide to</th></tr></thead><tbody>
-<tr><td>Designers</td><td>Shape a Sutra before building it; settle names, contracts and error paths early.</td></tr>
-<tr><td>Reviewers and leads</td><td>Review a Sutra or project against the rules and the checklist (<a href="#ch-dg-checklist">Design review checklist</a>).</td></tr>
-<tr><td>Architects</td><td>Decide service boundaries, integration patterns and how systems talk to each other.</td></tr>
-<tr><td>Administrators</td><td>Know what designers were asked to do, so production settings fit (the <em>Administration Guide</em> covers the servers).</td></tr>
+<p>On a Monday in March, a small shop that sells kitchenware took its first thousand orders in one day. By lunchtime, two hundred customers had been charged twice. Nothing had crashed. The payment service had been slow, a Sutra had waited, given up and tried again, and the first attempt had gone through after all.</p>
+<p>The shop is invented, but its Monday is not. Most trouble in integration work looks like this: every part does what it was told, and nobody had asked what happens when an answer comes late. This guide is about asking such questions early, while the design is still a drawing and changing it costs nothing.</p>
+<p>We will stay with that shop throughout. Asha designs its Sutras. Ravi reviews them and runs the servers. Meera answers the phone when a customer wants to know where an order is, so she is the first to notice when a design was not good enough. Orders, customers, stock and invoices are easy to picture, and the rules are the same in a bank, a hospital or a factory.</p>
+<p>The <em>SutraFlow User Guide</em> explains what each activity and screen does. This guide explains how to put them together so that the result is correct, safe and fast, and so that the next person can understand it.</p>
+<table class="t"><thead><tr><th>If you are</th><th>This guide helps you to</th></tr></thead><tbody>
+<tr><td>A designer</td><td>Think a Sutra through before you build it, and settle its names, contracts and error paths while that is still easy.</td></tr>
+<tr><td>A reviewer or team lead</td><td>Judge every Sutra by the same rules. The <a href="#ch-dg-checklist">Design review checklist</a> at the end collects them.</td></tr>
+<tr><td>An architect</td><td>Decide where one service ends and the next begins, and how systems should talk to each other.</td></tr>
+<tr><td>An administrator</td><td>Know what designers were asked to do, so that the production servers fit. The <em>Administration Guide</em> covers the servers themselves.</td></tr>
 </tbody></table>
-<p class="h">How the rules are written</p>
-<table class="t"><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody>
-<tr><td><strong>Must</strong></td><td>Required. A Sutra that breaks it does not pass review, unless the reason is written in the Sutra's description.</td></tr>
-<tr><td><strong>Should</strong></td><td>Expected. Break it only for a reason you can explain.</td></tr>
-<tr><td><strong>May</strong></td><td>Allowed; use your judgement.</td></tr>
+<p class="h">How to read the rules</p>
+<p>Three words carry weight in this guide, and they are printed in bold where they do.</p>
+<table class="t"><thead><tr><th>Word</th><th>What it means for you</th></tr></thead><tbody>
+<tr><td><strong>Must</strong></td><td>The rule is required. A Sutra that breaks it does not pass review, unless its description says why.</td></tr>
+<tr><td><strong>Should</strong></td><td>The rule is expected. You may break it when you can explain your reason to a colleague.</td></tr>
+<tr><td><strong>May</strong></td><td>The choice is yours.</td></tr>
 </tbody></table>
-<p>Examples use an order business (orders, customers, stock, invoices) because it is easy to picture; the rules are the same for any domain. Activity names link to the activity reference in the user guide.</p>
-[[tip:Where to start|New to SutraFlow: read <a href="#ch-engine-inside">How a Sutra runs</a> and <a href="#ch-design">Designing Sutras: patterns and good practice</a> in the user guide first, then <a href="#ch-dg-principles">Design principles</a> here.]]`,
+[[tip:Where to start|If SutraFlow is new to you, read <a href="#ch-engine-inside">How a Sutra runs</a> and <a href="#ch-design">Designing Sutras: patterns and good practice</a> in the user guide first. Then come back for the <a href="#ch-dg-principles">Design principles</a>.]]`,
   },
   {
     id: 'dg-principles', title: 'Design principles',
     html: `
-<p>Twelve principles sit under every rule in this guide. When a rule does not cover a case, decide by these.</p>
-<table class="t"><thead><tr><th>#</th><th>Principle</th><th>In practice</th></tr></thead><tbody>
-<tr><td>1</td><td><strong>One purpose per Sutra</strong></td><td>A Sutra does one business thing (<em>Accept an order</em>, <em>Send the invoice</em>). Ten to thirty steps; more means it should be split into called Sutras.</td></tr>
-<tr><td>2</td><td><strong>Contracts first</strong></td><td>Agree the input and output (a JSON Schema, XSD or WSDL) before building. Every entry point and every called Sutra has one.</td></tr>
-<tr><td>3</td><td><strong>Validate at the door</strong></td><td>Bad input is refused where it enters, with a clear answer, never deep inside the Sutra.</td></tr>
-<tr><td>4</td><td><strong>Safe to repeat</strong></td><td>Steps that change things can run twice without harm: retries, redeliveries and recovery after an engine stops all repeat work.</td></tr>
-<tr><td>5</td><td><strong>Fail visibly</strong></td><td>Every failure ends somewhere a person or a system sees it: an error reply, an alert, a dead-letter queue, a logged run. Nothing is swallowed.</td></tr>
-<tr><td>6</td><td><strong>Configuration outside the design</strong></td><td>Addresses, names, limits and secrets that differ per environment live in properties, connections and the vault, never in steps.</td></tr>
-<tr><td>7</td><td><strong>Reuse, do not copy</strong></td><td>Shared logic is a called Sutra; shared connections and schemas are project resources.</td></tr>
-<tr><td>8</td><td><strong>Carry references, not content</strong></td><td>Large data stays in files, tables and storage; the run carries paths and ids.</td></tr>
-<tr><td>9</td><td><strong>Push work down</strong></td><td>The database sorts and joins, the data platform crunches; the Sutra orchestrates and checks.</td></tr>
-<tr><td>10</td><td><strong>Least rights, both ways</strong></td><td>Every entry point has a policy; every connection signs in with its own account with only the rights it needs.</td></tr>
-<tr><td>11</td><td><strong>Observable by design</strong></td><td>Steps named and described, business keys logged, step data kept as the Sutra's sensitivity allows.</td></tr>
-<tr><td>12</td><td><strong>Rules decide, people approve, AI assists</strong></td><td>Business rules are ordinary steps; decisions with risk go to a person; AI classifies, extracts and drafts.</td></tr>
+<p>After the double charges, the team did not write a rule book. They asked what would have prevented that Monday, and then what would have prevented the next one. Twelve answers kept coming back, and every rule in this guide grew out of one of them. When you meet a case that no rule covers, decide by these.</p>
+<table class="t"><thead><tr><th>#</th><th>Principle</th><th>What it means in practice</th></tr></thead><tbody>
+<tr><td>1</td><td><strong>One purpose per Sutra</strong></td><td>A Sutra does one thing the business would recognise, such as <em>Accept an order</em> or <em>Send the invoice</em>. That usually takes ten to thirty steps. If yours needs more, it is probably two Sutras.</td></tr>
+<tr><td>2</td><td><strong>Contracts first</strong></td><td>Agree on what goes in and what comes out before you build, and write it down as a JSON Schema, XSD or WSDL. Every entry point and every called Sutra has one.</td></tr>
+<tr><td>3</td><td><strong>Validate at the door</strong></td><td>Refuse bad input where it arrives, with a clear answer. The deeper it travels, the harder it is to explain.</td></tr>
+<tr><td>4</td><td><strong>Safe to repeat</strong></td><td>Retries, repeated messages and recovered servers all do work a second time. Design each step that changes something so that twice does no harm. This one alone would have saved that Monday.</td></tr>
+<tr><td>5</td><td><strong>Fail visibly</strong></td><td>Every failure ends where a person or a system sees it: an error reply, an alert, a dead-letter queue or a failed run. No failure disappears.</td></tr>
+<tr><td>6</td><td><strong>Configuration outside the design</strong></td><td>Addresses, names, limits and secrets differ between test and production, so they live in properties, connections and the vault, and never in a step.</td></tr>
+<tr><td>7</td><td><strong>Reuse, do not copy</strong></td><td>Logic you need twice becomes a called Sutra. Connections and schemas belong to the project, where everybody shares them.</td></tr>
+<tr><td>8</td><td><strong>Carry references, not content</strong></td><td>Leave large data in files, tables and storage. The run carries only the path or the id, as a cloakroom gives you a ticket for your coat.</td></tr>
+<tr><td>9</td><td><strong>Push work down</strong></td><td>Let the database sort and join, and let the data platform calculate. The Sutra leads the work and checks the result.</td></tr>
+<tr><td>10</td><td><strong>Least rights, both ways</strong></td><td>Every entry point has a policy that says who may come in. Every connection signs in with its own account, which may do only what is needed.</td></tr>
+<tr><td>11</td><td><strong>Observable by design</strong></td><td>Name and describe the steps, log the order number, and keep as much step data as its sensitivity allows. Meera will need it when a customer calls.</td></tr>
+<tr><td>12</td><td><strong>Rules decide, people approve, AI assists</strong></td><td>Business rules are ordinary steps. A decision that carries risk goes to a person. AI sorts, extracts and drafts.</td></tr>
 </tbody></table>`,
   },
   {
     id: 'dg-structure', title: 'Projects, folders and naming',
     html: `
-<p>Names are read far more often than they are written: in mappings (<code>{steps.Find the customer.rows}</code>), logs, run history, alerts, the generated documentation and the Admin Console. A good name says what the thing is or does, in the words of the business.</p>
+<p>One evening an alert arrived: <em>Flow 3 failed at SQL query 2</em>. Ravi needed twenty minutes to find out that customers were not getting their invoices. Had the message said <em>Send invoice email failed at Find the customer</em>, it would have taken no time at all.</p>
+<p>You type a name once, but it is read for years: in mappings (<code>{steps.Find the customer.rows}</code>), in logs, in alerts, in the generated documentation and in the Admin Console. A good name says what the thing is or does, in the words the business uses.</p>
 <p class="h">Projects and folders</p>
 <ul>
-<li><strong>Must</strong>: one project per business domain or bounded context (<em>Orders</em>, <em>Billing</em>, <em>Customer care</em>), not per person or per technology. A project is the unit of release, properties and connections.</li>
-<li><strong>Should</strong>: folders inside a project by business capability: <code>Orders/Intake</code>, <code>Orders/Fulfilment</code>, <code>Orders/Reports</code>. Shared called Sutras in <code>Shared</code> (or <code>Lib</code>); test helpers in <code>Test</code>.</li>
-<li><strong>Should</strong>: resources (connections, policies, knowledge bases, memory tables) in Resources folders named after the system they reach: <code>Resources/ERP</code>, <code>Resources/Payments</code>.</li>
-<li><strong>Must not</strong>: copy a Sutra to change it a little. Make the difference a property or an input of a called Sutra.</li>
+<li>A project <strong>must</strong> stand for one area of the business, such as <em>Orders</em>, <em>Billing</em> or <em>Customer care</em>, and not for a person or a technology. The reason is practical: a project is released as a whole, and its properties and connections are shared inside it.</li>
+<li>Folders <strong>should</strong> follow what the business does, for example <code>Orders/Intake</code>, <code>Orders/Fulfilment</code> and <code>Orders/Reports</code>. Put Sutras that others call into <code>Shared</code>, and your test helpers into <code>Test</code>.</li>
+<li>Connections, policies, knowledge bases and memory tables <strong>should</strong> live in Resources folders named after the system they reach, such as <code>Resources/ERP</code> or <code>Resources/Payments</code>.</li>
+<li>You <strong>must not</strong> copy a Sutra to change a small detail. In half a year there will be two of them, each with a different bug. Turn the detail into a property, or into an input of a called Sutra.</li>
 </ul>
 <p class="h">Naming conventions</p>
+<p>The shop's team argued about names for an afternoon and then wrote this table. They have not argued since.</p>
 <table class="t"><thead><tr><th>Thing</th><th>Convention</th><th>Good</th><th>Avoid</th></tr></thead><tbody>
 <tr><td>Project</td><td>Business domain, title case</td><td><em>Orders</em>, <em>Customer care</em></td><td><em>Project1</em>, <em>Ravi test</em></td></tr>
 <tr><td>Sutra</td><td>Verb and object; what it does for the business</td><td><em>Accept order</em>, <em>Send invoice email</em>, <em>Sync stock from ERP</em></td><td><em>Flow 3</em>, <em>REST handler</em>, <em>New Sutra 2</em></td></tr>
@@ -93,18 +98,20 @@ const BASE: Chapter[] = [
 <tr><td>Counter</td><td>What it counts</td><td><em>orders-today</em>, <em>invoice-number</em></td><td><em>c1</em></td></tr>
 </tbody></table>
 <p class="h">Descriptions</p>
+<p>A name says what. The description says why, and that is the part nobody can guess later.</p>
 <ul>
-<li><strong>Must</strong>: every Sutra has a description: what it does, what starts it, what it changes, who owns it.</li>
-<li><strong>Should</strong>: every step has a description (General tab) that says why it is there, not what its type is: <em>Customers may only see their own orders: filter by the token subject</em>.</li>
-<li>Descriptions flow into the generated documentation (<a href="#ch-documentation">Documenting Sutras</a>), so a well-described project documents itself.</li>
-</ul>`,
+<li>Every Sutra <strong>must</strong> have a description that says what it does, what starts it, what it changes and who looks after it.</li>
+<li>Every step <strong>should</strong> have one too, on its General tab. Do not repeat what kind of step it is. Write why it is there: <em>Customers may only see their own orders, so we filter by the token subject.</em></li>
+</ul>
+<p>You get something back for the effort, because the generated documentation is made from these texts (<a href="#ch-documentation">Documenting Sutras</a>). A project that is described well documents itself.</p>`,
   },
 
   // ---------------------------------------------------------------- Building blocks
   {
     id: 'dg-anatomy', title: 'Anatomy of a Sutra', part: 'Building blocks',
     html: `
-<p>Most Sutras follow the same shape. Using it everywhere means anyone can open a Sutra and find their way.</p>
+<p>Walk into any supermarket and you know roughly where the milk is. Sutras can be like that. When all of them follow the same shape, Ravi can open one he has never seen and find his way in a minute.</p>
+<p>Follow an order through the shop's most important Sutra. It arrives, it is checked, the customer and the prices are looked up, the data is brought into shape, the order is saved, the customer gets an answer, and one line in the log says that it happened. Nearly every Sutra has these stages, even if some are empty:</p>
 <table class="t"><thead><tr><th>Stage</th><th>What happens</th><th>Typical activities</th></tr></thead><tbody>
 <tr><td>1. Receive</td><td>The trigger starts the run with the request, message, file or event.</td><td>[[restService]], [[soapService]], [[busSubscribe]], [[fileTrigger]], [[timer]], [[channelTrigger]]</td></tr>
 <tr><td>2. Validate</td><td>Refuse what is wrong, with a clear reason.</td><td>Body schema on the trigger, [[validate]], [[if]]</td></tr>
@@ -115,35 +122,37 @@ const BASE: Chapter[] = [
 <tr><td>7. Record</td><td>A business milestone in the log.</td><td>[[log]]</td></tr>
 <tr><td>Error path</td><td>What happens when a step fails.</td><td>Error outputs, [[catch]], [[throw]], [[end]]</td></tr>
 </tbody></table>
-<p class="h">Rules</p>
+<p class="h">Rules that keep the shape</p>
 <ul>
-<li><strong>Must</strong>: a Sutra with a caller waiting (REST, SOAP, MCP, a called Sutra with <em>Wait</em>) reaches its reply on every path, including errors. A path without a reply makes the caller wait until <em>Reply wait</em> runs out (504).</li>
-<li><strong>Should</strong>: lay the canvas out left to right in the order above, the happy path on one line and error paths below it.</li>
-<li><strong>Should</strong>: connect the <em>error</em> output of every step that talks to another system, or rely on an [[catch]] that handles every failure the same way (see <a href="#ch-dg-errors">Error handling</a>).</li>
-<li><strong>Should</strong>: end branches that are finished with [[end]] where it makes the intent clear (<em>stop this branch</em>, or end the run with a status).</li>
-<li><strong>May</strong>: mark a step still to be designed with [[noop]]; it must be gone before release.</li>
+<li>When somebody waits for an answer (a REST or SOAP caller, an AI tool, or a Sutra that calls yours with <em>Wait</em>), every path <strong>must</strong> reach a reply, and the error paths too. Forget one, and the caller waits until <em>Reply wait</em> runs out and gets a 504 that explains nothing.</li>
+<li>The canvas <strong>should</strong> read from left to right in the order above, with the normal case on one line and the error paths below it.</li>
+<li>Every step that talks to another system <strong>should</strong> have its <em>error</em> output connected. If all failures are handled in the same way, one [[catch]] can do it for the whole Sutra (<a href="#ch-dg-errors">Error handling</a>).</li>
+<li>A finished branch <strong>should</strong> end with [[end]] where that makes your intention clear.</li>
+<li>You <strong>may</strong> mark a step you still have to design with [[noop]], as long as it is gone before the release.</li>
 </ul>
 <p class="h">Lanes: what a step can see</p>
-<p>A step can use the trigger, properties, Local variables and the outputs of the steps <em>before it on a connected path</em>; nothing from another lane (<a href="#ch-paths">What a step can see</a>). The designer, the design check and the engine apply the same rule.</p>
+<p>Imagine two cooks in one kitchen, one making the soup and one the dessert. Neither can use what the other is still preparing. They come together only when both dishes are on the table. Lanes in a Sutra work in the same way: a step can use the trigger, the properties, the local variables and the results of the steps <em>before it on a connected path</em>. What happens on another lane is invisible to it (<a href="#ch-paths">What a step can see</a>).</p>
 <ul>
-<li><strong>Must</strong>: a step that needs the results of two lanes comes after the step where they meet, usually a [[merge]]. A reference to a step on another lane is a design problem and fails the step at run time.</li>
-<li><strong>Should</strong>: read request data as <code>{{trigger…}}</code> in later steps rather than carrying it from step to step; it is the same on every path.</li>
-<li><strong>Should</strong>: run <em>Tidy</em> after large changes and check the line colours where lanes meet: every line into a Merge should come from a lane you meant to join.</li>
-<li><strong>Should</strong>: give a line a colour by hand only where it helps a reader (a lane you name in the description); meaning must never depend on colour alone.</li>
+<li>A step that needs the results of two lanes <strong>must</strong> come after the point where they meet, which is usually a [[merge]]. If it refers to a step on another lane, the design check reports it, and the step fails when the Sutra runs.</li>
+<li>Later steps <strong>should</strong> read the request as <code>{{trigger…}}</code> instead of handing it on from step to step. It is the same on every path.</li>
+<li>After large changes you <strong>should</strong> press <em>Tidy</em> and look at the line colours where lanes meet. Every line that enters a Merge should come from a lane you meant to join.</li>
+<li>You <strong>should</strong> colour a line by hand only where it helps a reader, and also name that lane in the description, because some readers cannot tell the colours apart.</li>
 </ul>
 <p class="h">Durable or in memory</p>
+<p>A durable Sutra writes down each finished step, like a careful bookkeeper. A Sutra that runs in memory keeps everything in its head. That is faster, and it is gone when the server stops.</p>
 <table class="t"><thead><tr><th></th><th>Durable (default)</th><th>In memory</th></tr></thead><tbody>
 <tr><td>Saved</td><td>Every step; a run survives a restart and continues on another engine</td><td>Only the finished run</td></tr>
 <tr><td>Speed</td><td>Good</td><td>Several times faster for short Sutras</td></tr>
 <tr><td>Waits, approvals, long work</td><td>Yes</td><td>No: steps cannot wait</td></tr>
 <tr><td>Use for</td><td>Anything that changes data, waits, or must not be lost</td><td>Short request and reply lookups that can be repeated by the caller</td></tr>
 </tbody></table>
-<p><strong>Should</strong>: choose <em>in memory</em> (Sutra tuning, <em>Execution</em>) only for read-only or repeatable request and reply Sutras of a few steps. When in doubt, durable.</p>`,
+<p>You <strong>should</strong> choose <em>in memory</em> (Sutra tuning, <em>Execution</em>) only for short questions and answers that change nothing, or that the caller can simply ask again. When you are not sure, stay with durable.</p>`,
   },
   {
     id: 'dg-functions', title: 'Functions and transformations in detail',
     html: `
-<p>Most of a Sutra's logic is data work: picking fields, reshaping documents, calculating, formatting. SutraFlow gives several ways to do it. Choosing the right one keeps Sutras readable and fast.</p>
+<p>Partners never send data the way you need it. One writes the date as 03/04/2027 and means April, the next sends the price as text, and a third leaves out the customer's name when it is empty. Most of the work in a Sutra is making sense of such things: picking fields, reshaping documents, calculating and formatting.</p>
+<p>SutraFlow offers several tools for it. A good choice keeps the Sutra easy to read, and usually fast as well.</p>
 <p class="h">Choose the tool</p>
 <table class="t"><thead><tr><th>Need</th><th>Use</th><th>Why</th></tr></thead><tbody>
 <tr><td>Build a document field by field, with repeating lines</td><td>[[mapper]], [[mapperJson]] (typed JSON), [[mapperXml]] (XML with namespaces and attributes)</td><td>Visual, checked against schemas, documented automatically</td></tr>
@@ -155,17 +164,17 @@ const BASE: Chapter[] = [
 <tr><td>Parse or render a format</td><td>[[parseJson]], [[renderJson]], [[parseXml]], [[renderXml]], [[parseCsv]], [[renderCsv]], [[htmlTemplate]]</td><td>Checked against the schema, errors on bad input</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Should</strong>: prefer mappings and formulas to code. A reviewer can read a mapping; code needs reading line by line, and it hides fields from the data trees.</li>
-<li><strong>Should</strong>: one mapping step instead of a chain of small transform steps; every step costs a save and a round trip.</li>
-<li><strong>Must</strong>: code steps have no side effects beyond their output (no files, no network) unless that is their documented purpose.</li>
+<li>You <strong>should</strong> prefer mappings and formulas to code. A reviewer sees at a glance what a mapping does. Code has to be read line by line, and its fields do not appear in the data trees.</li>
+<li>One mapping <strong>should</strong> do the work of a chain of small transform steps, because each step in a durable Sutra is saved and takes time.</li>
+<li>A code step <strong>must</strong> do nothing except produce its output. It writes no files and calls nobody, unless that is its documented purpose.</li>
 </ul>
 <p class="h">Writing formulas</p>
 <p>Formulas start with <code>=</code> in a plain field and are implied in mapping targets. References are in braces: <code>{input.orderId}</code>, <code>{steps.Find the customer.rows}</code>, <code>{vars.1.batchNo}</code>, <code>{gv.INVOICE_FOLDER}</code>. The full list is the <a href="#ch-functions">Function reference</a>; <em>Sample: Functions</em> (New Sutra, Samples) runs every one of them on an order.</p>
 <ul>
-<li><strong>Should</strong>: reference earlier steps by name (<code>{steps.Find the customer}</code>) rather than <code>{input}</code> when the value comes from further back: it survives inserting a step in between.</li>
-<li><strong>Must</strong>: use step names for every value when a field takes data from more than one step, so a reader sees where each value comes from. Keep <code>input</code> for fields with a single source.</li>
-<li><strong>Should</strong>: keep a formula to one line a reader can follow; split a long one over two mapping fields or use [[jsonata]].</li>
-<li><strong>Must</strong>: handle missing values on purpose. A field that may be absent gets a default (<code>if(empty({input.note}), '', {input.note})</code>) rather than leaking <code>null</code> into a target system.</li>
+<li>When a value comes from further back, you <strong>should</strong> name the step it comes from (<code>{steps.Find the customer}</code>) instead of writing <code>{input}</code>. Your formula then still works after somebody puts a new step in between.</li>
+<li>When one field takes data from several steps, you <strong>must</strong> use the step names for all of them, so that a reader sees where each value comes from. Keep <code>input</code> for fields with a single source.</li>
+<li>A formula <strong>should</strong> fit on one line that a person can follow. Split a longer one over two fields, or use [[jsonata]].</li>
+<li>You <strong>must</strong> decide what happens when a value is missing. Give the field a default, as in <code>if(empty({input.note}), '', {input.note})</code>. Otherwise a <code>null</code> slips through and turns up in a customer's letter.</li>
 </ul>
 <p class="h">Function groups: patterns and pitfalls</p>
 <table class="t"><thead><tr><th>Group</th><th>Typical use</th><th>Watch for</th></tr></thead><tbody>
@@ -179,30 +188,32 @@ const BASE: Chapter[] = [
 <tr><td>Variables and utility</td><td>Run id, UUIDs, current time, properties</td><td>Use the run id as a correlation id and as an idempotency key for calls that accept one.</td></tr>
 </tbody></table>
 <p class="h">Mapping repeating data</p>
+<p>An order has lines, an invoice has items, and a file has rows. For these, the mapper has <strong>For-Each</strong>: it makes one target line for each source line. <strong>Where</strong> leaves lines out, <strong>Sort by</strong> puts them in order, <code>position()</code> numbers them, and <strong>Group by</strong> makes one line for each group, with <code>{group.key}</code>, <code>{group.count}</code> and <code>{group.items}</code>. <em>Sample: For-Each mapping</em> shows all of them on one order.</p>
 <ul>
-<li>For-Each over a list with <strong>Where</strong> (skip lines), <strong>Sort by</strong> and <strong>Group by</strong> (one target line per group with <code>{group.key}</code>, <code>{group.count}</code>, <code>{group.items}</code>); <code>position()</code> numbers lines. <em>Sample: For-Each mapping</em> shows each.</li>
-<li><strong>Should</strong>: map against a schema on both sides, so the mapper checks every target field and the designer warns about a missing source.</li>
-<li><strong>Should</strong>: look up codes (country names, tax rates, product groups) in a <a href="#ch-memory">memory table</a> or a small reference table, not in long nested <code>if</code> formulas.</li>
+<li>You <strong>should</strong> map with a schema on both sides. The mapper then checks every target field, and the designer warns you when a source is missing.</li>
+<li>Codes such as country names, tax rates and product groups <strong>should</strong> be looked up in a <a href="#ch-memory">memory table</a> or a small reference table. The day a tax rate changes, somebody then edits one row, and no formula has to be found and released.</li>
 </ul>`,
   },
   {
     id: 'dg-subsutras', title: 'Reusable logic: called Sutras, variables and counters',
     html: `
-<p>A called Sutra is SutraFlow's function: it takes an input, does one job and hands back a result with [[return]]. [[callProcess]] calls it, with <em>Wait</em> on to continue with the result.</p>
+<p>The shop once calculated tax in five Sutras. When the rate changed, Asha updated four of them. The fifth printed wrong invoices for a week.</p>
+<p>A called Sutra is the cure. It is SutraFlow's version of a function: it takes an input, does one job and hands back a result with [[return]]. Other Sutras use it with [[callProcess]], and with <em>Wait</em> on they continue when the result is there.</p>
 <p class="h">Designing a called Sutra like a function</p>
 <ul>
-<li><strong>Must</strong>: an input schema and a result schema, with <em>Validate input</em> and <em>Validate result</em> on for shared Sutras: the contract is checked on every call, and the data trees of callers show its fields.</li>
-<li><strong>Must</strong>: the input schema lives on the called Sutra's Manual start, with strict validation on, and callers follow it with <em>Input contract from the called Sutra</em> instead of copying it. A change shows in every caller until someone accepts it (<a href="#ch-contracts">Inputs of called Sutras</a>).</li>
-<li><strong>Should</strong>: an XSD on the Manual start when the callers hold XML: the called Sutra receives the Parse XML shape plus the original text, so it maps the same way as JSON and can still pass the XML on.</li>
-<li><strong>Must</strong>: every path ends in [[return]] (or fails). A path that just ends leaves a waiting caller without a result.</li>
-<li><strong>Should</strong>: a pure function where possible: the same input gives the same result, no changes outside. Sutras that do change things say so in their name (<em>Reserve stock</em>) and are safe to repeat.</li>
-<li><strong>Should</strong>: callers use the <em>deployed</em> version (the default while not testing is <em>deployed (draft while testing)</em>), so a half-finished draft never runs in production.</li>
-<li><strong>Should</strong>: keep it small and generic: <em>Calculate tax</em> takes an amount and a country, not a whole order.</li>
-<li><strong>May</strong>: call without waiting to start independent work (a notification, an audit copy). Its failure does not reach the caller, so it needs its own error handling.</li>
+<li>It <strong>must</strong> have an input schema and a result schema, and for shared Sutras <em>Validate input</em> and <em>Validate result</em> are on. The agreement is then checked on every call, and callers see the fields in their data trees.</li>
+<li>The input schema <strong>must</strong> live on the Manual start of the called Sutra, with strict validation on. Callers follow it with <em>Input contract from the called Sutra</em> and do not copy it. When you change it, every caller shows the change until somebody has accepted it (<a href="#ch-contracts">Inputs of called Sutras</a>).</li>
+<li>If the callers hold XML, the Manual start <strong>should</strong> have an XSD. The called Sutra can then map the XML like JSON, and still has the original text to pass on.</li>
+<li>Every path <strong>must</strong> end in [[return]] or fail. A path that simply stops leaves the caller without a result.</li>
+<li>Where you can, the same input <strong>should</strong> always give the same result, and nothing outside should change. If a Sutra does change something, its name should say so, as in <em>Reserve stock</em>, and it should be safe to repeat.</li>
+<li>Callers <strong>should</strong> use the <em>deployed</em> version. The default does this and takes your draft only while you test, so a half-finished draft never reaches a customer.</li>
+<li>It <strong>should</strong> stay small. <em>Calculate tax</em> needs an amount and a country, not a whole order.</li>
+<li>You <strong>may</strong> call it without waiting, to start work that stands on its own, such as a notification. The caller then never hears of a failure, so the called Sutra has to handle its own errors.</li>
 </ul>
 <p class="h">One run per item</p>
-<p>For work on many items with several steps each, call a sub-Sutra per item from a [[forEach]]: each item gets its own run, retries and history, and items run in parallel on free workers. A failed item can be found and run again on its own.</p>
-<p class="h">Local variables, counters and properties</p>
+<p>If you have many items and each needs several steps, use a [[forEach]] that calls a Sutra for each one. Every item gets its own run, with its own retries and its own history, and several are worked on at the same time. When number 417 of 1,000 fails, you find it at once and run only that one again.</p>
+<p class="h">Where to keep a value</p>
+<p>Ask how long the value has to live, and the right place follows.</p>
 <table class="t"><thead><tr><th>Kept in</th><th>Lives for</th><th>Use for</th><th>Activity</th></tr></thead><tbody>
 <tr><td>Local variables</td><td>One run</td><td>Values several later steps need (a batch number, a running decision). Record IDs group them: <code>{vars.1.batchNo}</code>, <code>{vars.2.total}</code>.</td><td>[[setVar]], [[getVar]]</td></tr>
 <tr><td>Counter</td><td>The project, across runs and restarts</td><td>Sequence numbers, daily totals; safe when many runs change it at once</td><td>[[counter]]</td></tr>
@@ -210,22 +221,24 @@ const BASE: Chapter[] = [
 <tr><td>Project and Engine properties</td><td>Configuration per environment</td><td>Addresses, folders, limits</td><td><code>{gv.X}</code>, <code>{ev.X}</code>, [[getProperties]]</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Should</strong>: prefer step outputs (<code>{steps.Step}</code>) to local variables; set a variable only when the value is computed in one place and read in several.</li>
-<li><strong>Must not</strong>: use a local variable to pass data between runs; it lives for one run. Use a counter, memory table or database.</li>
+<li>You <strong>should</strong> read a step's output directly (<code>{steps.Step}</code>) before you think of a local variable. Set a variable only when a value is worked out in one place and needed in several.</li>
+<li>You <strong>must not</strong> expect a local variable to be there in the next run, because it ends with the run. A counter, a memory table or a database remembers.</li>
 </ul>`,
   },
   {
     id: 'dg-contracts', title: 'Data contracts and schemas',
     html: `
-<p>A contract is the agreed shape of a document: what a caller sends, what a Sutra returns, what goes on a queue. In SutraFlow it is a shared schema (JSON Schema or XSD) or a WSDL in the project (<a href="#ch-schemas">Schemas and WSDLs</a>).</p>
+<p>A supplier once renamed <code>qty</code> to <code>quantity</code> without telling anybody. The shop's Sutra found no <code>qty</code>, counted zero, and ordered nothing for three days. Nobody had done anything wrong, because nobody had agreed on anything.</p>
+<p>A contract is that agreement. It describes the shape of a document: what a caller sends, what a Sutra returns, what goes on a queue. In SutraFlow it is a shared schema (JSON Schema or XSD) or a WSDL that belongs to the project (<a href="#ch-schemas">Schemas and WSDLs</a>).</p>
 <ul>
-<li><strong>Must</strong>: every public entry point (REST body, SOAP operation, queue message, channel, called Sutra) has a schema.</li>
-<li><strong>Must</strong>: validate untrusted input against it at the door: REST <em>Validate body: reject invalid</em> (a 400 with the problems), SOAP against its WSDL, queue messages with [[validate]] before any change. Strict validation on Manual start, Call Sutra and Return checks the rest.</li>
-<li><strong>Should</strong>: a canonical document per business object inside a domain (one <em>Order</em> shape), with mappings at the edges to and from each partner's shape. Partners change; the inside stays stable.</li>
-<li><strong>Should</strong>: describe fields in the schema (<code>description</code>), with formats (<code>date-time</code>, <code>email</code>), patterns and enumerations; the gateway's OpenAPI and the generated documentation show them.</li>
-<li><strong>Must</strong>: run <em>Check schema change impact</em> before saving a change to a shared schema: it lists the Sutras and mappings affected.</li>
+<li>Every public entry point <strong>must</strong> have a schema, whether it is a REST body, a SOAP operation, a queue message, a channel or a called Sutra.</li>
+<li>Input from outside <strong>must</strong> be checked against it before anything happens. For REST, choose <em>Validate body: reject invalid</em>, which answers 400 and names the problems. SOAP is checked against its WSDL. For queue messages, put [[validate]] before the first change. Strict validation on Manual start, Call Sutra and Return covers the rest.</li>
+<li>Inside one area of the business, an <em>Order</em> <strong>should</strong> have one shape. Translate each partner's version into it at the edge. Partners come and go, and your inside stays as it is.</li>
+<li>Fields <strong>should</strong> be described in the schema, with formats (<code>date-time</code>, <code>email</code>), patterns and lists of allowed values. The gateway's OpenAPI and the generated documentation show all of it to your callers.</li>
+<li>Before you save a change to a shared schema, you <strong>must</strong> run <em>Check schema change impact</em>. It lists the Sutras and mappings the change reaches.</li>
 </ul>
 <p class="h">Changing a contract</p>
+<p>Contracts do change. What matters is whether somebody else has to change with you.</p>
 <table class="t"><thead><tr><th>Change</th><th>Breaks callers?</th><th>How</th></tr></thead><tbody>
 <tr><td>Add an optional field</td><td>No</td><td>Add it; callers that do not know it ignore it.</td></tr>
 <tr><td>Add a required field to a request</td><td>Yes</td><td>Make it optional with a default first; require it in the next version.</td></tr>
@@ -236,7 +249,8 @@ const BASE: Chapter[] = [
   {
     id: 'dg-config', title: 'Configuration and secrets',
     html: `
-<p>The same Sutra runs on development, test and production. What differs is configuration (<a href="#ch-variables">Variables and the deployment config</a>).</p>
+<p>A test Sutra that emails real customers is an experience you need only once. It happens when the address of the production mail server is typed into a step and the project is copied to the test server.</p>
+<p>The Sutra should be exactly the same on development, test and production. Everything that differs between them is configuration, and it has its own place (<a href="#ch-variables">Variables and the deployment config</a>).</p>
 <table class="t"><thead><tr><th>Value</th><th>Where it lives</th><th>Referenced as</th></tr></thead><tbody>
 <tr><td>Addresses, folders, queue names, limits that differ per environment</td><td>Project properties, overridden per environment in the deployment config</td><td><code>{{gv.ERP_BASE_URL}}</code></td></tr>
 <tr><td>Values that belong to a server (its region, its role)</td><td>Engine properties</td><td><code>{{ev.REGION}}</code></td></tr>
@@ -244,10 +258,10 @@ const BASE: Chapter[] = [
 <tr><td>How to reach a system and sign in</td><td>A connection resource</td><td>Chosen on the step</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Must</strong>: no address, password, key, path or environment name typed into a step.</li>
-<li><strong>Must</strong>: secrets only in the vault; each environment has its own values; rotate by changing the secret, not the Sutra.</li>
-<li><strong>Should</strong>: a property has a sensible development default and a description; production values are set in the deployment config, not in the designer.</li>
-<li><strong>Should</strong>: one connection per system and purpose, shared by all Sutras of the project that need it; its pool and limit then protect the system for all of them.</li>
+<li>You <strong>must not</strong> type an address, a password, a key, a path or the name of an environment into a step.</li>
+<li>Secrets <strong>must</strong> be kept in the vault, with different values on each server. When a password changes, you change the secret and leave the Sutra alone.</li>
+<li>A property <strong>should</strong> have a sensible value for development and a description. Production values belong in the deployment config, where they are reviewed, and not in the designer.</li>
+<li>There <strong>should</strong> be one connection for each system and purpose, shared by all Sutras of the project. Its limit then protects that system from all of them together.</li>
 </ul>`,
   },
 
@@ -255,13 +269,14 @@ const BASE: Chapter[] = [
   {
     id: 'dg-rest', title: 'REST API design', part: 'APIs and web services',
     html: `
-<p>A REST service is a [[restService]] trigger with a path and a method, answered by [[httpResponse]]. The gateway serves it, checks its policy and lists it in OpenAPI (<a href="#ch-gateway">The API gateway</a>).</p>
+<p>One day a delivery company asked the shop: "Can our system look up your orders?" The answer is an API, and with it comes a new kind of responsibility. Once somebody else has built on your addresses, you can no longer change them on a quiet afternoon.</p>
+<p>In SutraFlow, a REST service is a [[restService]] trigger with a path and a method, and [[httpResponse]] sends the answer. The gateway serves it, checks its policy and lists it in OpenAPI (<a href="#ch-gateway">The API gateway</a>).</p>
 <p class="h">Resources and paths</p>
 <ul>
-<li><strong>Must</strong>: paths name resources, not actions: <code>GET /v1/orders/:id</code>, not <code>/getOrder</code>. Plural nouns, lower case, hyphens.</li>
-<li><strong>Should</strong>: one Sutra per resource, or a small group of closely related operations; a Sutra that answers <code>ANY</code> and branches on the method is harder to secure and document. With Resources or an API contract, the trigger gives each operation its own output, so one Sutra can serve a resource without branching.</li>
-<li><strong>Should</strong>: a version at the front of public paths (<code>/v1/</code>); internal services between your own Sutras may leave it out.</li>
-<li>Actions that are not create, read, update or delete become sub-resources: <code>POST /v1/orders/:id/cancellation</code>.</li>
+<li>A path <strong>must</strong> name a thing and not an action: <code>GET /v1/orders/:id</code>, never <code>/getOrder</code>. Use plural nouns in lower case, with hyphens between words. The method already says what happens to the thing.</li>
+<li>One Sutra <strong>should</strong> serve one resource, or a few operations that belong closely together. If it answers <code>ANY</code> and then branches on the method, it is harder to secure and to document. With Resources or an API contract, the trigger gives each operation its own output, so one Sutra can serve a whole resource without such branches.</li>
+<li>Public paths <strong>should</strong> begin with a version, such as <code>/v1/</code>. Services that only your own Sutras call may do without.</li>
+<li>Some actions are not create, read, change or delete. Make them a thing as well: cancelling an order becomes <code>POST /v1/orders/:id/cancellation</code>.</li>
 </ul>
 <p class="h">Methods</p>
 <table class="t"><thead><tr><th>Method</th><th>Use</th><th>Safe to repeat</th><th>Success answer</th></tr></thead><tbody>
@@ -282,73 +297,77 @@ const BASE: Chapter[] = [
 <tr><td>500</td><td>Something failed inside; the caller cannot fix it. Never with internal details.</td></tr>
 <tr><td>502 / 503 / 504</td><td>A system behind the Sutra failed, is unavailable, or was too slow.</td></tr>
 </tbody></table>
-<p><strong>Must</strong>: every error answer has the same body shape across the project, for example:</p>
+<p>The delivery company's programmer will meet your errors sooner than your documentation. Every error answer <strong>must</strong> therefore have the same shape across the project, for example:</p>
 <pre>{ "error": { "code": "ORDER_NOT_FOUND", "message": "Order A-1001 was not found", "details": [], "runId": "..." } }</pre>
 <ul>
-<li><strong>Must not</strong>: put stack traces, SQL, host names or secrets in an answer. Log them; answer with a code and the run id so support can find the run.</li>
-<li><strong>Should</strong>: an [[catch]] in each API Sutra that replies 500 with the standard body, so an unexpected failure still answers.</li>
+<li>An answer <strong>must not</strong> contain stack traces, SQL, host names or secrets. Write those to the log. The caller gets a code and the run id, and with the run id your support finds the rest.</li>
+<li>Each API Sutra <strong>should</strong> have an [[catch]] that replies 500 in the same shape, so that even a failure nobody expected gets an answer.</li>
 </ul>
-<p class="h">Safe to repeat, asynchronous work and large lists</p>
+<p class="h">Safe to repeat, long work and long lists</p>
 <ul>
-<li><strong>Should</strong>: POST that creates is made safe to repeat with a business key the caller sends (an order number, or an <code>Idempotency-Key</code> header kept with the result): a second call with the same key returns the first result instead of creating twice. A unique key in the database enforces it.</li>
-<li><strong>Must</strong>: work that takes longer than a few seconds answers 202 with a job id at once and continues after the reply ([[httpResponse]] early, or [[callProcess]] without waiting); a <code>GET /v1/jobs/:id</code> service reports progress. Raising <em>Reply wait</em> is the last resort.</li>
-<li><strong>Should</strong>: lists are paged (<code>?limit=50&amp;after=A-1001</code>) with a maximum page size, and filtered by query parameters, never returning a whole table.</li>
-<li><strong>Should</strong>: set <em>Max body size</em> to what the service needs (1024 KB by default); bigger documents are uploaded as files.</li>
+<li>A POST that creates something <strong>should</strong> be safe to repeat. Let the caller send a key of its own, such as an order number or an <code>Idempotency-Key</code> header, and keep it with the result. If the same key arrives again, return the first result. A unique key in the database makes sure of it even when both calls arrive in the same second.</li>
+<li>Work that takes longer than a few seconds <strong>must</strong> answer 202 with a job id at once, and carry on after the reply. Place [[httpResponse]] early, or use [[callProcess]] without waiting, and let a <code>GET /v1/jobs/:id</code> service report the progress. Raising <em>Reply wait</em> is the last resort.</li>
+<li>Lists <strong>should</strong> come in pages with a maximum size (<code>?limit=50&amp;after=A-1001</code>) and be filtered by query parameters. A list that returns everything works well until there is a lot of everything.</li>
+<li>You <strong>should</strong> set <em>Max body size</em> to what the service really needs. It is 1024 KB by default. Larger documents are better uploaded as files.</li>
 </ul>
 <p class="h">Contract first, Resources, or one operation</p>
+<p>There are three ways to begin, and the right one depends on who is waiting for your API.</p>
 <table class="t"><thead><tr><th>Choose</th><th>When</th></tr></thead><tbody>
 <tr><td><em>API contract</em></td><td>Other teams or partners call the API, or it is agreed before it is built. Write or upload the contract, serve it as a mock so callers can start, then build the operations one by one; unbuilt ones keep answering as mocks outside production.</td></tr>
 <tr><td><em>Resources</em></td><td>A plain service over one or a few records: list, read, create, change, delete. The REST rules (paths, methods, statuses, paging, problem replies) are filled in for you. Export the contract later when others need it.</td></tr>
 <tr><td><em>One operation</em></td><td>A single endpoint: a webhook, a callback, an internal service between your own Sutras.</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Must</strong>: keep <em>Check requests</em> on <em>Reject</em> in production, so a request that does not match the API never starts a run.</li>
-<li><strong>Should</strong>: call APIs you have a contract for by operation (Send HTTP request, <em>Call: Operation</em>) rather than by URL: the path, parameters and schemas follow the contract, and <em>Check replies</em> notices when the service drifts from it.</li>
-<li><strong>Should</strong>: <em>Check replies</em> on <em>Report</em> while the work is new; look at the request log, and fix the Sutra or the contract until it is quiet.</li>
-<li><strong>Should</strong>: one Sutra per resource as a small service of its own; split an API across Sutras with <em>Chosen</em> operations when parts change at different speeds or belong to different teams, and keep it in one Sutra (<em>All</em>) when it is small and changes together.</li>
-<li><strong>Should</strong>: name operations for the people who read run history, such as <code>Employee · EmpDetails</code>; names change no address.</li>
-<li><strong>Should</strong>: errors use the problem shape (<code>application/problem+json</code>: <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>), which the gateway already uses for its own refusals; set a <em>Default error response</em> so a failed run still answers in that shape.</li>
-<li><strong>Should</strong>: <em>Idempotency-Key</em> on Create, and <em>ETag</em> with <em>If-Match</em> where two people may change the same record.</li>
-<li>The version goes in the base path (<code>/api/orders/v1</code>); a change that breaks callers is a new contract under a new base path.</li>
+<li><em>Check requests</em> <strong>must</strong> stay on <em>Reject</em> in production, so that a request which does not match the API never starts a run.</li>
+<li>If you have the contract of an API you call, you <strong>should</strong> call it by operation (Send HTTP request, <em>Call: Operation</em>) and not by URL. The path, the parameters and the schemas then come from the contract, and <em>Check replies</em> tells you when the service no longer keeps to it.</li>
+<li>While your own service is new, <em>Check replies</em> <strong>should</strong> be on <em>Report</em>. Watch the request log, and correct the Sutra or the contract until nothing more appears.</li>
+<li>A small API that changes together <strong>should</strong> stay in one Sutra (<em>All</em>). Split it with <em>Chosen</em> operations when its parts change at a different pace or belong to different teams.</li>
+<li>Operations <strong>should</strong> have names that make sense in the run history, such as <code>Employee · EmpDetails</code>. A name never changes an address, so you can improve it at any time.</li>
+<li>Errors <strong>should</strong> use the standard problem shape (<code>application/problem+json</code>, with <code>type</code>, <code>title</code>, <code>status</code> and <code>detail</code>), because the gateway already uses it when it refuses a call. Set a <em>Default error response</em> too, so that a failed run answers in the same shape.</li>
+<li>Create operations <strong>should</strong> accept an <em>Idempotency-Key</em>. Where two people may change the same record, <em>ETag</em> with <em>If-Match</em> keeps one from overwriting the other.</li>
+<li>With a contract, the version belongs in the base path (<code>/api/orders/v1</code>). A change that breaks callers is a new contract under a new base path.</li>
 </ul>
-<p>See <a href="#ch-api-contracts">Building an API from a contract</a> in the User Guide.</p>
+<p><a href="#ch-api-contracts">Building an API from a contract</a> in the User Guide shows the screens.</p>
 <p class="h">Documentation</p>
-<p>The gateway builds OpenAPI from deployed REST services, their policies and body schemas (Admin Console, Gateway, APIs; published on the gateway when chosen). <strong>Should</strong>: a body schema with descriptions and a realistic test request on every service: the OpenAPI document, the designer's test run and <code>sutra test</code> all use them. <em>Sample: JSON microservices</em> shows three services that call each other.</p>`,
+<p>The gateway writes the OpenAPI document for you, from the deployed services, their policies and their schemas. You find it in the Admin Console under Gateway, APIs, and you can publish it. It is only as good as what you put in, so every service <strong>should</strong> have a body schema with descriptions and a realistic test request. The designer's test run and <code>sutra test</code> use the same request. <em>Sample: JSON microservices</em> shows three services that call each other.</p>`,
   },
   {
     id: 'dg-soap', title: 'SOAP web services',
     html: `
-<p>SOAP services are contract-first: the WSDL comes first, the Sutras follow it. [[soapService]] serves operations of a WSDL on the gateway (and generates a WSDL when you start without one); [[soapReply]] answers; [[soapInvoke]] calls other SOAP services.</p>
+<p>Many of the systems a business depends on, in banks, insurance companies and public offices, speak SOAP, and they will do so for years. SOAP has one great virtue: the contract comes first. Both sides agree on the WSDL, and then each builds its half.</p>
+<p>[[soapService]] serves the operations of a WSDL on the gateway, and writes a WSDL for you if you begin without one. [[soapReply]] sends the answer, and [[soapInvoke]] calls the SOAP services of others.</p>
 <ul>
-<li><strong>Must</strong>: import or write the WSDL (and its XSDs) into the project before building; agree it with the consumers.</li>
-<li><strong>Should</strong>: one Sutra per operation for busy services, or one Sutra with a [[switch]] on the operation for a small service; the WSDL stays one document either way.</li>
-<li><strong>Must</strong>: business errors answered as SOAP faults with a fault code and a readable string (and a detail element when the WSDL defines one), not as a normal response with an error flag.</li>
-<li><strong>Should</strong>: build replies with [[mapperXml]] against the WSDL's types, so the reply is checked before it leaves.</li>
-<li><strong>Must</strong>: a security policy: WS-Security UsernameToken with a time window and replay protection, X.509 signatures and encryption, SAML assertions, or mutual TLS (<a href="#ch-expose">Exposing APIs: security and TLS</a>).</li>
-<li><strong>Should</strong>: give consumers a mock first: a SOAP service with canned replies from the WSDL, so they build while you do. <em>Sample: Mock SOAP service and its caller</em> shows one.</li>
-<li>Calling a SOAP service: [[soapInvoke]] with the partner's WSDL, a connection with its security profile, its fault output connected, and a timeout that fits the partner.</li>
+<li>The WSDL and its XSDs <strong>must</strong> be in the project before you build, and the people who will call you have agreed to them.</li>
+<li>A busy service <strong>should</strong> have one Sutra for each operation. For a small one, a single Sutra with a [[switch]] on the operation is enough. Callers see one WSDL either way.</li>
+<li>A business error <strong>must</strong> be answered as a SOAP fault, with a fault code and a sentence a person can read, and with a detail element if the WSDL has one. A normal answer that carries an error flag will be overlooked.</li>
+<li>Replies <strong>should</strong> be built with [[mapperXml]] against the types of the WSDL, so that mistakes are found before the answer leaves.</li>
+<li>The service <strong>must</strong> have a security policy: a WS-Security user name with a time window and protection against replays, X.509 signatures and encryption, SAML assertions, or mutual TLS (<a href="#ch-expose">Exposing APIs: security and TLS</a>).</li>
+<li>You <strong>should</strong> give the other side a mock early: a service that answers with fixed replies from the WSDL. They can then build while you do. <em>Sample: Mock SOAP service and its caller</em> shows how.</li>
+<li>When you are the caller, use [[soapInvoke]] with the partner's WSDL and a connection with its security profile. Connect the fault output, and choose a timeout that fits that partner.</li>
 </ul>`,
   },
   {
     id: 'dg-api-security', title: 'API security and the gateway',
     html: `
-<p>Every request to a deployed Sutra passes, in order: the <strong>firewall</strong>, the service's <strong>security policy</strong> (HTTPS, IP rules, authentication, rate limit, CORS), the <strong>scopes</strong> the service requires, and for gateway apps their <strong>plan</strong>. A refused request never starts the Sutra.</p>
+<p>Think of the gateway as the entrance of an office building. The <strong>firewall</strong> is the fence outside. The <strong>security policy</strong> is the front desk, which looks at your badge, checks that you came through the right door (HTTPS) and notices if you ring the bell a hundred times a minute. The <strong>scopes</strong> say which floors you may visit, and for gateway apps, a <strong>plan</strong> says how often. A request that is turned away at any of these never starts your Sutra.</p>
 <ul>
-<li><strong>Must</strong>: every entry point on the gateway (REST, SOAP, WebSocket, MCP, agent channels) has a security policy. The designer and Deploy warn about one without.</li>
-<li><strong>Must</strong>: <em>Require HTTPS</em> stays on for anything reached over a network you do not control.</li>
-<li><strong>Should</strong>: choose authentication by caller: API keys for a few systems of your own, gateway apps (an app per caller with scopes, a plan and keys or OAuth client-credentials tokens) for partners, JWT from the company's identity provider for its users, mutual TLS for closed B2B links. The user guide's <a href="#ch-design">Designing Sutras</a> has the full table.</li>
-<li><strong>Should</strong>: scopes per service and operation (<code>orders:read</code>, <code>orders:refund</code>); a caller gets only the scopes it needs.</li>
-<li><strong>Must</strong>: authorisation inside the Sutra for data that belongs to someone: the caller's identity is <code>{trigger.auth.subject}</code> (and <code>{trigger.auth.claims}</code> for JWT); a customer reads only rows where the customer id is theirs.</li>
-<li><strong>Should</strong>: a rate limit on every public policy, and plans per gateway app, so one caller cannot starve the others.</li>
-<li><strong>Should</strong>: CORS origins only for services browsers call, listing the real sites, never <code>*</code> with credentials.</li>
+<li>Every entry point on the gateway <strong>must</strong> have a security policy, whether it is REST, SOAP, WebSocket, MCP or an agent. The designer and Deploy warn you about one without.</li>
+<li><em>Require HTTPS</em> <strong>must</strong> stay on for everything that is reached over a network you do not control.</li>
+<li>You <strong>should</strong> choose the kind of sign-in by who is calling. API keys suit a few systems of your own. Partners get a gateway app each, with scopes, a plan, and keys or tokens. People of your company sign in with JWT from the company's identity provider. Closed links between two companies use mutual TLS. The full table is in the user guide, under <a href="#ch-design">Designing Sutras</a>.</li>
+<li>Scopes <strong>should</strong> be separate for each service and operation, such as <code>orders:read</code> and <code>orders:refund</code>, and a caller gets only those it needs.</li>
+<li>The front desk knows who somebody is. It does not know which order belongs to whom. That check <strong>must</strong> be in your Sutra: the caller is <code>{trigger.auth.subject}</code> (and <code>{trigger.auth.claims}</code> for JWT), and a customer reads only rows that carry their own customer id.</li>
+<li>Every public policy <strong>should</strong> have a rate limit, and every gateway app a plan, so that one eager caller cannot use up what the others need.</li>
+<li>CORS origins <strong>should</strong> be set only for services that browsers call. List the real sites, and never use <code>*</code> together with credentials.</li>
 </ul>
 <p class="h">Behind a reverse proxy or load balancer</p>
-<p>When Apache, nginx, IIS or a cloud load balancer is in front of SutraFlow, list it under Admin Console, Gateway, Firewall, <em>Trusted proxies</em>. From a trusted proxy, SutraFlow reads the caller's real address (<code>X-Forwarded-For</code>) and the HTTPS the proxy ended (<code>X-Forwarded-Proto</code>); from anyone else it ignores both. Without it, every caller has the proxy's address, so IP rules and per-address rate limits treat all callers as one, and <em>Require HTTPS</em> refuses calls forwarded over plain HTTP. <strong>Must</strong>: list only proxies that replace those headers, never a range callers reach directly. The <em>Administration Guide</em> has the proxy settings (<a href="#ch-plan">Planning a server</a>).</p>`,
+<p>Often another server stands in front of SutraFlow, such as Apache, nginx, IIS or a cloud load balancer. To SutraFlow, every call then seems to come from that server. Rate limits and IP rules treat all callers as one, and <em>Require HTTPS</em> refuses calls that the proxy passes on over plain HTTP.</p>
+<p>The cure is to introduce them. List the proxy in the Admin Console under Gateway, Firewall, <em>Trusted proxies</em>. SutraFlow then believes what it says about the caller's real address (<code>X-Forwarded-For</code>) and about HTTPS (<code>X-Forwarded-Proto</code>), and goes on ignoring both when anybody else says it. You <strong>must</strong> list only proxies that replace those headers, and never a range of addresses that callers can reach directly. The settings for each proxy are in the <em>Administration Guide</em> (<a href="#ch-plan">Planning a server</a>).</p>`,
   },
   {
     id: 'dg-calling', title: 'Calling other services',
     html: `
-<p>Every call out of a Sutra (REST, SOAP, a database, a queue, an app) is a place where another system can be slow, down or wrong. Design each one for that (<a href="#ch-call">Calling services</a>).</p>
+<p>The payment service on that Monday in March was not down. It was slow, and that is worse, because a service that is down at least says no.</p>
+<p>Whenever your Sutra calls something outside, be it REST, SOAP, a database, a queue or an app, expect it to be slow, away or wrong one day. Decide beforehand what your Sutra does then (<a href="#ch-call">Calling services</a>).</p>
 <table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
 <tr><td>Identity</td><td><strong>Must</strong>: a connection with its own account and security profile (Basic, bearer, API key, OAuth 2.0 client credentials, WS-Security, client certificate); never credentials in the step.</td><td>Connection</td></tr>
 <tr><td>Time</td><td><strong>Must</strong>: a timeout that fits the system: short for lookups (a few seconds), longer for known slow work. The default 2 minutes is rarely right for an API call.</td><td>Step Settings, <em>Timeout</em></td></tr>
@@ -359,24 +378,73 @@ const BASE: Chapter[] = [
 <tr><td>Answers</td><td><strong>Should</strong>: a response schema, so the mapping after the call is checked and documented.</td><td>[[httpRequest]] <em>Response schema</em></td></tr>
 </tbody></table>
 <ul>
-<li><strong>Should</strong>: independent calls in parallel branches joined by a [[merge]], not one after the other.</li>
-<li><strong>Should</strong>: send the caller's subject as data when the other system needs to know who asked; do not pass the caller's credentials on.</li>
+<li>Calls that do not need each other <strong>should</strong> run side by side, on branches that meet in a [[merge]]. Three calls of one second each then take one second and not three.</li>
+<li>If the other system has to know who asked, you <strong>should</strong> send the caller's name as data. Never pass on the caller's own credentials.</li>
 </ul>`,
+  },
+  {
+    id: 'dg-services', title: 'Social media, websites and mailboxes',
+    html: `
+<p>When a Sutra writes a wrong value into a table, you correct it before anybody has seen it. When it posts the same offer three times on the shop's Facebook page, a few thousand people have seen it, and some of them have already written a comment.</p>
+<p>That is what sets these steps apart: WhatsApp, Telegram, Discord, Facebook, LinkedIn, X, YouTube, GitHub, WordPress, Joomla and email all speak to people outside, in your name. Everything in <a href="#ch-dg-calling">Calling other services</a> applies here too. The following rules come on top.</p>
+<p class="h">Publishing and sending</p>
+<table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Why</th></tr></thead><tbody>
+<tr><td>Sending twice</td><td><strong>Must</strong>: no retries on a step that posts, comments or sends: 0 in its Settings when the Sutra tuning sets retries for all steps. Connect its error output to a person or an alert instead.</td><td>When the answer is lost, the post may be out already. The steps do not repeat it by themselves; a retry you set would.</td></tr>
+<tr><td>Running again</td><td><strong>Must</strong>: save the id the service gave (<code>id</code>, <code>messageId</code>) with your own record, and look for it before posting.</td><td>A run started again then finds the post in place of making a second one.</td></tr>
+<tr><td>A person decides</td><td><strong>Must</strong>: a person approves text written by AI, or taken from strangers, before it is public ([[approval]], [[askPerson]]).</td><td>Your name stands under it.</td></tr>
+<tr><td>Drafts</td><td><strong>Should</strong>: articles start as drafts ([[wordpress]], [[joomla]], [[wix]]) and videos as private ([[youtube]]).</td><td>A mistake is found before readers see it.</td></tr>
+<tr><td>Several services at once</td><td><strong>Should</strong>: one lane for each, with its own error output, joined by a [[merge]].</td><td>One service that is down does not stop the others.</td></tr>
+<tr><td>Text</td><td><strong>Should</strong>: a text for each service, checked for length before the approval.</td><td>A person approves what will really appear.</td></tr>
+<tr><td>Pictures and videos</td><td><strong>Should</strong>: files on the server, not data in the run; delete them at the end.</td><td>Large files are streamed from disk, so memory stays small.</td></tr>
+</tbody></table>
+<p class="h">Listening</p>
+<p>The other direction needs just as much thought. People will write to your bot at night, in capitals and in three languages, and sometimes the one writing is your own Sutra.</p>
+<table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
+<tr><td>Intervals or signed messages</td><td><strong>Should</strong>: check at intervals unless seconds matter: it needs no public address. Signed messages need the gateway on the internet with https.</td><td>[[facebookTrigger]] and [[githubTrigger]]: <em>How</em>. [[whatsappTrigger]] has signed messages only.</td></tr>
+<tr><td>A Sutra that starts itself</td><td><strong>Must</strong>: leave <em>Also comments the page writes</em> off when the Sutra answers. For email, do not answer automatic messages.</td><td>[[facebookTrigger]], [[linkedinTrigger]], [[emailTrigger]]</td></tr>
+<tr><td>How often to check</td><td><strong>Must</strong>: count the calls of a day against what the service allows: checks a day, times one call for the check and one for each post watched.</td><td>[[youtubeTrigger]], [[linkedinTrigger]]</td></tr>
+<tr><td>A service that charges for each call</td><td><strong>Must</strong>: set a spending limit at the service before the first deployment, and work out the cost of a month. Ask only for what the Sutra uses.</td><td>[[x]], [[xTrigger]]: a post with a link costs 0.20 US dollars, one without 0.015. The names of authors cost more than the posts.</td></tr>
+<tr><td>An order that comes in twice</td><td><strong>Must</strong>: save the order number as the key of your own record, and add the order only when it is not there yet.</td><td>[[wixTrigger]] starts one run for each order. The key also protects you when somebody runs a failed run again.</td></tr>
+<tr><td>One listener</td><td><strong>Must</strong>: a bot or mailbox of its own for each environment.</td><td>Two servers on one Telegram bot take each other's messages; test and production on one mailbox do too.</td></tr>
+<tr><td>Text from strangers</td><td><strong>Must</strong>: treat it as data. Validate what you take from it, and never let it choose a file, an address or a tool.</td><td>[[validate]]; the AI guard before a model</td></tr>
+<tr><td>A handled email</td><td><strong>Should</strong>: move it to a folder only after the work succeeded.</td><td>[[mailbox]]</td></tr>
+</tbody></table>
+<p class="h">Accounts that end</p>
+<p>It is easy to forget that a sign-in can run out. For two months everything works, and then one morning nothing does.</p>
+<ul>
+<li>Every token <strong>must</strong> have an owner and a date in somebody's calendar. A LinkedIn sign-in ends after about 60 days, and a person has to renew it. A Facebook Page token, or the token of a Meta system user, can be without an end date. Google renews by itself once your app is published. <em>Test connection</em> tells you what it knows (<a href="#ch-social">the chapter about these services</a> in the user guide).</li>
+<li>There <strong>must</strong> be an alert rule for failed runs of these Sutras, because a sign-in that has ended shows itself nowhere else.</li>
+<li>The account <strong>should</strong> belong to the organisation and not to a person who may leave one day. Give it rights on one page, one repository or one site.</li>
+<li>Page ids, chat ids and addresses <strong>should</strong> be project properties, so that your test server can write to a test page and a test chat.</li>
+</ul>
+<p class="h">Blueprint: one article, several channels</p>
+<p>The shop publishes a recipe every Friday, on its website, on LinkedIn, on Facebook and in a Telegram group. This is how Asha built it:</p>
+<ol>
+<li><strong>It starts</strong> with a new article, a form, or a [[timer]] that takes the next planned entry from a table.</li>
+<li><strong>The texts are prepared.</strong> A [[mapper]] makes one for each service. AI may write the first draft.</li>
+<li><strong>A person approves.</strong> One [[approval]] shows all the texts together. If the answer is no, the run ends here.</li>
+<li><strong>It looks before it posts.</strong> If this article already has an id for a service, that lane has nothing left to do.</li>
+<li><strong>It publishes</strong>, with one lane for each service: [[linkedin]], [[facebookPage]], [[telegram]], [[wordpress]].</li>
+<li><strong>It remembers.</strong> At the end of each lane, the article, the service, the id, the address and the time go into a table.</li>
+<li><strong>It tells the team</strong> where the posts are, or which service failed. Somebody can then simply start it again, and it posts only what is missing.</li>
+</ol>
+<p>For comments and questions, the samples <em>LinkedIn: page comments</em> and <em>Facebook: new comment to the team</em> are a good shape to follow: the comment goes to the team's chat, a person writes the answer, and the Sutra posts it as a reply. The sample <em>Article to social media</em> is a small version of this blueprint, for LinkedIn and X (<a href="#ch-dg-samples-messaging">the samples</a>).</p>`,
   },
   {
     id: 'dg-realtime', title: 'WebSockets, AI tools and agent endpoints',
     html: `
+<p>Not every conversation is one question and one answer. A screen in the shop's warehouse shows new orders the moment they arrive. An AI assistant asks three things before it is satisfied. This chapter is about such callers, who stay longer.</p>
 <p class="h">WebSocket services</p>
+<p>[[wsService]] starts a run for each message, and keeps the messages of one connection in order unless you choose otherwise. [[wsSend]] answers one connection, or sends to everybody who is connected to the service, on whichever engine they are.</p>
 <ul>
-<li>[[wsService]] starts a run per message (in order per connection unless the service says otherwise); [[wsSend]] answers one connection or broadcasts to every connection of a service, across engines.</li>
-<li><strong>Must</strong>: a policy (browsers send a token or key in the query) and CORS origins for browser clients; size, depth and schema limits on messages.</li>
-<li><strong>Should</strong>: clients reconnect with a pause and treat broadcasts as notices, not a ledger: a client that is reconnecting (after a network drop or an engine stop) misses what was sent meanwhile. Keep the state in a system the client can read again (a REST service) and use the broadcast to say "read again". A just-connected client gets the next broadcast, and an engine that died no longer collects broadcasts to send to the wrong clients later.</li>
+<li>The service <strong>must</strong> have a policy (a browser sends its token or key in the query), CORS origins if browsers use it, and limits on the size, the depth and the schema of messages.</li>
+<li>Clients <strong>should</strong> reconnect after a short pause, and treat a broadcast as a notice and not as a record. Somebody whose network drops for ten seconds misses what was sent in those ten seconds. So keep the truth where it can be read again, for example behind a REST service, and use the broadcast to say "something changed, please look".</li>
 </ul>
 <p class="h">AI tools (MCP) and agents</p>
+<p>An AI tool is a Sutra with [[mcpTool]] and [[mcpReply]]. Design it like a REST service, with a schema and a policy, and take special care with its description. The model reads that text to decide whether your tool is the right one, just as you read the label on a drawer.</p>
 <ul>
-<li>An AI tool is a Sutra with [[mcpTool]] and [[mcpReply]]: design it like a REST service with a schema, a policy and a clear description, because the model reads the description to decide when to call it.</li>
-<li><strong>Must</strong>: tools that change data check the caller and the input inside the Sutra; the model is not an authorisation layer.</li>
-<li><strong>Should</strong>: [[aiGuard]] before agents on public entry points; limits on steps, tokens and time; [[askPerson]] for anything with risk. The user guide's <a href="#ch-agents">AI agents and knowledge bases</a> has the details.</li>
+<li>A tool that changes data <strong>must</strong> check the caller and the input inside the Sutra. The model does not decide who is allowed to do what.</li>
+<li>An agent that the public can reach <strong>should</strong> have an [[aiGuard]] before it, limits on steps, tokens and time, and an [[askPerson]] before anything risky. The details are in the user guide, under <a href="#ch-agents">AI agents and knowledge bases</a>.</li>
 </ul>`,
   },
 
@@ -384,7 +452,8 @@ const BASE: Chapter[] = [
   {
     id: 'dg-patterns', title: 'Integration patterns', part: 'Integration processes',
     html: `
-<p>The well-known integration patterns and how to build each one with Sutras. Use the pattern's name in the Sutra's description, so reviewers know what to expect.</p>
+<p>Other people have solved your problem before, and the solutions have names. That is the whole idea of patterns. When Asha writes "dead-letter channel" into the description of a Sutra, Ravi knows what to expect before he opens it.</p>
+<p>The table lists the patterns you will meet most often, what each one is good for, and how to build it with Sutras.</p>
 <table class="t"><thead><tr><th>Pattern</th><th>Problem it solves</th><th>Build it with</th></tr></thead><tbody>
 <tr><td>Request and reply</td><td>A caller needs an answer now</td><td>[[restService]] or [[soapService]], short path, [[httpResponse]]</td></tr>
 <tr><td>Acknowledge, then work</td><td>The work is long; the caller must not wait</td><td>Reply 202 early, continue; or [[callProcess]] without waiting</td></tr>
@@ -409,60 +478,68 @@ const BASE: Chapter[] = [
 <tr><td>Wire tap</td><td>See traffic without changing it</td><td>[[log]] with business keys, or a copy to a channel</td></tr>
 </tbody></table>
 <p class="h">Orchestration or choreography</p>
-<p><strong>Orchestration</strong>: one parent Sutra calls the others in order and knows the whole process; easy to follow and to change, one place to see where a process stopped. <strong>Choreography</strong>: each Sutra reacts to events and publishes its own; parts are independent, but the process exists only as the sum of the reactions. <strong>Should</strong>: orchestrate a business process with a clear owner and order (an order from payment to shipping); use events to tell other domains what happened (<code>order.shipped</code>), so they do not depend on your process.</p>`,
+<p>There are two ways to run a process with many parts, and an orchestra and a dance floor show the difference.</p>
+<p>In <strong>orchestration</strong>, one parent Sutra is the conductor. It calls the others in order and knows the whole piece. You can follow it easily, and when it stops you see where.</p>
+<p>In <strong>choreography</strong>, there is no conductor. Each Sutra listens for events, does its part and announces what it did. The parts are free of each other, but the process as a whole is written down nowhere.</p>
+<p>You <strong>should</strong> orchestrate a process that has a clear owner and order, such as an order on its way from payment to shipping. Use events to tell other parts of the business what happened (<code>order.shipped</code>), so that they do not depend on how you work inside.</p>`,
   },
   {
     id: 'dg-messaging', title: 'Messaging design',
     html: `
-<p>Queues and topics decouple systems: the sender does not wait for the receiver, and a slow or stopped receiver catches up later. SutraFlow speaks to Kafka, RabbitMQ and ActiveMQ (AMQP 1.0) with [[busPublish]], [[busSubscribe]] and [[busConfirm]], and has internal channels for Sutras of one project (<a href="#ch-messaging">Messaging</a>).</p>
+<p>When the shop's warehouse system was switched off for a weekend, no order was lost. They waited in a queue, and on Monday morning the warehouse worked through them. That is what queues and topics give you: the sender does not wait for the receiver, and a receiver that was slow or away catches up later.</p>
+<p>SutraFlow works with Kafka, RabbitMQ and ActiveMQ (AMQP 1.0) through [[busPublish]], [[busSubscribe]] and [[busConfirm]]. For Sutras of one project it also has channels of its own, which need no broker at all (<a href="#ch-messaging">Messaging</a>).</p>
 <p class="h">Channel or broker</p>
 <table class="t"><thead><tr><th></th><th>Internal channel</th><th>Broker queue or topic</th></tr></thead><tbody>
 <tr><td>Between</td><td>Sutras of one project</td><td>Any systems, across projects and servers</td></tr>
 <tr><td>Needs</td><td>Nothing</td><td>A broker</td></tr>
 <tr><td>Use for</td><td>Splitting your own work into steps that react to each other</td><td>Integration with other systems, buffering load, delivery that must survive anything</td></tr>
 </tbody></table>
-<p class="h">Acknowledgement</p>
+<p class="h">When is a message done?</p>
+<p>A broker keeps a message until you say that you have dealt with it. When you say so is one of the most important decisions in the design, because after that moment nobody will send it again.</p>
 <table class="t"><thead><tr><th>Acknowledge</th><th>The message is settled</th><th>Use when</th></tr></thead><tbody>
 <tr><td>auto</td><td>On receipt, before the Sutra runs</td><td>Losing a message on failure is acceptable (metrics, notices)</td></tr>
 <tr><td>client (default)</td><td>When the run succeeds; on failure by <em>On failure</em> (requeue or dead-letter)</td><td>Most work</td></tr>
 <tr><td>explicit</td><td>Where [[busConfirm]] says (confirm, requeue or reject)</td><td>Only after something specific succeeded, for example after the outgoing broker accepted the result</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Must</strong>: processing is safe to repeat: brokers deliver at least once, and a redelivery after a failure or an engine stop is normal. Keep <em>Deduplicate</em> on with a <em>Duplicate key</em> (a message id or business key), and make database changes idempotent.</li>
-<li><strong>Must</strong>: a dead-letter path: <em>On failure: reject (dead-letter)</em> after a few redeliveries (<em>Maximum redeliveries</em>), and someone or something watching the dead-letter queue. Requeueing for ever blocks the queue with one bad message.</li>
-<li><strong>Should</strong>: <em>persistent</em> delivery and publish confirmation (Kafka <em>acks: all</em>) for business messages.</li>
-<li><strong>Should</strong>: a message id and a correlation id on every message (the run id, or the business key), so a message can be traced across systems.</li>
-<li><strong>Should</strong>: <em>Concurrency</em> above 1 only when order does not matter; for order per key, use a Kafka key (orders of one customer go to one partition) and keep concurrency per partition.</li>
-<li><strong>Should</strong>: a schema per message type, validated on receipt; malformed messages fail before any change.</li>
+<li>Your Sutra <strong>must</strong> survive receiving a message twice. Brokers promise to deliver at least once, and after a failure or a restart a second delivery is quite normal. Keep <em>Deduplicate</em> on with a <em>Duplicate key</em>, which is a message id or a business key, and write to the database so that a repetition changes nothing.</li>
+<li>There <strong>must</strong> be a place for messages that cannot be processed. Choose <em>On failure: reject (dead-letter)</em> after a few <em>Maximum redeliveries</em>, and make sure that somebody looks at that queue. If you put a bad message back for ever, it blocks all the good ones behind it.</li>
+<li>Business messages <strong>should</strong> be sent as <em>persistent</em> and with confirmation from the broker (for Kafka, <em>acks: all</em>).</li>
+<li>Every message <strong>should</strong> carry a message id and a correlation id, which can be the run id or the order number. You can then follow it from system to system.</li>
+<li><em>Concurrency</em> <strong>should</strong> be above 1 only when the order of messages does not matter. If it matters for each customer, use the customer id as the Kafka key, so that one customer's orders stay in one partition, and keep concurrency per partition.</li>
+<li>Each kind of message <strong>should</strong> have a schema that is checked on arrival, so that a broken message fails before it has changed anything.</li>
 </ul>
-<p><em>Sample: Queue in and out</em> takes messages from a broker, reshapes and publishes them, and confirms only after the outgoing broker accepted them.</p>`,
+<p><em>Sample: Queue in and out</em> shows the careful way. It takes a message, reshapes it, publishes the result, and says "done" only after the other broker has accepted it.</p>`,
   },
   {
     id: 'dg-batch', title: 'Files and batch processing',
     html: `
+<p>Every night at two, a supplier sends the shop a price list. For a year it had ten thousand lines. Then the supplier bought a competitor, and one night the file had four million. A Sutra that reads the whole file at once would have brought the server down. This one took a little longer, and nobody noticed.</p>
+<p>The difference lies in a few decisions you make on the first day:</p>
 <ul>
-<li><strong>Must</strong>: a file trigger waits until the file is complete (<em>stable for</em> some seconds), and a file is moved to a <code>processed/</code> or <code>error/</code> folder after the run, so it is not read twice and failures can be found (<a href="#ch-files">Files</a>).</li>
-<li><strong>Should</strong>: one run per file: a trigger per file, or a list without reading and a sub-Sutra per file.</li>
-<li><strong>Must</strong>: big CSV and line files are streamed (<em>Stream in batches</em>), never read whole. Batches go out on the <em>batch</em> output while reading goes on; reading pauses while too much waits (back pressure: the number of waiting batches, and also 8 MB of input in flight), so memory stays the same for 10 MB and 10 GB.</li>
-<li><strong>Should</strong>: <em>Step data in history</em> set to <em>none</em> for streaming Sutras; every batch is otherwise kept until the run ends.</li>
-<li><strong>Should</strong>: batch sizes of 1,000 to 5,000 rows; each batch is a step and counts towards <em>Steps per run</em>.</li>
-<li><strong>Should</strong>: database batches paged by key (<code>where id &gt; :last order by id limit 1000</code>), one page per run or per sub-Sutra call, with the last key saved, so a stopped batch continues where it was.</li>
-<li><strong>Should</strong>: SFTP and FTP with the host fingerprint checked and a key rather than a password; archive names with a date.</li>
+<li>A file trigger <strong>must</strong> wait until the file is complete, which is what <em>stable for</em> some seconds means. After the run, the file <strong>must</strong> move to a <code>processed/</code> or an <code>error/</code> folder. That way it is never read twice, and you know where to look for the ones that failed (<a href="#ch-files">Files</a>).</li>
+<li>Each file <strong>should</strong> have its own run, either because the trigger starts one for every file, or because you list the files without reading them and call a Sutra for each.</li>
+<li>Large CSV and line files <strong>must</strong> be streamed (<em>Stream in batches</em>). The step hands out one batch after another while it is still reading, and pauses when too many are waiting or when 8 MB are under way. Memory therefore stays the same for 10 MB and for 10 GB.</li>
+<li>For streaming Sutras, <em>Step data in history</em> <strong>should</strong> be <em>none</em>. Otherwise every batch is kept until the run ends, and the memory you saved is gone again.</li>
+<li>A batch <strong>should</strong> have 1,000 to 5,000 rows. Remember that each one is a step and counts towards <em>Steps per run</em>.</li>
+<li>If the rows come from a database, you <strong>should</strong> read them page by page, by key (<code>where id &gt; :last order by id limit 1000</code>), and save the last key after each page. A batch that was stopped then continues where it was.</li>
+<li>For SFTP you <strong>should</strong> check the fingerprint of the server and sign in with a key instead of a password. Plain FTP has neither, so avoid it where you can. Put the date into the names of archived files.</li>
 </ul>
-<p>Learning big documents into a knowledge base: stream them in parts of a few thousand lines into [[knowledgeAdd]] with a source name per part, into a pgvector knowledge base for large volumes. Measured in 2.1.4: a 48 MB document in 54 parts, about 140 MB of live heap at 32 workers, and back to the starting memory after the run.</p>`,
+<p>The same thinking helps when you teach large documents to a knowledge base. Stream them into [[knowledgeAdd]] in parts of a few thousand lines, give each part a source name, and use a pgvector knowledge base when there is a lot of text. In a measurement with release 2.1.4, a document of 48 MB in 54 parts used about 140 MB of memory with 32 workers, and afterwards the memory went back to where it had started.</p>`,
   },
   {
     id: 'dg-data', title: 'Databases and data stores',
     html: `
-<p>The user guide's <a href="#ch-design">Designing Sutras</a> has the full rules for SQL; the essentials:</p>
+<p>Sutras come and go, but the data stays. A bad answer from an API is forgotten in a minute, while a bad row in a table can be found in reports three years later. So be a little more careful here than elsewhere. The full rules for SQL are in the user guide, under <a href="#ch-design">Designing Sutras</a>, and these are the ones that matter most:</p>
 <ul>
-<li><strong>Must</strong>: parameters, never values pasted into SQL. Run data written into SQL is bound as parameters automatically; properties (<code>{{gv.SCHEMA}}</code>) are written into the text. Anything that changes the statement itself (a sort column) is checked against a fixed list first.</li>
-<li><strong>Must</strong>: changes that belong together in one [[dbTransaction]] or a stored procedure ([[dbProcedure]]).</li>
-<li><strong>Should</strong>: only the columns needed, with a <code>where</code> on indexed columns and <em>Maximum rows</em>; one set-based statement instead of a step per row.</li>
-<li><strong>Should</strong>: upserts or <code>insert ... on conflict do nothing</code> with a business key, so repeated runs do not duplicate.</li>
-<li><strong>Should</strong>: the database's own account per purpose (read-only for reporting Sutras); pool sizes and connection limits within what the database allows for all engines together.</li>
-<li><strong>Should</strong>: schema changes as [[dbScript]] in a release Sutra, written to run twice safely.</li>
+<li>Values <strong>must</strong> reach SQL as parameters. When you put run data into a statement, SutraFlow binds it as a parameter for you. Properties such as <code>{{gv.SCHEMA}}</code> are different, because they are written into the text. If something changes the statement itself, such as the column to sort by, compare it with a fixed list first.</li>
+<li>Changes that belong together <strong>must</strong> be in one [[dbTransaction]] or in a stored procedure ([[dbProcedure]]). Either all of them happen or none.</li>
+<li>A query <strong>should</strong> ask only for the columns it needs, with a <code>where</code> on indexed columns and a limit in <em>Maximum rows</em>. One statement for many rows is better than one step for each row.</li>
+<li>Inserts <strong>should</strong> survive a second run. Use an upsert, or <code>insert ... on conflict do nothing</code> with a business key.</li>
+<li>Each purpose <strong>should</strong> have its own database account, and a reporting Sutra gets one that can only read. When you set pool sizes, count all engines together and stay below what the database allows.</li>
+<li>Changes to tables <strong>should</strong> travel as a [[dbScript]] in a Sutra of the release, written so that running it twice does no harm.</li>
 </ul>
+<p class="h">Which store for what</p>
 <table class="t"><thead><tr><th>Store</th><th>Use for</th></tr></thead><tbody>
 <tr><td>Relational database (PostgreSQL, MySQL, SQL Server, Oracle)</td><td>Business records, transactions, reporting</td></tr>
 <tr><td>MongoDB</td><td>Documents whose shape varies, with the activities of the MongoDB palette</td></tr>
@@ -474,101 +551,109 @@ const BASE: Chapter[] = [
   {
     id: 'dg-errors', title: 'Error handling, retries and compensation',
     html: `
-<p>Decide for every kind of failure where it is handled and what the caller or the operator sees.</p>
+<p>Ask a designer what their Sutra does, and you hear about the day when everything works. Ask Meera, and you hear about the other days. A good design has an answer for both.</p>
+<p>Failures come in four kinds, and each wants something else from you. Trying again helps against a short network problem. It does not help against a missing customer number.</p>
 <table class="t"><thead><tr><th>Kind</th><th>Example</th><th>Retry?</th><th>Handle by</th></tr></thead><tbody>
 <tr><td>Validation</td><td>A required field is missing</td><td>No</td><td>Reply 400 (or a SOAP fault, or dead-letter the message) at the door</td></tr>
 <tr><td>Business</td><td>Not enough stock; credit limit reached</td><td>No</td><td>A normal branch (an If), a 409 or 422 reply, a message to a person</td></tr>
 <tr><td>Transient technical</td><td>A timeout, 503, a dropped connection</td><td>Yes, with backoff</td><td>Step retries; after the last one, the error output</td></tr>
 <tr><td>Permanent technical</td><td>401 from a partner, a missing table, bad configuration</td><td>No</td><td>Error output or Error handler: alert, reply 500/502, stop</td></tr>
 </tbody></table>
-<p class="h">Where to handle</p>
+<p class="h">Where to handle it</p>
 <ul>
-<li><strong>Error output</strong> of a step: for failures you can do something specific about (a fallback, a cached value, a clear reply).</li>
-<li>[[catch]] (Error handler): runs when a step fails and its own error output is not connected; other branches stop. <strong>Should</strong>: one per Sutra for the common response: log with the input, alert, reply 500 to an API caller, dead-letter a message.</li>
-<li>[[throw]]: fail on purpose with a message when a business check fails deep in a branch and the Error handler should take over.</li>
-<li>[[end]] with an error status: end the run as failed after handling, so it shows as failed in Runs and in alerts.</li>
+<li>Use the <strong>error output</strong> of a step when you can do something useful about that particular failure, such as taking a saved value or giving a clear answer.</li>
+<li>Use an [[catch]] for everything else. It runs when a step fails and its own error output is not connected, and it stops the other branches. Each Sutra <strong>should</strong> have one for the common response: write the input to the log, alert somebody, answer 500 if an API caller waits, or send the message to the dead-letter queue.</li>
+<li>Use [[throw]] when your own check fails deep inside a branch and you want the Error handler to take over.</li>
+<li>Use [[end]] with an error status when you have handled the problem but the run should still count as failed, so that it shows up in Runs and in the alerts.</li>
 </ul>
-<p class="h">Retries and timeouts</p>
+<p class="h">Trying again</p>
 <ul>
-<li><strong>Should</strong>: 3 retries with a 1 s first wait (doubling) on calls to other systems that are safe to repeat; set them once in Sutra tuning (<em>Retries</em>, <em>First retry after</em>) and override on single steps.</li>
-<li><strong>Must not</strong>: retry what is not safe to repeat (a payment without an idempotency key) or what cannot succeed (validation, 401, 404).</li>
-<li><strong>Should</strong>: a run time limit on Sutras that wait (approvals, long jobs), so forgotten runs end.</li>
+<li>Calls that are safe to repeat <strong>should</strong> have 3 retries, the first after one second, with the wait doubling each time. Set this once for the whole Sutra in its tuning (<em>Retries</em>, <em>First retry after</em>), and change it on single steps where needed.</li>
+<li>You <strong>must not</strong> retry what is not safe to repeat. A payment without an idempotency key is how our Monday in March began. Nor does it make sense to retry what cannot succeed, such as failed validation, a 401 or a 404.</li>
+<li>A Sutra that waits for people or long jobs <strong>should</strong> have a run time limit, so that forgotten runs come to an end.</li>
 </ul>
-<p class="h">Compensation</p>
-<p>Several systems rarely share a transaction. When step 3 of 4 fails after steps 1 and 2 changed other systems, undo them: each changing step has an undo (release the stock reservation, refund the payment), and the error path runs the undo steps of what succeeded, in reverse order. <strong>Must</strong>: undo steps are safe to repeat and are themselves retried; a failed undo alerts a person.</p>
-<p class="h">What the outside sees</p>
+<p class="h">Undoing what already happened</p>
+<p>An order takes four steps in three systems: reserve the stock, charge the card, book the parcel, send the email. The parcel service refuses. Now the stock is reserved and the customer has paid, and no database can roll that back for you, because the systems do not share a transaction.</p>
+<p>So plan the way back when you plan the way forward. For each step that changes something, there is one that undoes it: release the stock, refund the payment. The error path runs the undo steps of everything that had succeeded, starting with the last. These steps <strong>must</strong> be safe to repeat and have retries of their own, and if an undo fails as well, a person <strong>must</strong> hear about it.</p>
+<p class="h">What others see</p>
 <ul>
-<li><strong>Must</strong>: callers get a standard error body with a code and the run id; operators get the full detail in the run and the log.</li>
-<li><strong>Should</strong>: alert rules (Admin Console) on failed runs, slow runs and waiting approvals, rather than people reading logs.</li>
+<li>Callers <strong>must</strong> get the standard error answer with a code and the run id. The full story is for your own people, in the run and in the log.</li>
+<li>Alert rules in the Admin Console <strong>should</strong> watch for failed runs, slow runs and waiting approvals. Nobody reads logs all day.</li>
 </ul>`,
   },
   {
     id: 'dg-logging', title: 'Logging, audit and traceability',
     html: `
+<p>"Where is my order?" asks the customer on the phone. Meera types the order number into the search field, and three lines appear: accepted at 10:02, paid at 10:02, handed to the parcel service at 14:30. The call takes a minute. Those three lines are there because somebody thought of Meera while designing the Sutra.</p>
 <ul>
-<li><strong>Should</strong>: one or two [[log]] lines per run at <em>info</em> for business milestones, with the business keys: <em>Order A-1001 accepted: 3 lines, 2,450 INR</em>. The run id is added for you.</li>
-<li><strong>Should</strong>: <em>warn</em> for unexpected but handled; <em>error</em> for what a person must look at; <em>debug</em> only while finding a problem (the user guide's level table).</li>
-<li><strong>Must not</strong>: log secrets, passwords, tokens, card numbers or whole personal records. Secret values are masked; other personal data is the designer's care.</li>
-<li><strong>Should</strong>: <em>Step data in history</em> (Sutra tuning) <em>all</em> while building, <em>errors only</em> for busy production Sutras, <em>none</em> for Sutras with sensitive data or streaming.</li>
-<li><strong>Should</strong>: a correlation id through every hop: the business key in logs and messages, the run id in error answers and as the message correlation id, and <code>traceparent</code> on HTTP calls (passed on for you) so traces join across systems.</li>
-<li>Where logs go: the run's log and each step's Output tab, the project log file (Project, Logging; JSON for collectors), metrics at <code>/metrics</code> and traces to an OpenTelemetry collector (<em>Trace sampling</em>).</li>
-<li>Audit: who changed, deployed or approved what is kept by SutraFlow in the audit log; your Sutra records business decisions (who approved a refund) in your own system.</li>
-</ul>`,
+<li>A run <strong>should</strong> write one or two [[log]] lines at level <em>info</em> about what happened in business terms, with the numbers people search for: <em>Order A-1001 accepted: 3 lines, 2,450 INR</em>. The run id is added for you.</li>
+<li>You <strong>should</strong> use <em>warn</em> for something unexpected that the Sutra could handle, <em>error</em> for something a person has to look at, and <em>debug</em> only while you are searching for a problem.</li>
+<li>You <strong>must not</strong> log passwords, tokens, card numbers or whole personal records. SutraFlow masks the secrets it knows. Everything else that is personal is in your care.</li>
+<li><em>Step data in history</em> (Sutra tuning) <strong>should</strong> be <em>all</em> while you build, <em>errors only</em> for busy Sutras in production, and <em>none</em> where the data is sensitive or streamed.</li>
+<li>One id <strong>should</strong> go along on the whole journey. Put the order number into logs and messages, and the run id into error answers and into the correlation id of messages. For HTTP calls, SutraFlow passes on <code>traceparent</code> by itself, so that traces from several systems join up.</li>
+</ul>
+<p class="h">Where to look</p>
+<p>The lines of one run are in the run itself, and those of a step are on its Output tab. The whole project writes to a log file (Project, Logging), as JSON if a log collector reads it. Numbers are at <code>/metrics</code>, and traces can go to an OpenTelemetry collector (<em>Trace sampling</em>).</p>
+<p>The audit log is something else. In it, SutraFlow records who changed, deployed or approved what. Decisions of the business, such as who agreed to a refund, belong in your own system, and your Sutra should write them there.</p>`,
   },
 
   // ---------------------------------------------------------------- Microservices
   {
     id: 'dg-microservices', title: 'Microservice design with Sutras', part: 'Microservices',
     html: `
-<p>A microservice is a small service that owns one business capability and its data, and can be changed and released on its own. In SutraFlow a microservice is a set of Sutras behind gateway paths, with their own connections and schemas, usually one project or one folder of a domain project.</p>
-<p class="h">Boundaries</p>
+<p>After two years, the shop had one large project with ninety Sutras. A small change to the invoices meant releasing everything, and everybody had to be there. It was time to divide the work.</p>
+<p>A microservice is a small service that owns one ability of the business together with its data, and can be changed and released on its own. In SutraFlow, it is a set of Sutras behind paths of the gateway, with their own connections and schemas. Usually that is one project, or one folder in the project of a larger area.</p>
+<p class="h">Where to draw the lines</p>
 <ul>
-<li><strong>Should</strong>: draw boundaries around business capabilities (customers, stock, orders, invoices), not around technical layers (a "database service", a "mapping service").</li>
-<li><strong>Must</strong>: a service owns its data. Other services ask it through its API or react to its events; they do not read its tables.</li>
-<li><strong>Should</strong>: a project per service when teams release separately; folders of one project when one team owns several small services that are released together.</li>
-<li><strong>Should</strong>: size by change: things that change together belong together. A service that cannot change without three others changing is too small (or the boundary is wrong).</li>
+<li>Lines <strong>should</strong> follow what the business does: customers, stock, orders, invoices. They should not follow technical layers. A "database service" or a "mapping service" is needed for every change, so it frees nobody.</li>
+<li>A service <strong>must</strong> own its data. Others ask it through its API or listen to its events, and never read its tables.</li>
+<li>Teams that release at different times <strong>should</strong> have a project each. One team with several small services that ship together can keep them as folders in one project.</li>
+<li>What changes together <strong>should</strong> stay together. If you cannot change a service without changing three others, it is too small, or the line is in the wrong place.</li>
 </ul>
-<p class="h">Talking to each other</p>
+<p class="h">How they talk to each other</p>
 <table class="t"><thead><tr><th>Style</th><th>Use when</th><th>With</th></tr></thead><tbody>
 <tr><td>Synchronous request (REST, SOAP)</td><td>The caller needs the answer to continue (price, stock check)</td><td>[[httpRequest]] to the other service's gateway path, with timeout, retries and a circuit breaker</td></tr>
 <tr><td>Asynchronous event</td><td>Others should know something happened; nobody waits</td><td>[[busPublish]] of <code>order.accepted</code>; subscribers in their own services</td></tr>
 <tr><td>Asynchronous command</td><td>Ask another service to do work, answer later</td><td>A message to its queue, a reply message or callback</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Should</strong>: prefer events between services; a chain of synchronous calls (A calls B calls C) fails when any of them fails and is as slow as their sum.</li>
-<li><strong>Must</strong>: a synchronous call between services has a timeout shorter than the caller's own reply time, and a fallback or a clear error when the other service is down.</li>
-<li><strong>Should</strong>: services call each other through the gateway with a policy (an internal API key or a gateway app), like any other caller; never by reaching into another project.</li>
-<li><strong>Should</strong>: each service publishes its API (OpenAPI from the gateway) and its event schemas; consumers code against those, not against its Sutras.</li>
+<li>Between services you <strong>should</strong> prefer events. If A calls B and B calls C, then A fails whenever either of them does, and it is as slow as both together.</li>
+<li>A direct call between services <strong>must</strong> have a timeout that is shorter than the time the first caller is willing to wait. It also needs an answer for the case that the other service is down.</li>
+<li>Services <strong>should</strong> call each other through the gateway and with a policy, like everybody else. They do not reach into another project.</li>
+<li>Each service <strong>should</strong> publish its API (OpenAPI from the gateway) and the schemas of its events. Others build on those, and you stay free to change what is behind them.</li>
 </ul>
-<p class="h">Anti-patterns</p>
+<p class="h">Signs that something went wrong</p>
 <table class="t"><thead><tr><th>Anti-pattern</th><th>Sign</th><th>Instead</th></tr></thead><tbody>
 <tr><td>Distributed monolith</td><td>Services must be released together</td><td>Move the boundary; version APIs; use events</td></tr>
 <tr><td>Shared database</td><td>Two services write the same tables</td><td>One owner; the other asks or listens</td></tr>
 <tr><td>Chatty calls</td><td>Dozens of calls to answer one request</td><td>A coarser API; a cached copy kept up to date by events</td></tr>
 <tr><td>Entity services</td><td>A "customer CRUD" service with no rules, called by everything</td><td>Services around capabilities with their rules inside</td></tr>
 </tbody></table>
-<p><em>Sample: JSON microservices</em> shows three services: Customers and Stock answer on their own; Orders calls both and returns one reply, or 404, 409 or 502.</p>`,
+<p>You can see a small, healthy version in <em>Sample: JSON microservices</em>. Customers and Stock answer for themselves. Orders asks both and gives one reply, or a 404, 409 or 502 when something is not right.</p>`,
   },
   {
     id: 'dg-resilience', title: 'Resilience, scaling and performance',
     html: `
-<table class="t"><thead><tr><th>Technique</th><th>Protects against</th><th>In SutraFlow</th></tr></thead><tbody>
-<tr><td>Timeouts</td><td>Waiting for ever on a stuck system</td><td>Step <em>Timeout</em>; <em>Reply wait</em> for gateway callers; run time limit</td></tr>
-<tr><td>Retries with backoff</td><td>Short outages</td><td>Step or Sutra <em>Retries</em>, doubling waits</td></tr>
-<tr><td>Circuit breaker</td><td>Hammering a system that is down</td><td>HTTP connection circuit breaker</td></tr>
-<tr><td>Bulkhead</td><td>One system or Sutra using everything</td><td>Connection limits (<em>Maximum concurrent activities</em>); <em>Runs at once</em> per Sutra</td></tr>
-<tr><td>Back pressure</td><td>A fast producer flooding a slow consumer</td><td>Queues between them; streaming batches pause (also by input size); <em>Runs at once</em> queues runs</td></tr>
-<tr><td>Rate limits and plans</td><td>Callers using too much</td><td>Gateway policies and plans</td></tr>
-<tr><td>Durable runs</td><td>Engine and server stops</td><td>Durable execution: steps continue on another engine</td></tr>
-<tr><td>Idempotency</td><td>Duplicates from retries and redeliveries</td><td>Business keys, deduplication, upserts</td></tr>
+<p>On the Friday before Christmas, the shop gets ten times as many orders as on a normal day, and it is always on that Friday that the parcel service has problems. Resilience means that these two facts do not add up to a disaster.</p>
+<p>None of the techniques below is difficult. What matters is that they are in place before you need them.</p>
+<table class="t"><thead><tr><th>Technique</th><th>What it protects you from</th><th>Where you find it in SutraFlow</th></tr></thead><tbody>
+<tr><td>Timeouts</td><td>Waiting for ever for a system that is stuck</td><td>The <em>Timeout</em> of a step, <em>Reply wait</em> for callers of the gateway, and the run time limit</td></tr>
+<tr><td>Retries with growing waits</td><td>Short outages</td><td><em>Retries</em> of a step or of the whole Sutra. Each wait is twice as long as the one before</td></tr>
+<tr><td>Circuit breaker</td><td>Hammering at a system that is down</td><td>The HTTP connection. After several failures it stops calling for a while</td></tr>
+<tr><td>Bulkhead</td><td>One system or Sutra that takes everything, as one leak would sink a ship without walls inside</td><td>The connection limit (<em>Maximum concurrent activities</em>) and <em>Runs at once</em> of a Sutra</td></tr>
+<tr><td>Back pressure</td><td>A fast sender that floods a slow receiver</td><td>A queue between them. Streamed batches pause by themselves, and <em>Runs at once</em> lets runs wait in line</td></tr>
+<tr><td>Rate limits and plans</td><td>Callers who ask for too much</td><td>Policies and plans of the gateway</td></tr>
+<tr><td>Durable runs</td><td>An engine or a server that stops</td><td>Durable execution. The next steps continue on another engine</td></tr>
+<tr><td>Safe to repeat</td><td>Doing things twice after a retry or a second delivery</td><td>Business keys, deduplication and upserts</td></tr>
 </tbody></table>
 <p class="h">Performance</p>
+<p>When a Sutra feels slow, everybody has a theory. Measure before you believe one.</p>
 <ul>
-<li><strong>Should</strong>: measure first: Runs shows each step's time, the Admin Console runs and failures per Sutra, Gateway Traffic time per service, <code>/metrics</code> and traces the rest.</li>
-<li><strong>Should</strong>: reply early, run independent calls in parallel, use fewer and bigger operations, keep step outputs small (references, not content).</li>
-<li><strong>Should</strong>: <em>in memory</em> execution for short repeatable request and reply Sutras.</li>
-<li><strong>Should</strong>: <em>Priority</em> for urgent Sutras when work waits in the queue.</li>
-<li>Scaling out: more <em>Steps at once</em> where steps mostly wait on other systems; more engines on PostgreSQL where the CPU is busy. The <em>Administration Guide</em> covers sizing and clusters.</li>
+<li>You <strong>should</strong> look at the numbers first. Runs shows how long each step took, the Admin Console shows runs and failures of each Sutra, and Gateway, Traffic shows the time of each service. For more, there are <code>/metrics</code> and traces.</li>
+<li>You <strong>should</strong> then try the simple things: reply early, run independent calls side by side, use a few large operations instead of many small ones, and keep step outputs small.</li>
+<li>Short Sutras that only read and answer <strong>should</strong> run <em>in memory</em>.</li>
+<li>Urgent Sutras <strong>should</strong> have a higher <em>Priority</em>, which helps as soon as work has to wait in the queue.</li>
+<li>If your steps mostly wait for other systems, raise <em>Steps at once</em>. If the processor is busy, add engines on PostgreSQL. Sizing and clusters are in the <em>Administration Guide</em>.</li>
 </ul>`,
   },
 
@@ -576,34 +661,37 @@ const BASE: Chapter[] = [
   {
     id: 'dg-testing', title: 'Testing Sutras', part: 'Delivery',
     html: `
+<p>"I tested it," said Asha, and it was true. She had tested an order with three items, a valid address and a customer who existed. The first real order came from somebody who had left the house number empty.</p>
+<p>The happy case is the one that works anyway. Spend your time on the others.</p>
 <ul>
-<li><strong>Must</strong>: every trigger has realistic test data (test request, test message, payload): the designer's Test, <code>sutra test</code> in a pipeline and the documentation use it (<a href="#ch-debug">Testing and debugging</a>).</li>
-<li><strong>Should</strong>: test the unhappy paths too: invalid input, a missing record, a partner that answers 500 or is slow. A Sutra whose error paths never ran is not tested.</li>
-<li><strong>Should</strong>: mock partners that are not ready or not available in test. For a REST API with a contract, call it by operation and use <em>Mock this call</em> on the step: the contract's examples, a fixed reply, an error or a Sutra, chosen by conditions, in design and test runs only. Otherwise a REST or SOAP service of your own with canned replies, pointed to by a property.</li>
-<li><strong>Must</strong>: test each error answer a call can get (a 404, a 503, a timeout) with a mock answer, and turn the mock off before a release unless it is kept on purpose for test runs; the package check lists the steps where it is on.</li>
-<li><strong>Should</strong>: called Sutras tested on their own with their input schema, like unit tests of a function.</li>
-<li><strong>Should</strong>: tell design runs from runtime runs when reading figures: tests, debugging and drafts are <em>design</em> runs, left out of the Admin Console figures, alerts and Traceability, and kept for 7 days by default.</li>
-<li><strong>Should</strong>: breakpoints and step-by-step debugging for logic, the Output tab (with each step's log lines) for what a step really received and produced.</li>
-<li><strong>Must</strong>: <code>sutra test</code> in the release pipeline, so a broken Sutra stops the release (<a href="#ch-cicd">CI/CD pipelines</a>).</li>
-</ul>`,
+<li>Every trigger <strong>must</strong> have realistic test data, whether that is a request, a message or a payload. The Test button, <code>sutra test</code> in a pipeline and the documentation all use it (<a href="#ch-debug">Testing and debugging</a>).</li>
+<li>You <strong>should</strong> test what can go wrong: invalid input, a record that is missing, a partner that answers 500 or takes a minute. An error path that has never run is only a hope.</li>
+<li>If a partner is not ready, or cannot be used in test, you <strong>should</strong> put a mock in its place. For a REST API with a contract, call it by operation and switch on <em>Mock this call</em> on the step. You can then choose between the examples of the contract, a fixed reply, an error or a Sutra that answers, and it works in design and test runs only. Without a contract, build a small REST or SOAP service with fixed replies and point to it with a property.</li>
+<li>Every error a call can bring (a 404, a 503, a timeout) <strong>must</strong> be tried once with a mock. Switch the mock off before the release, unless you keep it for test runs on purpose. The package check lists the steps where it is still on.</li>
+<li>Called Sutras <strong>should</strong> be tested on their own first, with their input schema. Finding a mistake in a small Sutra is easier than finding it in a large one that uses it.</li>
+<li>When something looks odd, you <strong>should</strong> go through it with breakpoints, step by step, and read on the Output tab what each step really received.</li>
+<li><code>sutra test</code> <strong>must</strong> be part of the release pipeline, so that a broken Sutra stops the release and not the shop (<a href="#ch-cicd">CI/CD pipelines</a>).</li>
+</ul>
+<p>One more thing about numbers: your tests, debugging and drafts count as <em>design</em> runs. The figures, the alerts and Traceability in the Admin Console leave them out, and they are removed after 7 days unless you change that.</p>`,
   },
   {
     id: 'dg-release', title: 'Versions, releases and environments',
     html: `
+<p>The best release day is a boring one. Somebody presses a button, looks at a few numbers, and goes for a cup of tea. It gets that boring only through habits like these:</p>
 <ul>
-<li><strong>Must</strong>: the project in Git: a branch per change, a review before merging, a tag per release (<a href="#ch-git">Git</a>).</li>
-<li><strong>Must</strong>: one release package built once, from the tag, promoted unchanged to test and production with each environment's deployment config; production refuses deploys from the designer (<a href="#ch-releases">Releases</a>).</li>
-<li><strong>Should</strong>: version numbers that say what changed: patch for fixes, minor for added fields and services, major for changes that break callers.</li>
-<li><strong>Must</strong>: a change that breaks callers gets a new API version beside the old one; the old one is retired when its callers have moved.</li>
-<li><strong>Must</strong>: database changes travel with the release, as scripts that run twice safely.</li>
-<li><strong>Should</strong>: know the way back before deploying: roll back to the previous release; runs in progress finish on the version they started with.</li>
-<li>Samples are learning material and starting points. A Sutra built from one is designed, tested and released like any other; a sample never goes to production as it is.</li>
-</ul>`,
+<li>The project <strong>must</strong> be in Git, with a branch for each change, a review before it is merged and a tag for each release (<a href="#ch-git">Git</a>).</li>
+<li>The package <strong>must</strong> be built once, from that tag, and then travel unchanged from test to production. Only the deployment config differs. This way, what runs in production is exactly what you tested, and production refuses anything that is deployed from the designer (<a href="#ch-releases">Releases</a>).</li>
+<li>The version number <strong>should</strong> tell what to expect. The last digit is for fixes, the middle one for things that were added, and the first for changes that break callers.</li>
+<li>A change that breaks callers <strong>must</strong> appear as a new version of the API beside the old one. The old one goes when its last caller has moved.</li>
+<li>Database changes <strong>must</strong> travel with the release, as scripts that may run twice.</li>
+<li>You <strong>should</strong> know the way back before you go forward. Rolling back brings the previous release back, and runs in progress finish with the version they began with.</li>
+</ul>
+<p>And the samples? They are there for learning and make a good start. But a Sutra that grew out of a sample is designed, tested and released like any other. A sample never goes into production as it is.</p>`,
   },
   {
     id: 'dg-checklist', title: 'Design review checklist',
     html: `
-<p>Go through this list for every new or changed Sutra before it is merged. Each line points to the chapter with the rule.</p>
+<p>Ravi keeps this page open during every review. It takes about ten minutes for a new Sutra, and less for a change. Each line sends you to the chapter that has the rule and the reason for it.</p>
 <table class="t"><thead><tr><th>Area</th><th>Check</th><th>Chapter</th></tr></thead><tbody>
 <tr><td>Purpose</td><td>One business purpose; ten to thirty steps; split otherwise</td><td><a href="#ch-dg-principles">Principles</a></td></tr>
 <tr><td>Names</td><td>Sutra, steps, connections, properties and paths follow the conventions; every Sutra and step described</td><td><a href="#ch-dg-structure">Naming</a></td></tr>
@@ -618,6 +706,7 @@ const BASE: Chapter[] = [
 <tr><td>SOAP</td><td>WSDL first; faults for errors; WS-Security or mutual TLS</td><td><a href="#ch-dg-soap">SOAP</a></td></tr>
 <tr><td>Security</td><td>A policy on every entry point; HTTPS; scopes; authorisation by caller inside; rate limits; trusted proxies listed when behind one</td><td><a href="#ch-dg-api-security">API security</a></td></tr>
 <tr><td>Calls out</td><td>Own connection identity; timeout; retries only when safe; error output; limits on systems with a capacity</td><td><a href="#ch-dg-calling">Calling services</a></td></tr>
+<tr><td>Public steps</td><td>No retries on steps that post or send; the id saved and looked up first; a person approves; no Sutra that starts itself; an owner and a date for each token</td><td><a href="#ch-dg-services">Social media, websites and mailboxes</a></td></tr>
 <tr><td>Messaging</td><td>Safe to repeat; deduplication; a dead-letter path; persistent delivery; correlation ids</td><td><a href="#ch-dg-messaging">Messaging</a></td></tr>
 <tr><td>Files and batch</td><td>Stable files; processed and error folders; big files streamed; step data none for streaming</td><td><a href="#ch-dg-batch">Files and batch</a></td></tr>
 <tr><td>Data</td><td>Parameters; transactions for changes that belong together; idempotent writes</td><td><a href="#ch-dg-data">Databases</a></td></tr>
@@ -630,7 +719,7 @@ const BASE: Chapter[] = [
 <tr><td>Tests</td><td>Test data on every trigger; unhappy paths tested; <code>sutra test</code> passes</td><td><a href="#ch-dg-testing">Testing</a></td></tr>
 <tr><td>Release</td><td>In Git; one package promoted; breaking changes versioned; database changes scripted; way back known</td><td><a href="#ch-dg-release">Releases</a></td></tr>
 </tbody></table>
-[[tip:In one line|Small Sutras with one purpose and clear names, contracts at every door, configuration outside, every failure seen, every change safe to repeat, and one package from Git to production.]]`,
+[[tip:If you remember only one thing|Imagine the bad day while the design is still a drawing. Ask what happens when the answer is late, when the message comes twice, and when Meera has to explain it on the phone.]]`,
   },
 ];
 

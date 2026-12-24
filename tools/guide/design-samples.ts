@@ -23,15 +23,16 @@
 import type { Chapter } from './chapters.js';
 import { SAMPLES } from '../../server/src/samples.js';
 
-/** A table of samples: sample, what it builds, the design lesson, and what to change before production. */
-const samples = (rows: [string, string, string, string][]) =>
-  `<table class="t"><thead><tr><th>Sample</th><th>What it builds</th><th>Design lessons</th><th>Before production</th></tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => (i === 0 ? `<td><strong>${c}</strong></td>` : `<td>${c}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
+/** The samples of one group: a few words about the group, then for each sample what it builds and teaches, and what to change before production. */
+const samples = (intro: string, rows: [string, string, string][]) =>
+  `<p>${intro}</p>${rows.map(([name, text, before]) => `<p class="h">${name}</p><p>${text}</p><p><strong>Before you use it for real:</strong> ${before}</p>`).join('')}`;
 
 export const SOLUTION_CHAPTERS: Chapter[] = [
   {
     id: 'dg-packaging', title: 'Packaging: properties, connections and secrets', part: 'Solution blueprints',
     html: `
-<p>A release package carries the project's Sutras, connections, schemas and service descriptors. What differs between development, test and production must not be inside them: it goes into properties, connections and the vault, and the deployment config of each environment fills them in. Then one package runs everywhere (<a href="#ch-releases">Releases</a>, <a href="#ch-variables">Variables and the deployment config</a>).</p>
+<p>Think of a release package as a suitcase. It holds the project's Sutras, connections, schemas and service descriptions, and it is packed once. The same suitcase goes to test and later to production, so nothing inside it may belong to one place only.</p>
+<p>Whatever differs between those places goes into properties, connections and the vault, and the deployment config of each server fills in the values (<a href="#ch-releases">Releases</a>, <a href="#ch-variables">Variables and the deployment config</a>).</p>
 <table class="t"><thead><tr><th>A value like</th><th>Put it in</th><th>Example</th></tr></thead><tbody>
 <tr><td>A folder, a file pattern, a channel or queue name, a limit, a schedule's time zone</td><td>A Project property</td><td><code>{{gv.SALES_FOLDER}}</code>, <code>{{gv.ORDERS_QUEUE}}</code>, <code>{{gv.ORDER_EVENTS_CHANNEL}}</code></td></tr>
 <tr><td>The address of another service or system, with its timeout, TLS, retry and limit</td><td>A connection (HTTP connection: base URL, timeout, circuit breaker, maximum concurrent tasks)</td><td><em>Customers service</em> with base URL <code>{{gv.CUSTOMERS_BASE_URL}}</code>; the step calls <code>/customers/{{input.customerId}}</code></td></tr>
@@ -41,28 +42,29 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <tr><td>A value of the server itself (its region, role)</td><td>An Engine property</td><td><code>{{ev.REGION}}</code></td></tr>
 </tbody></table>
 <p class="h">Making a sample ready to package</p>
-<p>Samples are written to run at once on one machine, so several have values typed into steps. Before a sample becomes part of a solution:</p>
+<p>A sample is made to run at once on one machine, so several of them have values typed straight into their steps. Before one becomes part of your solution, go through these points:</p>
 <ol>
-<li><strong>Folders</strong>: the file samples write to properties in the project's files folder (<code>{{gv.SAMPLE_CSV_FOLDER}}</code> is <code>\${files}/sample_csv</code>, <code>{{gv.SAMPLE_INBOX_FOLDER}}</code>); give yours names of their own, and let the deployment config of each server set the real path. Prefer <code>\${files}</code> (the project's files folder) for files that belong to the project.</li>
-<li><strong>Addresses</strong>: <code>http://127.0.0.1:…</code> in the microservice Orders Sutra, the validated HTTP client and the SOAP callers becomes an HTTP connection with a base URL from a property; the step keeps only the path. The connection adds the timeout, circuit breaker and limit in one place.</li>
-<li><strong>Policies</strong>: the sample services have no security policy (they say so); add one before anything outside the machine can reach them.</li>
-<li><strong>Names</strong>: everything a sample stores is named <code>sample_</code>: channels (<code>sample_orders</code>, <code>sample_order_events</code>), queues (<code>sample_orders.in</code>), tables (<code>sample_sutraflow.sample_sales_orders</code>), counters and folders. A solution drops the prefix: the installer's <em>Remove samples</em> deletes what is named <code>sample_</code>. Names that differ per environment become properties.</li>
-<li><strong>Connections</strong>: rename <em>Sample SQLite</em>, <em>Sample SMTP</em>, <em>Local Ollama</em> to what they reach, and point them at the real systems; on a cluster use PostgreSQL rather than an SQLite file.</li>
-<li><strong>Tuning and errors</strong>: retries on calls out, an Error handler, <em>Step data in history</em> chosen per Sutra, a run time limit where something waits.</li>
-<li><strong>Remove what is only for learning</strong>: <em>expected rejection</em> branches, logs of whole payloads, the No operation placeholders.</li>
+<li><strong>Folders.</strong> The file samples write to properties in the project's files folder, for example <code>{{gv.SAMPLE_CSV_FOLDER}}</code>, which is <code>\${files}/sample_csv</code>, and <code>{{gv.SAMPLE_INBOX_FOLDER}}</code>. Give yours names of their own, and let the deployment config of each server set the real path. For files that belong to the project, <code>\${files}</code> is the best place.</li>
+<li><strong>Addresses.</strong> You will find <code>http://127.0.0.1:…</code> in the microservice Orders Sutra, in the validated HTTP client and in the SOAP callers. Move it to an HTTP connection whose base URL is a property, and leave only the path in the step. The timeout, the circuit breaker and the limit are then set in one place too.</li>
+<li><strong>Policies.</strong> The sample services have no security policy, and their descriptions say so. Add one before anybody outside the machine can reach them.</li>
+<li><strong>Names.</strong> Everything a sample stores begins with <code>sample_</code>: channels (<code>sample_orders</code>, <code>sample_order_events</code>), queues (<code>sample_orders.in</code>), tables (<code>sample_sutraflow.sample_sales_orders</code>), counters and folders. Drop the prefix in your solution, because the installer's <em>Remove samples</em> deletes whatever carries it. Names that differ from server to server become properties.</li>
+<li><strong>Connections.</strong> Rename <em>Sample SQLite</em>, <em>Sample SMTP</em> and <em>Local Ollama</em> after what they reach, and point them at the real systems. On a cluster, use PostgreSQL and not an SQLite file.</li>
+<li><strong>Tuning and errors.</strong> Add retries to calls that are safe to repeat, an Error handler, and a run time limit where something waits. Choose <em>Step data in history</em> for each Sutra.</li>
+<li><strong>Teaching aids.</strong> Take out what is there only for learning: the <em>expected rejection</em> branches, the logs of whole payloads and the No operation placeholders.</li>
 </ol>
-<p class="h">One project per release unit</p>
+<p class="h">How much belongs in one project</p>
+<p>A project is released as a whole, and that answers most questions about its size.</p>
 <ul>
-<li>A project is released as a whole. Keep in one project what changes and ships together (one microservice, one integration); split what ships on its own schedule.</li>
-<li>Shared connections that several projects need (the ERP, the broker) are defined in each project with the same properties; the deployment configs point them at the same system.</li>
-<li>Name packages and tags by project and version (<code>orders-1.4.0</code>); the release zip carries a deployment config to fill in per environment.</li>
+<li>Keep together what changes and ships together, such as one microservice or one integration. What ships on its own schedule deserves a project of its own.</li>
+<li>When several projects need the same connection, for example to the ERP or the broker, define it in each of them with the same properties. The deployment configs then point them all to the same system.</li>
+<li>Name packages and tags after the project and the version, such as <code>orders-1.4.0</code>. The release zip brings a deployment config that you fill in for each server.</li>
 </ul>`,
   },
   {
     id: 'dg-bp-microservices', title: 'Blueprint: a microservices platform',
     html: `
-<p>How to grow <em>Sample: JSON microservices</em> (Customers, Stock, Orders) into a platform of services that teams build and release on their own.</p>
-<p class="h">Design</p>
+<p><em>Sample: JSON microservices</em> has three small services, Customers, Stock and Orders, side by side in one project. That is where the shop began as well. This blueprint shows how they grew into a platform on which three teams release without waiting for each other.</p>
+<p class="h">The design</p>
 <table class="t"><thead><tr><th>Part</th><th>Design</th></tr></thead><tbody>
 <tr><td>Services</td><td>A project per service: <em>Customers</em>, <em>Stock</em>, <em>Orders</em>. Each owns its data (its own database or schema) and its paths: <code>/v1/customers</code>, <code>/v1/stock</code>, <code>/v1/orders</code>.</td></tr>
 <tr><td>Contracts</td><td>A JSON Schema per request and reply, validation on at the door (<em>reject invalid</em>), OpenAPI published from the gateway for consumers.</td></tr>
@@ -73,25 +75,22 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <tr><td>Errors</td><td>The standard error body with a code and the run id; 404 from a dependency becomes the caller's 404 or 422, a timeout or 5xx becomes 502 or 503 (as the sample's Orders does).</td></tr>
 <tr><td>Tracing</td><td>The caller's order number and a correlation id in every log line and event; <code>traceparent</code> passes between services on HTTP calls (<a href="#ch-dg-tracing">Error handling through logs</a>).</td></tr>
 </tbody></table>
-<p class="h">Performance</p>
-<ul>
-<li>Read-only, short services (Customers and Stock lookups) run <em>in memory</em>: several times faster, and the caller simply retries if an engine stops.</li>
-<li>Orders, which changes data and publishes events, stays durable.</li>
-<li><em>Runs at once</em> per Sutra and connection limits keep one busy service from taking every worker; <em>Priority</em> for the services the business cannot wait for.</li>
-</ul>
-<p class="h">Deployment strategy</p>
+<p class="h">Making it fast</p>
+<p>Not every service needs the same care. Customers and Stock only look things up, so they run <em>in memory</em>. That is several times faster, and if an engine stops, the caller simply asks again. Orders changes data and publishes events, so it stays durable.</p>
+<p>To keep one busy service from taking every worker, set <em>Runs at once</em> on each Sutra and a limit on each connection. Give a higher <em>Priority</em> to the services the business cannot wait for.</p>
+<p class="h">Bringing it into production</p>
 <ol>
-<li>Each service is its own Git repository or folder, its own pipeline and its own package (<code>customers-2.3.0</code>); <code>sutra test</code> runs its test data in the pipeline.</li>
-<li>The same package goes to test, then production, with each environment's deployment config (base URLs, broker, database).</li>
-<li>Engines: a cluster on PostgreSQL behind a load balancer (health check <code>/ready</code>); every engine serves every service, so a service scales by adding engines, not by placing it.</li>
-<li>A change that breaks consumers is a new path version (<code>/v2/orders</code>) deployed beside the old; the old is retired when the gateway's traffic shows no more callers.</li>
-<li>Roll back a service alone: Releases, Roll back to its previous package; runs in progress finish on their version.</li>
+<li>Each service has its own Git repository or folder, its own pipeline and its own package, such as <code>customers-2.3.0</code>. The pipeline runs <code>sutra test</code> with the service's test data.</li>
+<li>The same package goes to test and then to production. The deployment config of each server supplies the base URLs, the broker and the database.</li>
+<li>The engines form a cluster on PostgreSQL behind a load balancer that checks <code>/ready</code>. Every engine can serve every service, so when you need more capacity, you add an engine and do not have to decide which service it is for.</li>
+<li>A change that breaks callers appears as a new path (<code>/v2/orders</code>) beside the old one. When the gateway's traffic shows that nobody calls the old one any more, it can go.</li>
+<li>If a release goes wrong, roll back that service alone under Releases. Runs in progress finish with the version they began with.</li>
 </ol>`,
   },
   {
     id: 'dg-bp-mobile', title: 'Blueprint: an API for mobile apps',
     html: `
-<p>A mobile app is a caller you do not control, on slow networks, with old versions in use for years. Design its API for that.</p>
+<p>The shop's app is used on trains, in cellars and on phones that have not been updated for three years. You cannot reach into it and correct something, so the API behind it has to be patient with slow networks and old versions.</p>
 <table class="t"><thead><tr><th>Concern</th><th>Design</th></tr></thead><tbody>
 <tr><td>Sign-in</td><td>Users sign in with the company identity provider; the app sends its JWT, and the policy checks issuer, audience and scopes (JWT with JWKS). Never put an API key that identifies all users in the app: it can be read out of it.</td></tr>
 <tr><td>Authorisation</td><td>Every Sutra filters by the token subject (<code>{trigger.auth.subject}</code>): a customer sees only their own orders.</td></tr>
@@ -104,36 +103,35 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <tr><td>Push</td><td><em>Sample: Firebase order to app</em>: save the order, update its live status in the Realtime Database (the app listens), and send a push notification to the device token.</td></tr>
 <tr><td>Speed</td><td>Read-only screens in memory; reply before slow work; cache reference data in memory tables.</td></tr>
 </tbody></table>
-<p>Behind a reverse proxy or a cloud load balancer, list it under <em>Trusted proxies</em> so rate limits and logs see each phone's address, not the proxy's.</p>`,
+<p>If a reverse proxy or a cloud load balancer stands in front, list it under <em>Trusted proxies</em>. Rate limits and logs then see the address of each phone, and not the one address of the proxy.</p>`,
   },
   {
     id: 'dg-bp-broker', title: 'Blueprint: integration through a message broker',
     html: `
-<p>A broker (Kafka, RabbitMQ or ActiveMQ) between systems lets each work at its own pace and survive the others being down. <em>Sample: Queue in and out</em> and <em>Sample: XML queue in and out</em> are the starting point.</p>
-<p class="h">Design</p>
+<p>Between the shop, the warehouse and the accounting office stands a message broker. Each of the three works at its own speed, and when one of them is down, the others do not notice. A broker such as Kafka, RabbitMQ or ActiveMQ buys you exactly this independence.</p>
+<p><em>Sample: Queue in and out</em> and <em>Sample: XML queue in and out</em> are good places to begin.</p>
+<p class="h">The design</p>
 <ol>
-<li><strong>Events and commands</strong>: an event says what happened (<code>order.accepted</code>, on a topic, many subscribers); a command asks one system to do something (<code>invoice.create</code>, on a queue, one consumer).</li>
-<li><strong>One canonical message per business event</strong>, with a schema, a message id, a correlation id and a timestamp; partner formats are mapped at the edges.</li>
-<li><strong>Receiving</strong>: Queue / topic trigger with <em>Acknowledge: explicit</em> when the work ends by publishing, <em>client</em> otherwise; <em>Deduplicate</em> on with a duplicate key; <em>On failure: reject (dead-letter)</em> after a few redeliveries.</li>
-<li><strong>Consume, transform, publish</strong>: map, publish and wait for the broker to accept, then Confirm, as the sample does. A message is never confirmed before its result is safely out.</li>
-<li><strong>Dead letters</strong>: a Sutra (or an alert) on each dead-letter queue: log the message with its keys, tell a person, and offer to resubmit once fixed.</li>
-<li><strong>Order</strong>: where order per customer matters, the Kafka key is the customer id and concurrency stays per partition.</li>
+<li><strong>Tell events from commands.</strong> An event says what happened. <code>order.accepted</code> goes to a topic, and anybody may listen. A command asks one system to do something. <code>invoice.create</code> goes to a queue, and one consumer takes it.</li>
+<li><strong>Agree on one message for each business event.</strong> It has a schema, a message id, a correlation id and a time. The formats of partners are translated at the edges.</li>
+<li><strong>Receive with care.</strong> Use the Queue / topic trigger with <em>Acknowledge: explicit</em> when the work ends by publishing something, and <em>client</em> otherwise. Keep <em>Deduplicate</em> on with a duplicate key, and send a message to the dead-letter queue after a few attempts.</li>
+<li><strong>Confirm last.</strong> Reshape the message, publish the result, wait until the broker has accepted it, and only then confirm. In this order, no message can be lost between the two queues. The sample does it this way.</li>
+<li><strong>Look after the dead letters.</strong> Put a Sutra or an alert on each dead-letter queue. It logs the message with its keys, tells a person, and lets them send it again once the cause is fixed.</li>
+<li><strong>Keep the order where it matters.</strong> If the orders of one customer must stay in sequence, use the customer id as the Kafka key and keep concurrency per partition.</li>
 </ol>
-<p class="h">Packaging</p>
-<ul>
-<li>Broker connections per environment: the host, port, TLS files and user come from properties, the password from the vault; the samples' connections (<em>Sample Kafka (TLS + SASL)</em>, <em>Sample RabbitMQ (mutual TLS)</em>) show every setting as a property already.</li>
-<li>Queue and topic names as properties (<code>{{gv.ORDERS_QUEUE}}</code>), so test and production can share a broker without sharing queues.</li>
-</ul>
-<p class="h">Broker REST or native</p>
-<p><em>Sample: Broker REST APIs</em> publishes and fetches through Kafka REST, RabbitMQ HTTP and ActiveMQ Jolokia: use it only where a network allows nothing but HTTPS. Native Queue / topic triggers keep the connection open, acknowledge properly and scale; prefer them.</p>
+<p class="h">Packaging it</p>
+<p>Every server has its own broker connection. The host, the port, the TLS files and the user come from properties, and the password comes from the vault. The connections of the samples, <em>Sample Kafka (TLS + SASL)</em> and <em>Sample RabbitMQ (mutual TLS)</em>, already show every setting as a property. Make the names of queues and topics properties too, such as <code>{{gv.ORDERS_QUEUE}}</code>, and test and production can share a broker without reading each other's messages.</p>
+<p class="h">When only HTTPS gets through</p>
+<p>Some networks let nothing out except HTTPS. For those, <em>Sample: Broker REST APIs</em> publishes and fetches through Kafka REST, RabbitMQ HTTP and ActiveMQ Jolokia. Everywhere else, prefer the native Queue / topic triggers, because they keep the connection open, confirm properly and scale.</p>
 <p class="h">AI workers on a queue</p>
-<p><em>Sample: Agent fed by a queue</em> takes questions from a queue, keeps a memory session per sender, publishes the answer to the reply destination and confirms. The same shape suits any slow worker: the queue absorbs bursts, and <em>Concurrency</em> sets how many run at once.</p>`,
+<p>AI is slow, and questions come in bursts, so a queue suits it well. <em>Sample: Agent fed by a queue</em> takes questions from a queue, remembers the conversation with each sender, sends the answer to the reply address and confirms. The queue absorbs the rush, and <em>Concurrency</em> decides how many questions are worked on at once. Any slow worker can be built like this.</p>`,
   },
   {
     id: 'dg-bp-notifications', title: 'Blueprint: notifications',
     html: `
-<p>Most solutions tell someone something: a customer that the order shipped, a team that a job failed. Put that in one place: a notification hub.</p>
-<p class="h">Choose the transport into the hub</p>
+<p>Sooner or later every solution has something to say: to a customer whose parcel is on its way, or to a team whose nightly job has failed. At first each Sutra sends its own emails. Then marketing wants a new greeting, and somebody has to find all seventeen of them.</p>
+<p>Put it in one place instead. The shop calls it the notification hub.</p>
+<p class="h">How a message reaches the hub</p>
 <table class="t"><thead><tr><th>Into the hub</th><th>Use when</th><th>Sample</th></tr></thead><tbody>
 <tr><td><strong>Internal channel</strong> ([[channelPublish]] / [[channelTrigger]])</td><td>The senders are Sutras of the same project; nothing to install; the sender does not wait</td><td><em>Sample: Trace notification hub</em> (Traceability and notifications)</td></tr>
 <tr><td><strong>Broker topic</strong> ([[busPublish]] / [[busSubscribe]])</td><td>Senders in other projects or systems; notifications must survive restarts and outages; several hubs (email, SMS) subscribe</td><td><em>Sample: Queue in and out</em></td></tr>
@@ -142,18 +140,18 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 </tbody></table>
 <p class="h">Inside the hub</p>
 <ol>
-<li>One event shape for every sender: <code>{ event, recipient or customerId, data, correlationId, sourceRun }</code>, with a schema.</li>
-<li>Decide whom to tell and how ([[switch]] on the event, a memory table of preferences): email ([[emailSend]] with an [[htmlTemplate]]), push ([[firebaseNotify]]), chat ([[telegram]], [[discord]]), a webhook ([[httpRequest]]).</li>
-<li>Templates live in the hub, so the wording of every message is changed in one place.</li>
-<li>Retries on the sending steps; a failed notification is logged with the correlation id and does not fail the business run that asked for it.</li>
-<li>A counter or a table of what was sent, so "did the customer get the email?" has an answer.</li>
+<li><strong>One shape for all.</strong> Every sender uses the same event with a schema: <code>{ event, recipient or customerId, data, correlationId, sourceRun }</code>.</li>
+<li><strong>Who, and how?</strong> A [[switch]] on the event and a memory table with preferences decide whether it becomes an email ([[emailSend]] with an [[htmlTemplate]]), a push notification ([[firebaseNotify]]), a chat message ([[telegram]], [[discord]], [[whatsapp]]) or a call to a webhook ([[httpRequest]]).</li>
+<li><strong>The wording lives here.</strong> When marketing wants a new greeting, somebody changes it once.</li>
+<li><strong>Failures stay here.</strong> A notification that cannot be sent is logged with its correlation id and brought to somebody's attention. It does not make the order fail that asked for it. Think twice before you add retries, because a message whose answer was lost may already have arrived (<a href="#ch-dg-services">Social media, websites and mailboxes</a>).</li>
+<li><strong>It remembers.</strong> A counter or a table of what was sent answers the question "did the customer get the email?".</li>
 </ol>
-<p><em>Sample: Trace notification hub</em> shows the shape: it starts for every event on <code>sample_order_events</code>, decides between the customer and sales, logs with both run ids and counts. Replace its log steps with real sending steps and its channel name with a property.</p>`,
+<p><em>Sample: Trace notification hub</em> shows the shape. It starts for every event on <code>sample_order_events</code>, decides between the customer and the sales team, writes both run ids to the log and counts. Put real sending steps in place of its log steps, and a property in place of its channel name.</p>`,
   },
   {
     id: 'dg-bp-chat', title: 'Blueprint: chat agents for customers and support staff',
     html: `
-<p>Two different things are both called "an AI agent". Decide which one you are building first.</p>
+<p>When somebody at the shop said "we need an AI agent", it took two meetings to notice that people were talking about two different things. Marketing meant a chat on the website. The office meant that Claude should be able to look up an order. Both are good ideas, but you design them differently, so decide first which one you are building.</p>
 <table class="t"><thead><tr><th></th><th>A public agent</th><th>Skills for an outside assistant (MCP)</th></tr></thead><tbody>
 <tr><td>Who talks to people</td><td>Your agent: on your website, app or chat page</td><td>Claude, ChatGPT, Copilot or Cursor; your Sutras are tools it calls</td></tr>
 <tr><td>Who owns the conversation and its memory</td><td>SutraFlow ([[agentChannel]], [[aiAgent]] with AI memory)</td><td>The outside assistant; a skill answers one call and keeps nothing unless it is designed to</td></tr>
@@ -161,9 +159,9 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <tr><td>Who signs in</td><td>Your customers and staff, through your website's login</td><td>The assistant's app or user, through a policy on the MCP server</td></tr>
 <tr><td>Samples</td><td><em>Chat for customers and support</em>, <em>AI agent: order desk</em></td><td><em>MCP skills</em>, <em>AI tool search documents</em></td></tr>
 </tbody></table>
-<p>A published agent can also be offered to outside assistants as the tool <code>ask_&lt;agent&gt;</code>; then each assistant user's conversation is bound to the gateway app and caller the assistant signed in with (below).</p>
-<p class="h">Who is chatting: the website's login, not the message</p>
-<p>A website or app that has its own sign-in (its own user table, or an identity provider such as Microsoft Entra ID, Okta, Auth0, Keycloak, Cognito or Firebase Auth) knows who is signed in. It gives the chat a token (a JWT) that says so: who (<code>sub</code>, a name) and what they may do (a role, groups or scopes). SutraFlow never sees their password.</p>
+<p>You can have both in the end. A published agent can also be offered to outside assistants, as the tool <code>ask_&lt;agent&gt;</code>. Each user's conversation then belongs to the gateway app and the caller the assistant signed in with.</p>
+<p class="h">Who is chatting? Ask the login, not the message</p>
+<p>Anybody can type "I am from support". A website with its own sign-in knows who is really there, whether it uses its own user table or a provider such as Microsoft Entra ID, Okta, Auth0, Keycloak, Cognito or Firebase Auth. It gives the chat a token (a JWT) that says who the person is (<code>sub</code>, a name) and what they may do (a role, groups or scopes). SutraFlow never sees their password.</p>
 <ol>
 <li><strong>The policy checks the token.</strong> The agent channel's chat policy is a JWT policy: with an identity provider, its JWKS address, issuer and audience; with a website that signs tokens itself, a shared secret (a Secret property) with issuer and audience. A missing, expired, altered or foreign token is refused before any Sutra runs.</li>
 <li><strong>The Sutra reads the person from the token</strong>: <code>{trigger.caller.subject}</code>, <code>{trigger.caller.claims.name}</code>, <code>{trigger.caller.claims.role}</code>, <code>{trigger.caller.scopes}</code>. Never from the message text: a customer typing "I am support" changes nothing.</li>
@@ -174,30 +172,34 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <tr><td>Separate entry points</td><td>A customer agent (<code>/chat/shop-help</code>) whose policy requires the customer scope or audience, and a staff agent (<code>/chat/support-desk</code>) whose policy requires the staff scope, or the company's own single sign-on. A customer token is refused at the staff desk before anything runs.</td><td>Staff and customers need different tools, instructions or data: the safest, and the easiest to review.</td></tr>
 <tr><td>One agent, branching on the role</td><td>One agent; an [[if]] or [[switch]] on <code>{trigger.caller.claims.role}</code> gives staff more (any customer's orders, refunds) and customers less (their own orders only). <em>Sample: Customer and support chat</em> does this.</td><td>The dialogue is mostly the same and only the data differs.</td></tr>
 </tbody></table>
-<p><strong>Must</strong>: data that belongs to a customer is filtered by <code>{trigger.caller.subject}</code> inside the Sutra (or the tool Sutra), even when the agent "should" only ask for the customer's own orders: the model is not an authorisation layer.</p>
-<p class="h">Conversations: signed tokens that expire</p>
+<p>In both designs, data that belongs to a customer <strong>must</strong> be filtered by <code>{trigger.caller.subject}</code> inside the Sutra or the tool Sutra. Do this even if the agent has been told to ask only for the customer's own orders. Instructions to a model are a request, and a filter is a rule.</p>
+<p class="h">Conversations that end</p>
+<p>A conversation needs a memory, and a memory needs protection. SutraFlow takes care of it with a <strong>conversation token</strong>, which comes with every answer.</p>
 <ul>
-<li>Every answer carries a <strong>conversation token</strong>: signed by SutraFlow, bound to the agent and to the caller (policy and issuer, subject, gateway app, or the visitor). The caller sends it back to continue (<code>sessionId</code> in the chat API, <code>X-Session-Id</code> for OpenAI-compatible clients, <code>contextId</code> in A2A, <code>session</code> for the MCP tool). The chat page and widget do this for you.</li>
-<li>A token continues the conversation only for the caller who started it. A missing, altered or someone else's token, or a session id a client made up, starts a new conversation: knowing a token gives nobody else anything.</li>
-<li>It lasts the agent channel's <em>Conversation lasts</em> time (24 hours by default; the sample uses 8). The next message after that starts a new conversation. Choose it like a session timeout: long enough for one matter, short enough that an old device does not reopen it.</li>
-<li>Expired conversations keep their AI memory in the database until an administrator clears them: Admin Console, <strong>Agent conversations</strong>, <em>Clear expired</em> (or <code>sutra agents clear-expired</code>). Plan it like any retention task: weekly, or after each campaign.</li>
-<li>Visitors without a login (a public chat with no policy) get a signed visitor identity in their browser that expires after 30 days (<code>SUTRA_VISITOR_DAYS</code>) and is renewed while they keep coming back.</li>
+<li>SutraFlow signs the token and ties it to the agent and to the caller. The caller sends it back to continue, as <code>sessionId</code> in the chat API, <code>X-Session-Id</code> for OpenAI-compatible clients, <code>contextId</code> in A2A and <code>session</code> for the MCP tool. The chat page and the widget do this for you.</li>
+<li>Only the caller who began the conversation can continue it. If a token is missing, altered or somebody else's, a new conversation begins. A stolen token is therefore worth nothing to anybody else.</li>
+<li>It is valid for as long as <em>Conversation lasts</em> says on the agent channel, which is 24 hours unless you change it. The sample uses 8. Choose the time as you would for a login: long enough for one matter, and short enough that a phone found in a drawer does not open it again.</li>
+<li>Conversations that have ended stay in the database until an administrator clears them, in the Admin Console under <strong>Agent conversations</strong>, <em>Clear expired</em>, or with <code>sutra agents clear-expired</code>. Make it a habit, for example once a week.</li>
+<li>Visitors of a public chat without a login get a signed identity in their browser. It ends after 30 days (<code>SUTRA_VISITOR_DAYS</code>) and is renewed as long as they keep coming back.</li>
 </ul>
 <p class="h">The example: a PHP website with its own sign-in</p>
-<p>Sample <em>Chat for customers and support</em> comes with a small PHP website, <em>Sutra Sample Shop</em> (<code>samples/sutra-sample-shop</code>, or <em>Download the website (zip)</em> in New Sutra, Samples): its own login (demo accounts for a customer and a support agent), <code>token.php</code> that signs a 15-minute token with the shared secret, the chat widget with <code>window.SutraChat</code>, and <code>check.php</code> to test the setup. <code>SUTRAFLOW_URL</code> in <code>config.local.php</code> points it at this SutraFlow or one on another server. The agent has eight skills (order status, tracking, returns and refunds, invoices, the delivery address, products and stock, a person, help), chosen by keywords: one Switch branch per skill, each applying the role from the token, so a customer sees only their own orders and the support desk every order. Replace <code>token.php</code> with your identity provider's access token, <em>Shop data</em> with your queries, and the keyword step with AI router when you have a model.</p>
-<p class="h">Checklist</p>
+<p>The sample <em>Chat for customers and support</em> brings a small PHP website with it, the <em>Sutra Sample Shop</em>. You find it in <code>samples/sutra-sample-shop</code>, or under <em>Download the website (zip)</em> in New Sutra, Samples. It has a login with demo accounts for a customer and a support agent. Its <code>token.php</code> signs a token for 15 minutes with the shared secret, the chat widget passes it on, and <code>check.php</code> tells you whether everything is set up. With <code>SUTRAFLOW_URL</code> in <code>config.local.php</code> you point it at this SutraFlow or at one on another server.</p>
+<p>The agent has eight skills: order status, tracking, returns and refunds, invoices, the delivery address, products and stock, a person, and help. It chooses one by keywords, with one Switch branch for each skill. Every branch applies the role from the token, so a customer sees only their own orders and the support desk sees all of them.</p>
+<p>To make it yours, use the access token of your identity provider in place of <code>token.php</code>, your own queries in place of <em>Shop data</em>, and AI router in place of the keyword step once you have a model.</p>
+<p class="h">Before you open the doors</p>
 <ul>
-<li>A policy on every chat entry point that people outside your company reach; Require HTTPS on in production.</li>
-<li>Roles and scopes from the identity provider, read from <code>{trigger.caller}</code>; customer data filtered by subject in the Sutra.</li>
-<li>Short-lived website tokens (minutes), refreshed by the page; conversation lifetime set per agent; expired conversations cleared on a schedule.</li>
-<li>[[aiGuard]] before an AI agent on public chats; [[askPerson]] before anything with risk (refunds, cancellations).</li>
+<li>Every chat that people outside your company can reach has a policy, and Require HTTPS is on in production.</li>
+<li>Roles and scopes come from the identity provider and are read from <code>{trigger.caller}</code>. Customer data is filtered by the subject inside the Sutra.</li>
+<li>The website's tokens last minutes, and the page renews them. Each agent has a sensible conversation time, and ended conversations are cleared regularly.</li>
+<li>An [[aiGuard]] stands before an AI agent on a public chat, and an [[askPerson]] before refunds, cancellations and anything else that carries risk.</li>
 </ul>`,
   },
   {
     id: 'dg-bp-knowledge', title: 'Blueprint: knowledge bases from databases, APIs and files',
     html: `
-<p>A knowledge base does not have to come from documents. Products in a shop's MySQL tables, articles of a Joomla site, tickets in a helpdesk API, policies in SharePoint: anything that can be read can be learned. [[knowledgeAdd]] takes any text from any step; the source is only where the text came from.</p>
-<p class="h">The feed Sutra</p>
+<p>Most people think of documents when they hear "knowledge base". The shop's most useful knowledge was somewhere else: in the product table. Once an agent had learned it, customers could ask for "something strong and malty for the morning" and were shown an Assam tea.</p>
+<p>Whatever a Sutra can read, a knowledge base can learn, be it products in MySQL, articles of a Joomla site, tickets of a helpdesk or policies in SharePoint. [[knowledgeAdd]] takes text from any step. The source is simply a note of where the text came from.</p>
+<p class="h">The Sutra that feeds it</p>
 <table class="t"><thead><tr><th>Step</th><th>Database (MySQL, PostgreSQL, SQL Server, Oracle)</th><th>API</th><th>Files</th></tr></thead><tbody>
 <tr><td>Start</td><td>[[timer]] (every 15 to 60 minutes)</td><td>[[timer]], or the API's webhook as a [[restService]]</td><td>[[fileTrigger]], [[msFilesTrigger]], [[googleDriveTrigger]], or a timer over a folder</td></tr>
 <tr><td>Read</td><td>[[dbQuery]]: only the rows people may see (<code>where published = 1</code>), with the table from a project property</td><td>[[httpRequest]], page by page</td><td>[[fileRead]] and [[docText]]</td></tr>
@@ -205,16 +207,16 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <tr><td>Learn</td><td colspan="3">[[knowledgeAdd]]: source <code>products/&lt;id&gt;</code> (a stable key per item, so a change replaces it), details (category, price, link) for filters and answers that link, <em>Same text as before: skip</em> so only changed items make vectors</td></tr>
 <tr><td>Clean up</td><td colspan="3">[[knowledgeRemove]] <em>keep only these sources</em> with the current keys, under <code>products</code>: deleted or unpublished items leave the knowledge base</td></tr>
 </tbody></table>
-<p><em>Sample: Product knowledge feed</em> (Knowledge feed from a database) does exactly this with a MySQL product table; <em>Sample: Product search API</em> answers questions about the products by meaning. Tested on Laragon's MySQL and on a hosted remote MySQL.</p>
-<p class="h">Rules</p>
+<p>You do not have to build this from nothing. <em>Sample: Product knowledge feed</em> does it with a product table in MySQL, and <em>Sample: Product search API</em> answers questions about the products by their meaning. Both were tested with Laragon's MySQL and with a hosted one.</p>
+<p class="h">Rules that save you trouble</p>
 <ul>
-<li><strong>Must</strong>: learn only what the people who will ask may see. Published products for a public chat; for staff, the internal fields too, in another knowledge base or with a detail (<code>audience = staff</code>) and a filter in the search.</li>
-<li><strong>Should</strong>: one source per item with a stable key; never one source for the whole table (a change would make every vector again).</li>
-<li><strong>Should</strong>: build the text the way a person would ask about it: "Assam tea, 250 g. Category: Tea. Price: 180 INR. Strong, malty black tea…". Codes and ids alone match nothing.</li>
-<li><strong>Should</strong>: details for what an answer needs to show or filter (category, price, link, language, date); the search returns them with each passage.</li>
-<li><strong>Should</strong>: the table, the query and the schedule from project properties, so the same feed reads test and production databases.</li>
-<li><strong>Should</strong>: big tables paged by key, or only the rows changed since the last feed (<code>where updated_at &gt; :last</code>, the mark kept in a counter or a table), with a full run with <em>keep only</em> now and then.</li>
-<li>Thousands of items and more: a pgvector knowledge base on PostgreSQL; the built-in store suits small catalogues.</li>
+<li>A knowledge base <strong>must</strong> contain only what the people who ask may see. For a public chat, that means published products. If staff may see more, give them another knowledge base, or mark those texts with a detail (<code>audience = staff</code>) and filter the search by it.</li>
+<li>Each item <strong>should</strong> be a source of its own with a key that never changes. If the whole table is one source, a single new price means learning everything again.</li>
+<li>The text <strong>should</strong> sound the way a person would ask: "Assam tea, 250 g. Category: Tea. Price: 180 INR. Strong, malty black tea…". Codes and ids on their own match nothing.</li>
+<li>Whatever an answer has to show or filter by <strong>should</strong> be a detail: category, price, link, language, date. The search returns the details with each passage.</li>
+<li>The table, the query and the schedule <strong>should</strong> come from project properties, so that the same Sutra reads the test database and the real one.</li>
+<li>Large tables <strong>should</strong> be read page by page, or only the rows that changed since last time (<code>where updated_at &gt; :last</code>, with the mark in a counter or a table). Now and then, run through everything with <em>keep only</em>, to clear out what was deleted.</li>
+<li>For thousands of items and more, use a pgvector knowledge base on PostgreSQL. The built-in store suits a small catalogue.</li>
 </ul>
 <p class="h">A Joomla site</p>
 <p>Joomla keeps its articles in <code>#__content</code> (the prefix is the site's, for example <code>jos_</code>): <code>SELECT id, title, introtext, \`fulltext\`, catid, modified FROM jos_content WHERE state = 1 AND access = 1</code> gives the published, public articles; strip the HTML in the mapping (or with [[docText]]), use the article's link as a detail, and <code>articles/&lt;id&gt;</code> as the source. Shop extensions keep products in their own tables (VirtueMart, HikaShop, J2Store): read their product, price and category tables with a join. Give SutraFlow a database user that can only read those tables.</p>
@@ -225,28 +227,37 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <li>An [[aiAgent]] with the knowledge base: a chat that can also use tools (stock, orders), as in <a href="#ch-dg-bp-chat">Blueprint: chat agents</a>.</li>
 </ul>
 <p class="h">One knowledge base for many projects</p>
-<p>When several projects need the same knowledge (products for the shop and the support desk, policies for HR and every chat), do not copy it: make it once in an owning project and ask an administrator to share it in <a href="#ch-knowledge-admin">Knowledge admin</a>. Design with areas from the start, one folder of sources per subject and audience (<code>products</code>, <code>hr</code>, <code>support/internal</code>): grants, feeds and the MCP tool all work by area. A plain feed (a folder, SharePoint, a table) can be a <em>managed source</em> with no Sutra at all; when it needs shaping, export it as a Sutra and change that. One writer per area: a feed Sutra and a managed source never write the same area.</p>`,
+<p>The shop, the support desk and the HR chat all need some of the same knowledge. Do not copy it. Let one project own it, and ask an administrator to share it in <a href="#ch-knowledge-admin">Knowledge admin</a>.</p>
+<p>It pays to think in areas from the start. An area is a folder of sources for one subject and one audience, such as <code>products</code>, <code>hr</code> or <code>support/internal</code>. Permissions, feeds and the MCP tool all work by area. A plain feed from a folder, SharePoint or a table can be a <em>managed source</em>, which needs no Sutra at all. When it needs some shaping, export it as a Sutra and change that.</p>
+<p>Only one writer should fill an area, either a Sutra or a managed source. Two would keep removing each other's texts.</p>`,
   },
   {
     id: 'dg-bp-dashboards', title: 'Blueprint: dashboards',
     html: `
+<p>The first dashboard of the shop had twenty-three charts. Everybody admired it, and nobody used it. The second had one number at the top, the sales of today beside those of last Friday, and it was open on every screen by the end of the week.</p>
+<p>So begin with a question that somebody really asks, such as "How are sales going?" or "Is the warehouse keeping up?", and give each question a dashboard of its own.</p>
+<p class="h">What to show</p>
 <ul>
-<li><strong>One dashboard, one question</strong>: "How are sales going?", "Is the warehouse keeping up?". Four to eight charts; a number for the headline, a line for the trend, a bar for the ranking, a table for the details.</li>
-<li><strong>Push the work down</strong>: aggregate in SQL (<code>group by month</code>), never fetch raw rows to count them in a Sutra.</li>
-<li><strong>Parallel queries</strong>: each chart's query on its own branch from [[dashboardPage]], joined by a [[merge]] before [[dashboardReply]].</li>
-<li><strong>Refresh to match the data</strong>: a minute for operations, an hour for sales by month. The shared cache means viewers cost nothing between refreshes; a dashboard that shows each caller their own data caches per caller.</li>
-<li><strong>Must</strong>: a security policy on every dashboard that shows anything not public. The page holds no data; the data request goes through the policy.</li>
-<li><strong>Should</strong>: read-only database accounts for dashboard queries, and connection limits on busy databases.</li>
-<li><strong>Filters</strong>: three to five slicers on the fields people ask by (region, product group, period). On a database, filter in SQL with bound parameters; on JSON, let the Chart steps filter. Give list filters their choices from a small DISTINCT query.</li>
-<li><strong>KPI cards first</strong>: two to four figures at the top, each with its comparison (the period before or a target), then the trend, then the breakdowns.</li>
-<li><strong>AI suggestions</strong>: let a model choose chart types and titles, never the data; the Chart step and Charts from AI check every suggestion against the allow-list. Send it only field names and kinds when the data is confidential.</li>
-<li><strong>Embedding</strong>: <code>/dash/&lt;name&gt;/embed.js</code> on an intranet or customer portal, with the portal's login passed as for the chat button (<a href="#ch-dg-bp-chat">Blueprint: chat agents</a>).</li>
+<li>Begin at the top with two to four KPI cards, each with something to compare it with, such as the month before or a target. Then show the trend as a line, the ranking as bars, and the details in a table. Four to eight charts are enough.</li>
+<li>Offer three to five filters on the things people ask about, for example the region, the product group and the period.</li>
+<li>A model may suggest types and titles for the charts, but never the data. The Chart step and Charts from AI check each suggestion against a list of what is allowed. If the data is confidential, send the model only the names and kinds of the fields.</li>
+</ul>
+<p class="h">How to build it</p>
+<ul>
+<li>Let the database do the counting (<code>group by month</code>). Never fetch the rows to count them in a Sutra.</li>
+<li>Give each chart's query a branch of its own from [[dashboardPage]], and join them in a [[merge]] before [[dashboardReply]]. The page then takes as long as its slowest query, and not as long as all of them.</li>
+<li>On a database, filter in SQL with bound parameters. On JSON, let the Chart steps do it. The choices of a list filter come from a small DISTINCT query.</li>
+<li>Refresh as often as the data changes: every minute for the warehouse, every hour for sales by month. Viewers share the result between two refreshes, so a hundred of them cost no more than one. A dashboard that shows people their own data keeps a copy for each of them.</li>
+<li>A dashboard that shows anything not meant for the public <strong>must</strong> have a security policy. The page itself holds no data. The request for the data goes through the policy.</li>
+<li>Its queries <strong>should</strong> use a database account that can only read, with a connection limit if the database is busy.</li>
+<li>To put it on an intranet or into a customer portal, use <code>/dash/&lt;name&gt;/embed.js</code> and pass the portal's login on, as with the chat button (<a href="#ch-dg-bp-chat">Blueprint: chat agents</a>).</li>
 </ul>`,
   },
   {
     id: 'dg-ai-app', title: 'Designing an AI application from the samples',
     html: `
-<p>The AI samples fit together into one application: a website's signed-in people chat with an agent, the agent answers from a knowledge base and acts through tool Sutras, people approve what carries risk, and dashboards show how it is going. This chapter sets that project up from the samples, step by step, and then turns it into your own design. Nothing here needs an AI model until the step that adds one.</p>
+<p>This chapter is a walk from an empty project to a working assistant. At the end, people who are signed in on a website chat with an agent. It answers from a knowledge base, acts through Sutras, asks a person before anything risky, and a dashboard shows how it is doing.</p>
+<p>The AI samples already contain all the pieces. We put them together first, and then turn them into your own design. You need no AI model until the step that adds one.</p>
 [[img:ai-app-shop|The Sutra Sample Shop: the support desk signed in, asking the chat about a customer's orders.]]
 <p class="h">The samples it uses</p>
 <table class="t"><thead><tr><th>Part of the application</th><th>Sample</th><th>What it adds</th></tr></thead><tbody>
@@ -260,10 +271,10 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <p>Everything they store is named <code>sample_</code> (the tables <code>sample_products</code> and <code>sample_sales_orders</code> in the database <code>sample_sutraflow</code>, the folder <code>sample_documents</code>, the queue <code>sample_agent.questions</code>), so the whole set is removed in one go when you are done: the installer's <em>Samples</em> mode, or <code>sutraflow samples remove</code>.</p>
 <p class="h">Setting up the project</p>
 <ol>
-<li><strong>A project of its own</strong>: <em>New project</em>, named for the application (<em>Shop assistant</em>). Keep it apart from the project <em>Samples</em> the installer may have made: this one is where you design.</li>
-<li><strong>Add the samples</strong>: <em>New Sutra, Samples</em>, tick the ones in the table and add them. Each becomes new Sutras with new ids in this project, with its <em>Sample ...</em> connections and project properties (<code>CHAT_SITE_SECRET</code>, <code>PRODUCTS_TABLE</code>, <code>ORDERS_TABLE</code>, <code>DOCS_FOLDER</code>).</li>
-<li><strong>Fill in the connections</strong>: <em>Sample MySQL</em> with a database server the samples may create tables on (a local Laragon or XAMPP MySQL is fine). Run <em>Sample: Sales orders install</em> and the knowledge feed's install Sutra once from the designer: they make the <code>sample_</code> tables and their rows.</li>
-<li><strong>The chat's secret</strong>: make a random secret of 32 characters or more, set it as the value of the Secret property <code>CHAT_SITE_SECRET</code> (Configuration, Project variables), and deploy <em>Sample: Customer and support chat</em>.</li>
+<li><strong>Make a project of its own.</strong> Click <em>New project</em> and name it after the application, for example <em>Shop assistant</em>. Leave the project <em>Samples</em>, which the installer may have made, as it is. This new one is where you design.</li>
+<li><strong>Add the samples.</strong> Under <em>New Sutra, Samples</em>, tick the ones from the table above. They arrive as new Sutras, together with their <em>Sample ...</em> connections and project properties (<code>CHAT_SITE_SECRET</code>, <code>PRODUCTS_TABLE</code>, <code>ORDERS_TABLE</code>, <code>DOCS_FOLDER</code>).</li>
+<li><strong>Fill in the connection.</strong> <em>Sample MySQL</em> needs a database server on which the samples may make tables. The MySQL of Laragon or XAMPP on your machine is fine. Then run <em>Sample: Sales orders install</em> and the install Sutra of the knowledge feed once from the designer. They make the <code>sample_</code> tables and fill them.</li>
+<li><strong>Give the chat its secret.</strong> Make up a random secret of at least 32 characters, enter it as the value of the Secret property <code>CHAT_SITE_SECRET</code> (Configuration, Project variables), and deploy <em>Sample: Customer and support chat</em>.</li>
 <li><strong>The website</strong>: <em>Download the website (zip)</em> beside the sample, unzip it into the web server (Laragon: <code>C:\\laragon\\www\\sutra-sample-shop</code>), copy <code>config.local.example.php</code> to <code>config.local.php</code> and set <code>CHAT_SECRET</code> (the same secret) and <code>SUTRAFLOW_URL</code> (the gateway as the visitors' browsers reach it: <code>http://127.0.0.1:8080</code> on one machine, <code>https://sutra.example.com</code> for a SutraFlow on another server). <code>check.php</code> must show every tick.</li>
 <li><strong>Try it as both roles</strong>: sign in as the customer (<code>asha</code> / <code>asha-demo</code>) and ask <em>Track A-1001</em>, then <em>Orders of C-9</em> (refused: not hers); sign in as the support desk (<code>ravi</code> / <code>ravi-demo</code>) and ask the same (answered). Open the run in <em>Runs</em>: the caller, the role and the skill of each answer are in the trace. Deploy the dashboards and open <code>/dash/sales-db</code>.</li>
 </ol>
@@ -278,27 +289,27 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <li><strong>Operations</strong>: a dashboard on the conversations and the actions (questions per skill, hand-offs to people, refunds approved), with a policy for staff only (<a href="#ch-dg-bp-dashboards">Blueprint: dashboards</a>).</li>
 <li><strong>Drop the sample names</strong>: rename the tables, folders, queues, connections and Sutras; data left under a <code>sample_</code> name is removed with the samples. Then package and release it like any other project (<a href="#ch-dg-packaging">Packaging</a>, <a href="#ch-dg-release">Versions, releases and environments</a>).</li>
 </ol>
-<p class="h">Design checklist for an AI application</p>
+<p class="h">Six questions before you go live</p>
 <ul>
-<li>Which agent: a public agent that owns the conversation, or skills for an outside assistant (<a href="#ch-dg-bp-chat">Blueprint: chat agents</a>).</li>
-<li>Who is asking: from the login token, never the message; data filtered by subject.</li>
-<li>What the model may do: narrow steps, tools as Sutras, limits on steps, tokens and time; people before risk.</li>
-<li>What it knows: knowledge fed on a schedule with stable sources and <em>keep only</em>; nothing the askers may not see.</li>
-<li>How long it remembers: the conversation lifetime per agent, and expired conversations cleared on a schedule.</li>
-<li>How you know it works: runs traced, dashboards for operations, test questions for each role kept beside the project.</li>
+<li><strong>Which kind of agent is it?</strong> Either it owns the conversation in public, or it gives skills to an outside assistant (<a href="#ch-dg-bp-chat">Blueprint: chat agents</a>).</li>
+<li><strong>Who is asking?</strong> The login token says so, never the message. Data is filtered by that person.</li>
+<li><strong>What may the model do?</strong> It works in narrow steps, with Sutras as its tools and with limits on steps, tokens and time. A person decides where there is risk.</li>
+<li><strong>What does it know?</strong> Its knowledge is refreshed on a schedule, and contains nothing the people who ask may not see.</li>
+<li><strong>How long does it remember?</strong> Each agent has a conversation time, and ended conversations are cleared regularly.</li>
+<li><strong>How do you know that it works?</strong> You can trace its runs, a dashboard shows its days, and test questions for each role are kept with the project.</li>
 </ul>`,
   },
   {
     id: 'dg-tracing', title: 'Error handling through logs, and traceability',
     html: `
-<p>When a customer calls about order A-2001, anyone on support should get from the order number to the project, the Sutras it went through, every run and every step, in a minute. That needs a little design in every Sutra and the right settings.</p>
-<p class="h">1. Design every Sutra for it</p>
+<p>The phone rings, and a customer asks about order A-2001. How long does it take until Meera knows what happened? It should take a minute: from the order number to the project, to the Sutras it went through, to every run and every step. That does not come by itself. It needs a little design in each Sutra and the right settings on the server.</p>
+<p class="h">1. Leave a trail in every Sutra</p>
 <ul>
-<li><strong>A correlation id made once, at the door</strong>, from the business key (<code>ord-A-2001</code>) or taken from the caller's header, and passed on in every called Sutra's input, every event and every message (as the message's correlation id).</li>
-<li><strong>Log lines with the keys</strong>: business key, correlation id, and the run id: <code>Order A-2001 received for 1800 INR [correlation ord-A-2001, run {{run.id}}]</code>. The run id is also added to every line by the project log; putting it in the message makes it searchable everywhere the line is copied to.</li>
-<li><strong>Events carry the sending run</strong> (<code>sourceRun: {run.id}</code>), so a run started by a channel or a queue can be traced back.</li>
-<li><strong>Errors logged with the same keys</strong> on every error output and in the Error handler: <code>Credit check failed for order A-2001: … [correlation ord-A-2001, run …]</code>.</li>
-<li><strong>Error answers carry the run id</strong>, so a caller's support ticket points straight at the run.</li>
+<li><strong>Give each order one id at the door.</strong> Make this correlation id from the business key (<code>ord-A-2001</code>), or take it from the caller's header. Hand it on with every called Sutra, every event and every message.</li>
+<li><strong>Write the keys into the log.</strong> A good line names the order, the correlation id and the run: <code>Order A-2001 received for 1800 INR [correlation ord-A-2001, run {{run.id}}]</code>. The project log adds the run id by itself, but if it is also in the text, you can find it wherever the line has been copied to.</li>
+<li><strong>Let events say where they come from.</strong> With <code>sourceRun: {run.id}</code> in the event, a run that was started by a channel or a queue leads you back to its sender.</li>
+<li><strong>Log errors with the same keys</strong>, on every error output and in the Error handler: <code>Credit check failed for order A-2001: … [correlation ord-A-2001, run …]</code>.</li>
+<li><strong>Put the run id into error answers.</strong> When a caller reports a problem, their message already points to the right run.</li>
 </ul>
 <p class="h">2. Set up the project log</p>
 <table class="t"><thead><tr><th>Setting (Configuration, Logging, or the deployment config)</th><th>Development</th><th>Production</th></tr></thead><tbody>
@@ -320,14 +331,13 @@ export const SOLUTION_CHAPTERS: Chapter[] = [
 <li><strong>Keep the evidence</strong>: <em>Download</em> saves the whole run as JSON for a ticket.</li>
 </ol>
 <p class="h">4. From an error to its fix</p>
-<ul>
-<li>Alert rules (failed runs, slow runs, gateway errors, listeners in error) notify by email, webhook or a Sutra, with the Sutra and the count; the Overview lists the latest failed runs.</li>
-<li>Open the failed run in Traceability: the failed step, its input, the error, the retries.</li>
-<li>Fix the cause (data, a partner, a connection, or a new version of the Sutra), then <strong>Resubmit</strong> the run from the Overview or the Sutra's runs.</li>
-<li>Gateway, Traffic and the request log show the same calls from the caller's side: path, app, status, time and the run they started.</li>
-<li>Across systems: <code>traceparent</code> is passed on HTTP calls and traces go to an OpenTelemetry collector (<em>Trace sampling</em>), so a call from a mobile app through SutraFlow to the ERP is one trace.</li>
-</ul>
-[[tip:The rule of three keys|Every log line, event and error answer carries the business key, the correlation id and the run id. With those three, any order can be followed from the project to every Sutra and run.]]`,
+<ol>
+<li><strong>You hear about it.</strong> Alert rules watch for failed runs, slow runs, gateway errors and listeners in trouble, and tell you by email, webhook or a Sutra. The Overview also lists the latest failed runs.</li>
+<li><strong>You look.</strong> Open the failed run in Traceability. You see the step that failed, what it received, the error and the attempts it made.</li>
+<li><strong>You fix the cause</strong>, which may be the data, a partner, a connection or the Sutra itself. Then press <strong>Resubmit</strong>, in the Overview or in the list of the Sutra's runs. If earlier steps had already changed something, make sure first that doing it twice does no harm.</li>
+</ol>
+<p>Sometimes the caller tells a different story. Gateway, Traffic and the request log show the same calls from their side, with the path, the app, the status, the time and the run that each call started. When other systems are involved, <code>traceparent</code> goes along with HTTP calls, and traces go to an OpenTelemetry collector (<em>Trace sampling</em>). A call from a phone through SutraFlow to the ERP then appears as one trace.</p>
+[[tip:Three keys|Every log line, every event and every error answer carries the business key, the correlation id and the run id. With these three, you can follow any order through the whole house.]]`,
   },
 ];
 
@@ -335,118 +345,124 @@ export const SAMPLE_CHAPTERS: Chapter[] = [
   {
     id: 'dg-samples', title: 'The samples: how to use them', part: 'The samples explained',
     html: `
-<p>SutraFlow ships ${SAMPLES.length} working samples, built from its code when you add them (New Sutra, Samples, or New project, Samples), so a new installation always gets the samples of its release. Each one shows a pattern in a few steps, with every step described. This part goes through them group by group: what each builds, the design lessons in it, and what to change before using it in a solution (see <a href="#ch-dg-packaging">Packaging</a> for the general list).</p>
+<p>Cooks learn by cooking other people's recipes. SutraFlow brings ${SAMPLES.length} working samples for the same reason. Each one shows a pattern in a few steps, and every step has a description. You add them under New Sutra, Samples, or when you make a new project, and you always get those of the release you are using.</p>
+<p>The next chapters go through them group by group. For each sample you read what it builds, what there is to learn from it, and what you should change before you use it for real. The general list of such changes is in <a href="#ch-dg-packaging">Packaging</a>.</p>
 <ul>
-<li>Every sample added becomes new Sutras with new ids in the project; it is the project's own copy, changed freely and left alone by upgrades. Adding it again gives the current release's version beside the old one.</li>
-<li>Samples are for learning and as starting points, never for production as they are: build your Sutra from the pattern, then design, test and release it like any other.</li>
-<li>Samples that need something (a broker, Ollama, an OAuth account) say so; those that serve on the gateway must be deployed to be called.</li>
-<li>Samples run without security policies and with folders and addresses typed in, so they work at once on one machine. That is the first thing to change.</li>
+<li>A sample you add becomes the project's own copy. Change it as you like, because upgrades leave it alone. If you add it again, you get the current version beside the old one.</li>
+<li>Samples are for learning and for a good start. Take the pattern, build your own Sutra from it, and then test and release that one like any other.</li>
+<li>If a sample needs something, such as a broker, Ollama or an account, its description says so. Samples that answer on the gateway have to be deployed before you can call them.</li>
+<li>So that they work at once on one machine, the samples have no security policies, and some have folders and addresses typed in. That is the first thing to change.</li>
 </ul>
 [[samples]]`,
   },
   {
     id: 'dg-samples-data', title: 'Samples: data and mapping',
-    html: samples([
-      ['Functions', 'An order through ten Map data steps, one per function group (text, conversion, encoding, variables, utility, dates, numbers, logic, sequences, lists), each followed by a Log; a memory table of currency rates for lookups.', 'Every formula function at work, on realistic data; the Output tab shows each value with its spaces kept.', 'A reference, not a solution: copy the formulas you need into your own mappings.'],
-      ['Typed JSON and XML mapping', 'Map JSON Data to a typed target and Render JSON; Map XML Data with a root, a required attribute, a namespace and repeating elements; JSON fields renamed into XML.', 'Typed targets catch wrong types while mapping; source and target names may differ.', 'Use shared schemas (JSON Schema, XSD) instead of manual types when partners send contracts.'],
-      ['JSON/XML schema validation and strict file reads', 'Validation pipelines for JSON and XML, expected rejections, strict file reads under <code>{{gv.VALIDATION_FOLDER}}</code>, a validated REST service and its client, a validated SOAP service.', 'Validate at the door; an expected rejection is a normal branch, not a failure; the same contract from parse to render.', 'Add policies to the services; the client\'s URL becomes an HTTP connection; drop the expected-rejection Sutras.'],
-      ['For-Each mapping', 'An invoice from order lines: For-Each with Where and Sort by, position(), and a For-Each grouped by country.', 'Repeating data is mapped with For-Each, not formulas over indexes.', 'Map against the invoice schema.'],
-      ['Loop on an activity', 'One mapping run per order (Loop: for each item) and a counter repeated while below 3 with a delay, like polling a job.', 'The step Loop runs in order and can pause between runs; For each runs items in parallel.', 'Set <em>Maximum runs</em> and a delay that fit the system polled.'],
-      ['XML in and out', 'Parse an XML order with attributes, map its lines with a For-Each, render an XML invoice.', 'Attributes as <code>@_id</code>; repeating elements as lists.', 'Validate both documents with XSDs.'],
-      ['JSONata, JavaScript and HTML', 'Totals per country in one JSONata expression, ranking in JavaScript, an HTML report.', 'One expression for a whole-document reshape; code only for what formulas cannot do.', 'Keep code steps free of side effects; move the report template to a project file if it grows.'],
-      ['Parse JSON and CSV text', 'JSON text parsed with a shared schema and rendered through a schema-backed mapping; CSV parsed, sorted and rendered with a semicolon; a No operation placeholder.', 'Text formats in and out of structured data; placeholders mark unfinished design.', 'Remove the No operation; set the CSV delimiter and encoding from the partner\'s contract.'],
+    html: samples(`These samples all do one thing: they bring data into shape. If you are new to mapping, open the first two before anything else.`, [
+      ['Functions', `One order travels through ten Map data steps, one for each group of functions: text, conversion, encoding, variables, utility, dates, numbers, logic, sequences and lists. A Log after each step shows the results, and a memory table with currency rates serves the lookups. You see every formula function at work on data that looks real, with its spaces kept.`, `Treat it as a reference book. Copy the formulas you need into your own mappings.`],
+      ['Typed JSON and XML mapping', `Map JSON Data fills a typed target, which Render JSON turns into text. Map XML Data builds a document with a root, a required attribute, a namespace and repeating elements, and gives JSON fields new names on the way. A typed target finds a wrong type while you are still mapping.`, `If your partners send you contracts, use shared schemas (JSON Schema or XSD) in place of the types entered by hand.`],
+      ['JSON/XML schema validation and strict file reads', `This set checks JSON, XML and files under <code>{{gv.VALIDATION_FOLDER}}</code> against their schemas. It includes a REST service with its client and a SOAP service. Some inputs are wrong on purpose, and the Sutra treats them as what they are, a normal branch and not a failure.`, `Give the services a policy, turn the client's URL into an HTTP connection, and leave out the Sutras that only show a rejection.`],
+      ['For-Each mapping', `The lines of an order become the lines of an invoice. For-Each leaves some out with Where, sorts them with Sort by, numbers them with position(), and groups them by country. After this one, you will not write a formula over list positions again.`, `Map against the schema of your invoice.`],
+      ['Loop on an activity', `One mapping runs once for each order. A counter then repeats while it is below 3, with a pause in between, which is how you wait for a job to finish. The Loop setting works in order and can pause. A For each step works on several items at once.`, `Choose <em>Maximum runs</em> and a pause that suit the system you are waiting for.`],
+      ['XML in and out', `An order with attributes arrives as XML, a For-Each maps its lines, and an XML invoice goes out. You see how attributes appear as <code>@_id</code> and repeating elements as lists.`, `Check both documents with an XSD.`],
+      ['JSONata, JavaScript and HTML', `Totals for each country come from a single JSONata expression, a ranking from a few lines of JavaScript, and the report from an HTML template. Side by side, the three show when an expression is enough and when code is worth it.`, `Keep the code step free of side effects, and move the template to a file of the project when it grows.`],
+      ['Parse JSON and CSV text', `Text becomes data and data becomes text again. JSON is parsed with a shared schema, and CSV is parsed, sorted and written with semicolons. A No operation step stands where something is still to be designed.`, `Remove the No operation, and take the separator and the encoding of the CSV from your partner's contract.`],
     ]),
   },
   {
     id: 'dg-samples-flow', title: 'Samples: flow control, reuse and traceability',
-    html: samples([
-      ['Sub-Sutra (Call Sutra and Return)', 'A tax Sutra that returns tax and total, and an invoice Sutra that calls it and logs the result or the failure.', 'A called Sutra is a function: input, Return, errors on the caller\'s error output.', 'Give the tax Sutra input and result schemas with validation; callers use the deployed version.'],
-      ['Try and catch with logs', 'One failing step handled on its own error output; another caught by the Error handler, logged, and the run ended.', 'Specific handling where you can act, one Error handler for the rest.', 'The handler logs the business key and correlation id and, for an API, replies with the standard error body.'],
-      ['Router, Switch and Merge', 'A router taking every matching route, a Merge waiting for all branches (including those not taken), a Switch on the status.', 'All matches versus one value with many cases; Merge joins parallel branches.', 'Name branches by business meaning; put thresholds (the large-order amount) in properties.'],
-      ['Connection conditions', 'Named connections taken when their condition holds, and an otherwise connection.', 'Simple routing without a router step.', 'Keep conditions short; several conditions on one output are easier to read as a Router.'],
-      ['Counter, Wait and Sutra variables', 'Local variables as records 1 and 2, a counter per day, a pause, all variables read back with the run id.', 'Local variables live for one run; counters across runs.', 'Use counters for sequences and totals; never local variables between runs.'],
-      ['Channels between Sutras', 'A sender publishing to <code>sample_orders</code> and a deployed listener that counts and logs each message.', 'In-process publish and subscribe; the sender does not wait.', 'Channel name as a property; a schema on the channel; the listener deployed before senders run.'],
-      ['Traceability and notifications', 'An intake Sutra that makes a correlation id, calls a credit check and announces the result on <code>sample_order_events</code>; a notification hub that decides whom to tell; every log line with the order number, correlation id and run ids.', 'One correlation id through called Sutras and channels; a notification hub; how to trace an order from project to run (<a href="#ch-dg-tracing">Error handling through logs</a>).', 'Replace the hub\'s logs with email, push or chat steps; the channel (or a broker topic for other projects) as a property; the credit limit as a property.'],
+    html: samples(`Here you learn how a Sutra decides, repeats, asks another Sutra for help, and stays easy to follow while it does.`, [
+      ['Sub-Sutra (Call Sutra and Return)', `One Sutra calculates the tax and returns it with the total. An invoice Sutra calls it and logs the result, or the failure when there is one. It is the smallest example of logic that is written once and used by many.`, `Give the tax Sutra an input schema and a result schema with validation on, and let callers use the deployed version.`],
+      ['Try and catch with logs', `Two steps fail. The first is handled on its own error output, because something useful can be done about it. The second is caught by the Error handler, which logs it and ends the run. That is the balance to aim for in your own Sutras.`, `Let the handler log the business key and the correlation id. If an API caller waits, it also sends the standard error answer.`],
+      ['Router, Switch and Merge', `A Router follows every route that matches, a Switch picks one by the status, and a Merge waits until all branches are finished, including those that were not taken.`, `Name the branches after what they mean for the business, and keep limits, such as the amount of a large order, in properties.`],
+      ['Connection conditions', `The lines themselves decide here. Each has a name and a condition, and an <em>otherwise</em> line takes the rest. For a simple decision, you need no Router at all.`, `Keep the conditions short. When one output has several, a Router is easier to read.`],
+      ['Counter, Wait and Sutra variables', `Local variables are kept as records 1 and 2, a counter counts for the day, the Sutra pauses, and then everything is read back together with the run id. You see the difference at once: variables end with the run, and the counter goes on.`, `Use counters for sequences and totals, and never expect a local variable in the next run.`],
+      ['Channels between Sutras', `One Sutra announces something on <code>sample_orders</code>, and another one, which is deployed, listens, counts and logs. The sender does not wait and does not know who is listening.`, `Make the channel name a property, give the channel a schema, and deploy the listener before the sender.`],
+      ['Traceability and notifications', `An intake Sutra gives the order a correlation id, asks another Sutra for a credit check, and announces the result on <code>sample_order_events</code>. A notification hub hears it and decides whom to tell. Because every log line carries the order number, the correlation id and the run ids, you can follow one order all the way (<a href="#ch-dg-tracing">Error handling through logs</a>).`, `Put email, push or chat steps in place of the hub's log lines. Make the credit limit and the channel properties, or use a broker topic if other projects have to listen.`],
     ]),
   },
   {
     id: 'dg-samples-apis', title: 'Samples: REST, API contracts, microservices and SOAP',
-    html: samples([
-      ['REST API with validation', '<code>GET /samples/orders/:id</code>: Validate fields, Map data, 200 or 400.', 'Validate first, shape the reply, a reply on every path.', 'A policy; the standard error body; a version in the path; a response schema.'],
-      ['JSON microservices', 'Customers and Stock answer JSON or 404; Orders calls both over HTTP, checks stock and answers 201, 404, 409 or 502.', 'Services that own their data and call each other; dependency errors mapped to the caller\'s codes.', 'HTTP connections with base URLs from properties, timeouts and circuit breakers; parallel calls with a Merge; policies and gateway apps per caller (<a href="#ch-dg-bp-microservices">Blueprint: microservices</a>).'],
-      ['SQL install script and procedure as a service', 'A SQL script creating a MySQL database, tables, seed rows and a procedure; a REST service returning the procedure\'s rows.', 'Schema changes as scripts that run twice safely; a procedure behind an API.', 'The script in a release Sutra; the service with a policy and paging; a read-only database account for the service.'],
-      ['Call a SOAP service', 'GetOrder sent to the deployed SOAP starter with a raw envelope; reply mapped; fault and network error on their own outputs.', 'Faults are not network errors: handle them apart.', 'Use the WSDL and pick the operation; the endpoint from an HTTP connection; security profile on the connection.'],
-      ['Call a public SOAP service', 'The WSDL of a public calculator loaded; Add then Multiply.', 'Operations come from the WSDL; chaining calls.', 'Timeouts and retries for a service on the internet.'],
-      ['Mock SOAP service and its caller', 'A mock weather service with a WSDL, canned replies and a fault for unknown cities; a caller that changes only its endpoint when the real one is ready.', 'Mock first, so consumers build in parallel.', 'The endpoint as a property or connection; the mock deployed only on development and test.'],
-      ['Orders API from OpenAPI', 'The contract <em>Sample Orders API</em> served at <code>/samples/api/orders/v1</code>: one output per operation, requests checked against the contract before a run starts, one operation left to answer from its example.', 'Contract first: the API is agreed before it is built, and the gateway enforces it.', 'A policy; reply checks on; every operation built; Align when the contract changes.'],
-      ['Orders API from OpenAPI, mock first', 'The same contract with nothing built, at <code>/samples/api/orders-mock/v1</code> (a Base path on the trigger): every operation answers from its examples.', 'Callers start before the work is done; one contract, several base paths.', 'Mock answers only on development and test; build each operation before release.'],
-      ['Orders API from RAML', 'The same API written in RAML, served at <code>/samples/api/orders-raml/v1</code> with List, Read and Create built; the paged trait gives <code>limit</code>, the uriParameter pattern checks the ID.', 'RAML and OpenAPI serve alike: the same outputs, checks and replies.', 'As for OpenAPI: a policy, reply checks, Align when the RAML changes.'],
-      ['Orders API from RAML, mock first', 'The RAML served with nothing built, at <code>/samples/api/orders-raml-mock/v1</code>: every operation answers from the contract\'s examples, another answer chosen with <code>Prefer: example=</code>.', 'Callers start before the work is done.', 'Mock answers only on development and test; build each operation before release.'],
-      ['Employees API from a message structure', '<code>/samples/api/hr/v1</code> in Resources mode: list with paging, sorting and a filter, read, replace, update and delete, made from the message structure <em>Sample Employee</em> without a specification.', 'Standard REST rules without writing a specification.', 'Export the made contract for the people who call it; a policy.'],
-      ['Order client by operation', 'Read order of <em>Sample Orders API</em> called by its names: method, path and parameters come from the contract, the reply is checked; Mock this call answers test runs (404 for the ID missing, otherwise the example).', 'Call an API by its contract; test the caller before the service exists.', 'The connection\'s base URL per environment; mock answers never run in deployed versions.'],
-      ['Order client by operation (RAML)', 'The same call against the RAML contract; mock answers pick named examples of the RAML by condition: <code>shipped</code> for A-1003, the 404 example for missing, otherwise the first.', 'Named examples cover the cases a caller must handle.', 'As for the OpenAPI client.'],
-      ['Employee client with mocks', 'EmpDetails of the Employees Resources service called by operation; Mock this call answers test runs with a time-out (ID <code>slow</code>, on the error output), a 503 (ID <code>down</code>) and, for any other ID, <em>Sample: Employee mock answer</em>, a Sutra that builds the reply from the request.', 'Test every path of a caller, failures included, before the service exists.', 'Mock answers never run in deployed versions; an alert on the error output.'],
-      ['Quote API calling an outside rates service', 'Our API <code>POST /samples/api/quotes/v1/quotes</code> (contract <em>Sample Quote API</em>, published with a console) prices a basket in rupees (line totals, gold 10% off, 5% more from 50,000 rupees, at most 12%), asks a free exchange-rate service for the rate, converts every amount and says whether a person must approve the quote (2,00,000 rupees or more). Rupees skip the call; an unknown currency gets 422; no answer after retries 503 with <code>Retry-After</code>.', 'Our API calling another one: logic before the call, the outside reply mapped to our contract, its errors mapped to our codes, its messages kept out of our replies. Time-outs in order: connection 4 s &lt; step 5 s &lt; three tries 13.5 s &lt; <em>Reply wait</em> 20 s, so we never answer 504 while the service is still within its time.', 'A policy; the address and Timeout of the outside service per environment on the connection; keep the order of the clocks when changing any of them (the design check warns); cache rates if callers ask often.'],
+    html: samples(`These samples answer other programs, or call them. Most of them have to be deployed before anybody can reach them on the gateway.`, [
+      ['REST API with validation', `<code>GET /samples/orders/:id</code> checks the number, prepares the answer, and replies with 200 or 400. It is small, and yet it has everything a good service needs: it validates first, and every path ends in a reply.`, `Add a policy, the standard error answer, a version in the path and a response schema.`],
+      ['JSON microservices', `Customers and Stock answer with JSON, or with 404. Orders asks both over HTTP and answers 201, 404, 409 or 502. Each service owns its data, and Orders translates the errors of the others into its own.`, `Use HTTP connections with base URLs from properties, timeouts and circuit breakers. Call both services at the same time and join them with a Merge. Give each caller a gateway app (<a href="#ch-dg-bp-microservices">Blueprint: microservices</a>).`],
+      ['SQL install script and procedure as a service', `A script makes a MySQL database with tables, rows and a stored procedure, and a REST service returns what the procedure finds. The script may run twice without harm, which is how every database change should be written.`, `Put the script into a release Sutra. Give the service a policy, paging, and a database account that can only read.`],
+      ['Call a SOAP service', `GetOrder goes to the deployed SOAP starter, written as a raw envelope, and the reply is mapped. A fault leaves on one output and a network error on another, because "we do not know this order" and "nobody answered" need different reactions.`, `Load the WSDL and pick the operation from it. Take the address and the security profile from a connection.`],
+      ['Call a public SOAP service', `The Sutra loads the WSDL of a public calculator, adds two numbers and multiplies the result. You see how operations come out of a WSDL and how one call feeds the next.`, `A service on the internet needs a timeout, and retries if the call is safe to repeat.`],
+      ['Mock SOAP service and its caller', `A pretend weather service has a WSDL, fixed replies, and a fault for cities it does not know. Its caller is finished before the real service exists, and later only the address changes.`, `Keep the address in a property or a connection, and deploy the mock only on development and test servers.`],
+      ['Orders API from OpenAPI', `The contract <em>Sample Orders API</em> is served at <code>/samples/api/orders/v1</code>. Each operation has its own output, and the gateway checks every request against the contract before a run begins. One operation is not built yet and answers from its example.`, `Add a policy, switch on the reply checks, build every operation, and use Align when the contract changes.`],
+      ['Orders API from OpenAPI, mock first', `This is the same contract with nothing built behind it, at <code>/samples/api/orders-mock/v1</code>. Every operation answers from its examples, so the people who will call it can begin today.`, `Mock answers belong on development and test servers only. Build each operation before the release.`],
+      ['Orders API from RAML', `The same API is written in RAML and served at <code>/samples/api/orders-raml/v1</code>, with List, Read and Create built. The paged trait provides <code>limit</code>, and a pattern checks the ID. RAML and OpenAPI give you the same outputs, checks and replies.`, `The advice for OpenAPI applies here too: a policy, reply checks, and Align when the RAML changes.`],
+      ['Orders API from RAML, mock first', `Nothing is built, and the RAML at <code>/samples/api/orders-raml-mock/v1</code> answers from its own examples. A caller can choose another example with <code>Prefer: example=</code>.`, `As with the other mock, keep it away from production and build each operation before the release.`],
+      ['Employees API from a message structure', `No contract is needed here. <code>/samples/api/hr/v1</code> is made in Resources mode from the message structure <em>Sample Employee</em>. It can list with paging, sorting and a filter, and it can read, replace, update and delete.`, `Export the contract that was made for you and give it to your callers. Add a policy.`],
+      ['Order client by operation', `This is the other side: a Sutra that calls Read order of <em>Sample Orders API</em> by its name. The method, the path and the parameters come from the contract, and the reply is checked. In test runs, Mock this call answers with 404 for the ID <code>missing</code>, and otherwise with the example.`, `Set the base URL of the connection for each server. You need not worry about the mock answers, because deployed versions never use them.`],
+      ['Order client by operation (RAML)', `The same call works against the RAML contract. Here, conditions choose between named examples: <code>shipped</code> for A-1003, the 404 example for <code>missing</code>, and otherwise the first one. Good examples in a contract cover the cases a caller has to handle.`, `The advice for the OpenAPI client applies here too.`],
+      ['Employee client with mocks', `EmpDetails of the employees service is called by its name, and the mock plays all its moods. The ID <code>slow</code> runs into a time-out on the error output, and <code>down</code> answers 503. For any other ID, the Sutra <em>Sample: Employee mock answer</em> builds a reply from the request. You can test every path of the caller, the bad ones too, before the real service exists.`, `Connect an alert to the error output. Deployed versions never use the mock answers.`],
+      ['Quote API calling an outside rates service', `Our API <code>POST /samples/api/quotes/v1/quotes</code> prices a basket in rupees. Gold customers get 10% off, baskets from 50,000 rupees another 5%, and nobody more than 12%. It then asks a free service for the exchange rate, converts every amount, and says whether a person has to approve the quote, which is the case from 2,00,000 rupees. An unknown currency gets 422, and if the rates service does not answer after all retries, the caller gets 503 with <code>Retry-After</code>. The most interesting part is the clocks. The connection waits 4 seconds, the step 5, all three tries together 13.5, and <em>Reply wait</em> 20. Each is longer than the one inside it, so we never answer 504 while the other service is still within its time.`, `Add a policy, and set the address and the timeout of the rates service for each server on the connection. If you change one of the clocks, keep their order. The design check warns you if you do not. Keep the rates for a while if callers ask often.`],
     ]),
   },
   {
     id: 'dg-samples-files', title: 'Samples: files, SFTP, databases and MongoDB',
-    html: samples([
-      ['CSV import and totals', 'Writes a CSV, reads it back as rows, keeps paid rows, totals per country.', 'Filter and Aggregate instead of code.', 'The folder (<code>{{gv.SAMPLE_CSV_FOLDER}}</code>) named for the solution; stream big files instead of reading them whole.'],
-      ['Folder of files', 'Lists CSV files with a wildcard, a For each per file, a count; the empty output when nothing matched.', 'A run per file; handle the empty case.', 'Folder as a property; a sub-Sutra per file for real work.'],
-      ['Timer: nightly archive', 'Every night at 02:00 (Asia/Kolkata), lists CSV files oldest first and moves each to an archive.', 'A polling batch with a schedule and time zone.', 'Folders and time zone as properties; date in archive names; a run time limit.'],
-      ['File trigger: CSV drop folder', 'Starts when a CSV arrives, sorts, writes a cleaned copy, moves the original to processed/.', 'Stable files, processed and error folders.', 'Inbox and output folders as properties; an error folder for files that fail.'],
-      ['SFTP and FTP: upload, list, read, archive', 'Write, append, list with rows, read lines, copy to archive, move to a dated name, delete; a Remote file trigger every 60 s for files that stopped growing.', 'Remote files with the same discipline as local ones.', 'Host and user from properties, password or key from the vault, host fingerprint checked; longer time limits for distant servers.'],
-      ['Database (SQLite)', 'A transaction creating a table and rows; a query with a bound <code>:min</code> parameter.', 'Transactions for changes that belong together; bound parameters.', 'PostgreSQL or the business database instead of an SQLite file (always on a cluster).'],
-      ['SQL update and stored procedure', 'An update that fails clearly when no row matched; a procedure call with named parameters.', '"No row affected" is an error you choose to see.', 'The procedure on the real database; its account allowed only to execute it.'],
-      ['MongoDB document lifecycle', 'Insert, list collections, find, update (with an array filter), aggregate, bulk write and delete, all scoped to one run id, with the URI in an encrypted Secret property.', 'Documents scoped and cleaned up; credentials only in Secret properties.', 'The database and collection as properties; indexes for the queries used.'],
+    html: samples(`Files and databases are where most integration work begins. These samples are small enough to change and break without fear.`, [
+      ['CSV import and totals', `The Sutra writes a CSV file, reads it back as rows, keeps those that are paid, and adds them up for each country. Filter and Aggregate do all of it without a line of code.`, `Name the folder (<code>{{gv.SAMPLE_CSV_FOLDER}}</code>) after your solution, and stream large files instead of reading them whole.`],
+      ['Folder of files', `It lists the CSV files of a folder, goes through them one by one, and counts them. When there are none, it takes the <em>empty</em> output, a case that is easy to forget.`, `Make the folder a property, and call a Sutra for each file as soon as the work becomes more than a line or two.`],
+      ['Timer: nightly archive', `Every night at 02:00 in the time zone Asia/Kolkata, it lists the CSV files, oldest first, and moves each into an archive.`, `Turn the folders and the time zone into properties, put the date into the archive names, and set a run time limit.`],
+      ['File trigger: CSV drop folder', `Somebody drops a CSV file into a folder, and the Sutra starts. It sorts the rows, writes a clean copy, and moves the original to <code>processed/</code>. It waits until the file is complete, so it never reads half of one.`, `Make both folders properties, and add an <code>error/</code> folder for files that fail.`],
+      ['SFTP and FTP: upload, list, read, archive', `This one goes through the whole life of a file on another server. It writes, appends, lists, reads the lines, copies to an archive, moves to a name with a date, and deletes. A Remote file trigger looks every 60 seconds for files that have stopped growing.`, `Take the host and the user from properties and the password or the key from the vault, and check the host fingerprint. Allow more time for servers that are far away.`],
+      ['Database (SQLite)', `A transaction makes a table with rows, and a query reads them with a bound parameter, <code>:min</code>. These are the two habits that matter most with any database.`, `Use PostgreSQL or your business database in place of the SQLite file. On a cluster you have to.`],
+      ['SQL update and stored procedure', `An update says clearly when no row matched, because an update that changed nothing is rarely what you wanted. A stored procedure is then called with named parameters.`, `Point it at the real procedure, with an account that may do nothing except run it.`],
+      ['MongoDB document lifecycle', `Documents are inserted, listed, found, updated (with an array filter), aggregated, written in bulk and deleted. All of them carry the id of the run, so the sample cleans up after itself. The address with its password is in an encrypted Secret property.`, `Turn the database and the collection into properties, and add indexes for your queries.`],
     ]),
   },
   {
     id: 'dg-samples-messaging', title: 'Samples: queues, email and notifications',
-    html: samples([
-      ['Queue in and out', 'JSON orders from <code>sample_orders.in</code> with explicit acknowledgement and a duplicate guard, reshaped, published to <code>sample_orders.out</code>, confirmed only after the broker accepted; the same for exact XML.', 'Consume, transform, publish, then confirm; deduplication.', 'Queue names and broker settings as properties; a dead-letter path after a few redeliveries (<a href="#ch-dg-bp-broker">Blueprint: broker</a>).'],
-      ['Broker REST APIs', 'Publish and fetch through Kafka REST, RabbitMQ HTTP and ActiveMQ Jolokia, with every setting from properties and the password in the vault.', 'HTTP-only access to brokers.', 'Only where native connections are impossible.'],
-      ['Email a report', 'An HTML report sent with Send email; a failure logged.', 'Templates and sending as separate steps.', 'Recipients as properties or input; the SMTP connection per environment; move into a notification hub.'],
-      ['Email trigger: orders by email', 'A new email with "Order" in its subject; AI extract takes the order number and amount; the email marked read.', 'Unstructured input made structured at the door.', 'Validate what AI extracted before acting; a person for low-confidence cases.'],
-      ['Firebase: order to app', 'An order saved in Firestore, its live status in the Realtime Database, a push notification to the device.', 'Mobile apps updated live and by push.', 'Device tokens from your user records; failures logged without failing the order (<a href="#ch-dg-bp-mobile">Blueprint: mobile</a>).'],
-      ['Website form to action', 'Reads each new website form entry once and thanks the visitor.', 'A saved number that moves on only after the action; one entry in each run, with Runs at once set to 1.', 'A read-only database user; your own action.'],
-      ['Email: answer, file and list', 'Answers order emails in the same conversation and files them; lists unread emails each evening.', 'No answer to automatic emails; the email moves only after success.', 'Your own mailbox and an error line for a failed answer.'],
-      ['WhatsApp: order status', 'Answers a customer who asks about an order, or offers buttons.', 'A pressed button comes back as a new message with its value.', 'A public https address; free text only within 24 hours of the last message.'],
-      ['Telegram: approve with a button', 'A request with Approve and Reject buttons, answered in the chat.', 'The buttons go away with the decision, so nobody decides twice.', 'Name the chats that may use the bot; one listener for each bot.'],
-      ['Facebook: new comment to the team', 'A new comment goes to a Telegram chat; the answer a person writes goes back as a reply.', 'A trigger that leaves out the replies of the Page itself.', 'A long-lived token; the Page id as a property.'],
-      ['YouTube: comment helper', 'AI drafts an answer to each new comment; a person approves it.', 'Text from strangers is answered by AI only after a person has read the draft.', 'Google\'s daily allowance; how often to check.'],
-      ['GitHub: new issue to the team chat', 'A new issue goes to a Telegram chat and gets a reply on GitHub.', 'A trigger that keeps its place, and a Sutra that does not start itself.', 'A token for one repository; signed messages when the gateway is public.'],
-      ['Weather alert', 'A daily forecast; a warning when rain is likely.', 'A timer, one call and one condition.', 'A key for commercial use; a message step in place of the log.'],
-      ['Article with an image to WordPress and Joomla', 'One article becomes a draft on two sites at the same time.', 'Parallel branches joined by Merge; drafts for a person to check.', 'Error lines per site, so one site down does not hide the other.'],
-      ['Telegram and Discord bots and alerts', 'Bots that answer <code>/status</code> or <code>!status</code>; a Telegram alert Sutra other Sutras call.', 'A called alert Sutra is a simple notification hub.', 'Tokens in the vault; chat ids as properties; a hub for all channels (<a href="#ch-dg-bp-notifications">Blueprint: notifications</a>).'],
+    html: samples(`These samples listen and speak: to brokers, mailboxes, chats and social media. Those that write to people outside need your own accounts. Read <a href="#ch-dg-services">Social media, websites and mailboxes</a> before you let one of them loose.`, [
+      ['Queue in and out', `An order arrives on <code>sample_orders.in</code>, is reshaped, and goes out on <code>sample_orders.out</code>. The Sutra confirms the first message only after the broker has accepted the second, and a duplicate guard recognises repeats. A second Sutra does the same with exact XML.`, `Take the queue names and the broker settings from properties, and send messages to a dead-letter queue after a few attempts (<a href="#ch-dg-bp-broker">Blueprint: broker</a>).`],
+      ['Broker REST APIs', `Messages are published and fetched over HTTP, through Kafka REST, RabbitMQ HTTP and ActiveMQ Jolokia. All settings come from properties, and the password from the vault.`, `Use it only where a native connection is impossible.`],
+      ['Email a report', `One step builds an HTML report and the next one sends it. If sending fails, the log says so. Because the two are separate, you can change the look without touching the sending.`, `Take the recipients from a property or the input, use a mail server for each environment, and move the sending into a notification hub when more Sutras need it.`],
+      ['Email trigger: orders by email', `An email with "Order" in its subject starts the Sutra. AI reads the order number and the amount out of the text, and the email is marked as read. Loose text becomes proper data right at the door.`, `Check what the AI found before you act on it, and let a person look at the doubtful ones.`],
+      ['Firebase: order to app', `An order is saved in Firestore, its status appears live in the Realtime Database, and the phone gets a push notification.`, `Take the device tokens from your user records. A push that fails should be logged and must not make the order fail (<a href="#ch-dg-bp-mobile">Blueprint: mobile</a>).`],
+      ['Website form to action', `Each new entry of a website form is read exactly once, and the visitor gets a thank-you. The Sutra remembers the number of the last entry, and moves it on only after the work is done. It takes one entry in each run, with <em>Runs at once</em> set to 1.`, `Use a database user that can only read, and put your own action in place of the thank-you.`],
+      ['Email: answer, file and list', `Emails about orders are answered in the same conversation and then filed in a folder. In the evening, a second Sutra lists what is still unread. It never answers automatic emails, because two machines that answer each other do not stop.`, `Connect your own mailbox, and draw an error line for an answer that could not be sent.`],
+      ['WhatsApp: order status', `A customer asks about an order and gets the status, or a few buttons to choose from. When they press one, it comes back as a new message with the value of that button.`, `You need a public https address. Free text is allowed only within 24 hours after the customer's last message.`],
+      ['Telegram: approve with a button', `A request appears in the chat with the buttons Approve and Reject, and the answer appears below it. The buttons disappear with the decision, so nobody decides twice.`, `Name the chats that may use the bot, and let only one listener use each bot.`],
+      ['Facebook: new comment to the team', `A new comment on your Page goes to the team's Telegram chat. A person writes an answer there, and it goes back to Facebook as a reply. The trigger leaves out the Page's own replies, so the Sutra never answers itself.`, `Get a long-lived token, and keep the Page id in a property.`],
+      ['LinkedIn: page comments', `It works in the same way for a company page on LinkedIn. It looks only a few times a day, because LinkedIn limits the calls.`, `Apply for LinkedIn's Community Management API, keep the Page id in a property, and set a reminder to sign in again within 60 days.`],
+      ['X: mention helper', `Somebody mentions your account, AI writes a short draft, and a person decides whether it goes out. The draft has no link, because X charges far more for a post with one.`, `Set the spending limit at X before the first deployment, and decide how often you really need to look.`],
+      ['Article to social media', `Several Sutras share the work. One looks for new articles on a WordPress site, and its twin does the same for Joomla. Both remember each article in a small table, so it is offered only once. A third shows a person both texts, and after the approval it posts on LinkedIn and X in two lanes. When one lane fails, the other still arrives. If the third Sutra cannot start, the article is put back and offered again later.`, `Deploy only the finder you need. The Sutra that posts takes a title, an address and a summary, so call it from your own Sutras too. Add an alert to the two error lines.`],
+      ['WooCommerce: new orders to the team', `Every five minutes, the shop is asked for its newest orders. A table with the order id as its key keeps them, and a column tells which ones the team has heard about. For each new order, it calls a small Sutra that sends the message and then marks the order. If one message fails, only that order stays open until the next run, and all the others are announced. A shop that does not answer is noted in the log, and an Error handler catches everything else.`, `Use a key that may only read. Leave addresses and phone numbers out of the chat, and move the table to the database your team works with.`],
+      ['Wix: new order to the team', `The same idea for a Wix shop, but here a trigger brings the order, and no list has to be compared. The order id is again the key of the table, so a run that is started a second time adds no second row. An Error handler names the order that could not be announced.`, `Wait for the payment with <em>Only paid orders</em> when nothing may happen before it.`],
+      ['YouTube: comment helper', `For each new comment on your videos, AI writes a draft, and a person approves it before it is posted. No text written by AI for a stranger goes out unread.`, `Google allows a certain number of calls each day, so decide how often you really need to look.`],
+      ['GitHub: new issue to the team chat', `A new issue is announced in a Telegram chat and gets a friendly first reply on GitHub. The trigger remembers where it was, and the reply does not start the Sutra again.`, `Use a token for one repository only, and signed messages if your gateway is public.`],
+      ['Weather alert', `Once a day the Sutra asks for the forecast and warns you if rain is likely. It is a timer, one call and one condition, and a good first Sutra to take apart.`, `Commercial use needs a key. Put a message step in place of the log.`],
+      ['Article with an image to WordPress and Joomla', `One article with its picture becomes a draft on two websites at the same time. The two branches meet in a Merge, and a person looks at both drafts before readers see them.`, `Give each site its own error line, so that the failure of one does not hide the other.`],
+      ['Telegram and Discord bots and alerts', `Two bots answer <code>/status</code> and <code>!status</code>. A third Sutra sends an alert to Telegram whenever another Sutra calls it, which is already a small notification hub.`, `Keep the tokens in the vault and the chat ids in properties. When you use more than one channel, build a hub (<a href="#ch-dg-bp-notifications">Blueprint: notifications</a>).`],
     ]),
   },
   {
     id: 'dg-samples-ai', title: 'Samples: AI, agents and knowledge',
-    html: samples([
-      ['Knowledge feed from a database', 'A product table in MySQL (made by an install script) read every 30 minutes; each published product becomes a passage with its category, price and link as details; unchanged products skipped, unpublished ones removed; a REST API searches the products by meaning. No AI model needed.', 'Any table or API can feed a knowledge base: one source per row, text written the way people ask, details for filters and links.', 'Your own table in PRODUCTS_TABLE and a read-only database user; only rows the askers may see; pgvector for big catalogues; changed rows only for big tables (<a href="#ch-dg-bp-knowledge">Blueprint: knowledge bases</a>).'],
-      ['Chat for customers and support', 'A published agent for the people signed in on a website: the PHP site in <code>samples/sutra-sample-shop</code> signs a token per person (role customer or support), the widget passes it on, the policy checks it, and the agent answers with eight skills (orders, tracking, returns, invoices, address, products, a person, help): customers about their own orders, staff about any order. No AI model needed.', 'Who is chatting comes from the website login, never from the message; conversation tokens that expire; data filtered by the subject.', 'The token of your identity provider instead of token.php; a database query instead of the order list; HTTPS and Require HTTPS on; an AI agent with a guard if wanted (<a href="#ch-dg-bp-chat">Blueprint: chat agents</a>).'],
-      ['Local AI with Ollama', 'Classify, summarise and rate a customer email offline.', 'Small AI steps, each with one job.', 'An explicit model on the connection; rules (refunds) in ordinary steps.'],
-      ['AI: translate, extract, route and reply', 'Models listed, a Spanish message translated, fields extracted, routed to a team, a reply drafted.', 'A chain of narrow AI steps beats one big prompt.', 'A person approves drafted replies before they go out.'],
-      ['AI agent: order desk with tools and memory', 'A published agent (chat page, OpenAI-compatible API, MCP, A2A) with the AI guard, two tool Sutras, memory per conversation and a person before refunds.', 'Guard first, tools as Sutras, people for risk.', 'A policy on every entry point; limits on steps, tokens and time; tool Sutras that check their input.'],
-      ['AI agent: knowledge base (RAG)', 'A knowledge base fed from web pages and a SharePoint library kept in step; a policy assistant answering only from it, with sources.', 'Answers grounded in your documents, with sources.', 'pgvector for volume; feeds on a schedule or trigger; the site and folder as properties.'],
-      ['AI document assistant over a folder', 'Every 15 minutes, documents of <code>{{gv.DOCS_FOLDER}}</code> into a knowledge base (unchanged files skipped, deleted ones removed); answers by REST, MCP tool and chat agent.', 'One feed, three ways to ask; a called Sutra per file.', 'Big documents streamed in parts; a policy on the API and MCP server.'],
-      ['AI agent: fed by a queue; supervisor; outside MCP tools', 'An agent worker on a broker queue; a supervisor handing questions to specialists; an agent using a file system MCP server\'s read-only tools.', 'Queues for slow AI work; hand-offs; least-rights tools.', 'Allow only the tools needed; sessions per sender.'],
-      ['Sales dashboard on a database, with filters', 'A dashboard on the MySQL table <code>sample_sales_orders</code> (made by <em>Sample: Sales orders install</em>) at <code>/dash/sales-db</code>: KPI cards, the trend, breakdowns, and slicers filtered in SQL with bound parameters.', 'Aggregate in SQL; parallel queries; filters as bound parameters; refresh with a shared cache.', 'Your table in ORDERS_TABLE, a read-only database user and a policy on the page (<a href="#ch-dg-bp-dashboards">Blueprint: dashboards</a>).'],
-      ['Dashboard from JSON (any API)', 'A dashboard from an API answer at <code>/dash/orders-json</code>: raw rows grouped by the Chart steps, and Charts from AI suggesting chart types and titles from the field names.', 'Any JSON can be charted; AI chooses the look, never the data, and every suggestion is checked against the allow-list.', 'Your API in place of the sample rows; only field names to the model when the data is confidential.'],
-      ['MCP skills', 'Two Sutras AI assistants call as tools: write a CSV file, post to a Facebook page.', 'A skill is a Sutra with a schema and a description.', 'A policy on the MCP server; confirmation before posting publicly.'],
+    html: samples(`Several of these run without any AI model, so you can see how the parts fit before you pay for the first answer.`, [
+      ['Knowledge feed from a database', `Every 30 minutes, the Sutra reads a table of products in MySQL, which an install Sutra makes for you. Each published product becomes a passage, with its category, price and link as details. Unchanged products are skipped, and unpublished ones are removed. A REST API then finds products by their meaning, and no AI model is involved.`, `Put your own table into PRODUCTS_TABLE and use a database user that can only read. Teach it only what the people who ask may see. For a large catalogue, use pgvector and read only the rows that changed (<a href="#ch-dg-bp-knowledge">Blueprint: knowledge bases</a>).`],
+      ['Chat for customers and support', `People who are signed in on a website chat with an agent. The PHP site in <code>samples/sutra-sample-shop</code> signs a token that says who they are and whether they are a customer or support staff. The policy checks it, and the agent answers with eight skills: customers hear about their own orders, staff about any. It works without an AI model.`, `Use the token of your identity provider in place of token.php, and a database query in place of the order list. Use HTTPS and switch on Require HTTPS. If you like, add an AI agent with a guard (<a href="#ch-dg-bp-chat">Blueprint: chat agents</a>).`],
+      ['Local AI with Ollama', `An email from a customer is sorted, summarised and rated by a model on your own machine. Nothing leaves the building. Each AI step has one small job.`, `Name the model on the connection, and keep decisions, such as refunds, in ordinary steps.`],
+      ['AI: translate, extract, route and reply', `A message in Spanish is translated, its facts are taken out, it goes to the right team, and a reply is drafted. Four small steps are easier to test and to correct than one long prompt that does everything.`, `A person approves the reply before it goes out.`],
+      ['AI agent: order desk with tools and memory', `This published agent can be reached by a chat page, an OpenAI-compatible API, MCP and A2A. A guard stands in front of it, two Sutras are its tools, it remembers each conversation, and it asks a person before a refund.`, `Every way in needs a policy. Set limits on steps, tokens and time, and let the tool Sutras check what they are given.`],
+      ['AI agent: knowledge base (RAG)', `Web pages and a SharePoint library feed a knowledge base that stays up to date. An assistant answers questions about company policies from it, and only from it, and names its sources.`, `Use pgvector when there is a lot of text, feed it on a schedule or by a trigger, and keep the site and the folder in properties.`],
+      ['AI document assistant over a folder', `Every 15 minutes, new and changed documents of <code>{{gv.DOCS_FOLDER}}</code> are learned and deleted ones are forgotten. People can ask in three ways: by REST, through an MCP tool, and in a chat.`, `Stream large documents in parts, and give the API and the MCP server a policy.`],
+      ['AI agent: fed by a queue; supervisor; outside MCP tools', `These are three ways for agents to work together. One takes its questions from a broker queue. A supervisor hands questions to specialists. A third uses the tools of another MCP server, and only those that read files.`, `Allow just the tools that are needed, and keep a separate session for each sender.`],
+      ['Sales dashboard on a database, with filters', `At <code>/dash/sales-db</code> you see KPI cards, a trend and breakdowns from the MySQL table <code>sample_sales_orders</code>, which <em>Sample: Sales orders install</em> makes. The filters work inside SQL with bound parameters, the queries run side by side, and viewers share the result.`, `Put your table into ORDERS_TABLE, use a database user that can only read, and give the page a policy (<a href="#ch-dg-bp-dashboards">Blueprint: dashboards</a>).`],
+      ['Dashboard from JSON (any API)', `The answer of an API becomes a dashboard at <code>/dash/orders-json</code>. The Chart steps group the rows, and Charts from AI suggests types and titles from the names of the fields. AI chooses the look and never the data, and each suggestion is checked against a list of what is allowed.`, `Put your API in place of the sample rows. If the data is confidential, send the model only the field names.`],
+      ['MCP skills', `An AI assistant can call two Sutras as tools. One writes a CSV file, and the other posts to a Facebook page. A skill is nothing more than a Sutra with a schema and a good description.`, `Give the MCP server a policy, and ask for confirmation before anything is posted in public.`],
     ]),
   },
   {
     id: 'dg-samples-platforms', title: 'Samples: apps, data platforms, scripts and releases',
-    html: samples([
-      ['Google Drive and Sheets; Dropbox, YouTube and any API', 'A changed Google Doc summarised into a Sheet; YouTube search saved to Dropbox; any API of an OAuth account.', 'OAuth connections reach whole app families.', 'Folder and sheet ids as properties; least scopes on the OAuth app.'],
-      ['YouTube and Twitch', 'Drive videos uploaded to YouTube (streamed); weekly analytics to a Sheet; a Twitch going-live announcement.', 'Large files streamed through server files; scheduled reports.', '<code>{{gv.DOWNLOADS}}</code> on a disk with room; private uploads until reviewed.'],
-      ['Azure Data Factory', 'Run a pipeline and wait, rerun from the failed activity; watch the factory and ask a person before a rerun.', 'Orchestrate the data platform; people decide reruns.', 'A service principal with least rights; factory and pipeline names as properties.'],
-      ['Databricks', 'A notebook with parameters and its exit value; a SQL warehouse query with a named parameter; a Python block on a cluster.', 'Push heavy work to the platform.', 'Workspace, cluster and warehouse from properties; a service principal rather than a personal token.'],
-      ['Python scripts; Scripts', 'Python inline and from a file under <code>{{gv.SCRIPTS_FOLDER}}</code>; PowerShell, a program and a shell script with their exit codes.', 'Scripts print JSON for the next step; failures carry the exit code.', 'Scripts in Git with the project; packages installed on the server; scripts allowed only where needed.'],
-      ['Release pipeline', 'Build, check, deploy to test, approval, deploy to production, every problem to one handler.', 'Releases as a Sutra with an approval gate.', 'Production as a remote engine with its admin token in the vault; or the CI pipeline (<a href="#ch-cicd">CI/CD</a>).'],
+    html: samples(`The last group reaches out to larger platforms, where SutraFlow gives the orders and somebody else does the heavy work.`, [
+      ['Google Drive and Sheets; Dropbox, YouTube and any API', `When a Google Doc changes, its summary goes into a Sheet. A YouTube search is saved to Dropbox. A third Sutra calls any API your account can reach. One sign-in opens the door to a whole family of apps.`, `Keep the ids of folders and sheets in properties, and ask for no more rights than you need.`],
+      ['YouTube and Twitch', `Videos travel from Google Drive to YouTube without filling the memory, because they are streamed through files on the server. Every week, the statistics go into a Sheet. When a Twitch channel goes live, somebody hears about it.`, `Make sure that <code>{{gv.DOWNLOADS}}</code> is on a disk with enough room, and upload videos as private until somebody has looked at them.`],
+      ['Azure Data Factory', `One Sutra starts a pipeline, waits for it, and continues from the activity that failed if it has to. Another watches the factory and asks a person before it runs something again.`, `Use a service principal with as few rights as possible, and keep the names of the factory and the pipeline in properties.`],
+      ['Databricks', `A notebook gets parameters and hands back a value, a SQL warehouse answers a query, and a cluster runs a block of Python. The data platform does the calculating, and the Sutra decides when.`, `Take the workspace, the cluster and the warehouse from properties, and use a service principal and not somebody's personal token.`],
+      ['Python scripts; Scripts', `Python runs from the step itself or from a file under <code>{{gv.SCRIPTS_FOLDER}}</code>. PowerShell, a program and a shell script follow. Each prints JSON for the next step, and a failure carries the exit code of the script.`, `Keep the scripts in Git with the project, install their packages on the server, and allow scripts only where they are needed.`],
+      ['Release pipeline', `A release is a process like any other, so here it is as a Sutra. It builds the package, checks it, deploys it to test, waits for an approval and then deploys it to production. One handler looks after every problem on the way.`, `Connect production as a remote engine with its admin token in the vault, or use your CI pipeline (<a href="#ch-cicd">CI/CD</a>).`],
     ]),
   },
 ];

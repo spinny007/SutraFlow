@@ -30,10 +30,10 @@ const ARGS = process.argv.slice(2);
 const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=api takes just the screenshots of Building an API from a contract; --only=raml the RAML
 // walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
-// --only=social WhatsApp, Telegram, Facebook and YouTube.
+// --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors or social.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social or sites.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -479,6 +479,25 @@ async function main() {
         await js(`${H} [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith('Long-lived token'))?.scrollIntoView({ block: 'center' }); await wait(400);`); await shot('facebook-connection');
       } finally { await removeProject(project); await go('#designer'); }
     };
+    // 2.2.2: X and Wix connections, the samples that call each other, and what an If / else did.
+    const siteShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const p = await (await fetch('/api/projects', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Shop tour' }) })).json();
+        await fetch('/api/projects/' + p.id + '/samples', { method: 'POST', headers: h, body: JSON.stringify({ ids: ['socialpost', 'wooorders', 'wixorders', 'trycatch'] }) });
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      try {
+        await go('?tour#designer');
+        const whole = flow => js(`${H} if (!await openFlow('Sample: ${flow}')) throw new Error('No sample ${flow}'); document.querySelector('.react-flow__pane')?.click(); await wait(300); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800);`);
+        await whole('Post an article on LinkedIn and X'); await shot('social-post');
+        await whole('WooCommerce orders to the team'); await shot('shop-orders');
+        await js(`${H} await openFlow('Sample: Try and catch with logs'); btn('▶ Test')?.click(); await wait(3000); node('Amount above 0').querySelector('.anode').click(); await wait(500); tab('Output').click(); await wait(900);`); await shot('step-result');
+        const connection = (kind, name) => js(`${H} [...document.querySelectorAll('.list li button')].find(b => b.textContent.trim().startsWith('${kind}'))?.click(); await wait(700); [...document.querySelectorAll('button')].find(b => b.textContent.includes('${name}'))?.click(); await wait(1200);`);
+        await go('?tour#resources');
+        await connection('OAuth', 'Sample X'); await shot('x-connection');
+        await connection('Wix', 'Sample Wix'); await shot('wix-connection');
+      } finally { await removeProject(project); await go('#designer'); }
+    };
+    if (ONLY === 'sites') { await siteShots(); ws.close(); return; }
     if (ONLY === 'social') { await socialShots(); ws.close(); return; }
     if (ONLY === 'raml') { await ramlShots(); ws.close(); return; }
     if (ONLY === 'connectors') { await connectorShots(); ws.close(); return; }
@@ -486,6 +505,7 @@ async function main() {
 
     await connectorShots();
     await socialShots();
+    await siteShots();
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);

@@ -1,22 +1,82 @@
-# SutraFlow 2.2.1 release notes
+# SutraFlow 2.2.2 release notes
 
-Prepared 2026-12-24. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-25. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.1-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.1-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.1-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.1-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.1.zip` | The website of the chat sample |
+| `sutraflow-2.2.2-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.2-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.2-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.2-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.2.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.1`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.2`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.1 connects WhatsApp, and lets Sutras do more with Telegram, Facebook Pages and YouTube, with triggers that lose nothing when the server restarts. It also repairs the Facebook connection, which used a version of Meta's API that has ended.
+2.2.2 connects LinkedIn, X and Wix, gives Facebook Page statistics, shows in one line what each step did, and keeps the engine running when a network or a server goes away.
 
 ## In short
+
+- **LinkedIn**: posts with text, a link, images, a video, a document or a poll, as a person or as a company page; comments, page statistics, and a trigger for new comments.
+- **X**: posts, replies, polls, images and videos; your posts with their figures; mentions, and a trigger for them. X charges for each call: the user guide lists the prices, and how to set a limit.
+- **Wix**: blog articles, contacts, orders, stock, form entries and data collections, and a trigger for new orders, form entries and contacts.
+- **Facebook Page**: statistics of a Page and of a post.
+- **What a step did**: the Output tab, Runs and the Admin Console show a *Result* line, such as *20 greater than 19: true* for an If / else. Steps that only pass data on no longer show it as if it were theirs.
+- **Joomla**: an article now comes with its address, its whole text, and the time from which visitors can read it.
+- **New sample Sutras**: new WordPress or Joomla articles to LinkedIn and X after an approval, *X mention helper*, *LinkedIn page comments*, WooCommerce orders and a Wix order to the team. They call each other, and show how to handle errors.
+- **The three guides** are rewritten in plain, friendly language.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.2 in a folder of its own and run `bin/sutraflow upgrade` from there. The upgrade adds one column (`tasks.note`, for the Result line) and no table. The Administration Guide, *Upgrading*, has the notes for each version.
+
+**What changes for you:**
+- **The Output tab** of If / else, Switch, Router, Log, Set Local Variable, Wait and Confirm message shows *Result* first. The data is under *Data passed on*, which opens with a click. The data itself has not changed, so Sutras and mappings keep working.
+- **Facebook statistics** need the scope `read_insights`: add it to the connection and press *Reconnect account*.
+
+## Fixes in 2.2.2
+
+| Seen | Cause | Now |
+|---|---|---|
+| When the network or a RabbitMQ broker cut a connection, the whole engine stopped | The error of the connection was caught by nothing | The trigger starts again by itself, and the next message opens a new connection |
+| The same when a mail server cut its connection between two commands | The same, for the email trigger, the mailbox steps and *Test connection* | It is reported on the step or trigger, which tries again |
+| Other libraries could stop the engine in the same way | An error of an idle connection has nobody to report to | It is written to the log and the engine keeps running. Any other unexpected error still stops it, as before |
+| A server that did not answer held up a deployment and the start of the other triggers | The engine waited until every trigger had started | It waits a short time; the slow one goes on starting by itself, and its state says so |
+| With the network down, a trigger could ask the same server twice at once | The next check started while the last one was still waiting | One check at a time |
+| A file or email could start a second run when the connection was lost just after its first one | It could not be moved or marked, and nothing remembered that it was done | It is remembered, and moved or marked later without a second run |
+| A file changed while the run for its earlier content still worked could be marked as handled, and the change never started a run | When the run ended, the file trigger marked the file as it was then, not as the run had read it | The new content gets a run of its own |
+| The SFTP / FTP trigger, set to move or delete, could move or delete a file that was replaced during its run, unread | It looked at the name only | It compares size and time first; a replaced file stays for the next check |
+| In the sample shop's chat, the earlier messages disappeared when the conversation got a new id | The page began afresh with each new id | The shop keeps the messages, while an approval is awaited and after it, until *New conversation* or a new sign-in |
+| A chat page that waited for an approval lost the answer when the server restarted or the login ended meanwhile, and stopped asking after some minutes | Any error was taken for the answer | It asks again until the answer is there. In the shop it says *Waiting for approval* |
+| An unexpected error of a library could write a password or token of its address into the engine's log | The text was logged as the library gave it | Passwords, tokens and keys in such a text are replaced by \*\*\* |
+| With several engines, a sign-in (OAuth) could end without a reason | Two engines renewed it at the same moment, and some services accept each renewal once | One engine renews it, and the others use the result |
+| A new refresh token stored under the same secret name was ignored | The engine kept using the one it had saved | It notices the new one and uses it |
+| A Kafka trigger with a broker far away did not start | The client library gave up connecting after one second | Ten seconds |
+| On some Kafka-compatible brokers (seen with FlowMQ) no message was ever confirmed, so messages came again | The library sends an empty note in a form these brokers refuse, by closing the connection | The note is sent as empty text, which every broker takes |
+| On such a broker, a Kafka trigger cut off before its first message skipped what arrived meanwhile | The starting place could not be saved before the group existed | It is saved right after joining |
+
+## Not tested against the real service
+
+- **LinkedIn, X and Facebook statistics**, for want of test accounts, as before with WhatsApp, Telegram, Facebook Pages and YouTube. Every step and trigger was tested with stand-in servers that answer as the services' documentation says.
+- **Wix**: the same. Wix accepted the key of a real account, but that account has no site to try the steps on.
+- **X mentions**: X gives only the newest 800. When more arrive between two checks, the trigger says that some may be missing.
+- **Lost connections** of SQL Server and Oracle: guarded, not tried with real servers.
+
+## 2.2.2 release gate
+
+- New tests `lostconnections222`, `stepresult222`, `linkedin222`, `x222`, `wix222` and `samples222`; more in `kafka`, `remote`, `email220` and `social221`.
+- Kafka against a real FlowMQ broker over TLS: 10 of 10.
+- Real local sites: an article with a picture published on WordPress and on Joomla by the sample, and both articles found again by the samples that offer them for social media. Orders read from a real WooCommerce shop, each announced once. Telegram, LinkedIn and X were stand-ins there.
+- Full suite on the final code: 912 results, 875 passed, none failed, 37 skipped (tests that need a server of their own).
+- The same suites on PostgreSQL in memory (PGlite): all passed. Rounds that ran beside another test run on the same computer had time-outs; the round now runs four files at a time.
+- Real local PostgreSQL and MySQL servers: 101 passed, 1 skipped. One test file tripped while closing down on the busy computer, with all its tests passed; run again alone, it was clean.
+- Load test, 2.2.2 beside 2.2.1 on the same computer: the same speed, about 350 steps a second on SQLite with one engine; no failed and no repeated step.
+- The guide pictures, the new samples and the Traceability page looked at in a browser. Type checks clean.
+
+## Previous release: 2.2.1
+
+2.2.1 connects WhatsApp, and lets Sutras do more with Telegram, Facebook Pages and YouTube, with triggers that lose nothing when the server restarts. It also repairs the Facebook connection, which used a version of Meta's API that has ended.
 
 - **WhatsApp**: messages, approved templates, files, buttons, lists and reactions through Meta's Cloud API, and a trigger for messages and delivery reports.
 - **Telegram**: buttons, albums, locations, editing and deleting messages, and saving received files. The trigger has an output for pressed buttons.
@@ -25,17 +85,14 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Every setting can be a property**, in steps, triggers and connections alike, also the choices that show or hide other settings.
 - **New sample Sutras**: *WhatsApp order status*, *Telegram approval*, *Facebook comment alert* and *YouTube comment helper*.
 
-## Install and upgrade
+### Upgrading to 2.2.1
 
-Upgrade from 2.1.0 or later: unpack 2.2.1 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables. The Administration Guide, *Upgrading*, has the notes for each version.
-
-**What changes for you:**
 - **Facebook connections**: press *Reconnect account* once. Sign-ins made before last only some hours.
 - **Telegram triggers** handle what was sent while the server was down, up to 24 hours back.
 - **Long Telegram messages**: plain text over 4096 characters goes out in parts; a caption over 1024 characters fails the step.
 - **The guides** are in the package as before; the separate documents archive is no longer on the release page.
 
-## Fixes in 2.2.1
+### Fixes in 2.2.1
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -47,11 +104,11 @@ Upgrade from 2.1.0 or later: unpack 2.2.1 in a folder of its own and run `bin/su
 | When a PostgreSQL server used by a Sutra restarted, or closed its connections, the whole engine could stop | An error on a connection that no step was using was caught by nothing | It is logged, and the next query opens a new connection. A connection cut inside a transaction fails that step only. The same guard is in place for SQL Server, not tested against a real one |
 | When a setting such as *Operation* was a property, the settings that depend on it disappeared from the step | They were compared with the name of the property | They are all shown, because the value may differ on each server |
 
-## Not tested against the real service
+### Not tested against the real service in 2.2.1
 
 - WhatsApp, Telegram, Facebook Pages and YouTube, for want of test accounts: every step and trigger was tested with stand-in servers that answer as the services' documentation says, signed messages included. Checked with Meta itself, without an account: which version answers, and that it takes the token in a header.
 
-## 2.2.1 release gate
+### 2.2.1 release gate
 
 - New test `social221`: WhatsApp, Telegram, Facebook Page and YouTube steps and triggers against stand-in servers: limits, errors without tokens, wrong signatures, repeated deliveries, many messages in one delivery, restarts, the exchange of the Facebook token, a long-lived token from a secret, every setting as a property, and the four samples.
 - New test `dbpool-lost`: a real PostgreSQL server closes an idle connection and one inside a transaction; the engine goes on. The fault was found by the CI run before the release.
@@ -59,7 +116,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.1 in a folder of its own and run `bin/su
 - Full suite on SQLite, with real PostgreSQL and MySQL servers: 882 results, 867 passed, 13 skipped, 2 failed at first. One was a real fault, two steps of a new sample too close together, and is fixed. The other was a test of connection limits in the PostgreSQL round that timed out while the computer was busy. After that, the sample suites and the whole PostgreSQL round, `social221` included, passed. Type checks clean.
 - Full suite again after the PostgreSQL connection fix: 883 results, 868 passed, 13 skipped, 2 failed at first: the new test file had no licence header, and three tests of the PGlite round timed out with three parts of the suite running at once. The header was added; both then passed, the PGlite round run alone.
 
-## Previous release: 2.2.0
+## Earlier release: 2.2.0
 
 2.2.0 shows where every mapped value comes from, connects GitHub, WordPress, Joomla and weather services, answers and files emails, and fixes email triggers that could start many runs for one email.
 
