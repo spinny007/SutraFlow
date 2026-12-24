@@ -102,7 +102,7 @@ const ollamaActivity: Activity = {
     F('prompt', 'Prompt', 'textarea', '{{input}}', { tpl: true, ...when('op', 'generate', 'chat') }),
     F('messages', 'Messages (optional)', 'text', '', { tpl: true, help: 'A list of { role, content } for a whole conversation; replaces System and Prompt.', ...when('op', 'chat') }),
     F('input', 'Text to embed', 'text', '{{input.text}}', { tpl: true, help: 'One text or a list of texts.', ...when('op', 'embed') }),
-    F('images', 'Images (base64)', 'text', '', { tpl: true, help: 'For vision models: a list of base64 images, e.g. {{nodes.Read file.base64}}.', ...when('op', 'generate', 'chat') }),
+    F('images', 'Images (base64)', 'text', '', { tpl: true, help: 'For vision models: a list of base64 images, e.g. {{steps.Read file.base64}}.', ...when('op', 'generate', 'chat') }),
     F('format', 'Reply format', 'text', '', { help: 'Empty, json, or a JSON schema the reply must follow.', ...when('op', 'generate', 'chat') }),
     F('options', 'Options', 'kv', [], { help: 'Model options such as temperature 0.2, num_ctx 8192, num_predict 512, seed 42.', ...when('op', 'generate', 'chat', 'embed') }),
     F('keepAlive', 'Keep loaded for', 'text', '', { help: 'e.g. 5m or 1h; 0 unloads at once.', ...when('op', 'generate', 'chat', 'embed') }),

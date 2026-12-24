@@ -87,7 +87,7 @@ export function Inspector(p: Props) {
         {when === 'when' && (
           <div className="fld"><label htmlFor="econd">Condition <VarPicker target="econd" onInsert={insertCondition} /></label>
             <input id="econd" type="text" className="code" spellCheck={false} value={e?.condition || ''} onChange={ev => setEdge({ condition: ev.target.value })} />
-            <div className="hint"><code>{'{input.x}'}</code> is {a?.name}'s output; <code>{'{nodes.Name.x}'}</code>, <code>{'{vars.x}'}</code>, <code>{'{gv.X}'}</code> and <code>{'{ev.X}'}</code> work too. Examples: <code>{'={input.amount} > {gv.LIMIT}'}</code>, <code>{"=upper-case({input.country}) = 'IN'"}</code>, <code>{'=count({input.rows}) = 0'}</code>.</div>
+            <div className="hint"><code>{'{input.x}'}</code> is {a?.name}'s output; <code>{'{steps.Name.x}'}</code>, <code>{'{vars.x}'}</code>, <code>{'{gv.X}'}</code> and <code>{'{ev.X}'}</code> work too. Examples: <code>{'={input.amount} > {gv.LIMIT}'}</code>, <code>{"=upper-case({input.country}) = 'IN'"}</code>, <code>{'=count({input.rows}) = 0'}</code>.</div>
             {a && <ConditionDataBrowser from={a} doc={p.doc} design={p.design} run={p.run} outputs={p.run?.outputs || {}} localVars={p.run?.vars} onPick={path => insertCondition(`{${path}}`)} />}
           </div>
         )}

@@ -33,7 +33,7 @@ test('mapping names current input and earlier activities with their activity typ
   assert.equal(result.sources[0].label, 'start (Map data)');
   assert.equal(result.inputAliasName, 'Fetch customer');
   assert.equal(mappingDisplayRef('nodes.Fetch customer.id', result.inputAliasName), 'input.id');
-  assert.equal(mappingDisplayRef('nodes.Fetch customerExtra.id', result.inputAliasName), 'nodes.Fetch customerExtra.id');
+  assert.equal(mappingDisplayRef('nodes.Fetch customerExtra.id', result.inputAliasName), 'steps.Fetch customerExtra.id', 'the older word nodes is shown as steps');
   assert.equal(mappingDisplayRef('nodes["Read.v2"].amount', 'Read.v2'), 'input.amount');
   assert.equal(mappingDisplayRef('run.id'), 'sutra.id');
   assert.equal(mappingDisplayRef('process.id'), 'sutra.id');

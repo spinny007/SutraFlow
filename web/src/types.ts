@@ -63,7 +63,7 @@ export interface Meta {
   palettes: { id: string; name: string; color: string }[];
   activities: ActivityMeta[];
   resourceKinds: { kind: string; name: string; desc: string; icon?: string; fields: Field[] }[];
-  pipes: { name: string; help: string }[];
+  pipes: { name: string; help: string; group: string; use: string; from: unknown; to: unknown }[];
   functions: { name: string; group: string; sig: string; help: string; example?: string }[];
   version: string;
 }

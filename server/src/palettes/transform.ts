@@ -31,7 +31,7 @@ const compiled = new Map<string, any>();
 export const transformActivities: Activity[] = [
   {
     type: 'jsonata', palette: 'data', name: 'Transform (JSONata)', glyph: 'J', ports: ['out'],
-    desc: 'Reshapes JSON with a JSONata expression: filter rows, group, sum, rename, nest. $gv, $vars, $nodes and $trigger hold project variables, Sutra variables, earlier activities and the trigger.',
+    desc: 'Reshapes JSON with a JSONata expression: filter rows, group, sum, rename, nest. $gv, $vars, $steps and $trigger hold project variables, Sutra variables, earlier activities and the trigger.',
     fields: [
       F('source', 'Data', 'text', '{{input}}', { tpl: true, help: 'What the expression works on (its "$").' }),
       F('expression', 'Expression', 'code', `{
@@ -53,7 +53,7 @@ export const transformActivities: Activity[] = [
         if (compiled.size > 500) compiled.clear();
         compiled.set(src, expr);
       }
-      const bindings = { gv: c.scope.gv, vars: c.scope.vars, nodes: c.scope.nodes, trigger: c.scope.trigger, run: c.scope.run };
+      const bindings = { gv: c.scope.gv, vars: c.scope.vars, nodes: c.scope.nodes, steps: c.scope.nodes, trigger: c.scope.trigger, run: c.scope.run };
       try {
         const out = await expr.evaluate(c.v('source'), bindings);
         return { out: out === undefined ? null : JSON.parse(JSON.stringify(out)) };

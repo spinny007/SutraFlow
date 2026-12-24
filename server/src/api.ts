@@ -38,7 +38,7 @@ import { PALETTES } from './palettes/index.js';
 import { describeWsdl } from './palettes/soap.js';
 import { RESOURCE_KINDS, listResources, getResource, saveResource, deleteResource, inProject, knowledgeGranted } from './resources.js';
 import { getSecret, listSecrets, setSecret, deleteSecret, requireSecret } from './secrets.js';
-import { PIPES, resolve } from './template.js';
+import { PIPES, PIPE_USE, resolve } from './template.js';
 import * as auth from './auth.js';
 import * as access from './access.js';
 import type { Caller } from './access.js';
@@ -691,7 +691,7 @@ export async function buildAdmin(): Promise<FastifyInstance> {
     palettes: PALETTES,
     activities: activityMeta(),
     resourceKinds: RESOURCE_KINDS,
-    pipes: Object.entries(PIPES).map(([name, p]) => ({ name, help: p.help })),
+    pipes: Object.entries(PIPES).map(([name, p]) => ({ name, help: p.help, ...PIPE_USE[name] })),
     functions: functionCatalog(),
     version,
   }));

@@ -31,7 +31,7 @@ const RAW: { id: string; name: string; desc: string; doc: FlowDoc }[] = [
         { id: 'v', type: 'validate', name: 'Check id', x: 300, y: 160, config: { required: ['params.id'], source: '{{input}}' } },
         { id: 'h', type: 'httpRequest', name: 'Get order', x: 560, y: 100, config: { connection: '', auth: '', method: 'GET', url: 'https://httpbin.org/anything/orders/{{input.params.id}}', query: [{ k: 'expand', v: '{{input.query.expand | default:"none"}}' }], headers: [{ k: 'Accept', v: 'application/json' }], bodyType: 'none', body: '', parse: 'auto', failOn: '4xx or 5xx' }, settings: { retries: 2, retryDelayMs: 500, timeoutMs: 15000 } },
         { id: 'm', type: 'mapper', name: 'Shape reply', x: 820, y: 100, config: { start: 'empty', schema: '', mapping: { rules: {
-          orderId: { expr: '{nodes.Order API.params.id}' },
+          orderId: { expr: '{steps.Order API.params.id}' },
           source: { expr: "substring-before({input.body.url}, '?')" },
           checkedAt: { expr: "format-dateTime('DD-MM-YYYY HH:mm', current-dateTime(), 'Asia/Kolkata')" },
           status: { expr: "if({input.status} = 200, 'FOUND', 'UNKNOWN')" },

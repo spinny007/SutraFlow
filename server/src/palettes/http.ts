@@ -52,7 +52,7 @@ export const httpActivities: Activity[] = [
       F('bodyType', 'Body', 'select', 'json', { options: ['none', 'json', 'xml', 'text', 'form', 'mapped JSON', 'mapped XML'], ...when('method', 'POST', 'PUT', 'PATCH', 'DELETE'), help: 'Mapped: build the body field by field against a shared schema in the Input tab.' }),
       F('bodySchema', 'Body schema', 'schema', '', { ...when('bodyType', 'json', 'xml', 'mapped JSON', 'mapped XML'), help: 'Optional. Validate the completed request before sending.' }),
       F('bodyMapping', 'Request body', 'mapping', { rules: {} }, { schemaField: 'bodySchema', ...when('bodyType', 'mapped JSON', 'mapped XML') }),
-      F('body', 'Body content', 'code', '{\n  "orderId": "{{input.orderId}}"\n}', { tpl: true, help: 'For JSON, write JSON with {{ }} references, or one reference such as {{nodes.Map order}}.', ...when('bodyType', 'json', 'xml', 'text') }),
+      F('body', 'Body content', 'code', '{\n  "orderId": "{{input.orderId}}"\n}', { tpl: true, help: 'For JSON, write JSON with {{ }} references, or one reference such as {{steps.Map order}}.', ...when('bodyType', 'json', 'xml', 'text') }),
       F('form', 'Form fields', 'kv', [], { tpl: true, ...when('bodyType', 'form') }),
       F('parse', 'Read response as', 'select', 'auto', { options: ['auto', 'json', 'xml', 'text'] }),
       F('responseSchema', 'Response body schema', 'schema', '', { help: 'Optional. Validates the received response and describes it for later mapping. Calling an operation, it describes the success reply; replies are checked by Check replies.' }),

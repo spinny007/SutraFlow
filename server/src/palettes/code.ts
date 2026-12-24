@@ -40,6 +40,7 @@ const boot = \`
                     warn: (...a) => __logs.push(['warn', a.map(String).join(' ')]), error: (...a) => __logs.push(['error', a.map(String).join(' ')]) };
   const __d = JSON.parse(__json);
   const { input, nodes, vars, gv, trigger, run } = __d;
+  const steps = nodes;
   const __fn = async () => { \${code}\n };
   __fn().then(v => JSON.stringify({ ok: true, value: v === undefined ? null : v, logs: __logs }),
              e => JSON.stringify({ ok: false, error: (e && e.message) || String(e), logs: __logs }));
@@ -142,9 +143,9 @@ export function renderHtml(tpl: string, ctx: Record<string, any>): string {
 export const codeActivities: Activity[] = [
   {
     type: 'jsCode', palette: 'custom', name: 'JavaScript code', glyph: 'JS', ports: ['out'],
-    desc: 'Runs your JavaScript in a sandbox. Use input, nodes, vars, gv, trigger and run; return the output. console.log goes to the run log. No network or file access.',
+    desc: 'Runs your JavaScript in a sandbox. Use input, steps, vars, gv, trigger and run; return the output. console.log goes to the run log. No network or file access.',
     fields: [
-      F('code', 'Code', 'code', '// input = previous step output; nodes["Step name"] = any earlier step\nconst total = (input.lines || []).reduce((s, l) => s + l.qty * l.price, 0);\nreturn { ...input, total: Math.round(total * 100) / 100 };'),
+      F('code', 'Code', 'code', '// input = previous step output; steps["Step name"] = any earlier step\nconst total = (input.lines || []).reduce((s, l) => s + l.qty * l.price, 0);\nreturn { ...input, total: Math.round(total * 100) / 100 };'),
       F('timeoutMs', 'Time limit (ms)', 'number', 5000),
       F('memoryMb', 'Memory limit (MB)', 'number', 64),
     ],

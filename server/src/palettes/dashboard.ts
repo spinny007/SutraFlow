@@ -421,8 +421,8 @@ export const dashboardActivities: Activity[] = [
     type: 'dashboardReply', palette: 'dashboards', name: 'Dashboard reply', glyph: '↵', ports: ['out'],
     desc: 'Sends the charts to the dashboard page, in this order, with the choices of its filters. Use one at the end of every branch of a dashboard Sutra.',
     fields: [
-      F('charts', 'Charts', 'kv', [{ k: 'Revenue by month', v: '{{nodes.Revenue by month.chart}}' }], { tpl: true, help: 'One row per chart: a name for you, and the chart of a Chart step ({{nodes.<step>.chart}}), or the list of a Charts from AI step ({{nodes.<step>.charts}}).' }),
-      F('choices', 'Filter choices', 'kv', [], { tpl: true, help: 'Optional, per list filter: its field, and a list of choices, such as the rows of SELECT DISTINCT region FROM orders ({{nodes.Regions.rows}}: the first field of each row is used).' }),
+      F('charts', 'Charts', 'kv', [{ k: 'Revenue by month', v: '{{steps.Revenue by month.chart}}' }], { tpl: true, help: 'One row per chart: a name for you, and the chart of a Chart step ({{steps.<step>.chart}}), or the list of a Charts from AI step ({{steps.<step>.charts}}).' }),
+      F('choices', 'Filter choices', 'kv', [], { tpl: true, help: 'Optional, per list filter: its field, and a list of choices, such as the rows of SELECT DISTINCT region FROM orders ({{steps.Regions.rows}}: the first field of each row is used).' }),
       F('note', 'Note', 'text', '', { tpl: true, help: 'Optional line under the title, such as where the data comes from.' }),
     ],
     outputHint: { charts: [{ id: '', title: '', type: '' }], choices: {}, note: '' },

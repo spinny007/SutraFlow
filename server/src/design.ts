@@ -21,7 +21,7 @@ import { adhocTree, type MappingValue } from './mapping.js';
 import { parsePath } from './values.js';
 import { checkMapping } from './mapping-check.js';
 import { refsOf } from './expr.js';
-import { fieldLabel, offPathRefs, pathMessage } from './engine/paths.js';
+import { fieldLabel, isStepRoot, offPathRefs, pathMessage } from './engine/paths.js';
 import { calledContract, isContract, type CallContract } from './call-contract.js';
 
 /**
@@ -44,14 +44,14 @@ export interface NodeDesign {
 
 const ANY = (name: string): SNode => ({ name, type: 'any' });
 
-/** Shape at a simple reference such as {{input.items}} or ={nodes.Parse.rows}. */
+/** Shape at a simple reference such as {{input.items}} or ={steps.Parse.rows}. */
 export function shapeAt(expr: unknown, scope: { input: SNode | null; nodes: Record<string, SNode | null> }): SNode | null {
   const m = typeof expr === 'string' ? /^\s*(?:\{\{\s*([^{}|]+?)\s*\}\}|=\s*\{([^{}]+)\}\s*)\s*$/.exec(expr) : null;
   if (!m) return null;
   const parts = parsePath((m[1] || m[2]).trim());
   let cur: SNode | null | undefined;
   if (parts[0] === 'input') { cur = scope.input; parts.shift(); }
-  else if (parts[0] === 'nodes' && parts.length > 1) { cur = scope.nodes[parts[1]]; parts.splice(0, 2); }
+  else if (isStepRoot(parts[0]) && parts.length > 1) { cur = scope.nodes[parts[1]]; parts.splice(0, 2); }
   else return null;
   for (const p of parts) {
     if (!cur) return null;
@@ -159,7 +159,7 @@ function designNode(doc: FlowDoc, n: FlowNode, ins: { edge: { port: string }; fr
         const parts = parsePath(ref);
         let source: SNode | null | undefined;
         if (parts[0] === 'input') { source = input; parts.shift(); }
-        else if (parts[0] === 'nodes') { source = byName[parts[1]]; parts.splice(0, 2); }
+        else if (isStepRoot(parts[0])) { source = byName[parts[1]]; parts.splice(0, 2); }
         else continue;
         for (const part of parts) {
           if (!source || source.type === 'any' || !source.children) break;

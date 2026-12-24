@@ -77,8 +77,8 @@ export function stepsFrom(doc: FlowDoc, triggerId: string, port: string): FlowNo
   return doc.nodes.filter(n => seen.has(n.id));
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A reference to a field of the operation's request in a step: input.body.qty, trigger.body.qty, nodes.Orders API.body.qty. */
-const refPattern = (field: string) => new RegExp(`((?:^|[^\\w.])(?:input|trigger|nodes\\.[^.{}"'\\s][^.{}"']*)\\.)${esc(field)}(?![\\w])`, 'g');
+/** A reference to a field of the operation's request in a step: input.body.qty, trigger.body.qty, steps.Orders API.body.qty. */
+const refPattern = (field: string) => new RegExp(`((?:^|[^\\w.])(?:input|trigger|(?:nodes|steps)\\.[^.{}"'\\s][^.{}"']*)\\.)${esc(field)}(?![\\w])`, 'g');
 const uses = (n: FlowNode, field: string) => (JSON.stringify(n.config || {}).match(refPattern(field)) || []).length;
 
 export function alignPlan(doc: FlowDoc, projectId: string, triggerId: string): AlignPlan {

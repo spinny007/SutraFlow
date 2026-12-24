@@ -16,17 +16,17 @@
  * @end-sutra-file-overview */
 import crypto from 'node:crypto';
 import { hostname as osHostname } from 'node:os';
-import { getPath, asText, toNumber, isUnsafeKey } from './values.js';
+import { getPath, readRef, asText, toNumber, isUnsafeKey } from './values.js';
 
 /**
  * Mapping expressions (XPath-style functions and predicates, without XPath's quirks).
  *
  *   concat('Name : ', {input.name})
- *   format-date('DD-MM-YY', {nodes.Parse XML.Order.date})
+ *   format-date('DD-MM-YY', {steps.Parse XML.Order.date})
  *   string-to-base64(upper-case(substring-before({input.email}, '@')))
  *   if({input.amount} > 1000, 'big', 'small')
  *
- * {path} reads data (same paths as {{ }} templates: input, nodes.<Step>, trigger, vars, gv,
+ * {path} reads data (same paths as {{ }} templates: input, steps.<Step>, trigger, vars, gv,
  * secret, run, item, index). Functions nest freely; a "tib:" prefix is accepted and ignored.
  * Operators: + - * / div mod, = != < <= > >=, and, or. Parsed, never eval'ed.
  */
@@ -233,7 +233,7 @@ const ord = (a: any, b: any) => {
 export function evaluate(node: Node, ctx: Record<string, any>): any {
   switch (node.t) {
     case 'lit': return node.v;
-    case 'ref': return getPath(ctx, node.path);
+    case 'ref': return readRef(ctx, node.path);
     case 'list': return node.items.map(i => evaluate(i, ctx));
     case 'get': {
       const v = evaluate(node.base, ctx);

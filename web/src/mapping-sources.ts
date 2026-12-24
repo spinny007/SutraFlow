@@ -24,7 +24,7 @@ export function refsIn(src: unknown): string[] {
 }
 
 export function mappingPreviewNeedsRun(src: unknown, scope: Record<string, any>) {
-  return !scope.run?.id && !scope.sutra?.id && refsIn(src).some(ref => /^(input|nodes|run|sutra|process|vars|trigger|item|index|iteration)(\.|\[|$)/.test(ref));
+  return !scope.run?.id && !scope.sutra?.id && refsIn(src).some(ref => /^(input|steps|nodes|run|sutra|process|vars|trigger|item|index|iteration)(\.|\[|$)/.test(ref));
 }
 
 /** Resolve display aliases only; never rewrite stored formulas or invent source data. */
@@ -32,9 +32,11 @@ export function mappingDisplayRef(ref: string, inputName?: string) {
   for (const alias of ['run', 'process']) {
     if (ref === alias || ref.startsWith(alias + '.') || ref.startsWith(alias + '[')) return 'sutra' + ref.slice(alias.length);
   }
+  // nodes. is the older word for steps. (2.2.0); Sutra Data shows steps.
+  if (/^nodes(?=\.|\[)/.test(ref)) return mappingDisplayRef('steps' + ref.slice(5), inputName);
   if (inputName) {
     const segment = /^[^.[\]{}|"'\s][^.[\]{}|"']*$/.test(inputName) ? '.' + inputName : `["${inputName}"]`;
-    const root = 'nodes' + segment;
+    const root = 'steps' + segment;
     if (ref === root || ref.startsWith(root + '.') || ref.startsWith(root + '[')) return 'input' + ref.slice(root.length);
   }
   return ref;

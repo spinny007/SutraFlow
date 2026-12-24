@@ -584,7 +584,7 @@ export function exportSource(id: string, by: string) {
   const add = (x: number, y: number, sourceTpl: string, text: string, meta: { k: string; v: string }[]) => N('k', 'knowledgeAdd', 'Add to knowledge', x, y,
     { knowledge: kb.id, source: sourceTpl, text, unchanged: 'skip', meta: [...meta, { k: 'managedSource', v: s.name }] },
     `Adds or replaces the item under ${prefix || 'its own name'}; an unchanged item is skipped, so vectors are made only for what changed.`);
-  const keep = (x: number, y: number) => N('r', 'knowledgeRemove', 'Remove what went away', x, y, { knowledge: kb.id, action: 'keep only these sources', keep: '{{nodes.Current items.sources}}', under: area },
+  const keep = (x: number, y: number) => N('r', 'knowledgeRemove', 'Remove what went away', x, y, { knowledge: kb.id, action: 'keep only these sources', keep: '{{steps.Current items.sources}}', under: area },
     `Items no longer in the source leave the knowledge base. Only sources under ${area || 'the whole base'} are touched.`);
   const log = (x: number, y: number) => N('l', 'log', 'Log the feed', x, y, { level: 'info', message: `${s.name}: {{input.removed}} removed` }, 'One line per feed.');
   let nodes: FlowNode[], edges: any[];
