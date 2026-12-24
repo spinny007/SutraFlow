@@ -41,6 +41,8 @@ import { calledContract } from './call-contract.js';
  */
 const N = (id: string, type: string, name: string, x: number, y: number, config: Record<string, any> = {}, settings?: FlowNode['settings']): FlowNode =>
   ({ id, type, name, x, y, config, ...(settings ? { settings } : {}) });
+/** A plain picture (PNG, 640 x 360) for the samples that upload one. */
+const SAMPLE_PICTURE = 'iVBORw0KGgoAAAANSUhEUgAAAoAAAAFoAQMAAAD9/NgSAAAAA1BMVEUtfVqGwFc4AAAAMklEQVR42u3BAQ0AAADCoPdP7ewBFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3cegAATDOVLsAAAAASUVORK5CYII=';
 let e = 0;
 const E = (from: string, to: string, port = 'out') => ({ id: `e${++e}`, from, port, to });
 /** A step with its description: shown on the canvas and in the Sutra's documentation. */
@@ -117,6 +119,11 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'twitch', name: 'Twitch: going live', palettes: 'Apps and social', desc: 'When the channel goes live, a welcome in the chat; after the stream, the follower count.', needs: 'a Twitch application (dev.twitch.tv)' },
   { id: 'discord', name: 'Discord: order status bot', palettes: 'Apps and social', desc: 'A bot answers !status <order> in a channel with an embed.', needs: 'a Discord bot token' },
   { id: 'telegram', name: 'Telegram: order status bot and alerts', palettes: 'Apps and social', desc: 'A bot answers /status <order> in any chat; an alert Sutra other Sutras call posts to the team chat.', needs: 'a Telegram bot token from @BotFather' },
+  { id: 'github', name: 'GitHub: new issue to the team chat', palettes: 'Apps and social', desc: 'A new issue in a repository goes to the team\'s Telegram chat, and the person who opened it gets a reply on the issue.', needs: 'a GitHub token for one repository; a Telegram bot token' },
+  { id: 'weather', name: 'Weather alert', palettes: 'Apps and social, Flow control', desc: 'Every morning, reads the forecast for a town and warns when rain is likely. Works at once with the free Open-Meteo service.', needs: 'internet access; for commercial use, an OpenWeather or paid Open-Meteo key' },
+  { id: 'articles', name: 'Article with an image to WordPress and Joomla', palettes: 'Apps and social, Data and mapping', desc: 'One article with its picture becomes a draft on a WordPress site and on a Joomla site at the same time.', needs: 'a WordPress application password; a Joomla API token' },
+  { id: 'mailreply', name: 'Email: answer, file and list', palettes: 'Email, Flow control', desc: 'Answers each new order email in the same conversation and moves it to a folder; every evening lists the emails still unread.', needs: 'an Email (IMAP) and an Email (SMTP) connection' },
+  { id: 'webform', name: 'Website form to action', palettes: 'Databases, Email, Data and mapping', desc: 'Reads each new entry of a Metro Form Builder form (Joomla) once from the website\'s database, and sends the visitor a confirmation email.', needs: 'a database user of the website that may only read; an Email (SMTP) connection' },
   { id: 'skills', name: 'MCP skills: Write CSV file, Post to Facebook page', palettes: 'Triggers, AI, Files, Apps', desc: 'Two Sutras that AI assistants call as tools, on a sample MCP server.', needs: 'a security policy on the MCP server; a Facebook connection for posting' },
 ];
 
@@ -199,7 +206,7 @@ export function addSamples(projectId: string, ids?: string[]) {
         },
       } }),
       N('l', 'log', 'Log invoice', 740, 200, { level: 'info', message: "=concat('Invoice ', {input.invoiceNo}, ': ', count({input.lines}), ' lines in ', count({input.byCountry}), ' countries')" }),
-      N('end', 'end', 'Done', 1080, 200, { stop: 'this branch', result: '{{nodes.Build invoice}}' }),
+      N('end', 'end', 'Done', 1080, 200, { stop: 'this branch', result: '{{steps.Build invoice}}' }),
     ],
     edges: [E('s', 'm'), E('m', 'l'), E('l', 'end')],
   });
@@ -345,7 +352,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('f', 'filter', 'Paid only', 960, 200, { list: '{{input.rows}}', field: 'status', op: 'equals', value: 'paid' }),
       N('a', 'aggregate', 'Total per country', 1260, 200, { list: '{{input.items}}', field: 'amount', fn: 'sum', groupBy: 'country' }),
       N('j', 'renderJson', 'As JSON', 1560, 200, { source: 'value', value: '{{input}}', pretty: true }),
-      N('l', 'log', 'Log totals', 1860, 200, { level: 'info', message: 'Paid total {{nodes.Total per country.result}}: {{input.text}}' }),
+      N('l', 'log', 'Log totals', 1860, 200, { level: 'info', message: 'Paid total {{steps.Total per country.result}}: {{input.text}}' }),
     ],
     edges: [E('s', 'w'), E('w', 'r'), E('r', 'f'), E('f', 'a'), E('a', 'j'), E('j', 'l')],
   });
@@ -524,19 +531,19 @@ export function addSamples(projectId: string, ids?: string[]) {
         D(N('t', 'dashboardPage', 'Sales dashboard', 60, 300, { name: 'sales', title: 'Sales', description: 'Revenue and orders of the shop.', policy: '', refreshSeconds: 60, cachePer: 'everyone', columns: 2 }), 'The page /dash/sales. Choose a security policy before anyone outside this machine may see it.'),
         Q('q1', 'Monthly sales', 300, 60, "WITH m(month, revenue, orders) AS (VALUES ('2026-06', 182000, 410), ('2026-07', 196500, 436), ('2026-08', 175200, 398), ('2026-09', 221900, 489), ('2026-10', 248300, 531)) SELECT month, revenue, orders FROM m ORDER BY month", 'Revenue and orders per month.'),
         C('c1', 'Revenue by month', 540, 60, { rows: '{{input.rows}}', type: 'area', category: 'month', values: 'revenue', unit: 'INR' }, 'An area chart of revenue per month.'),
-        C('c2', 'Total revenue', 780, 60, { rows: '{{nodes.Monthly sales.rows}}', type: 'number', category: 'month', values: 'revenue', unit: 'INR' }, 'A number: the revenue of the months added up.'),
+        C('c2', 'Total revenue', 780, 60, { rows: '{{steps.Monthly sales.rows}}', type: 'number', category: 'month', values: 'revenue', unit: 'INR' }, 'A number: the revenue of the months added up.'),
         Q('q2', 'Orders per category', 300, 220, "WITH c(category, orders) AS (VALUES ('Tea', 1240), ('Cups', 486), ('Pots', 233), ('Spices', 305)) SELECT category, orders FROM c", 'Orders per product category.'),
         D(N('sg', 'jsonata', 'Chart suggestion', 540, 220, { source: '{{input}}', expression: '{ "suggestion": { "type": "donut", "title": "Orders by category", "category": "category", "values": ["orders", "profit"] } }' }),
           'Stands in for an AI prompt asked to choose a chart. It names "profit", which is not in the data: the check refuses that part, logs it and keeps the settings of the Chart step.'),
-        C('c3', 'Orders by category', 780, 220, { rows: '{{nodes.Orders per category.rows}}', type: 'pie', category: 'category', values: 'orders', suggested: '{{input.suggestion}}' }, 'Takes its settings from the suggestion when they pass the check: known settings and fields of the data only.'),
+        C('c3', 'Orders by category', 780, 220, { rows: '{{steps.Orders per category.rows}}', type: 'pie', category: 'category', values: 'orders', suggested: '{{input.suggestion}}' }, 'Takes its settings from the suggestion when they pass the check: known settings and fields of the data only.'),
         Q('q3', 'Product revenue', 300, 380, "WITH p(product, revenue) AS (VALUES ('Assam tea, 250 g', 96500), ('Glass tea mugs', 71200), ('Cast iron tea pot', 64800), ('Darjeeling first flush', 52300), ('Masala chai mix', 31900), ('Clay cups, 12', 22400)) SELECT product, revenue FROM p", 'Revenue per product.'),
         C('c4', 'Top products', 540, 380, { rows: '{{input.rows}}', type: 'horizontal bar', category: 'product', values: 'revenue', sort: 'descending', limit: 5, unit: 'INR', palette: 'Calm' }, 'The five best-selling products, largest first.'),
         Q('q4', 'Newest orders', 300, 540, "WITH o(order_no, customer, total, status) AS (VALUES ('A-2210', 'Asha Traders', 4200, 'shipped'), ('A-2209', 'Kandy Stores', 1850, 'packing'), ('A-2208', 'Pune Cafe', 9600, 'shipped'), ('A-2207', 'Hill Tea House', 2400, 'delivered')) SELECT order_no, customer, total, status FROM o", 'The newest orders.'),
         C('c5', 'Latest orders', 540, 540, { rows: '{{input.rows}}', type: 'table', category: 'order_no', values: 'customer, total, status' }, 'A table of the newest orders.'),
         D(N('m', 'merge', 'All charts', 1020, 300), 'Waits for every chart.'),
         D(N('r', 'dashboardReply', 'Dashboard reply', 1260, 300, { note: 'Shop sales, refreshed every minute.', charts: [
-          { k: 'Total revenue', v: '{{nodes.Total revenue.chart}}' }, { k: 'Revenue by month', v: '{{nodes.Revenue by month.chart}}' },
-          { k: 'Orders by category', v: '{{nodes.Orders by category.chart}}' }, { k: 'Top products', v: '{{nodes.Top products.chart}}' }, { k: 'Latest orders', v: '{{nodes.Latest orders.chart}}' },
+          { k: 'Total revenue', v: '{{steps.Total revenue.chart}}' }, { k: 'Revenue by month', v: '{{steps.Revenue by month.chart}}' },
+          { k: 'Orders by category', v: '{{steps.Orders by category.chart}}' }, { k: 'Top products', v: '{{steps.Top products.chart}}' }, { k: 'Latest orders', v: '{{steps.Latest orders.chart}}' },
         ] }), 'Sends the charts to the page, in this order.'),
       ],
       edges: [E('t', 'q1'), E('q1', 'c1'), E('c1', 'c2'), E('t', 'q2'), E('q2', 'sg'), E('sg', 'c3'), E('t', 'q3'), E('q3', 'c4'), E('t', 'q4'), E('q4', 'c5'), E('c2', 'm'), E('c3', 'm'), E('c4', 'm'), E('c5', 'm'), E('m', 'r')],
@@ -556,7 +563,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       return `('S-${3000 + i}', '${d}', '${regions[(i * 3 + Math.floor(i / 7)) % 4]}', '${cats[(i * 5) % 4]}', '${custs[(i * 11) % 7]}', ${(350 + ((i * 53) % 29) * 85 + Math.floor(i / 30) * 120).toFixed(2)}, '${['delivered', 'shipped', 'packing'][i % 3]}')`;
     }).join(',\n  ');
     const filtered = "FROM {{gv.ORDERS_TABLE}}\n-- The page sends every filter, and an empty one ('' for All, or no date) matches every row.\n-- Each filter value goes to MySQL as a bound parameter, never into this text.\nWHERE ({{trigger.params.region}} = '' OR region = {{trigger.params.region}})\n  AND ({{trigger.params.category}} = '' OR FIND_IN_SET(category, {{trigger.params.category}}) > 0)\n  AND ({{trigger.params.order_date_from}} = '' OR order_date >= {{trigger.params.order_date_from}})\n  AND ({{trigger.params.order_date_to}} = '' OR order_date <= {{trigger.params.order_date_to}})";
-    const C = (id: string, name: string, x: number, y: number, cfg: Record<string, any>, d: string) => D(N(id, 'chart', name, x, y, { rows: '{{nodes.Filtered orders.rows}}', listPath: '', title: name, stack: false, sort: 'none', limit: 1000, unit: 'INR', palette: 'SutraFlow', aggregate: 'sum', dateGroup: 'none', splitBy: '', kpi: 'total', previous: '', target: '', better: 'higher', filters: '{{trigger.filters}}', suggested: '', ...cfg }), d);
+    const C = (id: string, name: string, x: number, y: number, cfg: Record<string, any>, d: string) => D(N(id, 'chart', name, x, y, { rows: '{{steps.Filtered orders.rows}}', listPath: '', title: name, stack: false, sort: 'none', limit: 1000, unit: 'INR', palette: 'SutraFlow', aggregate: 'sum', dateGroup: 'none', splitBy: '', kpi: 'total', previous: '', target: '', better: 'higher', filters: '{{trigger.filters}}', suggested: '', ...cfg }), d);
     dashboardMore.push(
       save({
         name: 'Sample: Sales orders install',
@@ -592,10 +599,10 @@ export function addSamples(projectId: string, ids?: string[]) {
           C('c5', 'Latest orders', 560, 880, { type: 'table', category: 'order_no', values: 'order_date, region, category, customer, total, status', aggregate: 'none', limit: 12, unit: '' }, 'The newest orders, as the query sorted them.'),
           D(N('m', 'merge', 'All charts', 820, 460), 'Waits for every chart and both choice lists.'),
           D(N('r', 'dashboardReply', 'Dashboard reply', 1060, 460, { note: '', charts: [
-            { k: 'Revenue this month', v: '{{nodes.Revenue this month.chart}}' }, { k: 'Orders', v: '{{nodes.Orders.chart}}' }, { k: 'Share by region', v: '{{nodes.Share by region.chart}}' },
-            { k: 'Revenue by month and region', v: '{{nodes.Revenue by month and region.chart}}' }, { k: 'Revenue by category', v: '{{nodes.Revenue by category.chart}}' },
-            { k: 'Best customers', v: '{{nodes.Best customers.chart}}' }, { k: 'Latest orders', v: '{{nodes.Latest orders.chart}}' },
-          ], choices: [{ k: 'region', v: '{{nodes.Regions.rows}}' }, { k: 'category', v: '{{nodes.Categories.rows}}' }] }), 'Sends the charts in this order, with the choices of the filters.'),
+            { k: 'Revenue this month', v: '{{steps.Revenue this month.chart}}' }, { k: 'Orders', v: '{{steps.Orders.chart}}' }, { k: 'Share by region', v: '{{steps.Share by region.chart}}' },
+            { k: 'Revenue by month and region', v: '{{steps.Revenue by month and region.chart}}' }, { k: 'Revenue by category', v: '{{steps.Revenue by category.chart}}' },
+            { k: 'Best customers', v: '{{steps.Best customers.chart}}' }, { k: 'Latest orders', v: '{{steps.Latest orders.chart}}' },
+          ], choices: [{ k: 'region', v: '{{steps.Regions.rows}}' }, { k: 'category', v: '{{steps.Categories.rows}}' }] }), 'Sends the charts in this order, with the choices of the filters.'),
         ],
         edges: [E('t', 'q'), E('t', 'qr'), E('t', 'qc'), E('q', 'k1'), E('q', 'k2'), E('q', 'c1'), E('q', 'c2'), E('q', 'c3'), E('q', 'c4'), E('q', 'c5'),
           ...['k1', 'k2', 'c1', 'c2', 'c3', 'c4', 'c5'].map(to => E('q', to, 'empty')),
@@ -604,7 +611,7 @@ export function addSamples(projectId: string, ids?: string[]) {
     );
   }
   if (want('dashboardjson')) {
-    const J = (id: string, name: string, x: number, y: number, cfg: Record<string, any>, d: string) => D(N(id, 'chart', name, x, y, { rows: '{{nodes.Orders API}}', listPath: 'data.orders', title: name, stack: false, sort: 'none', limit: 1000, unit: 'INR', palette: 'SutraFlow', aggregate: 'sum', dateGroup: 'none', splitBy: '', kpi: 'total', previous: '', target: '', better: 'higher', filters: '{{trigger.filters}}', suggested: '', ...cfg }), d);
+    const J = (id: string, name: string, x: number, y: number, cfg: Record<string, any>, d: string) => D(N(id, 'chart', name, x, y, { rows: '{{steps.Orders API}}', listPath: 'data.orders', title: name, stack: false, sort: 'none', limit: 1000, unit: 'INR', palette: 'SutraFlow', aggregate: 'sum', dateGroup: 'none', splitBy: '', kpi: 'total', previous: '', target: '', better: 'higher', filters: '{{trigger.filters}}', suggested: '', ...cfg }), d);
     dashboardMore.push(save({
       name: 'Sample: Dashboard from JSON',
       description: 'Published at /dash/orders-json while deployed. "Orders API" stands in for an API answer: an object whose list of orders is at data.orders, each with a nested customer. Replace it with an HTTP request to your own API (the Chart steps read its body; set List inside to the path of the list). The Chart steps group the raw orders by month, split them by channel, add up nested fields (customer.city) and apply the page filters themselves, as the data is not in a database: region, channels, dates and a search on the city. Charts from AI plans more charts from the fields it finds: built-in rules here; choose an AI provider and the model chooses, every chart checked against the allow-list and the numbers worked out from the rows. No security policy: local demonstration only.',
@@ -635,13 +642,13 @@ export function addSamples(projectId: string, ids?: string[]) {
         J('c1', 'Revenue by month and channel', 560, 320, { type: 'line', category: 'order_date', values: 'total', dateGroup: 'month', splitBy: 'channel' }, 'Grouped by month, one line per channel.'),
         J('c2', 'Revenue by city', 560, 460, { type: 'bar', category: 'customer.city', values: 'total', sort: 'descending' }, 'A nested field (customer.city) as the category.'),
         J('c3', 'Orders by region', 560, 600, { type: 'pie', category: 'region', values: '', aggregate: 'count', unit: '' }, 'Counts the orders per region; a click on a slice sets the region filter.'),
-        D(N('ai', 'chartsFromAi', 'Suggested charts', 560, 740, { provider: '', rows: '{{nodes.Orders API}}', listPath: 'data.orders', question: 'The most important figures for a manager: totals, the trend over time, the best and worst categories.', most: 3, sampleRows: 5, palette: 'Calm', filters: '{{trigger.filters}}', effort: 'low' }),
+        D(N('ai', 'chartsFromAi', 'Suggested charts', 560, 740, { provider: '', rows: '{{steps.Orders API}}', listPath: 'data.orders', question: 'The most important figures for a manager: totals, the trend over time, the best and worst categories.', most: 3, sampleRows: 5, palette: 'Calm', filters: '{{trigger.filters}}', effort: 'low' }),
           'Plans three more charts from the fields it finds: built-in rules without an AI provider. With one, the model chooses; every chart is checked and the numbers come from the rows.'),
         D(N('m', 'merge', 'All charts', 820, 400), 'Waits for every chart.'),
         D(N('r', 'dashboardReply', 'Dashboard reply', 1060, 400, { note: '', choices: [], charts: [
-          { k: 'Revenue', v: '{{nodes.Revenue.chart}}' }, { k: 'Average order', v: '{{nodes.Average order.chart}}' }, { k: 'Orders by region', v: '{{nodes.Orders by region.chart}}' },
-          { k: 'Revenue by month and channel', v: '{{nodes.Revenue by month and channel.chart}}' }, { k: 'Revenue by city', v: '{{nodes.Revenue by city.chart}}' },
-          { k: 'Suggested charts', v: '{{nodes.Suggested charts.charts}}' },
+          { k: 'Revenue', v: '{{steps.Revenue.chart}}' }, { k: 'Average order', v: '{{steps.Average order.chart}}' }, { k: 'Orders by region', v: '{{steps.Orders by region.chart}}' },
+          { k: 'Revenue by month and channel', v: '{{steps.Revenue by month and channel.chart}}' }, { k: 'Revenue by city', v: '{{steps.Revenue by city.chart}}' },
+          { k: 'Suggested charts', v: '{{steps.Suggested charts.charts}}' },
         ] }), 'Sends the charts in this order; the suggested charts come as one list.'),
       ],
       edges: [E('t', 'j'), E('j', 'k1'), E('j', 'k2'), E('j', 'c1'), E('j', 'c2'), E('j', 'c3'), E('j', 'ai'), E('k1', 'm'), E('k2', 'm'), E('c1', 'm'), E('c2', 'm'), E('c3', 'm'), E('ai', 'm'), E('m', 'r')],
@@ -689,9 +696,9 @@ export function addSamples(projectId: string, ids?: string[]) {
           D(N('k', 'knowledgeAdd', 'Add the product', 1260, 120, { knowledge: kbProducts.id, source: '{{input.source}}', text: '{{input.text}}', unchanged: 'skip',
             meta: [{ k: 'category', v: '{{input.category}}' }, { k: 'price', v: '{{input.price}}' }, { k: 'url', v: '{{input.url}}' }, { k: 'name', v: '{{input.name}}' }] }),
             'Adds or replaces the product under products/<id>. Same text as before: skip, so a feed every 30 minutes makes vectors only for changed products.'),
-          D(N('r', 'knowledgeRemove', 'Remove unpublished products', 1020, 320, { knowledge: kbProducts.id, action: 'keep only these sources', keep: '{{nodes.Current products.sources}}', under: 'products' }),
+          D(N('r', 'knowledgeRemove', 'Remove unpublished products', 1020, 320, { knowledge: kbProducts.id, action: 'keep only these sources', keep: '{{steps.Current products.sources}}', under: 'products' }),
             'Products deleted or unpublished in the table leave the knowledge base too. Only sources under products/ are touched.'),
-          D(N('l', 'log', 'Log the feed', 1260, 320, { level: 'info', message: 'Product knowledge: {{nodes.Each product.count}} published, {{input.removed}} removed' }), 'One line per feed.'),
+          D(N('l', 'log', 'Log the feed', 1260, 320, { level: 'info', message: 'Product knowledge: {{steps.Each product.count}} published, {{input.removed}} removed' }), 'One line per feed.'),
         ],
         edges: [E('t', 'q'), E('q', 'c'), E('c', 'f'), E('f', 'm', 'item'), E('m', 'k'), E('f', 'r', 'done'), E('r', 'l')],
       }),
@@ -828,7 +835,7 @@ export function addSamples(projectId: string, ids?: string[]) {
         D(N('s', 'switch', 'Skill', 1260, 440, { value: '{{input.intent}}', cases: skills.map(x => x[0]).join(', ') }), 'One branch per skill; anything else gets the help text.'),
         ...skills.map(([id, name, expression, y, d]) => D(N(`s-${id}`, 'jsonata', name, 1500, y, { source: '{{input}}', expression }), d)),
         D(N('h', 'jsonata', 'Help', 1500, 1000, { source: '{{input}}', expression: help }), 'What the chat can do, with an example question for each skill.'),
-        D(N('r', 'agentReply', 'Reply', 1740, 440, { answer: '{{input.answer}}\n(message {{nodes.Who is asking.count}} in this conversation)', status: 'answer', sessionId: '{{trigger.sessionId}}' }), 'Sends the answer back to the chat; the caller gets it with the conversation token.'),
+        D(N('r', 'agentReply', 'Reply', 1740, 440, { answer: '{{input.answer}}\n(message {{steps.Who is asking.count}} in this conversation)', status: 'answer', sessionId: '{{trigger.sessionId}}' }), 'Sends the answer back to the chat; the caller gets it with the conversation token.'),
       ],
       edges: [E('t', 'k'), E('k', 'm'), E('m', 'd'), E('d', 'u'), E('u', 's'), ...skills.map(([id]) => E('s', `s-${id}`, id)), E('s', 'h', 'default'), ...skills.map(([id]) => E(`s-${id}`, 'r')), E('h', 'r')],
     });
@@ -846,7 +853,7 @@ export function addSamples(projectId: string, ids?: string[]) {
         approved: { expr: 'number({input.amount}) <= 5000' }, limit: { expr: '5000' }, checkedBy: { expr: '{run.name}' },
       } } }), 'The rule: credit is approved up to 5,000. The correlation id is copied into the result, never made again here.'),
       D(N('l', 'log', 'Log decision', 580, 200, { level: 'info', message: 'Credit for order {{input.orderId}}: approved {{input.approved}} [correlation {{input.correlationId}}, run {{run.id}}]' }), 'One line with the business key, the correlation id and this run id: search the project log for any of them.'),
-      D(N('r', 'return', 'Return decision', 840, 200, { source: 'value', value: '{{nodes.Decide credit}}' }), 'Hands the decision back to the intake Sutra.'),
+      D(N('r', 'return', 'Return decision', 840, 200, { source: 'value', value: '{{steps.Decide credit}}' }), 'Hands the decision back to the intake Sutra.'),
     ],
     edges: [E('s', 'm'), E('m', 'l'), E('l', 'r')],
   });
@@ -872,14 +879,14 @@ export function addSamples(projectId: string, ids?: string[]) {
         correlationId: { expr: "concat('ord-', {input.orderId})" }, intakeRun: { expr: '{run.id}' },
       } } }), 'Made once, at the door: the correlation id from the business key, and this run id. Every later step and Sutra passes them on.'),
       D(N('l1', 'log', 'Log received', 540, 200, { level: 'info', message: 'Order {{input.orderId}} received for {{input.amount}} {{input.currency}} [correlation {{input.correlationId}}, run {{run.id}}]' }), 'The business milestone, with the keys a support call would mention.'),
-      D(N('c', 'callProcess', 'Check credit', 780, 200, { process: traceCredit ? traceCredit.id : '', use: 'deployed (draft while testing)', wait: true, source: 'value', input: '{{nodes.Add trace ids}}', resultSchema: '' }), 'Calls the credit check and waits. Its run is linked to this one in Traceability (called by / calls).'),
+      D(N('c', 'callProcess', 'Check credit', 780, 200, { process: traceCredit ? traceCredit.id : '', use: 'deployed (draft while testing)', wait: true, source: 'value', input: '{{steps.Add trace ids}}', resultSchema: '' }), 'Calls the credit check and waits. Its run is linked to this one in Traceability (called by / calls).'),
       D(N('ev', 'mapper', 'Order event', 1020, 200, { start: 'empty', schema: '', mapping: { rules: {
-        event: { expr: "if({input.approved}, 'order.accepted', 'order.refused')" }, orderId: { expr: '{nodes.Add trace ids.orderId}' }, customerId: { expr: '{nodes.Add trace ids.customerId}' },
-        approved: { expr: '{input.approved}' }, correlationId: { expr: '{nodes.Add trace ids.correlationId}' }, sourceRun: { expr: '{run.id}' },
+        event: { expr: "if({input.approved}, 'order.accepted', 'order.refused')" }, orderId: { expr: '{steps.Add trace ids.orderId}' }, customerId: { expr: '{steps.Add trace ids.customerId}' },
+        approved: { expr: '{input.approved}' }, correlationId: { expr: '{steps.Add trace ids.correlationId}' }, sourceRun: { expr: '{run.id}' },
       } } }), 'The event other Sutras react to: what happened, the keys, the correlation id and the run that sent it.'),
       D(N('p', 'channelPublish', 'Announce order', 1260, 200, { channel: 'sample_order_events', message: '{{input}}', required: false }), 'Tells every deployed Sutra listening on the channel (the notification hub). Not required: with no listener the order still goes on.'),
-      D(N('l2', 'log', 'Log announced', 1500, 200, { level: 'info', message: 'Order {{nodes.Order event.orderId}}: {{nodes.Order event.event}} sent to {{input.delivered}} listener(s) [correlation {{nodes.Add trace ids.correlationId}}, run {{run.id}}]' }), 'Says how many Sutras received the event.'),
-      D(N('x', 'log', 'Log credit failure', 1020, 380, { level: 'error', message: 'Credit check failed for order {{nodes.Add trace ids.orderId}}: {{input.error.message}} [correlation {{nodes.Add trace ids.correlationId}}, run {{run.id}}]' }), 'The called Sutra failed: the error with the same keys, so it is found with the rest of the order.'),
+      D(N('l2', 'log', 'Log announced', 1500, 200, { level: 'info', message: 'Order {{steps.Order event.orderId}}: {{steps.Order event.event}} sent to {{input.delivered}} listener(s) [correlation {{steps.Add trace ids.correlationId}}, run {{run.id}}]' }), 'Says how many Sutras received the event.'),
+      D(N('x', 'log', 'Log credit failure', 1020, 380, { level: 'error', message: 'Credit check failed for order {{steps.Add trace ids.orderId}}: {{input.error.message}} [correlation {{steps.Add trace ids.correlationId}}, run {{run.id}}]' }), 'The called Sutra failed: the error with the same keys, so it is found with the rest of the order.'),
     ],
     edges: [E('s', 'm'), E('m', 'l1'), E('l1', 'c'), E('c', 'ev'), E('c', 'x', 'error'), E('ev', 'p'), E('p', 'l2')],
   });
@@ -971,7 +978,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('r', 'renderCsv', 'As CSV', 700, 220, { list: '{{input.items}}', delim: ',' }),
       N('w', 'fileWrite', 'Write clean copy', 1020, 220, { folder: `${folder}/clean`, path: '{{trigger.name}}', format: 'text', content: '{{input.text}}', encoding: 'utf-8', append: false, overwrite: true }),
       N('m', 'fileMove', 'Move original', 1340, 160, { folder: inbox, action: 'move', from: '{{trigger.name}}', to: "=concat('processed/', {trigger.name})", overwrite: true }),
-      N('l', 'log', 'Log done', 1660, 160, { level: 'info', message: '{{trigger.name}}: {{trigger.count}} rows, cleaned copy at {{nodes.Write clean copy.path}}' }),
+      N('l', 'log', 'Log done', 1660, 160, { level: 'info', message: '{{trigger.name}}: {{trigger.count}} rows, cleaned copy at {{steps.Write clean copy.path}}' }),
       N('x', 'log', 'Could not move', 1660, 320, { level: 'warn', message: 'Original not moved: {{input.error.message}}' }),
     ],
     edges: [E('t', 's', 'added'), E('s', 'r'), E('r', 'w'), E('w', 'm'), E('m', 'l'), E('m', 'x', 'error')],
@@ -989,7 +996,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('o', 'sort', 'By price', 1340, 220, { list: '{{input.rows}}', field: 'price', dir: 'descending' }),
       N('n', 'noop', 'Check stock here later', 1660, 220),
       N('r', 'renderCsv', 'As CSV with ;', 1980, 220, { list: '{{input.items}}', delim: ';' }),
-      N('l', 'log', 'Log', 2300, 220, { level: 'info', message: 'For {{nodes.Parse JSON.customer}} ({{nodes.Parse JSON.currency}}):\n{{input.text}}' }),
+      N('l', 'log', 'Log', 2300, 220, { level: 'info', message: 'For {{steps.Parse JSON.customer}} ({{steps.Parse JSON.currency}}):\n{{input.text}}' }),
     ],
     edges: [E('s', 'j'), E('j', 'jr'), E('jr', 'c'), E('c', 'o'), E('o', 'n'), E('n', 'r'), E('r', 'l')],
   });
@@ -1093,7 +1100,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('y', 'youtube', 'Search YouTube', 380, 220, { connection: '', op: 'search', q: '{{input.q}}', videoIds: '', max: 5 }),
       N('d', 'dropbox', 'Save to Dropbox', 700, 220, { connection: '', op: 'upload', path: "=concat('/sample_reports/youtube-', current-date(), '.json')", content: '{{input | json}}', encoding: 'text' }),
       N('a', 'oauthRequest', 'Who am I', 1020, 220, { connection: '', method: 'GET', url: 'https://www.googleapis.com/oauth2/v3/userinfo', query: [], body: '' }),
-      N('l', 'log', 'Log', 1340, 220, { level: 'info', message: 'Saved {{nodes.Search YouTube.items | length}} videos for {{input.body.email}}' }),
+      N('l', 'log', 'Log', 1340, 220, { level: 'info', message: 'Saved {{steps.Search YouTube.items | length}} videos for {{input.body.email}}' }),
     ],
     edges: [E('s', 'y'), E('y', 'd'), E('d', 'a'), E('a', 'l')],
   });
@@ -1107,9 +1114,9 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('o', 'ollama', 'Installed models', 380, 260, { provider: aiConn.id, op: 'list models', model: '', to: '', system: '', prompt: '', messages: '', input: '', images: '', format: '', options: [], keepAlive: '', think: false }),
       N('t', 'aiTranslate', 'To English', 700, 260, { provider: aiConn.id, text: '{{trigger.text}}', to: 'English', from: 'detect', tone: 'as written', glossary: '', effort: 'low' }),
       N('x', 'aiExtract', 'Order and problem', 1020, 260, { provider: aiConn.id, text: '{{input.text}}', fields: [{ k: 'orderId', v: 'the order number' }, { k: 'problem', v: 'the problem in a few words' }], effort: 'low' }),
-      N('r', 'aiRouter', 'Which team', 1340, 260, { provider: aiConn.id, text: '{{nodes.To English.text}}', routes: [{ k: 'billing', v: 'payments, invoices, refunds' }, { k: 'delivery', v: 'late, missing or damaged deliveries' }, { k: 'technical', v: 'the website or app does not work' }], mode: 'best match', effort: 'low' }),
-      N('p', 'aiPrompt', 'Draft reply', 1680, 200, { provider: aiConn.id, system: 'You write short, kind customer service replies in English. Two or three sentences.', prompt: "=concat('Customer message: ', {nodes.To English.text}, ' Order: ', {nodes.Order and problem.orderId}, '. Team: ', {input.routes}, '. Write the reply.')", effort: 'low' }),
-      N('l', 'log', 'Log reply', 2000, 200, { level: 'info', message: 'Models: {{nodes.Installed models.models | length}}. {{input.text}}' }),
+      N('r', 'aiRouter', 'Which team', 1340, 260, { provider: aiConn.id, text: '{{steps.To English.text}}', routes: [{ k: 'billing', v: 'payments, invoices, refunds' }, { k: 'delivery', v: 'late, missing or damaged deliveries' }, { k: 'technical', v: 'the website or app does not work' }], mode: 'best match', effort: 'low' }),
+      N('p', 'aiPrompt', 'Draft reply', 1680, 200, { provider: aiConn.id, system: 'You write short, kind customer service replies in English. Two or three sentences.', prompt: "=concat('Customer message: ', {steps.To English.text}, ' Order: ', {steps.Order and problem.orderId}, '. Team: ', {input.routes}, '. Write the reply.')", effort: 'low' }),
+      N('l', 'log', 'Log reply', 2000, 200, { level: 'info', message: 'Models: {{steps.Installed models.models | length}}. {{input.text}}' }),
       N('n', 'log', 'No team', 1680, 380, { level: 'warn', message: 'No team matched: {{input.reason}}' }),
     ],
     edges: [E('s', 'o'), E('o', 't'), E('t', 'x'), E('x', 'r'), E('r', 'p', 'billing'), E('r', 'p', 'delivery'), E('r', 'p', 'technical'), E('r', 'n', 'otherwise'), E('p', 'l')],
@@ -1125,7 +1132,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('c', 'releaseCheck', 'Check package', 700, 240, { packageFrom: 'previous step', package: '{{input.package}}', target: 'this server', project: "=concat({trigger.project}, ' (test)')" }),
       N('t', 'releaseDeploy', 'Deploy to test', 1020, 160, { packageFrom: 'previous step', package: '{{input.package}}', target: 'this server', project: "=concat({trigger.project}, ' (test)')", keepOthers: false, opsFile: '' }),
       N('a', 'approval', 'Approve production', 1340, 160, { message: 'Deploy {{trigger.project}} {{trigger.version}} to production? Test deploy: {{input.sutras | length}} Sutras.', assignee: 'release-managers' }),
-      N('p', 'releaseDeploy', 'Deploy to production', 1660, 100, { packageFrom: 'previous step', package: '{{nodes.Build package.package}}', target: 'this server', project: "=concat({trigger.project}, ' (production)')", keepOthers: false, opsFile: '' }),
+      N('p', 'releaseDeploy', 'Deploy to production', 1660, 100, { packageFrom: 'previous step', package: '{{steps.Build package.package}}', target: 'this server', project: "=concat({trigger.project}, ' (production)')", keepOthers: false, opsFile: '' }),
       N('l', 'log', 'Log released', 1980, 100, { level: 'info', message: '{{trigger.project}} {{trigger.version}} released: {{input.sutras | length}} Sutras' }),
       N('r', 'log', 'Log rejected', 1660, 260, { level: 'warn', message: 'Production release rejected: {{input.approval.comment}}' }),
       N('x', 'log', 'Log check problems', 1020, 360, { level: 'error', message: 'Not released: {{input.errors}}' }),
@@ -1146,8 +1153,8 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('c', 'aiClassify', 'What is it about', 380, 220, { provider: ollamaConn.id, text: '{{input.text}}', labels: 'refund, delivery, question', guidance: 'refund: asks for money back or replacement', effort: 'low' }),
       N('m', 'aiSummarize', 'Summary', 720, 140, { provider: ollamaConn.id, text: '{{trigger.text}}', style: 'one line', length: 25, language: 'same as the text', focus: 'what the customer wants', effort: 'low' }),
       N('t', 'aiSentiment', 'Feeling', 1060, 140, { provider: ollamaConn.id, text: '{{trigger.text}}', aspects: 'delivery, product', effort: 'low' }),
-      N('l1', 'log', 'Log unhappy', 1400, 60, { level: 'warn', message: 'Unhappy customer ({{input.score}}): {{nodes.Summary.summary}}' }),
-      N('l2', 'log', 'Log other feeling', 1400, 240, { level: 'info', message: '{{input.sentiment}}: {{nodes.Summary.summary}}' }),
+      N('l1', 'log', 'Log unhappy', 1400, 60, { level: 'warn', message: 'Unhappy customer ({{input.score}}): {{steps.Summary.summary}}' }),
+      N('l2', 'log', 'Log other feeling', 1400, 240, { level: 'info', message: '{{input.sentiment}}: {{steps.Summary.summary}}' }),
       N('l3', 'log', 'Not a refund', 720, 360, { level: 'info', message: 'Sent to the {{input.label}} team: {{input.reason}}' }),
     ],
     edges: [E('s', 'c'), E('c', 'm', 'refund'), E('m', 't'), E('t', 'l1', 'negative'), E('t', 'l2', 'neutral'), E('t', 'l2', 'positive'),
@@ -1238,12 +1245,12 @@ export function addSamples(projectId: string, ids?: string[]) {
     nodes: [
       N('s', 'start', 'Consumer settings', 40, 220, { payload: JSON.stringify({ topic: 'sample_orders.rest', group: 'sample_rest_consumer', value: { orderId: 'A-REST-2001', amount: 625 } }, null, 2) }),
       N('c', 'httpRequest', 'Create consumer', 320, 220, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'POST', url: '/consumers/{{input.group | urlencode}}', query: [], headers: [{ k: 'Accept', v: 'application/vnd.kafka.v2+json' }, { k: 'Content-Type', v: 'application/vnd.kafka.v2+json' }], bodyType: 'json', body: '{\n  "name": "sutraflow-{{sutraContext.id}}",\n  "format": "json",\n  "auto.offset.reset": "earliest",\n  "auto.commit.enable": "false"\n}', parse: 'json', failOn: '4xx or 5xx' }),
-      N('u', 'httpRequest', 'Subscribe to topic', 600, 220, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'POST', url: '{{nodes.Create consumer.body.base_uri}}/subscription', query: [], headers: [{ k: 'Content-Type', v: 'application/vnd.kafka.v2+json' }], bodyType: 'json', body: '{ "topics": [{{trigger.topic | json}}] }', parse: 'auto', failOn: '4xx or 5xx' }),
+      N('u', 'httpRequest', 'Subscribe to topic', 600, 220, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'POST', url: '{{steps.Create consumer.body.base_uri}}/subscription', query: [], headers: [{ k: 'Content-Type', v: 'application/vnd.kafka.v2+json' }], bodyType: 'json', body: '{ "topics": [{{trigger.topic | json}}] }', parse: 'auto', failOn: '4xx or 5xx' }),
       N('p', 'httpRequest', 'Publish sample record', 880, 220, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'POST', url: '/topics/{{trigger.topic | urlencode}}', query: [], headers: [{ k: 'Accept', v: 'application/vnd.kafka.v2+json' }, { k: 'Content-Type', v: 'application/vnd.kafka.json.v2+json' }], bodyType: 'json', body: '{ "records": [{ "value": {{trigger.value | json}} }] }', parse: 'json', failOn: '4xx or 5xx' }),
-      N('g', 'httpRequest', 'Poll records', 1160, 220, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'GET', url: '{{nodes.Create consumer.body.base_uri}}/records', query: [{ k: 'timeout', v: '10000' }, { k: 'max_bytes', v: '1048576' }], headers: [{ k: 'Accept', v: 'application/vnd.kafka.json.v2+json' }], bodyType: 'none', parse: 'json', failOn: '4xx or 5xx' }),
-      N('m', 'httpRequest', 'Commit offsets', 1440, 160, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'POST', url: '{{nodes.Create consumer.body.base_uri}}/offsets', query: [], headers: [{ k: 'Content-Type', v: 'application/vnd.kafka.v2+json' }], bodyType: 'json', body: '{}', parse: 'auto', failOn: '4xx or 5xx' }),
-      N('x', 'httpRequest', 'Close consumer', 1720, 160, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'DELETE', url: '{{nodes.Create consumer.body.base_uri}}', query: [], headers: [], bodyType: 'none', parse: 'auto', failOn: '4xx or 5xx' }),
-      N('l', 'log', 'Log records', 2000, 160, { level: 'info', message: 'Kafka REST records: {{nodes.Poll records.body | json}}' }),
+      N('g', 'httpRequest', 'Poll records', 1160, 220, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'GET', url: '{{steps.Create consumer.body.base_uri}}/records', query: [{ k: 'timeout', v: '10000' }, { k: 'max_bytes', v: '1048576' }], headers: [{ k: 'Accept', v: 'application/vnd.kafka.json.v2+json' }], bodyType: 'none', parse: 'json', failOn: '4xx or 5xx' }),
+      N('m', 'httpRequest', 'Commit offsets', 1440, 160, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'POST', url: '{{steps.Create consumer.body.base_uri}}/offsets', query: [], headers: [{ k: 'Content-Type', v: 'application/vnd.kafka.v2+json' }], bodyType: 'json', body: '{}', parse: 'auto', failOn: '4xx or 5xx' }),
+      N('x', 'httpRequest', 'Close consumer', 1720, 160, { connection: kafkaRestHttp.id, auth: kafkaRestAuth.id, method: 'DELETE', url: '{{steps.Create consumer.body.base_uri}}', query: [], headers: [], bodyType: 'none', parse: 'auto', failOn: '4xx or 5xx' }),
+      N('l', 'log', 'Log records', 2000, 160, { level: 'info', message: 'Kafka REST records: {{steps.Poll records.body | json}}' }),
     ],
     edges: [E('s', 'c'), E('c', 'u'), E('u', 'p'), E('p', 'g'), E('g', 'm'), E('m', 'x'), E('x', 'l')],
   });
@@ -1256,7 +1263,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('p', 'httpRequest', 'Publish over RabbitMQ HTTP', 680, 220, { connection: rabbitRestHttp.id, auth: rabbitRestAuth.id, method: 'POST', url: '/api/exchanges/%2F/amq.default/publish', query: [], headers: [], bodyType: 'json', body: '{\n  "properties": { "content_type": "application/json", "message_id": {{trigger.body.orderId | json}} },\n  "routing_key": {{trigger.queue | json}},\n  "payload": {{trigger.body | json | json}},\n  "payload_encoding": "string"\n}', parse: 'json', failOn: '4xx or 5xx' }),
       N('g', 'httpRequest', 'Fetch one over HTTP', 1000, 220, { connection: rabbitRestHttp.id, auth: rabbitRestAuth.id, method: 'POST', url: '/api/queues/%2F/{{trigger.queue | urlencode}}/get', query: [], headers: [], bodyType: 'json', body: '{ "count": 1, "ackmode": "ack_requeue_false", "encoding": "auto", "truncate": 50000 }', parse: 'json', failOn: '4xx or 5xx' }),
       N('d', 'httpRequest', 'Delete sample queue', 1320, 220, { connection: rabbitRestHttp.id, auth: rabbitRestAuth.id, method: 'DELETE', url: '/api/queues/%2F/{{trigger.queue | urlencode}}', query: [], headers: [], bodyType: 'none', parse: 'auto', failOn: '4xx or 5xx' }),
-      N('l', 'log', 'Log fetched message', 1640, 220, { level: 'info', message: 'RabbitMQ HTTP returned: {{nodes.Fetch one over HTTP.body | json}}' }),
+      N('l', 'log', 'Log fetched message', 1640, 220, { level: 'info', message: 'RabbitMQ HTTP returned: {{steps.Fetch one over HTTP.body | json}}' }),
     ],
     edges: [E('s', 'q'), E('q', 'p'), E('p', 'g'), E('g', 'd'), E('d', 'l')],
   });
@@ -1268,9 +1275,9 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('q', 'httpRequest', 'Create queue', 300, 220, { connection: activeRestHttp.id, auth: activeRestAuth.id, method: 'POST', url: '/api/jolokia/', query: [], headers: [], bodyType: 'json', body: '{ "type": "exec", "mbean": "org.apache.activemq:type=Broker,brokerName={{input.brokerName}}", "operation": "addQueue(java.lang.String)", "arguments": [{{input.queue | json}}] }', parse: 'json', failOn: '4xx or 5xx' }),
       N('p', 'httpRequest', 'Publish over Jolokia', 580, 220, { connection: activeRestHttp.id, auth: activeRestAuth.id, method: 'POST', url: '/api/jolokia/', query: [], headers: [], bodyType: 'json', body: '{ "type": "exec", "mbean": "org.apache.activemq:type=Broker,brokerName={{trigger.brokerName}},destinationType=Queue,destinationName={{trigger.queue}}", "operation": "sendTextMessage(java.lang.String)", "arguments": [{{trigger.body | json | json}}] }', parse: 'json', failOn: '4xx or 5xx' }),
       N('b', 'httpRequest', 'Browse message', 860, 220, { connection: activeRestHttp.id, auth: activeRestAuth.id, method: 'POST', url: '/api/jolokia/', query: [], headers: [], bodyType: 'json', body: '{ "type": "exec", "mbean": "org.apache.activemq:type=Broker,brokerName={{trigger.brokerName}},destinationType=Queue,destinationName={{trigger.queue}}", "operation": "browse()", "arguments": [] }', parse: 'json', failOn: '4xx or 5xx' }),
-      N('r', 'httpRequest', 'Remove browsed message', 1140, 220, { connection: activeRestHttp.id, auth: activeRestAuth.id, method: 'POST', url: '/api/jolokia/', query: [], headers: [], bodyType: 'json', body: '{ "type": "exec", "mbean": "org.apache.activemq:type=Broker,brokerName={{trigger.brokerName}},destinationType=Queue,destinationName={{trigger.queue}}", "operation": "removeMessage(java.lang.String)", "arguments": [{{nodes.Browse message.body.value[0].JMSMessageID | json}}] }', parse: 'json', failOn: '4xx or 5xx' }),
+      N('r', 'httpRequest', 'Remove browsed message', 1140, 220, { connection: activeRestHttp.id, auth: activeRestAuth.id, method: 'POST', url: '/api/jolokia/', query: [], headers: [], bodyType: 'json', body: '{ "type": "exec", "mbean": "org.apache.activemq:type=Broker,brokerName={{trigger.brokerName}},destinationType=Queue,destinationName={{trigger.queue}}", "operation": "removeMessage(java.lang.String)", "arguments": [{{steps.Browse message.body.value[0].JMSMessageID | json}}] }', parse: 'json', failOn: '4xx or 5xx' }),
       N('d', 'httpRequest', 'Delete sample queue', 1420, 220, { connection: activeRestHttp.id, auth: activeRestAuth.id, method: 'POST', url: '/api/jolokia/', query: [], headers: [], bodyType: 'json', body: '{ "type": "exec", "mbean": "org.apache.activemq:type=Broker,brokerName={{trigger.brokerName}}", "operation": "removeQueue(java.lang.String)", "arguments": [{{trigger.queue | json}}] }', parse: 'json', failOn: '4xx or 5xx' }),
-      N('l', 'log', 'Log browsed message', 1700, 220, { level: 'info', message: 'ActiveMQ Jolokia returned: {{nodes.Browse message.body.value | json}}' }),
+      N('l', 'log', 'Log browsed message', 1700, 220, { level: 'info', message: 'ActiveMQ Jolokia returned: {{steps.Browse message.body.value | json}}' }),
     ],
     edges: [E('s', 'q'), E('q', 'p'), E('p', 'b'), E('b', 'r'), E('r', 'd'), E('d', 'l')],
   });
@@ -1343,10 +1350,10 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('t', 'restService', 'Orders API', 60, 240, { method: 'POST', path: '/samples/ms/orders', policy: '', maxBodyKb: 16, bodySchema: '', testRequest: JSON.stringify({ method: 'POST', params: {}, query: {}, headers: { 'content-type': 'application/json' }, body: { customerId: 'C-1', sku: 'TEA-01', qty: 3 } }, null, 2) }),
       N('c', 'httpRequest', 'Get customer', 380, 240, { connection: '', auth: '', method: 'GET', url: `${gw}/samples/ms/customers/{{input.body.customerId | urlencode}}`, query: [], headers: [{ k: 'Accept', v: 'application/json' }], bodyType: 'none', parse: 'json', failOn: '4xx or 5xx' }),
       N('k', 'httpRequest', 'Get stock', 700, 240, { connection: '', auth: '', method: 'GET', url: `${gw}/samples/ms/stock/{{trigger.body.sku | urlencode}}`, query: [], headers: [{ k: 'Accept', v: 'application/json' }], bodyType: 'none', parse: 'json', failOn: '4xx or 5xx' }),
-      N('j', 'jsonata', 'Combine', 1020, 240, { source: '{{input}}', expression: '(\n  $c := $nodes."Get customer".body;\n  $s := $nodes."Get stock".body;\n  $q := $number($trigger.body.qty);\n  {\n    "orderId": "O-" & $string($millis()),\n    "customer": { "id": $c.id, "name": $c.name, "tier": $c.tier },\n    "item": { "sku": $s.sku, "title": $s.title, "qty": $q, "price": $s.price },\n    "discount": $c.tier = "gold" ? 0.1 : 0,\n    "total": $round($q * $s.price * ($c.tier = "gold" ? 0.9 : 1), 2),\n    "inStock": $s.onHand >= $q\n  }\n)' }),
+      N('j', 'jsonata', 'Combine', 1020, 240, { source: '{{input}}', expression: '(\n  $c := $steps."Get customer".body;\n  $s := $steps."Get stock".body;\n  $q := $number($trigger.body.qty);\n  {\n    "orderId": "O-" & $string($millis()),\n    "customer": { "id": $c.id, "name": $c.name, "tier": $c.tier },\n    "item": { "sku": $s.sku, "title": $s.title, "qty": $q, "price": $s.price },\n    "discount": $c.tier = "gold" ? 0.1 : 0,\n    "total": $round($q * $s.price * ($c.tier = "gold" ? 0.9 : 1), 2),\n    "inStock": $s.onHand >= $q\n  }\n)' }),
       N('i', 'if', 'In stock', 1340, 240, { left: '{{input.inStock}}', op: 'equals', right: 'true' }),
       N('ok', 'httpResponse', 'Reply 201', 1660, 160, { status: '201', contentType: 'application/json', bodySource: 'template', body: '{{input}}', headers: [] }),
-      N('no', 'httpResponse', 'Reply 409', 1660, 320, { status: '409', contentType: 'application/json', bodySource: 'template', body: '{"error": "Only {{nodes.Get stock.body.onHand}} in stock", "order": {{input | json}}}', headers: [] }),
+      N('no', 'httpResponse', 'Reply 409', 1660, 320, { status: '409', contentType: 'application/json', bodySource: 'template', body: '{"error": "Only {{steps.Get stock.body.onHand}} in stock", "order": {{input | json}}}', headers: [] }),
       N('nf', 'httpResponse', 'Reply 404 or 502', 700, 440, { status: "=if(contains({input.error.message}, 'returned 404'), '404', '502')", contentType: 'application/json', bodySource: 'template', body: '{"error": {{input.error.message | json}}}', headers: [] }),
     ],
     edges: [E('t', 'c'), E('c', 'k'), E('k', 'j'), E('j', 'i'), E('i', 'ok', 'true'), E('i', 'no', 'false'), E('c', 'nf', 'error'), E('k', 'nf', 'error')],
@@ -1401,7 +1408,7 @@ export function addSamples(projectId: string, ids?: string[]) {
         N('c', 'remoteMove', 'Copy to archive', 1460, 220, { ...k, action: 'copy', from: 'sample_outbox/orders.csv', to: 'sample_archive/orders-copy.csv', overwrite: true }),
         N('m', 'remoteMove', 'Move to dated name', 1740, 220, { ...k, action: 'move', from: 'sample_outbox/orders.csv', to: "=concat('sample_archive/orders-', current-timestamp('YYYYMMDD-HHmmss'), '.csv')", overwrite: true }),
         N('d', 'remoteMove', 'Delete the copy', 2020, 220, { ...k, action: 'delete', from: 'sample_archive/orders-copy.csv' }),
-        N('g', 'log', 'Log done', 2300, 220, { level: 'info', message: '{{nodes.List CSV files.count}} CSV files listed, {{nodes.Read as lines.count}} order lines read on {{nodes.Read as lines.server}}' }),
+        N('g', 'log', 'Log done', 2300, 220, { level: 'info', message: '{{steps.List CSV files.count}} CSV files listed, {{steps.Read as lines.count}} order lines read on {{steps.Read as lines.server}}' }),
         N('n', 'log', 'Log nothing listed', 900, 380, { level: 'warn', message: 'No CSV files in sample_outbox/' }),
         N('x', 'log', 'Log failure', 620, 520, { level: 'error', message: '{{input.error.step}}: {{input.error.message}}' }),
       ],
@@ -1580,7 +1587,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       D(N('f', 'forEach', 'Each file', 640, 240, { list: '{{input.files}}', max: 2000 }), 'Sends every file of the listing down the item branch, then the whole list down the done branch.'),
       D(N('c', 'callProcess', 'Add the document', 940, 140, { process: docOne.id, use: 'deployed (draft while testing)', wait: true, source: 'value', input: '{{input}}', resultSchema: '' }), 'Calls "Add one document to knowledge" with the file, and waits for it. Keeping the work for one file in its own Sutra lets every step there refer to the file as {trigger}.'),
       D(N('k', 'knowledgeRemove', 'Remove deleted files', 940, 340, { knowledge: kbDocs!.id, action: 'keep only these sources', keep: '{{input.items}}', under: '' }), 'Keeps only the sources that are still files in the folder: documents deleted from the folder leave the knowledge base too.'),
-      D(N('g', 'log', 'Log the feed', 1240, 340, { level: 'info', message: "=concat(count({nodes.List documents.files}), ' files checked; ', {input.removed}, ' deleted files removed from the knowledge base')" }), 'Writes a summary line to the run history and the project log.'),
+      D(N('g', 'log', 'Log the feed', 1240, 340, { level: 'info', message: "=concat(count({steps.List documents.files}), ' files checked; ', {input.removed}, ' deleted files removed from the knowledge base')" }), 'Writes a summary line to the run history and the project log.'),
       D(N('e', 'log', 'Folder is empty', 640, 440, { level: 'warn', message: 'No files in {{gv.DOCS_FOLDER}}' }), 'Warns when the folder is empty or missing, for example when DOCS_FOLDER points to the wrong place on this server.'),
     ],
     edges: [E('t', 'l'), E('l', 'f'), E('f', 'c', 'item'), E('f', 'k', 'done'), E('k', 'g'), E('l', 'e', 'empty')],
@@ -1631,7 +1638,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       D(N('r', 'adfRun', 'Copy sales to the lake', 360, 240, { connection: adfC.id, pipeline: 'CopySalesToLake', parameters: [{ k: 'runDate', v: '{{input.runDate}}' }], parametersJson: '', mode: 'new run', wait: true, waitMinutes: 120, cancelOnLimit: true, withActivities: true }), 'Starts the pipeline with the date as its runDate parameter and waits up to two hours; a run still going then is cancelled.'),
       D(N('ok', 'log', 'Log success', 700, 140, { level: 'info', message: "=concat('Pipeline ', {input.pipeline}, ' succeeded in ', round({input.durationMs} div 1000), ' s: ', {input.monitorUrl})" }), 'Records the run and its duration, with the link to the run in Data Factory Studio.'),
       D(N('f', 'log', 'Log the failure', 700, 340, { level: 'error', message: "=concat('Pipeline ', {input.pipeline}, ' ', {input.status}, ': ', {input.message})" }), 'Records why it failed; an alert rule on error logs or failed runs can notify the data team.'),
-      D(N('rr', 'adfRun', 'Rerun from the failure', 1000, 340, { connection: adfC.id, pipeline: '{{input.pipeline}}', mode: 'rerun from the failed activity', referenceRunId: "{{nodes.Copy sales to the lake.runId}}", wait: true, waitMinutes: 120, cancelOnLimit: true, withActivities: true }), 'Tries once more from the activity that failed (for example after a locked table or a short outage), reusing what already succeeded.'),
+      D(N('rr', 'adfRun', 'Rerun from the failure', 1000, 340, { connection: adfC.id, pipeline: '{{input.pipeline}}', mode: 'rerun from the failed activity', referenceRunId: "{{steps.Copy sales to the lake.runId}}", wait: true, waitMinutes: 120, cancelOnLimit: true, withActivities: true }), 'Tries once more from the activity that failed (for example after a locked table or a short outage), reusing what already succeeded.'),
       D(N('g', 'log', 'Log the rerun', 1300, 340, { level: 'warn', message: "=concat('Rerun of ', {input.pipeline}, ': ', {input.status})" }), 'Records how the rerun ended.'),
     ],
     edges: [E('s', 'r'), E('r', 'ok'), E('r', 'f', 'failed'), E('f', 'rr'), E('rr', 'g'), E('rr', 'g', 'failed')],
@@ -1714,7 +1721,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       D(N('d', 'googleDrive', 'Save to a server file', 360, 240, { connection: ytC.id, op: 'download', fileId: '{{trigger.id}}', saveTo: 'server file', savePath: "=concat({gv.DOWNLOADS}, '/', {trigger.id}, '-', {trigger.name})" }), 'Google Drive first: streams the video to the downloads folder (project variable DOWNLOADS) instead of holding it in memory.'),
       D(N('y', 'youtube', 'Upload to YouTube', 660, 240, { connection: ytC.id, op: 'upload video', from: 'server file', filePath: '{{input.path}}', title: '{{trigger.name}}', description: 'Uploaded by SutraFlow from Google Drive.', tags: 'tea, Asha Traders', categoryId: '26', privacy: 'private', publishAt: '', madeForKids: false, addToPlaylist: '', notify: false }), 'Then YouTube: uploads the saved file with a resumable upload, as private, so someone can check it before publishing.'),
       D(N('m', 'fileMove', 'Remove the server copy', 960, 240, { folder: '{{gv.DOWNLOADS}}', action: 'delete', from: "=concat({trigger.id}, '-', {trigger.name})" }), 'Deletes the downloaded copy; the video stays in Drive and on YouTube.'),
-      D(N('l', 'log', 'Log the video', 1260, 240, { level: 'info', message: "=concat('Uploaded ', {trigger.name}, ': ', {nodes.Upload to YouTube.url})" }), 'Records the YouTube address of the new video.'),
+      D(N('l', 'log', 'Log the video', 1260, 240, { level: 'info', message: "=concat('Uploaded ', {trigger.name}, ': ', {steps.Upload to YouTube.url})" }), 'Records the YouTube address of the new video.'),
       D(N('x', 'log', 'Log the failure', 960, 420, { level: 'error', message: 'Not published: {{trigger.name}}: {{input.error.message}}' }), 'A download or upload that failed, with the reason (for example a missing scope or the daily upload quota).'),
     ],
     edges: [E('t', 'd', 'added'), E('d', 'y'), E('y', 'm'), E('m', 'l'), E('d', 'x', 'error'), E('y', 'x', 'error')],
@@ -1781,6 +1788,93 @@ export function addSamples(projectId: string, ids?: string[]) {
     edges: [E('s', 't'), E('t', 'r')],
   });
 
+  // Email: reply in the thread, move, search (2.2.0)
+  const mailIn = want('mailreply') ? conn('imap', 'Sample mailbox', { host: 'imap.example.com', port: 993, tls: true, user: '', passwordSecret: secretProperty('MAIL_PASSWORD', 'Password (Gmail: an app password) of the Sample mailbox and Sample mail server connections.'), verifyTls: true }) : null;
+  const mailOut = mailIn && conn('smtp', 'Sample mail server', { host: 'smtp.example.com', port: 587, security: 'STARTTLS', user: '', passwordSecret: '{{gv.MAIL_PASSWORD}}', from: '', verifyTls: true });
+  const mailReply = mailIn && mailOut && save({
+    name: 'Sample: Answer order emails',
+    description: 'Answers each new email with Order in its subject, in the same conversation, and then moves it to the folder Processed. Automatic replies and mailing lists get no answer, so two machines cannot answer each other for ever. Set the server, user and password of the two Sample connections, then deploy.',
+    nodes: [
+      D(N('t', 'emailTrigger', 'New order email', 60, 200, { connection: mailIn.id, mailbox: 'INBOX', filterFrom: '', filterSubject: 'Order', pollSeconds: 60, after: 'move', moveTo: 'Processed', create: true, attachments: 'no', testEmail: JSON.stringify({ messageId: '<a2002@example.com>', from: 'Ravi <buyer@example.com>', to: 'orders@example.com', subject: 'Order A-2002', text: 'Please send 12 boxes of Assam tea by Friday.', references: [], automatic: false, attachments: [] }, null, 2) }), 'Checks the mailbox every minute. When the Sutra succeeds, the email moves to Processed; the folder is created if it is missing.'),
+      D(N('i', 'if', 'Written by a person', 360, 200, { left: '{{trigger.automatic}}', op: 'not equals', right: 'true' }), 'False for automatic replies, such as out of office, and for mailing lists.'),
+      D(N('r', 'emailReply', 'Answer', 660, 120, { connection: mailOut.id, message: '{{trigger}}', from: '', replyAll: 'sender', text: 'Thank you for your order. We will confirm it today.', html: '', quote: true, attachments: '' }), 'The address, the subject and the conversation come from the email.'),
+      D(N('l', 'log', 'Log the answer', 960, 120, { level: 'info', message: 'Answered {{trigger.from}}: {{steps.Answer.subject}}' }), 'Put your own steps here, for example saving the order.'),
+      D(N('n', 'log', 'No answer', 660, 300, { level: 'info', message: 'Not answered, an automatic email: {{trigger.subject}}' }), 'The email still moves to Processed.'),
+    ],
+    edges: [E('t', 'i'), E('i', 'r', 'true'), E('i', 'n', 'false'), E('r', 'l')],
+  });
+  const mailList = mailIn && save({
+    name: 'Sample: Unread emails of the day',
+    description: 'Every evening, lists the emails that are still unread. Set the server, user and password of the Sample mailbox connection.',
+    nodes: [
+      D(N('t', 'timer', 'Every evening', 60, 200, { mode: 'cron', cron: '0 0 18 * * *', timezone: 'Asia/Kolkata', payload: '{}' }), 'Starts at 18:00. Test runs it at once.'),
+      D(N('m', 'mailbox', 'Unread emails', 360, 200, { connection: mailIn.id, op: 'search', mailbox: 'INBOX', from: '', to: '', subject: '', body: '', unread: true, since: '', before: '', limit: 50 }), 'The newest 50 unread emails. Searching does not mark them read.'),
+      D(N('l', 'log', 'Log the list', 660, 200, { level: 'info', message: '{{steps.Unread emails.total}} unread. Newest: {{steps.Unread emails.items | json}}' }), 'Put your own message step here.'),
+    ],
+    edges: [E('t', 'm'), E('m', 'l')],
+  });
+  // A form on a website: each saved entry once, with read-only access to the website's database (2.2.0)
+  const siteDb = want('webform') ? conn('database', 'Sample website database', { driver: 'mysql', host: '127.0.0.1', port: 3306, database: '', user: '', passwordSecret: secretProperty('WEBSITE_DB_PASSWORD', 'Password of the database user for the Sample website database connection. The user needs SELECT only.') }) : null;
+  const formMail = siteDb && conn('smtp', 'Sample mail server', { host: 'smtp.example.com', port: 587, security: 'STARTTLS', user: '', passwordSecret: secretProperty('MAIL_PASSWORD', 'Password (Gmail: an app password) of the Sample mailbox and Sample mail server connections.'), from: '', verifyTls: true });
+  if (siteDb) ensureVar('WEBSITE_TABLE_PREFIX', 'jos_', 'Table prefix of the Joomla site, from its configuration ($dbprefix), with the underscore. Used by the sample Website form to action.');
+  const webform = siteDb && formMail && save({
+    name: 'Sample: Website form to action',
+    description: 'Reads new entries of the Metro Form Builder forms of a Joomla site, one entry in each run, and thanks the visitor by email. The first run only notes where to begin, so older entries send nothing. The number moves on after the email is sent: a failed entry is tried again. In Deployed projects, set Runs at once to 1 for this Sutra, so a slow mail server cannot let two runs read the same entry. The website is only read. The form must save its entries (Metro: Save entries).',
+    nodes: [
+      D(N('t', 'timer', 'Every 30 seconds', 60, 220, { mode: 'interval', cron: '0 * * * * *', every: 30, timezone: 'Asia/Kolkata', payload: '{}' }), 'How often the website is asked for the next entry.'),
+      D(N('c', 'counter', 'Next number', 300, 220, { name: 'sample_website_form_next', op: 'get', by: 1, value: 0 }), 'The number of the entry to read next, kept by the server across runs and restarts.'),
+      D(N('i', 'if', 'First run', 540, 220, { left: '{{input.value}}', op: 'equals', right: '0' }), 'Nothing noted yet: begin after the newest entry.'),
+      D(N('q0', 'dbQuery', 'Newest entry', 780, 80, { connection: siteDb.id, sql: 'SELECT COALESCE(MAX(id), 0) + 1 AS next_id\nFROM {{gv.WEBSITE_TABLE_PREFIX}}metropb_form_entries', params: [], maxRows: 1 }), 'The number the next entry will have, at the earliest.'),
+      D(N('s0', 'counter', 'Begin here', 1020, 80, { name: 'sample_website_form_next', op: 'set', by: 1, value: '={input.first.next_id}' }), 'Entries from this number on are read by the next runs.'),
+      D(N('q', 'dbQuery', 'New entry', 780, 300, { connection: siteDb.id, sql: 'SELECT id, form_name, page_url, data, email, created\nFROM {{gv.WEBSITE_TABLE_PREFIX}}metropb_form_entries\nWHERE id >= :next\nORDER BY id\nLIMIT 1', params: [{ k: 'next', v: '{{steps.Next number.value}}' }], maxRows: 1 }), 'The oldest entry not handled yet. For one form only, add AND form_name = \'Contact\'.'),
+      D(N('a', 'jsonata', 'Answers', 1020, 300, { source: '{{steps.New entry.first.data}}', expression: '(\n  $rows := $type($) = "string" ? $eval($) : $;\n  {\n    "fields": $merge($map($rows, function($r) { { $r[0]: $r[1] } })),\n    "text": $join($map($rows, function($r) { $r[0] & ": " & $r[1] }), "\\n")\n  }\n)' }), 'Metro saves the answers as a list of label and value. Here they become fields, such as {{steps.Answers.fields.Name}}, and a text.'),
+      D(N('e', 'if', 'Has an address', 1260, 300, { left: '{{steps.New entry.first.email}}', op: 'is not empty', right: '' }), 'The visitor may have left the email field empty.'),
+      D(N('m', 'emailSend', 'Thank the visitor', 1500, 220, { connection: formMail.id, from: '', to: '{{steps.New entry.first.email}}', cc: '', bcc: '', replyTo: '', subject: 'We have your message: {{steps.New entry.first.form_name}}', text: 'Thank you for writing to us. We will answer soon.\n\nYour message:\n{{steps.Answers.text}}', html: '', attachments: '' }), 'Put your own action here: a chat message, a new customer, a GitHub issue.'),
+      D(N('k', 'counter', 'Entry done', 1740, 300, { name: 'sample_website_form_next', op: 'set', by: 1, value: '={steps.New entry.first.id} + 1' }), 'Only now is the entry handled.'),
+    ],
+    edges: [E('t', 'c'), E('c', 'i'), E('i', 'q0', 'true'), E('q0', 's0'), E('i', 'q', 'false'), E('q', 'a'), E('a', 'e'), E('e', 'm', 'true'), E('m', 'k'), E('e', 'k', 'false')],
+  });
+  // GitHub, weather, WordPress and Joomla (2.2.0)
+  const ghC = want('github') ? conn('github', 'Sample GitHub', { tokenSecret: secretProperty('GITHUB_TOKEN', 'Fine-grained access token for the Sample GitHub connection: read and write on Issues.'), repository: '', webhookSecret: '', apiBase: 'https://api.github.com' }) : null;
+  const ghTg = ghC && conn('telegram', 'Sample Telegram bot', { botTokenSecret: secretProperty('TELEGRAM_BOT_TOKEN', 'Bot token for the Sample Telegram bot connection. Set its value here.'), chatId: '', apiBase: 'https://api.telegram.org' });
+  const ghIssue = ghC && ghTg && save({
+    name: 'Sample: GitHub issue to the team chat',
+    description: 'Watches a GitHub repository. A new issue is posted to the team chat in Telegram, and the person who opened it gets a short reply on the issue. Set the default repository on the Sample GitHub connection and the default chat on the Sample Telegram bot, then deploy.',
+    nodes: [
+      D(N('t', 'githubTrigger', 'New issue', 60, 200, { connection: ghC.id, repository: '', onIssue: true, onComment: false, onPull: false, onPush: false, onRelease: false, onRun: false, changes: 'new only', branch: '', ignoreUsers: '', receive: 'check at intervals', pollSeconds: 60, path: 'github' }), 'Checks the repository every minute and starts for each new issue. Its place is saved, so a restart neither misses nor repeats an issue.'),
+      D(N('m', 'telegram', 'Tell the team', 360, 200, { connection: ghTg.id, op: 'send message', chatId: '', text: '{{trigger.repository}} #{{trigger.number}}: {{trigger.title}}\nOpened by {{trigger.user}}\n{{trigger.url}}', format: 'plain', replyTo: '', preview: false, silent: false }), 'Posts the issue with its link to the default chat of the connection.'),
+      D(N('c', 'github', 'Reply on the issue', 660, 200, { connection: ghC.id, repository: '{{trigger.repository}}', op: 'add comment', number: '{{trigger.number}}', body: 'Thank you, @{{trigger.user}}. The team has been told and will answer here.' }), 'A comment on the issue. The trigger starts for new issues only, so this reply does not start it again.'),
+      D(N('l', 'log', 'Log the reply', 960, 200, { level: 'info', message: 'Issue #{{trigger.number}}: chat message {{steps.Tell the team.messageId}}, reply {{steps.Reply on the issue.url}}' }), 'Uses values of three steps: the trigger, the chat message and the reply.'),
+    ],
+    edges: [E('t', 'm'), E('m', 'c'), E('c', 'l')],
+  });
+  const weatherAlert = want('weather') && save({
+    name: 'Sample: Weather alert',
+    description: 'Reads the forecast every morning and warns when rain is likely today or tomorrow. It uses the free Open-Meteo service, which is for non-commercial use: for commercial use, add a Weather service connection with a key. Replace the Log step with Telegram, Send email or any other message.',
+    nodes: [
+      D(N('t', 'timer', 'Every morning', 60, 200, { mode: 'cron', cron: '0 30 6 * * *', timezone: 'Asia/Kolkata', payload: '{}' }), 'Starts at 06:30. Test runs it at once.'),
+      D(N('w', 'weather', 'Forecast', 360, 200, { connection: '', op: 'forecast', place: 'Pune, IN', latitude: '', longitude: '', days: 2, units: 'metric' }), 'Today and tomorrow for one town. Change Place to yours.'),
+      D(N('i', 'if', 'Rain likely', 660, 200, { left: "=max({input.items.0.precipitationChance}, {input.items.1.precipitationChance})", op: 'greater than', right: '59' }), 'True when either day has a chance of rain of 60 percent or more.'),
+      D(N('y', 'log', 'Warn', 960, 120, { level: 'warn', message: 'Rain is likely in {{steps.Forecast.place.name}}. Today: {{steps.Forecast.items.0.condition}}, {{steps.Forecast.items.0.precipitationChance}} %. Tomorrow: {{steps.Forecast.items.1.condition}}, {{steps.Forecast.items.1.precipitationChance}} %.' }), 'Put your own message step here.'),
+      D(N('n', 'log', 'Dry', 960, 280, { level: 'info', message: 'No rain expected in {{steps.Forecast.place.name}}: {{steps.Forecast.items.0.min}} to {{steps.Forecast.items.0.max}} °C today.' }), 'Nothing to warn about.'),
+    ],
+    edges: [E('t', 'w'), E('w', 'i'), E('i', 'y', 'true'), E('i', 'n', 'false')],
+  });
+  const wpC = want('articles') ? conn('wordpress', 'Sample WordPress', { url: '', user: '', passwordSecret: secretProperty('WORDPRESS_APP_PASSWORD', 'Application password for the Sample WordPress connection. Set its value here.') }) : null;
+  const joC = wpC && conn('joomla', 'Sample Joomla', { url: '', tokenSecret: secretProperty('JOOMLA_API_TOKEN', 'API token for the Sample Joomla connection. Set its value here.'), adapter: 'local-images' });
+  const articles = wpC && joC && save({
+    name: 'Sample: Article to WordPress and Joomla',
+    description: 'One article with a picture goes to a WordPress site and a Joomla site at the same time, as a draft on both. Set the address and the password or token of each Sample connection; delete the branch of a site you do not have.',
+    nodes: [
+      D(N('s', 'start', 'Article', 60, 200, { payload: JSON.stringify({ title: 'We open in Pune', intro: '<p>Our new shop opens on Monday.</p>', full: '<p>Come and see the new stationery range, from 10 to 7.</p>', image: { name: 'new-shop.png', alt: 'The front of the new shop', content: SAMPLE_PICTURE } }, null, 2) }), 'The article: a title, an intro, the rest of the text and a small picture as base64.'),
+      D(N('w', 'wordpress', 'To WordPress', 360, 100, { connection: wpC.id, op: 'create', type: 'post', title: '{{trigger.title}}', content: '{{trigger.intro}}{{trigger.full}}', status: 'draft', imageFrom: 'base64', imageBase64: '{{trigger.image.content}}', imageName: '{{trigger.image.name}}', imageAlt: '{{trigger.image.alt}}' }), 'A draft post; the picture becomes its featured image.'),
+      D(N('j', 'joomla', 'To Joomla', 360, 300, { connection: joC.id, op: 'create', title: '{{trigger.title}}', intro: '{{trigger.intro}}', full: '{{trigger.full}}', category: 'Uncategorised', state: 'draft', language: '*', imageFrom: 'base64', imageBase64: '{{trigger.image.content}}', imageName: '{{trigger.image.name}}', imageAlt: '{{trigger.image.alt}}', imageUse: 'intro and full', imageFolder: 'sutraflow' }), 'An unpublished article; the picture becomes its intro and full article image.'),
+      D(N('m', 'merge', 'Both saved', 660, 200, {}), 'Waits for both sites. Its output holds each result under the name of its step.'),
+      D(N('l', 'log', 'Log the drafts', 960, 200, { level: 'info', message: 'Drafts saved: WordPress post {{steps.To WordPress.id}}, Joomla article {{steps.To Joomla.id}}' }), 'Check the drafts on each site and publish them there, or set the status to publish in the two steps.'),
+    ],
+    edges: [E('s', 'w'), E('s', 'j'), E('w', 'm'), E('j', 'm'), E('m', 'l')],
+  });
+
   linkConnections(projectId, made, conn);
   if (made.some(m => m.sample === 'queue' || m.sample === 'agentqueue')) {
     conn('kafka', 'Sample Kafka (TLS + SASL)', {
@@ -1807,7 +1901,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
   return [...typedMappings, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
-    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify]
+    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
     .map(f => ({ id: f.id, name: f.name, folder: folderOf(made.find(m => m.id === f.id)?.sample || '') }));
 }
@@ -1824,7 +1918,7 @@ const FOLDERS: Record<string, string[]> = {
   'SQL': ['database', 'dbmore', 'sqlinstall'],
   'MongoDB': ['mongodb'],
   'AI': ['localai', 'aimore'],
-  'Email': ['email', 'emailin'],
+  'Email': ['email', 'emailin', 'mailreply'],
   'Apps': ['firebase', 'google', 'apps', 'skills'],
   'Queues': ['queue', 'brokerrest'],
   'Operations': ['scripts', 'release'],
@@ -1832,6 +1926,7 @@ const FOLDERS: Record<string, string[]> = {
   'Azure and Databricks': ['adf', 'databricks'],
   'Python': ['python'],
   'Social media': ['youtube', 'twitch', 'discord', 'telegram'],
+  'Websites and services': ['github', 'weather', 'articles', 'webform'],
 };
 const folderOf = (sample: string) => { const t = Object.entries(FOLDERS).find(([, ids]) => ids.includes(sample)); return t ? `Samples/${t[0]}` : 'Samples'; };
 for (const s of SAMPLES) s.folder = folderOf(s.id);
@@ -1841,6 +1936,7 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
   'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
+  'Samples/Websites and services': ['GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
   'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Quote API calling an outside rates service', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
   'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder'],
@@ -1848,7 +1944,7 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/MongoDB': ['MongoDB M0 document lifecycle'],
   'Samples/Operations': ['Scripts', 'Release pipeline'],
   'Samples/AI': ['Local AI with Ollama', 'AI translate extract route and reply'],
-  'Samples/Email': ['Email a report', 'Email trigger orders by email'],
+  'Samples/Email': ['Email a report', 'Email trigger orders by email', 'Answer order emails', 'Unread emails of the day'],
   'Samples/Queues': ['Queue in and out', 'XML queue in and out', 'Kafka REST publish', 'Kafka REST subscribe', 'RabbitMQ HTTP publish and fetch', 'ActiveMQ REST publish and fetch'],
   'Samples/SOAP': ['Call a SOAP service', 'Call a public SOAP service', 'Mock SOAP weather service', 'Call the mock SOAP service'],
   'Samples/SFTP and FTP': ['SFTP upload list read archive', 'SFTP file trigger', 'FTP upload list read archive', 'FTP file trigger'],

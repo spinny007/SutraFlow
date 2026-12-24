@@ -122,14 +122,14 @@ const PRICE = `(
 /** Converts every amount with the rate (1 for rupees) and adds the approval rule and validity. */
 const BUILD = `(
   $inr := currency = "INR";
-  $rate := $inr ? 1 : $lookup($nodes.\`Exchange rate\`.body.rates, currency);
+  $rate := $inr ? 1 : $lookup($steps.\`Exchange rate\`.body.rates, currency);
   $c := function($v) { $round($v * $rate, 2) };
   {
     "quoteId": "Q-" & $string($millis()),
     "customer": customer,
     "currency": currency,
     "rate": $rate,
-    "rateDate": $inr ? $substring($now(), 0, 10) : $nodes.\`Exchange rate\`.body.date,
+    "rateDate": $inr ? $substring($now(), 0, 10) : $steps.\`Exchange rate\`.body.date,
     "rateSource": $inr ? "No conversion" : "Frankfurter (European Central Bank)",
     "lines": [lines.{ "sku": sku, "qty": qty, "unitPrice": $c(unitPrice), "lineTotal": $c(lineTotal) }],
     "subtotal": $c(subtotal),
@@ -169,10 +169,10 @@ export function quoteSamples(projectId: string, ratesConnectionId: string): Flow
         connection: ratesConnectionId, auth: '', method: 'GET', url: '/latest', query: [{ k: 'base', v: 'INR' }, { k: 'symbols', v: '{{input.currency}}' }], headers: [{ k: 'Accept', v: 'application/json' }],
         bodyType: 'none', parse: 'json', failOn: '5xx only',
       }, 'Time limit 5 s, above the connection Timeout of 4 s. 5xx and time-outs are tried 3 times (waits 0.5 s, then 1 s); a 404 (currency not published) comes back as a status.', { timeoutMs: 5000, retries: 2, retryDelayMs: 500 }),
-      n('found', 'if', 'Rate found?', 1200, 300, { left: '{{nodes.Exchange rate.status}}', op: 'equals', right: '200' }, 'Frankfurter answers 404 for a currency it does not publish.'),
-      n('build', 'jsonata', 'Build quote', 1480, 200, { source: '{{nodes.Price in rupees}}', expression: BUILD }, 'Reached from either branch: rate 1 for rupees, else the rate just read. Converts every amount and applies the approval rule.'),
+      n('found', 'if', 'Rate found?', 1200, 300, { left: '{{steps.Exchange rate.status}}', op: 'equals', right: '200' }, 'Frankfurter answers 404 for a currency it does not publish.'),
+      n('build', 'jsonata', 'Build quote', 1480, 200, { source: '{{steps.Price in rupees}}', expression: BUILD }, 'Reached from either branch: rate 1 for rupees, else the rate just read. Converts every amount and applies the approval rule.'),
       n('send', 'httpResponse', 'Send quote', 1760, 200, { status: '200', contentType: 'application/json', bodySource: 'template', body: '{{input | json}}', bodySchema: `${contract}::response|POST /quotes|200|application/json` }, 'The body schema is the contract\'s reply for 200.'),
-      n('none', 'httpResponse', 'Currency not offered', 1480, 400, { status: '422', contentType: 'application/problem+json', bodySource: 'template', body: problem('Currency not offered', 422, 'No exchange rate for {{nodes.Price in rupees.currency}}') }, 'The 422 the contract declares.'),
+      n('none', 'httpResponse', 'Currency not offered', 1480, 400, { status: '422', contentType: 'application/problem+json', bodySource: 'template', body: problem('Currency not offered', 422, 'No exchange rate for {{steps.Price in rupees.currency}}') }, 'The 422 the contract declares.'),
       n('down', 'log', 'Rates service not answering', 1200, 520, { level: 'warn', message: 'Exchange rate failed after retries: {{input.error.message}}' }, 'The error output: time-outs and 5xx after the last try. The message stays in the log, not in the reply.'),
       n('busy', 'httpResponse', 'Rates unavailable', 1480, 560, { status: '503', contentType: 'application/problem+json', bodySource: 'template', body: problem('Exchange rates unavailable', 503, 'Please ask again shortly'), headers: [{ k: 'Retry-After', v: '30' }] }, 'The 503 the contract declares, with Retry-After.'),
     ],

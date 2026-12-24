@@ -48,7 +48,10 @@ export const OLD_SAMPLE_DATA = {
 };
 
 /** Project properties the samples add; removed with them when nothing left in the project uses them. */
-const SAMPLE_PROPERTIES = ['CHAT_SITE_SECRET', 'DOCS_FOLDER', 'DOWNLOADS', 'MONGODB_URI', 'ORDERS_TABLE', 'PRODUCTS_TABLE', 'SAMPLE_CSV_FOLDER', 'SAMPLE_INBOX_FOLDER', 'SAMPLE_OUTBOX_FOLDER', 'SCRIPTS_FOLDER', 'VALIDATION_FOLDER'];
+const SAMPLE_PROPERTIES = ['CHAT_SITE_SECRET', 'DOCS_FOLDER', 'DOWNLOADS', 'MONGODB_URI', 'ORDERS_TABLE', 'PRODUCTS_TABLE', 'SAMPLE_CSV_FOLDER', 'SAMPLE_INBOX_FOLDER', 'SAMPLE_OUTBOX_FOLDER', 'SCRIPTS_FOLDER', 'VALIDATION_FOLDER', 'WEBSITE_TABLE_PREFIX'];
+
+/** Sample connections to a site's own database, which the samples only read: never opened when listing or removing (2.2.0). */
+const READ_ONLY_SOURCES = ['Sample website database'];
 
 export interface SampleItem { where: string; what: string; name: string; old?: boolean; note?: string }
 export interface SampleReport { items: SampleItem[]; kept: SampleItem[]; problems: string[]; notes: string[]; removed: boolean }
@@ -93,7 +96,7 @@ export async function sampleData(o: { remove: boolean }): Promise<SampleReport> 
   // A placeholder never filled in (an example.com host, no password) can hold no data: it is not tried.
   const sqliteFiles = new Set<string>(), notSetUp: string[] = [];
   for (const r of sampleConns) {
-    if (!['database', 'mongodb', 'sftp', 'ftp'].includes(r.kind)) continue;
+    if (!['database', 'mongodb', 'sftp', 'ftp'].includes(r.kind) || READ_ONLY_SOURCES.includes(r.name)) continue;
     const res = (() => { try { return effectiveResource(r.id); } catch { return undefined; } })();
     if (!res) continue;
     if (/(^|\.)example\.(com|org|net)$/i.test(String(res.config.host || ''))) { notSetUp.push(r.name); continue; }
