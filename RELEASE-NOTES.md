@@ -44,6 +44,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.1 in a folder of its own and run `bin/su
 | Messages sent to a Telegram bot while the server restarted, or while its Sutra was being deployed again, never started a run | At each start the trigger skipped everything that was waiting | The place reached is saved; Telegram keeps messages for 24 hours |
 | A Telegram message over 4096 characters arrived cut off, and the step still said it was sent. Captions over 1024 characters the same | The text was cut to Telegram's limit without a word | A plain message goes out in parts; a caption that is too long is an error that says so |
 | A GitHub trigger whose *How* was a property with the value *signed messages* had no address: GitHub got 404 | The gateway looked at the setting as written, not at the value of the property | The value counts, for the GitHub trigger and the new ones |
+| When a PostgreSQL server used by a Sutra restarted, or closed its connections, the whole engine could stop | An error on a connection that no step was using was caught by nothing | It is logged, and the next query opens a new connection. A connection cut inside a transaction fails that step only. The same guard is in place for SQL Server, not tested against a real one |
 | When a setting such as *Operation* was a property, the settings that depend on it disappeared from the step | They were compared with the name of the property | They are all shown, because the value may differ on each server |
 
 ## Not tested against the real service
@@ -53,8 +54,10 @@ Upgrade from 2.1.0 or later: unpack 2.2.1 in a folder of its own and run `bin/su
 ## 2.2.1 release gate
 
 - New test `social221`: WhatsApp, Telegram, Facebook Page and YouTube steps and triggers against stand-in servers: limits, errors without tokens, wrong signatures, repeated deliveries, many messages in one delivery, restarts, the exchange of the Facebook token, a long-lived token from a secret, every setting as a property, and the four samples.
+- New test `dbpool-lost`: a real PostgreSQL server closes an idle connection and one inside a transaction; the engine goes on. The fault was found by the CI run before the release.
 - The guide pictures and the new forms looked at in a browser.
 - Full suite on SQLite, with real PostgreSQL and MySQL servers: 882 results, 867 passed, 13 skipped, 2 failed at first. One was a real fault, two steps of a new sample too close together, and is fixed. The other was a test of connection limits in the PostgreSQL round that timed out while the computer was busy. After that, the sample suites and the whole PostgreSQL round, `social221` included, passed. Type checks clean.
+- Full suite again after the PostgreSQL connection fix: 883 results, 868 passed, 13 skipped, 2 failed at first: the new test file had no licence header, and three tests of the PGlite round timed out with three parts of the suite running at once. The header was added; both then passed, the PGlite round run alone.
 
 ## Previous release: 2.2.0
 
