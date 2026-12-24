@@ -148,7 +148,8 @@ if (!only || only === 'linux') write(`${top}-linux.tar.gz`, zlib.gzipSync(tar(en
 
 // The documents for a website (2.1.2): one folder to upload as it is. Each page holds its pictures, and the
 // pages link to each other by file name, so they need nothing else and stay together in one folder.
-if (only !== 'linux') {
+// --no-docs leaves it out: the GitHub release has no documents archive, a local build makes it (after 2.2.0).
+if (only !== 'linux' && !process.argv.includes('--no-docs')) {
   const pages = [['sutraflow-user-guide.html', 'User Guide', 'For designers: building Sutras, every palette and activity, connections, AI, APIs and releases.'],
     ['sutraflow-admin-guide.html', 'Administration Guide', 'For administrators: installing, upgrading, running, engines and clusters, the Admin Console and security.'],
     ['sutraflow-design-guide.html', 'Sutra Design Guide', 'For designers and reviewers: design standards for functions, APIs, web services, integration processes and microservices, with a review checklist.'],

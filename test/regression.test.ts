@@ -388,6 +388,7 @@ test('a release unpacked under a web root (Laragon www) let Apache serve sutrafl
   assert.match(page, /bin\\sutraflow\.cmd install/); assert.match(page, /bin\/sutraflow install/);
   assert.doesNotMatch(page, /<script/i, 'a static page');
   assert.match(fs.readFileSync(path.join(home, 'tools', 'build-release.mjs'), 'utf8'), /^\s*'\.htaccess', 'web\.config', 'install-sutraflow\.html',$/m, 'the release builder ships all three');
+  assert.match(fs.readFileSync(path.join(home, '.github', 'workflows', 'release.yml'), 'utf8'), /build-release\.mjs --offline --no-docs --only=/, 'the GitHub release has no documents archive');
   assert.match(fs.readFileSync(path.join(home, 'server', 'src', 'install', 'core.ts'), 'utf8'), /\['\.htaccess', 'web\.config'\]\.includes\(f\) && !fs\.existsSync\(path\.join\(from, f\)\)/, 'an upgrade adds it where it is missing and keeps the site own one');
 });
 
