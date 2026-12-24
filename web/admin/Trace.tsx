@@ -198,12 +198,12 @@ function RunTrace({ id, onOpen, onClose }: { id: string; onOpen(id: string): voi
         <Data label="Started with" v={r.tasks?.[0]?.input ?? null} />
         <h3>Steps</h3>
         <div className="c-tablewrap"><table className="t c-table">
-          <thead><tr><th>Step</th><th>Status</th><th className="right">Try</th><th className="right">Time</th><th>Engine</th><th>Input and output</th></tr></thead>
+          <thead><tr><th>Step</th><th>Status</th><th className="right">Try</th><th className="right">Time</th><th>Engine</th><th>Result, input and output</th></tr></thead>
           <tbody>{(r.tasks || []).map((t: any) => (
             <tr key={t.id}>
               <td><strong>{r.doc?.nodes?.find((n: any) => n.id === t.node_id)?.name || t.node_id}</strong>{t.port && t.port !== 'out' && <span className="muted xs"> → {t.port}</span>}</td>
               <td>{runState(t.status)}</td><td className="right">{(t.attempt || 0) + 1}</td><td className="right nowrap">{t.ms != null ? `${t.ms} ms` : ''}</td><td className="xs">{t.owner || ''}</td>
-              <td>{t.error && <div className="c-err">{t.error}</div>}<Data label="Input" v={t.input} /><Data label="Output" v={t.output} /></td>
+              <td>{t.error && <div className="c-err">{t.error}</div>}{t.note && <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}><strong>Result:</strong> {t.note}</div>}<Data label="Input" v={t.input} /><Data label="Output" v={t.output} /></td>
             </tr>
           ))}</tbody>
         </table></div>

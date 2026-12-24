@@ -135,7 +135,7 @@ export function activityMeta() {
   return engine.allActivities().map(a => {
     const meta: any = {
       type: a.type, palette: a.palette, name: a.name, glyph: a.glyph, desc: a.desc, trigger: !!a.trigger,
-      join: !!a.join, noErrorPort: !!a.noErrorPort, noInput: !!a.noInput, fields: a.fields, outputHint: a.outputHint ?? null, timeoutMs: a.timeoutMs ?? 120000,
+      join: !!a.join, noErrorPort: !!a.noErrorPort, noInput: !!a.noInput, passThrough: !!a.passThrough, fields: a.fields, outputHint: a.outputHint ?? null, timeoutMs: a.timeoutMs ?? 120000,
     };
     if (a.portsMeta) meta.ports = a.portsMeta;
     else if (typeof a.ports === 'function') {
@@ -158,8 +158,8 @@ function runDetail(id: string) {
   // The project masks personal data in traces (Logging settings, 2.1.8): only the run's data as shown here,
   // never ids or times, and never what the steps passed on.
   const mask = hidesPersonalData(r.project_id) ? maskPersonalData : <T,>(v: T) => v;
-  const tasks = q.all<any>('select id, node_id, status, attempt, port, input, output, error, ms, wait, started_at, finished_at, owner from tasks where run_id = ? order by id', id)
-    .map(t => ({ ...t, input: mask(t.input ? JSON.parse(t.input) : null), output: mask(t.output ? JSON.parse(t.output) : null), error: mask(t.error), wait: t.wait ? JSON.parse(t.wait) : null }));
+  const tasks = q.all<any>('select id, node_id, status, attempt, port, input, output, note, error, ms, wait, started_at, finished_at, owner from tasks where run_id = ? order by id', id)
+    .map(t => ({ ...t, input: mask(t.input ? JSON.parse(t.input) : null), output: mask(t.output ? JSON.parse(t.output) : null), note: mask(t.note), error: mask(t.error), wait: t.wait ? JSON.parse(t.wait) : null }));
   const state = runState(id)!;
   return {
     id: r.id, flowId: r.flow_id, flowName: r.flow_name, version: r.version, status: r.status, source: r.source, stage: r.stage, client: r.client ?? null,

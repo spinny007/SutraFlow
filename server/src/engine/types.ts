@@ -131,6 +131,11 @@ export interface Emit {
   out: any;
 }
 export interface StepResult {
+  /**
+   * What the step did, in a line for people: shown as Result, never passed on. Needed when the output does
+   * not say it. Values that are shortened go through `mask` first: half a secret would not be recognised.
+   */
+  note?: string | ((mask: <T>(value: T) => T) => string);
   port?: string;
   out?: any;
   emits?: Emit[];

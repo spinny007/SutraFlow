@@ -943,7 +943,7 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
       table([['RUN', 'SUTRA', 'STATUS', 'STARTED', 'BY', 'ERROR'], ...runs.map(r => [r.id, r.flowName, r.status, r.startedAt, r.source, String(r.error || '').slice(0, 60)])]);
       return 0;
     }
-    case 'runs show': { if (!arg) throw new Usage('Give the run id'); const r = await call('GET', `/api/runs/${arg}`); out({ id: r.id, sutra: r.flowName, status: r.status, error: r.error, steps: r.tasks.map((t: any) => ({ step: r.doc.nodes.find((n: any) => n.id === t.node_id)?.name, status: t.status, ms: t.ms, error: t.error || undefined })) }); return 0; }
+    case 'runs show': { if (!arg) throw new Usage('Give the run id'); const r = await call('GET', `/api/runs/${arg}`); out({ id: r.id, sutra: r.flowName, status: r.status, error: r.error, steps: r.tasks.map((t: any) => ({ step: r.doc.nodes.find((n: any) => n.id === t.node_id)?.name, status: t.status, result: t.note || undefined, ms: t.ms, error: t.error || undefined })) }); return 0; }
     case 'runs resubmit': { if (!arg) throw new Usage('Give the run id'); const r = await call('POST', `/api/runs/${arg}/resubmit`); out(`Run ${r.runId} runs again from its ${r.resubmitted} failed step(s)`); return 0; }
     case 'runs cancel': { if (!arg) throw new Usage('Give the run id'); const r = await call('POST', `/api/runs/${arg}/cancel`); out(r.ok ? 'Run cancelled' : 'The run was not open'); return r.ok ? 0 : 1; }
     case 'approvals list': {

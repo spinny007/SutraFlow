@@ -20,7 +20,7 @@ import { getPath, setPath, toNumber } from '../template.js';
 import { xmlParser } from '../security/outbound.js';
 import { inferTree, jsonTree, type SNode } from '../schemas.js';
 import { adhocTree, type MappingValue } from '../mapping.js';
-import { F, when, isObj, listOf, parseJsonText, needList, OPS, compare } from './common.js';
+import { F, when, isObj, listOf, parseJsonText, needList, OPS, compare, shown, checkText } from './common.js';
 import { truthy } from '../expr.js';
 import { checkMappedValue } from '../mapping-check.js';
 import { validateStructured } from '../schema-validation.js';
@@ -201,7 +201,11 @@ const flow: Activity[] = [
       F('right', 'Compare to', 'text', 'paid', { tpl: true, showIf: { k: 'op', in: OPS.filter(o => !o.startsWith('is ')) } }),
     ],
     passThrough: true,
-    execute: c => ({ port: compare(c.v('left'), c.raw('op'), c.v('right')) ? 'true' : 'false', out: c.input }),
+    execute: c => {
+      const left = c.v('left'), op = c.raw('op'), right = c.v('right');
+      const port = compare(left, op, right) ? 'true' : 'false';
+      return { port, out: c.input, note: mask => `${checkText(shown(mask(left)), op, mask(right))}: ${port}` };
+    },
   },
   {
     type: 'switch', palette: 'flow', name: 'Switch', glyph: '☰',
@@ -210,8 +214,9 @@ const flow: Activity[] = [
     fields: [F('value', 'Value', 'text', '{{input.type}}', { tpl: true }), F('cases', 'Cases (comma separated)', 'text', 'retail, wholesale', { ports: true })],
     passThrough: true,
     execute: c => {
-      const v = String(c.v('value') ?? '').trim().toLowerCase();
-      return { port: listOf(c.raw('cases')).find(x => x.toLowerCase() === v) || 'default', out: c.input };
+      const value = c.v('value'), v = String(value ?? '').trim().toLowerCase();
+      const hit = listOf(c.raw('cases')).find(x => x.toLowerCase() === v);
+      return { port: hit || 'default', out: c.input, note: mask => (hit ? `${shown(mask(value))} matches the case ${hit}` : `${shown(mask(value))} matches no case: default`) };
     },
   },
   {
@@ -225,12 +230,15 @@ const flow: Activity[] = [
     passThrough: true,
     execute: c => {
       const rows = ((c.raw('routes') as any[]) || []).filter(r => r?.k);
-      const hits: string[] = [];
+      const hits: string[] = [], tried: string[] = [];
       for (const r of rows) {
-        if (truthy(c.resolve(r.v))) { hits.push(String(r.k).trim()); if (c.raw('mode') !== 'all matches') break; }
+        const hit = truthy(c.resolve(r.v)), name = String(r.k).trim();
+        tried.push(`${name}: ${hit}`);
+        if (hit) { hits.push(name); if (c.raw('mode') !== 'all matches') break; }
       }
-      if (!hits.length) return { port: 'otherwise', out: c.input };
-      return { emits: hits.map(port => ({ port, out: c.input })), store: c.input };
+      const note = [...tried, ...(hits.length ? rows.length > tried.length ? [`${rows.length - tried.length} not checked: the first match is taken`] : [] : ['otherwise taken'])].join('; ');
+      if (!hits.length) return { port: 'otherwise', out: c.input, note };
+      return { emits: hits.map(port => ({ port, out: c.input })), store: c.input, note };
     },
   },
   {
@@ -261,13 +269,13 @@ const flow: Activity[] = [
     fields: [F('ms', 'Wait (milliseconds)', 'number', 1000), F('until', 'Or until (date/time)', 'text', '', { tpl: true, help: 'ISO date such as {{input.dueAt}}. Overrides the wait above.' })],
     passThrough: true,
     execute: async c => {
-      if (c.phase === 'resume') return { out: c.input };
+      if (c.phase === 'resume') return { out: c.input, note: `Waited until ${new Date().toISOString()}` };
       const until = c.v('until') ? Date.parse(String(c.v('until'))) : Date.now() + Math.max(0, Number(c.raw('ms')) || 0);
       if (!isFinite(until)) throw new Error('"Until" is not a valid date');
       const ms = until - Date.now();
       if (ms > 5000) return { deferUntil: until };
       if (ms > 0) await new Promise((r, j) => { const t = setTimeout(r, ms); c.signal.addEventListener('abort', () => { clearTimeout(t); j(new Error('Cancelled')); }); });
-      return { out: c.input };
+      return { out: c.input, note: ms > 0 ? `Waited ${ms} ms` : 'Did not wait: the time had already passed' };
     },
   },
   {
@@ -303,18 +311,19 @@ const flow: Activity[] = [
     passThrough: true,
     execute: c => {
       const id = String(c.raw('id') ?? '').trim();
-      const record: Record<string, any> = {};
+      const record: Record<string, any> = {}, set: [string, unknown][] = [];
       for (const r of (c.raw('vars') as any[]) || []) if (r?.k) {
         const value = c.resolve(r.v);
         if (id) record[r.k] = value; else c.setVar(r.k, value);
         // The output is the input, passed on: the log line shows what was set (secrets masked in run logs).
         c.log('info', `${id ? `${id}.` : ''}${r.k} = ${typeof value === 'string' ? value : JSON.stringify(value)}`);
+        set.push([`${id ? `${id}.` : ''}${r.k}`, value]);
       }
       if (id) {
         const before = c.scope.vars?.[id];
         c.setVar(id, { ...(before && typeof before === 'object' && !Array.isArray(before) ? before : {}), ...record });
       }
-      return { out: c.input };
+      return { out: c.input, note: mask => set.map(([name, value]) => `${name} = ${shown(mask(value))}`).join('\n') || 'No variables to set' };
     },
   },
   {
@@ -512,9 +521,9 @@ const data: Activity[] = [
     ],
     outputHint: { items: [], count: 0 },
     execute: c => {
-      const b = c.v('value'), k = c.raw('field');
-      const items = needList(c.v('list'), 'List').filter(r => compare(k ? getPath(r, k) : r, c.raw('op'), b));
-      return { out: { items, count: items.length } };
+      const b = c.v('value'), k = c.raw('field'), all = needList(c.v('list'), 'List');
+      const items = all.filter(r => compare(k ? getPath(r, k) : r, c.raw('op'), b));
+      return { out: { items, count: items.length }, note: mask => `${items.length} of ${all.length} rows kept: ${checkText(k || 'row', c.raw('op'), mask(b))}` };
     },
   },
   {
@@ -565,8 +574,9 @@ const general: Activity[] = [
     passThrough: true,
     execute: c => {
       const m = c.v('message');
-      c.log(c.raw('level') || 'info', typeof m === 'object' ? JSON.stringify(m) : String(m ?? ''));
-      return { out: c.input };
+      const level = c.raw('level') || 'info', text = typeof m === 'object' ? JSON.stringify(m) : String(m ?? '');
+      c.log(level, text);
+      return { out: c.input, note: `${level}: ${text || '(empty)'}` };
     },
   },
   {
@@ -577,9 +587,12 @@ const general: Activity[] = [
     passThrough: true,
     execute: async c => {
       const src = c.v('source');
-      const problems = listOf(c.raw('required')).filter(p => { const v = getPath(src, p); return v == null || v === ''; }).map(p => `${p} is required`);
+      const required = listOf(c.raw('required'));
+      const problems = required.filter(p => { const v = getPath(src, p); return v == null || v === ''; }).map(p => `${p} is required`);
       if (c.raw('schema')) problems.push(...await validateStructured(c.raw('schema'), src, typeof src === 'string' && src.trim().startsWith('<') ? src : undefined));
-      return { port: problems.length ? 'invalid' : 'valid', out: problems.length ? { valid: false, problems, data: src } : src };
+      return { port: problems.length ? 'invalid' : 'valid', out: problems.length ? { valid: false, problems, data: src } : src,
+        note: problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}: ${problems.join('; ')}`
+          : `Valid: ${[...(required.length ? [`${required.length} required field${required.length === 1 ? '' : 's'} present`] : []), ...(c.raw('schema') ? ['matches the schema'] : [])].join(', ') || 'nothing to check is set'}` };
     },
   },
 ];

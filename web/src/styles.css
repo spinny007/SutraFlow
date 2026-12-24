@@ -551,3 +551,7 @@ a.choicenote { color: var(--focus); margin-top: 2px; }
 .imptree-dir { color: var(--muted); }
 .imptree-file.s-removed .mono { text-decoration: line-through; color: var(--muted); }
 .imptree-file.s-replace .mono { color: var(--warn); }
+/* What a step did, and the data it only passed on (2.2.2). */
+.stepresult { border: 1px solid var(--line); border-left: 3px solid var(--ok); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; }
+.passedon { margin-bottom: 12px; }
+.passedon summary { cursor: pointer; color: var(--muted); font-size: 12.5px; margin-bottom: 6px; }

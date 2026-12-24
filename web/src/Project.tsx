@@ -402,7 +402,7 @@ function OAuthPanel({ id }: { id: string }) {
     <>
       <div className="group">Account</div>
       {st.connected
-        ? <div className="okbox">Connected {st.connectedAt ? new Date(st.connectedAt).toLocaleString() : ''}{st.longToken ? 'with the long-lived token. Test connection tells its end date.' : st.canRefresh ? '. Tokens refresh automatically.' : '. No refresh token: connect again when it expires.'}</div>
+        ? <div className="okbox">Connected {st.connectedAt ? new Date(st.connectedAt).toLocaleString() : ''}{st.longToken ? 'with the long-lived token. Press Test connection to check it.' : st.canRefresh ? '. Tokens refresh automatically.' : st.expiresAt && Date.parse(st.expiresAt) < Date.now() ? '. The sign-in has ended: press Reconnect account.' : `. ${st.expiresAt ? `Press Reconnect account before ${new Date(st.expiresAt).toLocaleDateString()}: ` : ''}the service does not renew this sign-in by itself.`}</div>
         : <div className="warnbox">Not connected yet.</div>}
       <div className="row"><button className="btn go" onClick={connect}>{st.connected ? 'Reconnect account' : 'Connect account'}</button>
         {st.connected && <button className="btn danger" onClick={() => del(`/api/oauth/${id}`).then(load)}>Disconnect</button>}</div>

@@ -33,7 +33,7 @@ import { RunStore, StaleStep, type TaskRow } from './run-store.js';
 import { Scheduler, type ClaimedTask } from './scheduler.js';
 import { Executor } from './executor.js';
 import { Waits } from './waits.js';
-import { capOutput, Transitions, type TransitionTurn } from './transitions.js';
+import { capOutput, noteOf, Transitions, type TransitionTurn } from './transitions.js';
 import { Operator, type DebugAction } from './operator.js';
 import { QueueNotifications } from './queue-notify.js';
 import { Router } from './router.js';
@@ -487,8 +487,8 @@ export class Engine {
         // Step data "none": the step's input and output are not kept, also not until the run ends (a
         // streamed file of many batches would otherwise fill the disk first).
         const keep = sutraTuning(run.row.flow_id).stepData !== 'none' || run.row.source === 'test' || run.row.source === 'debug';
-        await this.fenced(tx, t, `status = 'done', port = ?, output = ?, ms = ?, finished_at = ?${keep ? '' : ', input = null'}`,
-          emits.map(e => e.port).filter((p, i, a) => a.indexOf(p) === i).join(','), keep ? capOutput(stored) : null, extra.ms, now());
+        await this.fenced(tx, t, `status = 'done', port = ?, output = ?, note = ?, ms = ?, finished_at = ?${keep ? '' : ', input = null'}`,
+          emits.map(e => e.port).filter((p, i, a) => a.indexOf(p) === i).join(','), keep ? capOutput(stored) : null, keep ? noteOf(res, v => maskSecrets(v, extra.revealed)) : null, extra.ms, now());
         if (res.stop) {
           await this.cancelOpen(tx, t.run_id);
           if (res.stop.status === 'failed') {
@@ -782,7 +782,7 @@ export class Engine {
   private async runEnded(runId: string, flowId: string | null, source: string, status: string) {
     if (!flowId || source === 'test' || source === 'debug') return;
     const t = sutraTuning(flowId);
-    if (t.stepData === 'none' || (t.stepData === 'errors only' && status === 'done')) await this.a.run('update tasks set input = null, output = null where run_id = ?', runId);
+    if (t.stepData === 'none' || (t.stepData === 'errors only' && status === 'done')) await this.a.run('update tasks set input = null, output = null, note = null where run_id = ?', runId);
     if (this.parent) await this.persist(runId);
     await this.promoteQueued(flowId);
   }

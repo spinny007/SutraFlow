@@ -153,7 +153,7 @@ export class Executor {
       if (!settings.disabled && activity.palette === 'ai' && node.config?.provider && !(Number(settings.timeoutMs) > 0)) {
         timeoutMs = inProject(run.row.project_id, () => aiTimeoutMs(requireResource(resolve(node.config.provider, scope), 'aiProvider', 'AI provider')));
       }
-      if (settings.disabled) result = { port: this.ports.portsOf(node)[0] || 'out', out: input };
+      if (settings.disabled) result = { port: this.ports.portsOf(node)[0] || 'out', out: input, note: 'Not run: this step is switched off in its settings' };
       else {
         // The step runs as its project: connections of other projects cannot be used (resources.ts).
         // A resumed step's outcome (a called Sutra's result) comes back whole too.

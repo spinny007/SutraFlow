@@ -54,6 +54,8 @@ export interface ActivityMeta {
   join: boolean;
   noErrorPort: boolean;
   noInput?: boolean;
+  /** Passes its input on unchanged; what it did is in the task's note. */
+  passThrough?: boolean;
   fields: Field[];
   outputHint: any;
   ports: string[] | { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string } };
@@ -133,6 +135,8 @@ export interface RunTask {
   port: string | null;
   input: any;
   output: any;
+  /** What the step did, in a line (2.2.2); null for older runs. */
+  note?: string | null;
   error: string | null;
   ms: number | null;
   wait: any;
