@@ -201,6 +201,7 @@ create table if not exists secrets(
   name text primary key, iv text not null, tag text not null, data text not null, updated_at text not null);
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists file_listener_state(flow_id text not null, node_id text not null, primary key(flow_id, node_id));
+create table if not exists trigger_state(flow_id text not null, node_id text not null, state text not null, updated_at text not null, primary key(flow_id, node_id));
 create table if not exists file_listener_files(flow_id text not null, node_id text not null, path text not null, size integer not null, mtime text not null, primary key(flow_id, node_id, path));
 create table if not exists bus_messages(flow_id text not null, node_id text not null, message_key text not null, run_id text not null, status text not null, updated_at integer not null, primary key(flow_id, node_id, message_key));
 create index if not exists bus_messages_updated on bus_messages(updated_at);

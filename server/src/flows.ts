@@ -417,7 +417,8 @@ export function oneDeploymentChange<T>(fn: () => T): T {
 /** Gateway addresses a trigger serves, as "METHOD /path/:p"; a Resources or API contract trigger has one per operation. */
 const routeKeys = (n: any, projectId: string): string[] => n.type === 'restService'
   ? servesOf(n.config) === 'operation' ? [`${String(n.config.method || 'ANY').toUpperCase()} ${normPath(n.config.path)}`] : serviceRouteKeys(n.config, projectId).map(k => `${k.split(' ')[0]} ${normPath(k.slice(k.indexOf(' ') + 1))}`)
-  : n.type === 'soapService' ? [`SOAP ${normPath(n.config.path)}`] : [];
+  : n.type === 'soapService' ? [`SOAP ${normPath(n.config.path)}`]
+  : n.type === 'githubTrigger' && n.config.receive === 'signed messages' ? [`POST ${normPath(n.config.path)}`] : [];
 export const normPath = (p: unknown) => '/' + String(p || '').trim().replace(/^\/+|\/+$/g, '').replace(/:[^/]+/g, ':p');
 
 /** Sutras that split one API (same contract and base path) must serve the same version of the contract. */
