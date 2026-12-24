@@ -38,7 +38,7 @@ export async function googleServiceToken(sa: Sa, scopes: string, cacheKey: strin
   const now = Math.floor(Date.now() / 1000);
   const assertion = await new SignJWT({ scope: scopes }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
     .setIssuer(sa.client_email).setSubject(sa.client_email).setAudience(aud).setIssuedAt(now).setExpirationTime(now + 3600).sign(key);
-  const r = await httpCall({ method: 'POST', url: aud, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(), timeoutMs: 20000, signal, parse: 'json' });
+  const r = await httpCall({ method: 'POST', url: aud, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(), timeoutMs: 20000, signal, parse: 'json', retryReset: true });
   if (r.status >= 400 || !r.body?.access_token) throw new Error(`Google token request failed (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
   tokens.set(cacheKey, { token: r.body.access_token, exp: Date.now() + (Number(r.body.expires_in) || 3600) * 1000 });
   return r.body.access_token as string;

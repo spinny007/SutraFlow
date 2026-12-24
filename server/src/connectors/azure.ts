@@ -127,7 +127,7 @@ export async function azureToken(r: Resource, secret: Secret, resource: string, 
     if (!tenant) throw new Error('Tenant id is not set');
     if (!r.config.clientId) throw new Error('Client id is not set');
     const res = await httpCall({
-      method: 'POST', url: `${endpoints(r).login}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, timeoutMs: 20000, parse: 'json',
+      method: 'POST', url: `${endpoints(r).login}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, timeoutMs: 20000, parse: 'json', retryReset: true,
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'client_credentials', client_id: r.config.clientId, client_secret: secret(r.config.clientSecretSecret, 'Client secret'), scope: `${resource}/.default` }).toString(),
     });
@@ -215,7 +215,7 @@ export function dbxClient(r: Resource, secret: Secret, signal?: AbortSignal) {
       const cached = tokens.get(key);
       if (cached && cached.until > Date.now() + 120000) return cached.token;
       if (!r.config.clientId) throw new Error('Client id is not set');
-      const res = await httpCall({ method: 'POST', url: `${host}/oidc/v1/token`, timeoutMs: 20000, parse: 'json', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + Buffer.from(`${r.config.clientId}:${secret(r.config.clientSecretSecret, 'Client secret')}`).toString('base64') }, body: 'grant_type=client_credentials&scope=all-apis' });
+      const res = await httpCall({ method: 'POST', url: `${host}/oidc/v1/token`, timeoutMs: 20000, parse: 'json', retryReset: true, headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + Buffer.from(`${r.config.clientId}:${secret(r.config.clientSecretSecret, 'Client secret')}`).toString('base64') }, body: 'grant_type=client_credentials&scope=all-apis' });
       if (res.status >= 400 || !res.body?.access_token) throw new Error(`Databricks sign-in failed (${res.status}): ${errText(res.body, res.text)}`);
       tokens.set(key, { token: res.body.access_token, until: Date.now() + (Number(res.body.expires_in) || 3600) * 1000 });
       return res.body.access_token as string;

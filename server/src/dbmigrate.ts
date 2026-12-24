@@ -139,7 +139,11 @@ export async function testTarget(input: any) {
 export interface MigrationStatus { state: 'idle' | 'starting' | 'stopping' | 'copying' | 'switching' | 'restarting' | 'checking' | 'done' | 'failed' | 'rolled back'; at: string; startedAt?: string; message?: string; log: string[]; rows?: number; tables?: number; target?: string; envBackup?: string }
 
 export function readStatus(): MigrationStatus {
-  try { return JSON.parse(fs.readFileSync(statusFile(), 'utf8')); } catch { return { state: 'idle', at: '', log: [] }; }
+  // Several tries: a read can meet the instant the migration script swaps the file (2.2.0).
+  for (let i = 0; i < 5 && fs.existsSync(migrationDir()); i++) {
+    try { return JSON.parse(fs.readFileSync(statusFile(), 'utf8')); } catch (e: any) { if (e?.code === 'ENOENT' && !fs.existsSync(`${statusFile()}.new`)) break; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10); }
+  }
+  return { state: 'idle', at: '', log: [] };
 }
 
 /** What the Database page shows: the database in use, its main row counts, the saved target, the last migration. */

@@ -70,7 +70,16 @@ const say = (state, line, extra = {}) => {
   if (line) { console.log(line); status.log = [...(status.log || []), `${stamp.slice(11, 19)} ${line}`].slice(-200); }
   status = { ...status, ...extra, state, at: stamp };
   fs.mkdirSync(path.dirname(statusPath), { recursive: true });
-  fs.writeFileSync(statusPath, JSON.stringify(status, null, 2));
+  // Swapped in whole: the Database page reads this file while the move runs (2.2.0).
+  const text = JSON.stringify(status, null, 2);
+  fs.writeFileSync(`${statusPath}.new`, text);
+  for (let i = 0; ; i++) {
+    try { fs.renameSync(`${statusPath}.new`, statusPath); break; } catch {
+      // Windows refuses while the page has the file open: a moment later it is free.
+      if (i >= 50) { fs.writeFileSync(statusPath, text); break; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
 };
 
 /** The launcher (bin/sutraflow.mjs) with this sutraflow.env: stop, start, status. */

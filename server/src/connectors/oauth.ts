@@ -79,6 +79,8 @@ async function tokenRequest(r: Resource, form: Record<string, string>) {
   const secret = r.config.clientSecretSecret ? requireSecret(r.config.clientSecretSecret, 'OAuth client secret') : '';
   const res = await httpCall({
     method: 'POST', url: e.token, timeoutMs: 20000, parse: 'json',
+    // Repeated once on a reset connection; a sign-in code works only once, so that request is not (2.2.0).
+    retryReset: form.grant_type === 'refresh_token',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
     body: new URLSearchParams({ ...form, client_id: r.config.clientId, ...(secret ? { client_secret: secret } : {}) }).toString(),
   });

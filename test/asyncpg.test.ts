@@ -55,6 +55,9 @@ before(async () => {
 after(async () => {
   if (!ADMIN) return;
   await srv?.stop();
+  // Closed before the database goes: a late reconnect to a dropped database failed this file on a busy computer.
+  (await import('../server/src/db.js')).closeDb();
+  await new Promise(r => setTimeout(r, 500));
   await adminClient.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`).catch(() => {});
   await adminClient.end();
 });
