@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { allActivities, PALETTES } from '../server/src/palettes/index.js';
 import { RESOURCE_KINDS } from '../server/src/resources.js';
 import { functionCatalog } from '../server/src/expr.js';
-import { PIPES } from '../server/src/template.js';
+import { PIPES, PIPE_USE } from '../server/src/template.js';
 import { version } from '../server/src/config.js';
 import type { Activity, Field } from '../server/src/engine/types.js';
 import { ADMIN_CHAPTERS, CHAPTERS, type Chapter } from './guide/chapters.js';
@@ -228,7 +228,7 @@ function functionsChapter() {
 }
 
 function pipesChapter() {
-  return `<p>Pipes change a value inside <code>{{ }}</code>: <code>{{input.name | upper}}</code>, <code>{{input.total | number:2}}</code>, <code>{{input.note | default:"none"}}</code>. Several pipes run left to right.</p><table class="t s"><thead><tr><th>Pipe</th><th>What it does</th></tr></thead><tbody>${Object.entries(PIPES).map(([n, p]) => `<tr><td><code>${esc(n)}</code></td><td>${esc(p.help)}</td></tr>`).join('')}</tbody></table>`;
+  return `<p>Pipes change a value inside <code>{{ }}</code>: <code>{{input.name | upper}}</code>, <code>{{input.total | round:2}}</code>, <code>{{input.note | default:"none"}}</code>. Several pipes run left to right.</p><table class="t s"><thead><tr><th>Pipe</th><th>What it does</th><th>Example</th></tr></thead><tbody>${Object.entries(PIPES).map(([n, p]) => `<tr><td><code>${esc(PIPE_USE[n].use)}</code></td><td>${esc(p.help)}</td><td><code>${esc(JSON.stringify(PIPE_USE[n].from))}</code> &rarr; <code>${esc(JSON.stringify(PIPE_USE[n].to))}</code></td></tr>`).join('')}</tbody></table>`;
 }
 
 

@@ -67,7 +67,7 @@ const BASE: Chapter[] = [
   {
     id: 'dg-structure', title: 'Projects, folders and naming',
     html: `
-<p>Names are read far more often than they are written: in mappings (<code>{nodes.Find the customer.rows}</code>), logs, run history, alerts, the generated documentation and the Admin Console. A good name says what the thing is or does, in the words of the business.</p>
+<p>Names are read far more often than they are written: in mappings (<code>{steps.Find the customer.rows}</code>), logs, run history, alerts, the generated documentation and the Admin Console. A good name says what the thing is or does, in the words of the business.</p>
 <p class="h">Projects and folders</p>
 <ul>
 <li><strong>Must</strong>: one project per business domain or bounded context (<em>Orders</em>, <em>Billing</em>, <em>Customer care</em>), not per person or per technology. A project is the unit of release, properties and connections.</li>
@@ -160,9 +160,10 @@ const BASE: Chapter[] = [
 <li><strong>Must</strong>: code steps have no side effects beyond their output (no files, no network) unless that is their documented purpose.</li>
 </ul>
 <p class="h">Writing formulas</p>
-<p>Formulas start with <code>=</code> in a plain field and are implied in mapping targets. References are in braces: <code>{input.orderId}</code>, <code>{nodes.Find the customer.rows}</code>, <code>{vars.1.batchNo}</code>, <code>{gv.INVOICE_FOLDER}</code>. The full list is the <a href="#ch-functions">Function reference</a>; <em>Sample: Functions</em> (New Sutra, Samples) runs every one of them on an order.</p>
+<p>Formulas start with <code>=</code> in a plain field and are implied in mapping targets. References are in braces: <code>{input.orderId}</code>, <code>{steps.Find the customer.rows}</code>, <code>{vars.1.batchNo}</code>, <code>{gv.INVOICE_FOLDER}</code>. The full list is the <a href="#ch-functions">Function reference</a>; <em>Sample: Functions</em> (New Sutra, Samples) runs every one of them on an order.</p>
 <ul>
-<li><strong>Should</strong>: reference earlier steps by name (<code>{nodes.Find the customer}</code>) rather than <code>{input}</code> when the value comes from further back: it survives inserting a step in between.</li>
+<li><strong>Should</strong>: reference earlier steps by name (<code>{steps.Find the customer}</code>) rather than <code>{input}</code> when the value comes from further back: it survives inserting a step in between.</li>
+<li><strong>Must</strong>: use step names for every value when a field takes data from more than one step, so a reader sees where each value comes from. Keep <code>input</code> for fields with a single source.</li>
 <li><strong>Should</strong>: keep a formula to one line a reader can follow; split a long one over two mapping fields or use [[jsonata]].</li>
 <li><strong>Must</strong>: handle missing values on purpose. A field that may be absent gets a default (<code>if(empty({input.note}), '', {input.note})</code>) rather than leaking <code>null</code> into a target system.</li>
 </ul>
@@ -209,7 +210,7 @@ const BASE: Chapter[] = [
 <tr><td>Project and Engine properties</td><td>Configuration per environment</td><td>Addresses, folders, limits</td><td><code>{gv.X}</code>, <code>{ev.X}</code>, [[getProperties]]</td></tr>
 </tbody></table>
 <ul>
-<li><strong>Should</strong>: prefer step outputs (<code>{nodes.Step}</code>) to local variables; set a variable only when the value is computed in one place and read in several.</li>
+<li><strong>Should</strong>: prefer step outputs (<code>{steps.Step}</code>) to local variables; set a variable only when the value is computed in one place and read in several.</li>
 <li><strong>Must not</strong>: use a local variable to pass data between runs; it lives for one run. Use a counter, memory table or database.</li>
 </ul>`,
   },

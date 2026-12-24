@@ -65,7 +65,7 @@ The password and URI lists show only Secret properties of the project and of the
  {"$limit":100}]</pre>
 <p>To use values from the run, build the pipeline with a formula: <code>list(...)</code> makes the list and <code>object(key, value, ...)</code> makes each stage. The sample finds the document of the current run:</p>
 <pre>=list(object('$match', object('_id', {run.id})))</pre>
-<p>A status from the trigger would be <code>=list(object('$match', object('status', {nodes.Order input.status})))</code>. Building values with a formula keeps their types; do not paste values into JSON text. Note the two kinds of reference: <code>'$amount'</code> is a field of the documents in MongoDB, while <code>{input.amount}</code> is a value of the run.</p>
+<p>A status from the trigger would be <code>=list(object('$match', object('status', {steps.Order input.status})))</code>. Building values with a formula keeps their types; do not paste values into JSON text. Note the two kinds of reference: <code>'$amount'</code> is a field of the documents in MongoDB, while <code>{input.amount}</code> is a value of the run.</p>
 <p>The step returns <code>{documents: [...], count: N}</code>, where <code>count</code> is the number of rows returned. After a <code>$group</code> the rows have the shape of the group, not of the collection, so give the step a schema for that shape if you want to map its fields. An empty result is not an error.</p>
 <p>For the Atlas M0 tier, a pipeline may have up to 50 stages and may not write to disk or to another collection (<code>$out</code>, <code>$merge</code>). On other MongoDB servers you can allow up to 1,000 stages, disk use and output stages in the step's settings, if the database user may do so. No JavaScript runs on the database server. See MongoDB's <a href="https://www.mongodb.com/docs/manual/core/aggregation-pipeline/">aggregation pipeline guide</a>.</p>
 <h3>What you can map from these steps</h3>
@@ -133,9 +133,26 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Guidelines|Back up the <code>data</code> folder, and above all <code>data/master.key</code>: without it the encrypted secrets cannot be read.<br>Keep the studio on 127.0.0.1: port 4800 is for your team. Everything others call goes through the API gateway: ports 8080 (HTTP) and 8443 (HTTPS), which serve only deployed Sutras (see <em>The API gateway</em>).]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.1.14',
+    id: 'whats-new', title: 'What is new in 2.2.0',
     html: `
-<p>This chapter lists what changed in 2.1.14, then in 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.0</p>
+<ul>
+<li><strong>Mappings say where each value comes from.</strong> Every reference in the selected field carries the number and colour of its source step, and a list below names the steps. See <a href="#read-a-mapping">How to read a mapping</a>.</li>
+<li><strong>Step names in references.</strong> <code>{{steps.Find customer.name}}</code> reads the output of the step <em>Find customer</em>. The older word <code>nodes</code> keeps working. <em>Use step name</em> writes the name in place of <code>input</code>.</li>
+<li><strong>Pipes and functions by drag and drop</strong>, each with an example.</li>
+<li><strong>A step put on a line</strong> no longer changes what the next step reads without telling you: the designer asks whether to keep the earlier source.</li>
+<li><strong>GitHub</strong>: [[github]] for issues, comments, pull requests, files, releases and workflow runs, and [[githubTrigger]], which starts a Sutra for what happens in a repository.</li>
+<li><strong>WordPress and Joomla</strong>: [[wordpress]] and [[joomla]] write and update articles, upload images and replace an image inside a text.</li>
+<li><strong>Weather</strong>: [[weather]] gives the weather now and a forecast, from Open-Meteo or OpenWeather.</li>
+<li><strong>Email</strong>: [[emailReply]] answers in the same conversation, and [[mailbox]] searches, reads, moves and marks emails. The [[emailTrigger]] creates the folder it moves emails to.</li>
+<li><strong>New samples</strong>: GitHub issue to the team chat, Weather alert, Article to WordPress and Joomla, Answer order emails, Unread emails of the day, and Website form to action.</li>
+</ul>
+<p class="h">Changed in 2.2.0: check after the upgrade</p>
+<ul>
+<li>An [[emailTrigger]] set to <em>leave</em> starts one run for each email. Before, it started one at every check. The first check after the upgrade still starts one run for each email that is unread then.</li>
+<li>A missing value with <code>| json</code> inside a larger text is written as <code>null</code>. Before, nothing was written, which left broken JSON.</li>
+</ul>
 <p class="h">New in 2.1.14</p>
 <ul>
 <li><strong>MCP servers that ask for an API key.</strong> The MCP client connection has an <em>API key</em> field, picked from a Secret property, and an <em>API key header</em> (<code>X-API-Key</code> unless you change it). Before, only <em>Bearer token</em> could use a stored secret. See [[mcpCall]].</li>
@@ -464,6 +481,34 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>Click any field, on either side, to highlight where it is mapped; other lines fade.</li>
 </ol>
 [[img:mapper-highlight|A selected source field: its mapping line is highlighted and the others fade.]]
+<h4 id="read-a-mapping">How to read a mapping</h4>
+<p>The first word of a reference says where the value comes from:</p>
+<table class="t"><thead><tr><th>Starts with</th><th>Comes from</th></tr></thead><tbody>
+<tr><td><code>input</code></td><td>The step just before this one. When several lines lead here, whichever step sent the input.</td></tr>
+<tr><td><code>steps.Find customer</code></td><td>The earlier step with that name, however far back it is.</td></tr>
+<tr><td><code>trigger</code></td><td>The data that started the Sutra: what its first step received. It is the same in every step. With a REST service it is the request, with a Timer the time it fired, with a GitHub trigger the issue. In the first step after the start, <code>input</code> and <code>trigger</code> hold the same data; later they differ.</td></tr>
+<tr><td><code>vars</code>, <code>gv</code>, <code>ev</code></td><td>Sutra variables, project properties, engine properties.</td></tr>
+<tr><td><code>sutra</code></td><td>Details of this run: its id, name and start time.</td></tr>
+<tr><td><code>item</code>, <code>index</code></td><td>The current item of a list, and its position.</td></tr>
+</tbody></table>
+<p>One field can use several of them. This reply takes its values from three steps:</p>
+<pre>{
+  "orderNo": {{trigger.body.orderNo | json}},
+  "customer": {{steps.Find customer.name | json}},
+  "items": {{input.rows | json}}
+}</pre>
+<p>Select the field in <strong>Input</strong>: every reference is marked in the colour and number of its step. <strong>Where this field's data comes from</strong> lists those steps below, and Sutra Data shows the same numbers.</p>
+<ul>
+<li><strong>Use step name</strong> writes the step's name in place of <code>input</code>. Do this when a field uses more than one step, so each value says where it comes from.</li>
+<li><strong>After a Merge</strong>, <code>input</code> holds the output of each merged step under its name: <code>{{input.Get stock.onHand}}</code>.</li>
+<li><strong>Drop an activity on a line</strong> to put it between two steps. The next step's <code>input</code> then means the new step, so the designer asks whether to keep the earlier one.</li>
+<li><strong>Rename a step</strong> freely: every reference to it is updated.</li>
+<li><code>nodes.</code> in older Sutras means the same as <code>steps.</code> and keeps working.</li>
+</ul>
+[[img:mapping-sources|One field with values of three steps: each is marked with the number and colour of its step, and the list below names them.]]
+<h4>Pipes and functions</h4>
+<p>Text with <code>{{ }}</code> takes <strong>pipes</strong>; a formula takes <strong>functions</strong>. The panel beside the field shows the ones that fit. Drag one onto a marked value, or click inside the value and then click the pipe or function.</p>
+<p><code>| json</code> writes a value the way JSON needs it: text gets quotes, lists and objects are written out, and a missing value becomes <code>null</code>. Do not put quotes around it. All pipes, with an example of each, are in <a href="#ch-pipes">Template pipes</a>.</p>
 <p class="h">For-Each, If and Choose</p>
 <p>The bundled mapping samples include shared target schemas under <strong>Schemas → Samples/Data and mapping</strong>; adding the same samples again reuses those schemas. <strong>XML in and out</strong> includes Order and Invoice XSDs, and <strong>Parse JSON and CSV text</strong> demonstrates both parsing JSON and rendering it with a shared mapping target. Render activities in <em>value</em> mode intentionally serialize an existing value directly and do not need a target mapping schema. Existing imported drafts are not overwritten when the software is upgraded; add a fresh sample to see the new contracts.</p>
 <ul>
@@ -474,10 +519,10 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>Choose</strong> takes the first <em>When</em> whose condition is true, otherwise the <em>Otherwise</em> value.</li>
 </ul>
 <p class="h">Formulas</p>
-<p>A formula starts with <code>=</code> in a plain field, and is implied in mapping targets. References are written in braces: <code>{input.name}</code>, <code>{nodes.Get order.body.id}</code>, <code>{gv.OUTBOX}</code>, <code>{vars.total}</code>.</p>
+<p>A formula starts with <code>=</code> in a plain field, and is implied in mapping targets. References are written in braces: <code>{input.name}</code>, <code>{steps.Get order.body.id}</code>, <code>{gv.OUTBOX}</code>, <code>{vars.total}</code>.</p>
 <pre>=concat('Name : ', {input.name})
 =upper-case(substring-before({input.email}, '@'))
-=format-date('DD-MM-YY', {nodes.Parse XML.Order.date})
+=format-date('DD-MM-YY', {steps.Parse XML.Order.date})
 =format-dateTime('DD MMM YYYY HH:mm', current-dateTime(), 'Asia/Kolkata')
 =string-to-base64(concat({gv.USER}, ':', {gv.PASSWORD}))
 =if({input.amount} &gt; 1000, 'bulk', 'retail')
@@ -533,11 +578,11 @@ const ALL_CHAPTERS: Chapter[] = [
 <tr><td>The most expensive line</td><td><code>sort({input.order.lines}, 'price', true)[1]</code></td></tr>
 <tr><td>Lines grouped by status, with how many each</td><td><code>group-by({input.order.lines}, 'status')</code></td></tr>
 <tr><td>A file name with today's date</td><td><code>=concat('orders-', current-timestamp('YYYYMMDD'), '.csv')</code></td></tr>
-<tr><td>The total of an earlier step's rows</td><td><code>sum(pluck({nodes.Read invoices.rows}, 'amount'))</code></td></tr>
+<tr><td>The total of an earlier step's rows</td><td><code>sum(pluck({steps.Read invoices.rows}, 'amount'))</code></td></tr>
 </tbody></table>
 [[note:Names that are not data|<code>__proto__</code>, <code>prototype</code> and <code>constructor</code> are never data field names: a path or a target that uses one is refused.]]
 <p class="h">Templates in text fields</p>
-<p>Text fields such as an email body or a log message use <code>{{ }}</code> templates with pipes: <code>Order {{input.id | upper}} for {{input.amount | number:2}}</code>. The pipes are listed in <a href="#ch-pipes">Template pipes</a>.</p>
+<p>Text fields such as an email body or a log message use <code>{{ }}</code> templates with pipes: <code>Order {{input.id | upper}} for {{input.amount | round:2}}</code>. The pipes are listed in <a href="#ch-pipes">Template pipes</a>.</p>
 [[tip:When to use JSONata instead|For heavy reshaping of repeating JSON (filter, group, total and nest in one go) a single <strong>JSONata</strong> activity is often clearer than many mapper rules.]]`,
   },
   {
@@ -549,7 +594,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <ul>
 <li>the trigger's data, as <code>{{trigger…}}</code>;</li>
 <li>Project and Engine properties (<code>{{gv…}}</code>, <code>{{ev…}}</code>) and Local variables (<code>{{vars…}}</code>);</li>
-<li>the outputs of the steps that come <strong>before it on a connected path</strong>, as <code>{{nodes.Step name…}}</code>.</li>
+<li>the outputs of the steps that come <strong>before it on a connected path</strong>, as <code>{{steps.Step name…}}</code>.</li>
 </ul>
 <p>A <em>lane</em> is a path that leaves a step beside another one. Take a trigger with two lanes: <em>Trigger &rarr; Orders &rarr; Chart</em> and <em>Trigger &rarr; Regions</em>. Chart sees the trigger and Orders, but not Regions: Regions runs on its own lane and may not have finished, or even run, when Chart starts. Where the lanes meet (two lines into one step, such as a [[merge]]), both lanes are before that step and every step after it.</p>
 <ul>
@@ -562,7 +607,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <ul>
 <li><strong>Sutra Data</strong> on the Input tab lists only the steps the rule allows, and <strong>Trigger data (trigger)</strong> on every step, so <code>input.params…</code> on the first step and <code>trigger.params…</code> later are clearly the same data.</li>
 <li>Pointing at a <code>{{…}}</code> under a text field (SQL, templates) shows where it comes from, for example <em>trigger data &rarr; Sales on MySQL (Dashboard page) &rarr; params &rarr; region, sent as a bound parameter</em>, and says when a step is not on this step's path.</li>
-<li>The <strong>design check</strong> reports a reference to a step that is not before this one as a problem, naming the step, the field and the step used: <em>Latest orders: Rows uses the step "Regions", which is not on its path.</em> These references count: <code>{{nodes.…}}</code> in mappings, templates and conditions, JSONata <code>$nodes</code>, and <code>nodes</code> in Code steps.</li>
+<li>The <strong>design check</strong> reports a reference to a step that is not before this one as a problem, naming the step, the field and the step used: <em>Latest orders: Rows uses the step "Regions", which is not on its path.</em> These references count: <code>{{steps.…}}</code> in mappings, templates and conditions, JSONata <code>$nodes</code>, and <code>nodes</code> in Code steps.</li>
 <li>At run time such a reference <strong>fails the step</strong> with the same message, instead of reading an output that may or may not be there yet.</li>
 </ul>
 [[img:paths-trigger-data|Sutra Data on a later step: Trigger data (trigger) and only the steps before it on its path.]]
@@ -734,7 +779,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <ol>
 <li><strong>Start.</strong> Something starts the Sutra: a call to its REST or SOAP service, a timer, a new file, a queue message, an email, a chat message or AI tool call, another Sutra (Call Sutra), or you pressing Test. A <strong>run</strong> begins, with a copy of the Sutra as it is now: deploying a new version never changes a run already going.</li>
 <li><strong>Each step waits its turn.</strong> The first step after the starter is queued and taken by the next free worker of any engine, the Sutra's priority first, then the oldest. A step whose connection has a limit may wait for a place first (see <a href="#ch-connection-limits">Connection limits</a>); waiting never uses a retry.</li>
-<li><strong>The step runs.</strong> It sees <code>{input}</code> (what the step before it sent), <code>{nodes.Step name}</code> (the output of any step before it on its path; a step on another lane is refused, see <a href="#ch-paths">What a step can see</a>), <code>{trigger}</code>, <code>{vars}</code>, <code>{gv}</code> and <code>{ev}</code>, and runs within its time limit: 2 minutes for most activities, 10 for AI steps, longer for data platform steps, or what its Settings tab says.</li>
+<li><strong>The step runs.</strong> It sees <code>{input}</code> (what the step before it sent), <code>{steps.Step name}</code> (the output of any step before it on its path; a step on another lane is refused, see <a href="#ch-paths">What a step can see</a>), <code>{trigger}</code>, <code>{vars}</code>, <code>{gv}</code> and <code>{ev}</code>, and runs within its time limit: 2 minutes for most activities, 10 for AI steps, longer for data platform steps, or what its Settings tab says.</li>
 <li><strong>Its result is saved.</strong> The step's output is stored with the run, and the next steps are queued, together. From here on nothing is lost if the server stops.</li>
 <li><strong>The path is chosen.</strong> The step's result goes out on one port (<em>out</em>, <em>true</em>, <em>error</em>, <em>approved</em> ...). Each connection from it is followed when its condition holds; a merge waits for every branch that can still arrive.</li>
 <li><strong>Waits cost nothing.</strong> A step that waits (an approval, Ask a person, Call Sutra with wait, a timer, an AI agent waiting for a tool) holds no worker and no memory, for a minute or a month, and goes on when its answer comes.</li>
@@ -767,7 +812,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>At least once.</strong> A step whose engine dies mid-step runs again on another. Steps that change things (insert an order, send money, post a message) should be safe to repeat: use the run id or a business key as an idempotency key, or check before writing.</li>
 <li><strong>Waiting is free.</strong> Approvals, people and long timers cost nothing while they wait; no need to avoid them.</li>
 <li><strong>Outputs are kept for the run.</strong> Every step's output stays available to later steps for the rest of the run, and takes database space and time to read. Pass large data as a file or a table name, or stream it, instead of carrying it from step to step.</li>
-<li><strong>Names are the keys.</strong> <code>{nodes.Step name}</code> holds the latest output of that step; in parallel branches (For each) read the item from <code>{input}</code>, or call a Sutra per item.</li>
+<li><strong>Names are the keys.</strong> <code>{steps.Step name}</code> holds the latest output of that step; in parallel branches (For each) read the item from <code>{input}</code>, or call a Sutra per item.</li>
 </ul>`,
   },
   {
@@ -1530,7 +1575,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li>When the whole file is read, <strong>out</strong> gives the file details with <code>{input.count}</code> (rows) and <code>{input.batches}</code>: connect the steps that should run once, at the end, there.</li>
 <li>Only a few batches are in memory or in the work queue at a time: reading pauses while more wait than the engine runs at once, or while the batches handed on (waiting or running) hold more than 8 MB of input (<code>SUTRA_STREAM_BUFFER_MB</code>), and one batch always goes on (back pressure). Memory and disk use stay the same for a 10 MB file and a 10 GB one. Measured in 2.1.4: a 48 MB document streamed in 54 parts of 2,000 lines into a pgvector knowledge base with 32 workers peaked at about 140 MB of live heap instead of 300 MB, in the same time, and the engine was back at its starting memory after the run.</li>
 <li>The time limit of a streaming step counts from its last batch, so a long file is not cut off while it keeps sending batches.</li>
-<li>The run keeps a summary of each batch in <code>{nodes.Read orders}</code> (number, count, file), not its rows: map the rows from <code>{input.rows}</code> in the step on the batch port.</li>
+<li>The run keeps a summary of each batch in <code>{steps.Read orders}</code> (number, count, file), not its rows: map the rows from <code>{input.rows}</code> in the step on the batch port.</li>
 <li>Each batch is a step of its own, and counts towards <em>Steps per run</em> (10,000 by default): for 10 million rows, use batches of 5,000 or more, or raise the limit.</li>
 <li>Set <em>Step data in history</em> to <strong>none</strong> for such Sutras: each batch step then keeps no input or output once it is done, and the database stays small. With <em>all</em> or <em>errors only</em>, every batch is kept until the run ends, so the database grows by about twice the file for a while. Measured: a 1 GB CSV file (18.6 million rows) on a 384 MB heap took about 2.5 minutes, the engine peaked at 270 MB, and the database ended at 4 MB with <em>none</em>, against 1.8 GB when every batch was kept until the end.</li>
 <li>When the read step fails halfway and is retried, it starts the file again: make the batch steps safe to repeat (an upsert rather than an insert).</li>
@@ -1561,10 +1606,13 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
     html: `
 <ul>
 <li><strong>DB Ops</strong> works with PostgreSQL, MySQL/MariaDB, SQL Server, Oracle and SQLite. Parameters are written <code>:name</code> and are always bound, never pasted into the SQL. [[dbScript]] runs install scripts (tables, procedures, seed rows); a REST service with [[dbProcedure]] then turns a stored procedure into a microservice, as <em>Sample: Procedure as a microservice</em> shows.</li>
-<li><strong>Email</strong>: SMTP to send, IMAP to start a run per incoming message.</li>
+<li><strong>Email</strong>: SMTP to send and to reply in the same conversation; IMAP to start a run per incoming message, and to search, read, move and mark messages. The sample <em>Answer order emails</em> replies and files each email.</li>
 <li><strong>Firebase</strong>: Firestore, Realtime Database and push notifications, with a service-account key held in the vault. To get the key: Firebase console, the gear beside <em>Project Overview</em>, <em>Project settings</em>, <em>Service accounts</em>, <em>Generate new private key</em>; a JSON file downloads, once. Paste the whole file into a Secret property and pick it as the connection's <em>Service account key (JSON)</em>; <em>Test connection</em> says which project and account it signed in as. When Firebase answers <em>Key creation is not allowed on this service account</em>, the project belongs to a Google Workspace organization whose policy <em>Disable service account key creation</em> is enforced (the default for newer organizations): an Organization Policy Administrator turns it off for this project only (Google Cloud console, IAM and Admin, Organization Policies, the policy, <em>Override parent's policy</em>, enforcement off); extra roles on the service account do not help. The key gives full access to the project, past its security rules: keep it only in the vault and use one per environment. The Realtime Database URL is needed only for Realtime Database steps.</li>
 <li><strong>Apps</strong> (Google Sheets, Drive and Docs, Dropbox, YouTube, Facebook Pages) use an <strong>OAuth connection</strong>: create it in Resources, then click <em>Connect account</em> and sign in once. Tokens are stored in the vault and refreshed automatically. [[oauthRequest]] reaches any other API of the same account.</li>
 </ul>
+[[img:email-trigger-move|The email trigger moves each handled email to a folder, and creates the folder if it is missing.]]
+[[img:email-reply|Reply to email: the whole email is mapped, so the address, the subject and the conversation come from it.]]
+[[img:mailbox-step|The Mailbox step searches for unread emails.]]
 <p class="h">Database connections</p>
 <p>One resource kind, <em>Database (DB Ops)</em>, serves every database: choose it under Resources, pick the database type, fill in the server and click <strong>Test connection</strong>. On this machine plain values are enough; for a server elsewhere, put host, database and user in Project properties and pick the password from a Secret property, so each environment gives its own.</p>
 [[img:connection-postgres-local|PostgreSQL on this machine: 127.0.0.1, port 5432, database and user typed in.]]
@@ -2025,7 +2073,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p><em>Python scripts</em> in New Sutra &rarr; Samples adds an inline script with parameters and a script file (<code>sales_report.py</code>, in the project's files folder, found through the project variable <code>SCRIPTS_FOLDER</code>).</p>`,
   },
   {
-    id: 'social', title: 'YouTube, Twitch and social media',
+    id: 'social', title: 'YouTube, GitHub, WordPress and other services',
     html: `
 <p>The Apps and social palette works with YouTube ([[youtube]]), Twitch ([[twitch]], [[twitchLiveTrigger]]), Discord ([[discord]], [[discordTrigger]]), Telegram ([[telegram]], [[telegramTrigger]]), Facebook Pages ([[facebookPage]]), Google Drive and Sheets, Dropbox, and any other service with OAuth through [[oauthRequest]].</p>
 <p class="h">Accounts: OAuth, not passwords</p>
@@ -2041,6 +2089,19 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p class="h">Videos from Google Drive to YouTube</p>
 <p>YouTube uploads a file on the server. For videos kept in Google Drive, put [[googleDrive]] first with <em>download</em> and <em>Save to: server file</em> (streamed, so large videos are fine), then [[youtube]] <em>upload video</em> with <code>{{input.path}}</code>. The sample <em>Publish Drive videos to YouTube</em> does it for every new video in a Drive folder and removes the server copy afterwards. Upload as private, check, then publish with <em>update video</em> or <em>Publish at</em>.</p>
 <p class="h">Templates</p>
+<p class="h">GitHub, WordPress, Joomla and weather</p>
+<p>[[github]] and [[githubTrigger]] use a fine-grained access token, [[wordpress]] an application password, and [[joomla]] an API token: each is made in that service, can be removed there at any time, and is kept as a secret here. New posts and articles start as drafts, so a person can check them before they are public. [[weather]] needs no account for non-commercial use.</p>
+<p>The GitHub trigger checks the repository at intervals by default, so the server needs no public address. When the gateway can be reached from the internet, <em>signed messages</em> start the Sutra within a second or two.</p>
+[[img:github-trigger|The GitHub trigger: a connection, the events to start for, and how they are received.]]
+[[img:wordpress-step|The WordPress step that saves a draft with a featured image.]]
+[[img:joomla-input|The Joomla step on its Input tab: each part of the article comes from the start of the Sutra.]]
+[[img:weather-output|The output of a weather forecast after a test run.]]
+<p class="h">Forms of a website</p>
+<p>The sample <em>Website form to action</em> reads the entries that Metro Form Builder saves on a Joomla site. It remembers the number of the next entry, handles one entry in each run, and moves the number on only after the action worked. The database user needs SELECT only. The same pattern reads any table with a rising number.</p>
+[[img:webform-sample|Website form to action: the first run notes where to begin; each later run handles one entry.]]
+<p class="h">Website samples</p>
+<p><em>GitHub: new issue to the team chat</em>, <em>Weather alert</em>, <em>Article with an image to WordPress and Joomla</em> and <em>Website form to action</em> are in the folder Samples/Websites and services.</p>
+<p class="h">Social media samples</p>
 <p><em>YouTube: publish from Google Drive, weekly analytics</em>, <em>Twitch: going live</em>, <em>Discord: order status bot</em> and <em>Telegram: order status bot and alerts</em> in New Sutra &rarr; Samples (folder Samples/Social media).</p>`,
   },
   {
@@ -2188,6 +2249,17 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>OAuth accounts (Google, YouTube, Twitch, Dropbox, Facebook, Microsoft)</td><td>One of: <strong>sutra connect</strong> (below); a <strong>refresh token secret</strong> on the connection; or Connect account in that server's studio. Tokens are encrypted with that server's master key and never leave it.</td></tr>
 </tbody></table>
 <p>Setting up each provider's app (client ID, secret, redirect address, scopes) and signing in, step by step: <a href="#ch-oauth-setup">OAuth connections step by step</a>.</p>
+<p class="h">GitHub, WordPress, Joomla, weather and email</p>
+<table class="t"><thead><tr><th>Service</th><th>Secret to add on each server</th><th>Smallest rights</th><th>Address the server must reach</th></tr></thead><tbody>
+<tr><td>GitHub</td><td>Fine-grained access token; for signed messages also the webhook secret</td><td>Only the repositories used, with read, or read and write, for Issues, Pull requests, Contents or Actions</td><td><code>api.github.com</code>, port 443</td></tr>
+<tr><td>WordPress</td><td>Application password of a user made for SutraFlow</td><td>Role Author, or Editor to change the posts of others</td><td>The site, https</td></tr>
+<tr><td>Joomla</td><td>API token of a user made for SutraFlow</td><td>Sign in to the API, and create, edit and publish articles and media. The plugins Web Services - Content, Web Services - Media and API Authentication - Token must be on</td><td>The site, https</td></tr>
+<tr><td>Weather</td><td>None for Open-Meteo without a key; else the API key</td><td></td><td><code>api.open-meteo.com</code> and <code>geocoding-api.open-meteo.com</code>, or <code>api.openweathermap.org</code></td></tr>
+<tr><td>Email</td><td>Mailbox password; Gmail: an app password</td><td>A mailbox of its own for the Sutras</td><td>IMAP port 993; SMTP port 587 or 465</td></tr>
+</tbody></table>
+<p>Tokens can end: note the end date of a GitHub token, and replace the secret before it. Every connection that uses it follows at once, without a new deploy.</p>
+<p>The GitHub trigger works without opening the server to the internet: it asks GitHub at intervals. For <em>signed messages</em>, GitHub must reach the gateway over https on the path of the trigger. A message without the right signature is refused with 401; without a webhook secret on the connection, all are refused with 503.</p>
+[[img:github-connection|The GitHub connection. The token and the webhook secret are picked from Secret properties; their values never show.]]
 <p class="h">sutra connect</p>
 <pre>sutra connect "Sample Google (Drive and YouTube)" --project Media --server https://prod-engine:4800 --token $TOKEN</pre>
 <p>It prints the sign-in address for that server; open it in a browser, sign in to the account, and the command reports when the server has its tokens. The OAuth app must list that server's redirect address (shown by the command). Headless engines accept it too.</p>
@@ -2826,7 +2898,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <p>One engine at a time is also the <strong>leader</strong>. The leader runs what must happen <em>once</em> in the cluster, not once per engine:</p>
 <table class="t"><thead><tr><th>Every engine</th><th>The leader as well</th></tr></thead><tbody>
 <tr><td>Runs steps from the shared work queue (each step exactly once)</td><td>Timers (each timer fires once, not once per engine)</td></tr>
-<tr><td>Serves the gateway: REST, SOAP, WebSocket, MCP, chat, OpenAI-compatible and A2A</td><td>Listeners: folders, SFTP and FTP, mailboxes, queues and topics, Drive, Microsoft files, Discord, Telegram, Twitch, Data Factory, WebSocket client streams</td></tr>
+<tr><td>Serves the gateway: REST, SOAP, WebSocket, MCP, chat, OpenAI-compatible and A2A</td><td>Listeners: folders, SFTP and FTP, mailboxes, queues and topics, Drive, Microsoft files, Discord, Telegram, GitHub (at intervals), Twitch, Data Factory, WebSocket client streams</td></tr>
 <tr><td>Applies API security policies, validation and threat protection to its callers</td><td>Recovery: steps of an engine that stopped are put back in the queue for the others</td></tr>
 <tr><td>Writes a heartbeat every 5 seconds</td><td>Run time limits, queued runs, alerts (every 30 seconds) and housekeeping (old runs, logs, audit)</td></tr>
 <tr><td>Reloads deploys and settings on its next heartbeat</td><td>Forgetting engines that have been silent for ten minutes</td></tr>

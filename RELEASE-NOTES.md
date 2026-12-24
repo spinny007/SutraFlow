@@ -1,45 +1,82 @@
-# SutraFlow 2.1.14 release notes
+# SutraFlow 2.2.0 release notes
 
-Prepared 2026-12-23. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-24. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.1.14-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.1.14-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.1.14-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.1.14-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutraflow-2.1.14-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
-| `sutra-sample-shop-2.1.14.zip` | The website of the chat sample |
+| `sutraflow-2.2.0-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.0-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.0-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.0-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutraflow-2.2.0-docs.zip` | The user guide, the Administration Guide, the Sutra Design Guide and the architecture page, to put on a website |
+| `sutra-sample-shop-2.2.0.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.1.14`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.0`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.1.14 lets an MCP client use an API key kept in a Secret property, checks a first deploy against the schemas and connections the release itself brings, and updates the libraries that had security advisories.
+2.2.0 shows where every mapped value comes from, connects GitHub, WordPress, Joomla and weather services, answers and files emails, and fixes email triggers that could start many runs for one email.
 
 ## In short
+
+- **Mapping**: each reference in the selected field has the number and colour of its source step, with a list of the steps below. References use step names (`steps.Find customer.name`); `nodes.` keeps working. Pipes and functions are dragged onto a value.
+- **GitHub**: issues, comments, pull requests, files, releases and workflow runs, and a trigger, at intervals or by signed messages.
+- **WordPress and Joomla**: articles created and updated, images uploaded, main images set, and an image inside a text replaced.
+- **Weather**: now and a forecast, from Open-Meteo (no key for non-commercial use) or OpenWeather.
+- **Email**: a reply in the same conversation; search, read, move and mark. The email trigger creates the folder it moves emails to.
+- **New sample Sutras**, among them *Website form to action*, which reads Metro Form Builder entries. Bundled samples and guides use step names.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.0 in a folder of its own and run `bin/sutraflow upgrade` from there. It adds one table, `trigger_state`. The Administration Guide, *Upgrading*, has the notes for each version.
+
+**What changes for you:**
+- **Email triggers set to *leave***: one run for each email from now on. At the first check after the upgrade, each email that is unread then starts one more run.
+- **Email triggers set to *move***: a missing folder is created. Untick *Create the mailbox if missing* to be told instead.
+- **`| json` with a missing value** inside a larger text writes `null`.
+- **Releases made with 2.2.0** use `steps.` and need a 2.2.0 server.
+
+## Fixes in 2.2.0
+
+| Seen | Cause | Now |
+|---|---|---|
+| An email trigger set to *leave* started a run for the same email at every check, by default each minute | The email stays unread, and nothing noted that it was handled | Handled emails are kept in the database: one run for each, also after a restart |
+| An email trigger set to *move* did the same when the folder did not exist, while its status said *Checked INBOX* | The mail server refused the move, and the answer was not looked at | The folder is created. With that option off, the trigger says the folder was not found and starts nothing |
+| Renaming a step *Orders* also changed references to *Orders by category* | The old name was replaced wherever the text began with it | Only the exact step name changes |
+| After a rename, some references still had the old name | References in quotes, step settings and line conditions were not searched | All of them follow the rename |
+| A JSON body was broken when a mapped value was missing | `\| json` wrote nothing for it | It writes `null`; alone in a field the value stays missing |
+| A step put between two steps silently changed what the next step read | `input` always means the step just before | The designer asks whether the next step keeps its earlier source |
+| In windows narrower than about 1200 px the version badge covered *Admin Console* | The badge was placed over the bar | It has its own place, and the bar wraps |
+| With the *Input* tab open, the studio scrolled sideways below 1460 px, the size of most laptops, and the lists were too thin on small windows | The three columns asked for more than the window | They fit from 800 px on; on small windows the palette makes room |
+| Now and then a step with a Google, Azure, Databricks, Firebase or OAuth connection failed with *read ECONNRESET* while asking for its access token, after some seconds without calls | The other server had just closed the kept connection, and the token request was not repeated | It is repeated once. A one-time sign-in code is still sent only once |
+| During a move from SQLite to PostgreSQL, the *Database* page could show *idle* for an instant | The page read the status file while it was being rewritten | The file is swapped in whole |
+| The guide's example `number:2` did not round | `number` turns text into a number | The guide uses `round:2` |
+
+## Not tested against the real service
+
+- GitHub's signed messages, which need a public address: tested with GitHub's published example and a stand-in. Releases and workflow runs in the GitHub trigger, and *start workflow*: tested with stand-ins only.
+- The paid Open-Meteo service.
+
+## 2.2.0 release gate
+
+- New test `mapping220`: references by step name in templates, formulas, JSONata and line conditions; renaming; a step put on a line; pipes and functions; numbers and sources.
+- New test `connectors220`: GitHub, its trigger and signed messages, Open-Meteo, OpenWeather, WordPress and Joomla, against stand-in servers.
+- New test `email220`: the email trigger's *leave* and *move*, the Mailbox step, replies, and the email and website form samples, against a small IMAP server.
+- `sample-data`: *Remove samples* never opens the website database that the form sample reads.
+- `pyyoutube`: a token request is repeated once after a reset connection; a one-time sign-in code is not.
+- Checked against the real services: GitHub (a test repository), Open-Meteo and OpenWeather, a WordPress and a Joomla site, a Gmail mailbox, and the website form sample on MySQL with Metro's own table.
+- The studio looked at in a browser from 800 to 1920 px, light and dark.
+- Full suite on SQLite, with real PostgreSQL and MySQL servers: 865 results, 852 passed, 13 skipped, 0 failed. PostgreSQL round: 367 results, 365 passed, 2 skipped, 0 failed. Type checks clean.
+
+## Previous release: 2.1.14
+
+2.1.14 lets an MCP client use an API key kept in a Secret property, checks a first deploy against the schemas and connections the release itself brings, and updates the libraries that had security advisories.
 
 - **MCP client, API key**: the connection has an *API key* field (a Secret property) and an *API key header* (`X-API-Key` unless set otherwise), for MCP servers whose policy asks for an API key.
 - **Release check**: `sutra check` and the deploy dialog judge each Sutra with the schemas in the release and the connections as they will be after the deploy, so a first deploy shows no warnings about things that are not wrong.
 - **Security**: *mysql2*, *mailparser*, *axios*, *semver* and *domutils* are updated; `npm audit` reports nothing.
 
-**Coming from 2.1.11?** 2.1.14 also brings everything from 2.1.12 and 2.1.13:
-
-- **Deploy first, add the secrets later** (2.1.13): Sutras whose secrets are not stored yet are deployed stopped, and start once an administrator adds them. A deployment config can rename a Secret property for its environment.
-- **Agent chat** (2.1.13): the chat page keeps the conversation after a reload, and an agent behind an AI guard remembers it.
-- **Contracts** (2.1.13): replies are checked against the contract version the Sutra serves, so saving a newer contract does not break a live API.
-- **Stop, Start and Restart for many Sutras at once** (2.1.12), and listeners that restart only when something they use changes.
-- **Importing API contracts** (2.1.12) from files, a folder or zips.
-
-## Install and upgrade
-
-Upgrade from 2.1.0 or later: unpack 2.1.14 in a folder of its own and run `bin/sutraflow upgrade` from there. 2.1.13 and 2.1.14 add no tables or settings; coming from 2.1.11 or earlier, the 2.1.12 upgrade adds one column to `deployments`. The Administration Guide, *Upgrading*, has the notes for each version.
-
-**What changes for you:**
-- **Nothing to do from 2.1.13.** If an MCP client sends an API key as plain text under *Headers*, move it to the new *API key* field.
-- **From 2.1.12 or earlier**: a deploy no longer stops because a secret is missing; read the check's warnings or the report. A release that marks a running Sutra as not deployed needs approval.
-
-## Fixes in 2.1.14
+### Fixes in 2.1.14
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -49,13 +86,7 @@ Upgrade from 2.1.0 or later: unpack 2.1.14 in a folder of its own and run `bin/s
 | The 2.1.14 release on GitHub had its packages but no Docker image: the image job stopped after 3 seconds with *Unable to resolve action sigstore/cosign-installer@v4* | The workflow named version `v4` of the action that installs the signing tool; that action publishes full versions only | The workflow names `v4.1.4`, so the image is built, pushed and signed |
 | The guides and the release notes of 2.1.14 still spoke of 2.1.12: *What is new in 2.1.12* in the user guide, no upgrade notes for 2.1.13 and 2.1.14, example commands that fetched the 2.1.11 image, and a release page listing the 2.1.12 downloads | Each fix updated its own topic, but the parts that sum up a release were left for later, and nothing checked them | They describe 2.1.14. The example commands take the version from the program, and a test fails when the notes, the guides or the deployment files name another version than the one being released |
 
-## 2.1.14 release gate
-
-- Full suite on SQLite with real PostgreSQL and MySQL: 818 passed, 0 failed, 13 skipped (services not configured). The in-process suites again on PGlite: 332 passed, 0 failed, 2 skipped.
-- Live checks on an SQLite and a PostgreSQL installation upgraded to this build: 67 of 67.
-- The package receipt, `docs/releases/2.1.14-packages.md`, has the details.
-
-## Previous release: 2.1.13
+## Earlier release: 2.1.13
 
 2.1.13 lets a release be deployed before its secrets are stored, keeps an agent's conversation across reloads and behind an AI guard, and checks replies against the contract version a Sutra serves.
 

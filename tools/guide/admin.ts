@@ -710,6 +710,15 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>Waiting work (approvals, timers, queued runs, steps waiting to retry, runs waiting for a connection) is kept in the database and taken up by the new version when it starts.</li>
 <li>During the upgrade the gateway does not answer: callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade every engine's folder before starting any (below).</li>
 </ul>
+<p class="h">Upgrading to 2.2.0: step names in mappings, new connections, and email triggers</p>
+<ul>
+<li>The upgrade adds one table, <code>trigger_state</code> (how far a GitHub or email trigger has read). No settings change. The upgrade goes straight to 2.2.0 from 2.1.0 or later.</li>
+<li>Existing Sutras work as they are. References written with <code>nodes.</code> keep working; the designer writes <code>steps.</code> from now on. Do not deploy a release made with 2.2.0 to an older server: it does not know <code>steps.</code></li>
+<li><strong>Email triggers set to <em>leave</em></strong> now start one run for each email, not one at every check. At the first check after the upgrade, each email that is unread then starts one more run. Stop the Sutra first if that matters, and mark old emails read.</li>
+<li><strong>Email triggers set to <em>move</em></strong> create the folder if it is missing. Before, the email stayed unread and started a run at every check, while the trigger showed no problem. To be told instead, untick <em>Create the mailbox if missing</em>.</li>
+<li><strong><code>| json</code> with a missing value</strong> inside a larger text now writes <code>null</code>. A receiver that expected broken or empty text there needs a look.</li>
+<li>For the new GitHub, WordPress, Joomla and weather connections, see <a href="#ch-prod-connections">Connections on production servers</a>: the secrets, the rights and the addresses a firewall must allow.</li>
+</ul>
 <p class="h">Upgrading to 2.1.14: API keys for MCP servers, and updated libraries</p>
 <ul>
 <li>Nothing to do: no new tables or settings. From 2.1.11 or 2.1.12, read the parts on 2.1.13 and 2.1.12 below too; the upgrade goes straight to 2.1.14.</li>

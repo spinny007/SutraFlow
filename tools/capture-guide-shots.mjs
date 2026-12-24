@@ -29,8 +29,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ARGS = process.argv.slice(2);
 const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=api takes just the screenshots of Building an API from a contract; --only=raml the RAML
-// walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS).
+// walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections.
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import or connectors.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -275,7 +277,7 @@ async function main() {
             params: [{ k: 'id', v: '{{input.orderId}}' }], query: [], headers: [{ k: 'Accept', v: 'application/json' }], bodyType: 'none', parse: 'auto', checkReplies: 'report', failOn: 'never',
             responseSchema: '${demo.contract}::response|GET /orders/{id}|200|application/json', mock: true,
             mocks: [{ kind: 'fixed', status: '404', contentType: 'application/problem+json', body: '{ "title": "No such order", "status": 404 }', when: [{ in: 'parameter', name: 'id', equals: 'missing' }] }, { kind: 'example', status: '', example: '', when: [] }] } };
-          const l = { id: 'cl2', type: 'log', name: 'Order found', x: 740, y: 200, config: { level: 'info', message: 'Order {{nodes.Read order.body.id}}' } };
+          const l = { id: 'cl2', type: 'log', name: 'Order found', x: 740, y: 200, config: { level: 'info', message: 'Order {{steps.Read order.body.id}}' } };
           await api('POST', '/api/flows', { doc: { name: 'Order client', nodes: [s, c, l], edges: [{ id: 'ce1', from: 'cs', port: 'out', to: 'cc' }, { id: 'ce2', from: 'cc', port: 'out', to: 'cl2' }] }, projectId: '${demo.project}' }); return 1;`);
         await cdp('Page.reload', {}); await sleep(2500);
         await js(`${H} await openFlow('Order client'); await wait(1500); node('Read order').querySelector('.anode').click(); await wait(500); tab('General').click(); await wait(1500);
@@ -313,7 +315,7 @@ async function main() {
     const removeProject = project => js(`await (async () => { const h = { 'x-sutra': '1' };
       const fl = await (await fetch('/api/flows?projectId=${project}')).json(); for (const f of fl) { await fetch('/api/flows/' + f.id + '/deploy', { method: 'DELETE', headers: h }); await fetch('/api/flows/' + f.id, { method: 'DELETE', headers: h }); }
       const sc = await (await fetch('/api/schemas?projectId=${project}')).json().catch(() => []); for (const x of (Array.isArray(sc) ? sc : [])) await fetch('/api/schemas/' + x.id, { method: 'DELETE', headers: h });
-      await fetch('/api/projects/${project}', { method: 'DELETE', headers: h }); localStorage.setItem('sutra.project', 'default'); })()`);
+      await fetch('/api/projects/${project}', { method: 'DELETE', headers: h }); localStorage.setItem('sutra.project', 'default'); localStorage.removeItem('sutra.flow'); })()`);
     const openContractsTab = `${H} [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(500);`;
     const ramlShots = async () => {
       const gw = String(await js(`const r = await (await fetch('/api/gateway/apis')).json(); return r.gateway?.httpPort || 8080;`));
@@ -415,8 +417,44 @@ async function main() {
         await js(`${H} btn('Cancel').click(); await wait(300); btn('Cancel')?.click(); await wait(300);`);
       } finally { await removeProject(demo.project); }
     };
+    // 2.2.0: the GitHub, WordPress, Joomla, weather and email steps, from the samples in a throwaway project.
+    const connectorShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const p = await (await fetch('/api/projects', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Connections tour' }) })).json();
+        await fetch('/api/projects/' + p.id + '/samples', { method: 'POST', headers: h, body: JSON.stringify({ ids: ['github', 'weather', 'articles', 'mailreply', 'webform'] }) });
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      try {
+        await go('?tour#designer');
+        const open = (flow, step, t = 'General', more = '') => js(`${H} if (!await openFlow('Sample: ${flow}')) throw new Error('No sample ${flow}'); node('${step}').querySelector('.anode').click(); await wait(500); tab('${t}').click(); await wait(900); ${more}`);
+        const toField = label => `[...document.querySelectorAll('.side label')].find(l => l.textContent.trim().startsWith('${label}'))?.scrollIntoView({ block: 'center' }); await wait(300);`;
+        await open('GitHub issue to the team chat', 'New issue', 'General', toField('Comments on issues'));
+        await shot('github-trigger');
+        await open('GitHub issue to the team chat', 'Log the reply', 'Input', `[...document.querySelectorAll('.trow')].find(r => r.textContent.trim().startsWith('Message'))?.click(); await wait(1200);`);
+        await shot('mapping-sources');
+        await open('Article to WordPress and Joomla', 'To WordPress');
+        await shot('wordpress-step');
+        await open('Article to WordPress and Joomla', 'To Joomla', 'Input');
+        await shot('joomla-input');
+        await js(`${H} await openFlow('Sample: Weather alert'); btn('▶ Test')?.click(); for (let i = 0; i < 120 && !/Test run: done/.test(document.querySelector('.flowbar').parentElement.innerText); i++) await wait(500); await wait(500); node('Forecast').querySelector('.anode').click(); await wait(500); tab('Output').click(); await wait(800); if (!/Took output/.test(document.querySelector('.side').innerText)) throw new Error('The forecast did not arrive');`);
+        await shot('weather-output');
+        await open('Answer order emails', 'New order email', 'General', toField('Move to mailbox'));
+        await shot('email-trigger-move');
+        await open('Answer order emails', 'Answer', 'Input', `[...document.querySelectorAll('.trow')].find(r => r.textContent.trim().startsWith('Message to answer'))?.click(); await wait(1200);`);
+        await shot('email-reply');
+        await open('Unread emails of the day', 'Unread emails');
+        await shot('mailbox-step');
+        await js(`${H} await openFlow('Sample: Website form to action'); document.querySelector('.react-flow__pane')?.click(); await wait(300); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800);`);
+        await shot('webform-sample');
+        await go('?tour#resources');
+        await js(`${H} [...document.querySelectorAll('.list li button')].find(b => b.textContent.trim().startsWith('GitHub'))?.click(); await wait(700); [...document.querySelectorAll('button')].find(b => b.textContent.includes('Sample GitHub'))?.click(); await wait(800);`);
+        await shot('github-connection');
+      } finally { await removeProject(project); await go('#designer'); }
+    };
     if (ONLY === 'raml') { await ramlShots(); ws.close(); return; }
+    if (ONLY === 'connectors') { await connectorShots(); ws.close(); return; }
     if (ONLY === 'import') { await importShots(); ws.close(); return; }
+
+    await connectorShots();
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);
