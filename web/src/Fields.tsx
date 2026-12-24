@@ -73,6 +73,8 @@ function holds(c: { k: string; in: any[] }, values: Record<string, any>, all: Fi
   const dep = all.find(x => x.k === c.k);
   if (dep && !visible(dep, values, all)) return false;
   const v = values[c.k] ?? dep?.def;
+  // Set by a variable: its value is not known here, so every setting it may need is shown.
+  if (typeof v === 'string' && (v.includes('{{') || v.startsWith('='))) return true;
   // A list field (several choices) shows the dependent field when any chosen value matches.
   return Array.isArray(v) ? v.some(x => c.in.includes(x)) : c.in.includes(v);
 }

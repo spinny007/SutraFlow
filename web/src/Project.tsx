@@ -387,7 +387,7 @@ function ResourceEditor({ sel, setSel }: { sel: Extract<ExplorerSel, { kind: 're
 /** Connect / disconnect an OAuth account; the provider redirects back to the studio. */
 function OAuthPanel({ id }: { id: string }) {
   const toast = useToast();
-  const [st, setSt] = useState<{ connected: boolean; connectedAt?: string; expiresAt?: string; canRefresh?: boolean; redirectUri: string } | null>(null);
+  const [st, setSt] = useState<{ connected: boolean; connectedAt?: string; expiresAt?: string; canRefresh?: boolean; longToken?: boolean; redirectUri: string } | null>(null);
   const load = () => get(`/api/oauth/${id}`).then(setSt).catch(e => toast(e.message, true));
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const connect = async () => {
@@ -402,7 +402,7 @@ function OAuthPanel({ id }: { id: string }) {
     <>
       <div className="group">Account</div>
       {st.connected
-        ? <div className="okbox">Connected {st.connectedAt ? new Date(st.connectedAt).toLocaleString() : ''}{st.canRefresh ? '. Tokens refresh automatically.' : '. No refresh token: connect again when it expires.'}</div>
+        ? <div className="okbox">Connected {st.connectedAt ? new Date(st.connectedAt).toLocaleString() : ''}{st.longToken ? 'with the long-lived token. Test connection tells its end date.' : st.canRefresh ? '. Tokens refresh automatically.' : '. No refresh token: connect again when it expires.'}</div>
         : <div className="warnbox">Not connected yet.</div>}
       <div className="row"><button className="btn go" onClick={connect}>{st.connected ? 'Reconnect account' : 'Connect account'}</button>
         {st.connected && <button className="btn danger" onClick={() => del(`/api/oauth/${id}`).then(load)}>Disconnect</button>}</div>

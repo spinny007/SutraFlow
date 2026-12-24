@@ -43,7 +43,8 @@ interface SutraInfo {
 const holds = (c: { k: string; in: any[] }, values: Record<string, any>, all: Field[]): boolean => {
   const dep = all.find(x => x.k === c.k);
   if (dep && !visible(dep, values, all)) return false;
-  return c.in.includes(values[c.k] ?? dep?.def);
+  const v = values[c.k] ?? dep?.def;
+  return c.in.includes(v) || (typeof v === 'string' && (v.includes('{{') || v.startsWith('=')));
 };
 function visible(f: Field, values: Record<string, any>, all: Field[]): boolean {
   if (f.showIf && !holds(f.showIf, values, all)) return false;
