@@ -60,7 +60,7 @@ export interface InstallConfig {
     studioWorkers?: number; engineWorkers?: number };
   cluster?: { name?: string; engines?: { name: string; host?: string; port: number; http: number; https: number; canLead?: boolean; memoryMb?: number; workers?: number }[];
     /** How often engines beat, and how long a stopping engine waits for its running steps (2.1.5). */
-    heartbeatSeconds?: number; drainSeconds?: number };
+    heartbeatSeconds?: number; drainSeconds?: number; /** Minutes without the database after which an engine stops (2.2.4); 0 or absent = never. */ stopAfterDbLossMin?: number };
   dataDir?: string;
   start?: boolean;
   /** The address people and callers use, behind a proxy or a DNS name (single sign-on, OAuth, links) (2.1.5). */
@@ -429,6 +429,7 @@ export function validateInstall(c: InstallConfig): string[] {
     if (!whole(v, 0, 512)) errors.push(`Steps at once (${what}): a whole number from 0 (the recommendation for the machine) to 512`);
   }
   if (!whole(c.cluster?.heartbeatSeconds, 1, 60)) errors.push('Cluster: the heartbeat is 1 to 60 seconds');
+  if (!whole(c.cluster?.stopAfterDbLossMin, 0, 1440)) errors.push('Cluster: stop after a database loss is 0 (never) to 1440 minutes');
   if (!whole(c.cluster?.drainSeconds, 5, 3600)) errors.push('Cluster: the time to finish running steps on stop is 5 to 3600 seconds');
   if (c.publicUrl && !/^https?:\/\/[^\s/]+(\/[^\s]*)?$/.test(c.publicUrl)) errors.push('Server name: the address people use, such as https://sutra.example.com');
   const t = c.tls;
@@ -482,6 +483,7 @@ export async function install(c: InstallConfig, folder = HOME, progress: Progres
       ...(Number(s.studioWorkers) > 0 ? { STUDIO_WORKERS: String(s.studioWorkers) } : {}),
       ...(s.enginePort && Number(s.engineWorkers) > 0 ? { ENGINE_WORKERS: String(s.engineWorkers) } : {}),
       ...(Number(c.cluster?.heartbeatSeconds) > 0 ? { SUTRA_HEARTBEAT_MS: String(Number(c.cluster!.heartbeatSeconds) * 1000) } : {}),
+      ...(c.database.kind === 'postgres' && Number(c.cluster?.stopAfterDbLossMin) > 0 ? { SUTRA_DB_LOSS_STOP_MIN: String(Number(c.cluster!.stopAfterDbLossMin)) } : {}),
       ...(Number(c.cluster?.drainSeconds) > 0 ? { SUTRA_DRAIN_MS: String(Number(c.cluster!.drainSeconds) * 1000) } : {}),
       ...(s.engineId ? { STUDIO_ENGINE_ID: s.engineId } : {}),
       ...(s.enginePort && s.engineName ? { ENGINE_ENGINE_ID: s.engineName } : {}),
@@ -541,6 +543,7 @@ export function clusterFiles(c: InstallConfig) {
       ...(Number(e.memoryMb) > 0 ? ['# Node memory of this engine (MB); also changed in the Admin Console (Engines, Tuning).', `ENGINE_MEMORY_MB=${e.memoryMb}`] : []),
       ...(Number(e.workers) > 0 ? ['# Steps this engine runs at once (0 or absent: the recommendation for that machine).', `ENGINE_WORKERS=${e.workers}`] : []),
       ...(Number(c.cluster?.heartbeatSeconds) > 0 ? [`SUTRA_HEARTBEAT_MS=${Number(c.cluster!.heartbeatSeconds) * 1000}`] : []),
+      ...(Number(c.cluster?.stopAfterDbLossMin) > 0 ? [`SUTRA_DB_LOSS_STOP_MIN=${Number(c.cluster!.stopAfterDbLossMin)}`] : []),
       ...(Number(c.cluster?.drainSeconds) > 0 ? [`SUTRA_DRAIN_MS=${Number(c.cluster!.drainSeconds) * 1000}`] : []),
       ...(e.canLead === false ? ['# This engine never leads (set in the shared database; the Admin Console changes it).'] : []), ''].join(os.EOL),
   }));

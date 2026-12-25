@@ -28,6 +28,10 @@ export interface Field {
   /** General-tab code/text area supports project and engine variable references. */
   vars?: boolean;
   help?: string;
+  /** On the Settings tab of the step (2.2.4). */
+  tab?: 'settings';
+  /** Follows another field while it holds one of these starting values (2.2.4). */
+  presets?: { by: string; values: Record<string, string> };
   showIf?: { k: string; in: any[] };
   /** Show when any of these conditions holds. */
   showIfAny?: { k: string; in: any[] }[];

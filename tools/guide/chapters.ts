@@ -140,9 +140,18 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.3',
+    id: 'whats-new', title: 'What is new in 2.2.4',
     html: `
-<p>This chapter lists what changed in 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.4</p>
+<ul>
+<li><strong>Triggers that know when to stop trying.</strong> You decide how often a trigger retries when its mailbox, broker or website is away, and whether it pauses afterwards. See <a href="#trigger-retry">When the other side is away</a>.</li>
+<li><strong>Zip and unzip</strong>: [[archivePack]] and [[archiveUnpack]] work with zip, tar and gz, and with 7-Zip also with 7z, rar and passwords. Your Sutra can wait for the archive, or do something else in the meantime. See <a href="#archives">Archives</a>.</li>
+<li><strong>News feeds</strong>: [[feedTrigger]] starts a Sutra for each new item of a site, and [[feedRead]] reads the latest ones.</li>
+<li><strong>A note on your phone</strong>: [[ntfy]] sends push notifications. You need no account to begin.</li>
+<li><strong>Easier sign-ins</strong>: when you choose another <em>Service</em> on an OAuth connection, the right scopes come with it. <a href="#linkedin-page-app">LinkedIn company pages</a> are explained step by step.</li>
+<li><strong>New samples</strong>: <em>News feed to social posts</em> and <em>Pack and unpack files</em>.</li>
+</ul>
 <p class="h">New in 2.2.3</p>
 <ul>
 <li><strong>You decide how long a connection waits.</strong> Every connection has its own timeout. See <a href="#connection-timeouts">How long a connection waits</a>.</li>
@@ -1724,6 +1733,22 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li><strong>Read them.</strong> If you give [[fileRead]] a <strong>row schema</strong>, the lines of a CSV become proper rows with names and types, ready for a For-Each in the mapper.</li>
 <li><strong>Write them.</strong> [[fileWrite]] adds to a file or replaces it, and tells you afterwards the name, the path, the size and what it did.</li>
 </ul>
+<p class="h" id="archives">Archives: pack and unpack</p>
+<p>Ten files are easier to send as one. [[archivePack]] puts the files of a folder into an archive, and [[archiveUnpack]] takes them out again, or only tells you what is inside.</p>
+<ol>
+<li>Choose the folder and the files. <code>*.csv, *.txt</code> takes both kinds. You can also map a list, such as the files that [[fileList]] found.</li>
+<li>Name the archive and pick the format. If you are not sure, take <strong>zip</strong>, because every computer can open it.</li>
+<li>Decide what happens to the files afterwards. <em>delete</em> removes them only when the archive is complete.</li>
+</ol>
+<p><strong>Wait, or go on?</strong> A large archive takes a while. With <em>Wait until finished</em> ticked, the next step begins when the archive is ready. Untick it, and the step gets two outputs: <strong>started</strong> lets your Sutra go on at once, and <strong>out</strong> follows as soon as the archive is there. The run ends when both lanes are done.</p>
+<table class="t"><thead><tr><th>Format</th><th>Pack</th><th>Unpack</th><th>Needs 7-Zip on the server</th></tr></thead><tbody>
+<tr><td>zip, tar, tar.gz, gz</td><td>yes</td><td>yes</td><td>no</td></tr>
+<tr><td>7z, tar.xz, tar.bz2</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>rar and others that 7-Zip can read</td><td>no</td><td>yes</td><td>yes</td></tr>
+<tr><td>zip or 7z with a password</td><td>yes</td><td>yes</td><td>yes</td></tr>
+</tbody></table>
+<p>7-Zip is a free program from <a href="https://www.7-zip.org" target="_blank" rel="noopener">7-zip.org</a>. Once your administrator has installed it, SutraFlow finds it by itself.</p>
+[[tip:Archives from other people|An archive can be damaged, or made to do harm. SutraFlow reads all of it first and puts the files in place only when everything is right. It refuses names that lead out of your folder, and leaves out links.<br><em>Most files</em> and <em>Largest size</em> protect your disk from a small archive that becomes huge. Set them to what you really expect.]]
 <p class="h">Big files: Stream in batches</p>
 <p>[[fileRead]] normally loads the whole file into memory, so it refuses files over its <em>Maximum size</em>, which is 50 MB unless you change it. For larger CSV and line files there is a better way: tick <em>Stream in batches</em> on [[fileRead]] or [[fileList]]. The file is then read in portions, as you would eat a large cake, and it does not matter whether it has 10 MB or 10 GB.</p>
 <ul>
@@ -2268,9 +2293,30 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>GitHub</td><td>[[github]]</td><td>[[githubTrigger]]</td></tr>
 <tr><td>WordPress and Joomla</td><td>[[wordpress]], [[joomla]]</td><td></td></tr>
 <tr><td>Wix</td><td>[[wix]]</td><td>[[wixTrigger]]</td></tr>
+<tr><td>News feeds (RSS, Atom, JSON)</td><td>[[feedRead]]</td><td>[[feedTrigger]]</td></tr>
+<tr><td>Push notifications (ntfy)</td><td>[[ntfy]]</td><td></td></tr>
 </tbody></table>
 <p>Google Drive and Sheets and Dropbox are in the same palette. For any other service that lets you sign in with OAuth, use [[oauthRequest]].
 </p>
+<p class="h" id="trigger-retry">When the other side is away</p>
+<p>A mailbox can be down for a minute, and a website for a night. Every trigger that listens to something outside can handle that. Open its <em>Settings</em> tab, and look at <em>Lost connection</em>:</p>
+<ul>
+<li><strong>Retries</strong>: how often it tries again.</li>
+<li><strong>Retry interval (s)</strong>: how long it waits before the first retry. The waits grow a little each time.</li>
+<li><strong>After last retry</strong>: <em>keep retrying</em> never gives up. <em>pause trigger</em> stops, and tells your support team why.</li>
+</ul>
+<p>Below the fields, you read how long all the retries take together. Once a connection works, the count starts again from zero.</p>
+<p>A paused trigger does not start by itself. Somebody corrects the cause and presses <em>Resume</em> in the Admin Console, under Applications. Your other Sutras keep running all the time. Choose <em>pause trigger</em> where trying again does harm, for example with a mailbox that locks itself after a few wrong passwords.</p>
+<p class="h">News feeds</p>
+<p>Many websites offer their news as a feed. You often find it when you add <code>/feed</code> or <code>/rss.xml</code> to the address. Put that address in [[feedTrigger]], and your Sutra starts once for each new item. For a first try, set <em>Items at the first check</em> to 1. It then begins with the newest item, and you need not wait for news.</p>
+<p class="h" id="ntfy-setup">Notifications on your phone, with ntfy</p>
+<ol>
+<li>Install the app <em>ntfy</em> on your phone, or open <a href="https://ntfy.sh/app" target="_blank" rel="noopener">ntfy.sh/app</a> in the browser.</li>
+<li>Subscribe to a topic. Make up a long name that nobody can guess, such as <code>asha-shop-7f3k9q2</code>. On the public server, everybody who knows the name can read the messages.</li>
+<li>In SutraFlow, add an <em>ntfy server</em> connection with this topic, and press <em>Test connection</em>.</li>
+<li>Add [[ntfy]] to your Sutra, write a message, and test it. Your phone rings.</li>
+</ol>
+<p>Do not send names, prices or passwords over the public server. For such messages, use an ntfy server of your own, or a protected topic with an access token.</p>
 <p class="h">Accounts: OAuth, not passwords</p>
 <p>These services do not accept a user name and password from other programs; an account is connected once with OAuth, and SutraFlow keeps its tokens encrypted and refreshes them. For each service:</p>
 <ol>
@@ -2342,7 +2388,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p class="h">Social media samples</p>
 [[img:social-post|The sample that posts an article. After the approval, LinkedIn and X each have a line of their own, so one that fails does not stop the other. The Error handler at the bottom catches everything else.]]
 [[img:shop-orders|The sample that announces shop orders. It calls a second Sutra for each new order, and an order whose message fails stays open for the next round.]]
-<p><em>YouTube: publish from Google Drive, weekly analytics</em>, <em>YouTube: comment helper</em>, <em>Twitch: going live</em>, <em>Discord: order status bot</em>, <em>Telegram: order status bot and alerts</em>, <em>Telegram: approve with a button</em>, <em>WhatsApp: order status</em>, <em>Facebook: new comment to the team</em> <em>LinkedIn: page comments</em>, <em>X: mention helper</em> and <em>Article to social media</em> in New Sutra &rarr; Samples (folder Samples/Social media).</p>`,
+<p><em>YouTube: publish from Google Drive, weekly analytics</em>, <em>YouTube: comment helper</em>, <em>Twitch: going live</em>, <em>Discord: order status bot</em>, <em>Telegram: order status bot and alerts</em>, <em>Telegram: approve with a button</em>, <em>WhatsApp: order status</em>, <em>Facebook: new comment to the team</em>, <em>LinkedIn: page comments</em>, <em>X: mention helper</em>, <em>Article to social media</em> and <em>News feed to social posts</em> in New Sutra &rarr; Samples (folder Samples/Social media).</p>`,
   },
   {
     id: 'oauth-setup', title: 'OAuth connections step by step: Google, Microsoft, Dropbox, Facebook, LinkedIn, X, Twitch',
@@ -2501,9 +2547,20 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li>In the designer, choose the Service <strong>linkedin</strong>, and enter the Client ID, the secret and the scopes. Enter only scopes that your app has. If there is one it does not have, LinkedIn refuses the whole sign-in.</li>
 <li><em>Connect account</em>, with a person who manages the page. <strong>Test connection</strong> names the person, the pages with their ids, and the day to sign in again.</li>
 </ol>
+<p id="linkedin-page-app"><strong>For a company page, make an app of its own.</strong> LinkedIn gives the <em>Community Management API</em> only to an app that has no other product. If your first app already posts for you as a person, leave it as it is, and add a second one:</p>
+<ol>
+<li>Create a new app for the same company page, and let an administrator of the page confirm it.</li>
+<li>On its <em>Products</em> tab, request only the <em>Community Management API</em>. LinkedIn asks for your registered organisation and a business email address, and then checks the request.</li>
+<li>Add the redirect address of the connection under <em>Auth</em>.</li>
+<li>In SutraFlow, create a second OAuth connection, for example <em>LinkedIn Page</em>. Enter the client ID and the secret of the <em>new</em> app.</li>
+<li>As scopes, enter <code>w_member_social w_organization_social r_organization_social rw_organization_admin r_organization_social_feed w_organization_social_feed</code>. Leave out <code>openid</code> and <code>profile</code>, because this app does not have them.</li>
+<li>Wait until LinkedIn has approved the app. Until then, <em>Connect account</em> fails, and the list of pages stays empty. Nothing is wrong on your side.</li>
+<li>Then press <em>Connect account</em>. In the step, choose this connection and <em>company page</em>, and press <em>Load the list again</em>.</li>
+</ol>
+<p>Use the first connection to post as yourself, and the second to post as the page.</p>
 <p><strong>The sign-in ends after about 60 days.</strong> LinkedIn lets programs renew it only for partners it has approved. For everybody else, a person presses <em>Reconnect account</em> before that day. The connection shows you the date, so put a reminder in your calendar.</p>
 <p><strong>A server without the studio.</strong> In the developer portal, <em>Docs and tools</em> &rarr; <em>OAuth token tools</em> makes a token by hand. Keep it in a Secret property and pick that under <em>Long-lived token</em>. It ends after about 60 days too.</p>
-<p><strong>API version.</strong> LinkedIn brings out a version each month and ends it after about a year. SutraFlow 2.2.3 uses 202611, which works until 16 November 2027. After that, install a newer SutraFlow, or enter a newer version (year and month) on the connection.</p>
+<p><strong>API version.</strong> LinkedIn brings out a version each month and ends it after about a year. SutraFlow uses 202611, which works until 16 November 2027. After that, install a newer SutraFlow, or enter a newer version (year and month) on the connection.</p>
 <p><strong>Your profile or your page?</strong> In [[linkedin]], the field <em>As</em> decides: <em>person</em> posts as you, and <em>company page</em> as your page. When you choose the page, <em>Page</em> shows a list with the names of the pages you manage. To post in both places, use two steps.</p>
 <p>Is there no list? LinkedIn gives it out only when the app has the <em>Community Management API</em> and the connection has the scope <code>rw_organization_admin</code>. Add both, press <em>Reconnect account</em>, and then <em>Load the list again</em> in the step. You can always enter the page's number yourself. It stands in the address of its admin view: <code>linkedin.com/company/12345/admin</code>. A project property such as <code>{{gv.LINKEDIN_PAGE_ID}}</code> works too. Being an administrator of the page is not enough for posting as the page: LinkedIn must also have approved the app for it.</p>
 
@@ -3086,9 +3143,9 @@ sutra engines drain engine-2</pre>
 <p class="h">Alerts</p>
 <p>The <strong>Overview</strong> shows open alerts, runs of the last day and gateway traffic as charts. Under <strong>Alerts</strong>:</p>
 <ul>
-<li><strong>Channels</strong> say where alerts go. <em>Email</em> uses the SMTP connection of any project. A <em>webhook</em> is a JSON POST with <code>event</code>, <code>text</code> and <code>alert</code>. Chat tools that read a text field show the message. It can be signed with <code>X-Sutra-Signature</code>, using a secret from the vault. A deployed <em>Sutra</em> can start with the alert as its input, for example to open a ticket or call someone. <em>Send a test</em> tries a channel.</li>
-<li><strong>Alert rules</strong> say what to watch. They can report failed runs (of one Sutra or any), slow runs, the error rate and latency (p95) of the gateway, and engines (one has stopped, or fewer are alive than needed). They can also report work that waits in the queue too long, approvals that wait too long, a gateway certificate that ends soon, and listeners with errors. Each rule has a severity (warning or critical) and its channels. It can send a message when the problem is solved, and reminders every few minutes until somebody acknowledges it. <em>Check now</em> shows what the rule finds at this moment.</li>
-<li><strong>Alerts</strong> lists the open alerts, newest first, and the history. The leader of the cluster checks every rule every 30 seconds, so a cluster alerts only once. Each rule has one open alert until its condition clears. <em>Acknowledge</em> says that someone is working on it and stops the reminders. <em>Resolve</em> closes it by hand. Each alert shows what was sent where, and whether it arrived.</li>
+<li><strong>Channels</strong> say where alerts go. <em>Email</em> uses the SMTP connection of any project. A <em>webhook</em> is a JSON POST with <code>event</code>, <code>type</code>, <code>text</code> and <code>alert</code>. Chat tools that read a text field show the message. It can be signed with <code>X-Sutra-Signature</code>, using a secret from the vault. A deployed <em>Sutra</em> can start with the alert as its input, for example to open a ticket or call someone. <em>Send a test</em> tries a channel.</li>
+<li><strong>Alert rules</strong> say what to watch. They can report failed runs (of one Sutra or any), slow runs, the error rate and latency (p95) of the gateway, and engines (one has stopped, or fewer are alive than needed). They can also report work that waits in the queue too long, approvals that wait too long, a gateway certificate that ends soon, listeners with errors, and triggers that are paused. Each rule has a severity (warning or critical) and its channels. It can send a message when the problem is solved, and reminders every few minutes until somebody acknowledges it. <em>Check now</em> shows what the rule finds at this moment.</li>
+<li><strong>Alerts</strong> lists the open alerts, newest first, and the history. The leader of the cluster checks every rule every 30 seconds, so a cluster alerts only once. Each rule has one open alert until its condition clears; the rules about triggers have one for each trigger. <em>Acknowledge</em> says that someone is working on it and stops the reminders. <em>Resolve</em> closes it by hand. Each alert shows what was sent where, and whether it arrived.</li>
 </ul>
 [[img:alerts-open|Alerts: an open critical alert with what was found, Acknowledge and Resolve; Details shows what was sent where.]]
 [[img:alerts-rule|An alert rule: what to watch, its settings, severity, channels and reminders; Check now shows what it finds at this moment.]]
@@ -3531,7 +3588,7 @@ export const PARTS: [string, string[]][] = [
 export const ADMIN_PARTS: [string, string[]][] = [
   ['Getting started', ['admin-role', 'plan']],
   ['Installing and upgrading', ['install', 'install-silent', 'samples-data', 'upgrade', 'install-dev']],
-  ['Running SutraFlow', ['launcher', 'data', 'move-postgres', 'monitoring']],
+  ['Running SutraFlow', ['launcher', 'data', 'move-postgres', 'monitoring', 'trigger-retries']],
   ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-health']],
   ['Docker, Kubernetes and the application lifecycle', ['docker-basics', 'containers', 'lifecycle', 'add-application', 'cluster-console', 'docker-faq']],
   ['The Admin Console', ['console', 'knowledge-admin']],

@@ -457,6 +457,22 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     steps: ['Set the folder and the action.', 'Set the file and, for move and copy, the target.'],
     output: ['Always the file\'s details (for delete, from before it was removed), plus <code>action</code>, <code>from</code> and <code>to</code>.'],
   },
+  archivePack: {
+    scope: ['Packing files of a folder into a zip, tar, tar.gz, gz, 7z, tar.xz or tar.bz2 archive, with subfolders when you want them.', 'A password (AES-256) for zip and 7z.'],
+    outScope: ['Adding files to an existing archive: pack them all again.', '7z, tar.xz, tar.bz2 and passwords without the 7-Zip program on the server.'],
+    use: ['The invoices of a day as one file for the accountant.', 'Old log files packed and removed every night.'],
+    steps: ['Set the folder and the files: names with <code>*</code>, or a list such as <code>={input.files}</code> from [[fileList]].', 'Name the archive, and pick the format and the compression.', 'Untick <em>Wait until finished</em> to go on with other steps meanwhile: connect them to <strong>started</strong>.'],
+    output: ['The archive with <code>name</code>, <code>path</code> and <code>size</code>; <code>count</code> files, <code>bytesBefore</code> their size together, <code>deleted</code>.', '<strong>started</strong> gives <code>archive</code> and <code>startedAt</code>.'],
+    guide: ['The archive appears under its name only when it is complete, so another program never picks up half of it.', 'For very large archives, raise <em>Timeout (ms)</em> in the Settings tab.'],
+  },
+  archiveUnpack: {
+    scope: ['Unpacking zip, tar, tar.gz and gz; with the 7-Zip program also 7z, rar, xz, bzip2 and archives with a password.', 'Listing what is inside without unpacking.'],
+    outScope: ['Links inside an archive: they are left out.'],
+    use: ['A partner sends the orders of a day as a zip.', 'Checking what an archive holds before it is accepted.'],
+    steps: ['Set the folder and the archive, for example <code>{{input.name}}</code> from [[fileTrigger]].', 'Choose where to unpack, and what happens to a file that is already there: <em>overwrite</em>, <em>keep both</em>, <em>skip</em> or <em>fail</em>.', 'Set <em>Most files</em> and <em>Largest size</em> to what you expect.'],
+    output: ['<code>files</code> with <code>name</code>, <code>path</code>, <code>relativePath</code> and <code>size</code>, ready for a [[forEach]]; <code>count</code>, <code>bytes</code>, <code>format</code>, <code>folder</code>, <code>skipped</code>.'],
+    guide: ['The files are put in place only when the whole archive was read. A damaged one leaves nothing behind.', 'A name that leads out of the folder makes the step fail, and nothing is unpacked.'],
+  },
   /* ---------------- DB Ops ---------------- */
   memGet: {
     scope: ['One row of a memory table by its key, from memory: no database round trip.', 'A row not in memory is fetched with the table\'s lookup query (when it has one) and kept.'],
@@ -742,6 +758,29 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
     steps: ['For non-commercial use, leave the connection empty: Open-Meteo needs no key.', 'For commercial use, add a Weather service connection with an OpenWeather key or a paid Open-Meteo key.', 'Give a place such as <code>Pune, IN</code>, or a latitude and longitude, and choose the units.'],
     output: ['Now: <code>temperature</code>, <code>feelsLike</code>, <code>humidity</code>, <code>windSpeed</code>, <code>precipitation</code>, <code>condition</code>, <code>time</code>. Forecast: <code>items</code> with <code>date</code>, <code>min</code>, <code>max</code>, <code>precipitation</code>, <code>precipitationChance</code>, <code>windMax</code>, <code>condition</code>. <code>place</code> says which place was used.'],
     guide: ['Open-Meteo gives up to 16 days, OpenWeather up to 5.', 'A new OpenWeather key can take two hours to work.'],
+  },
+  feedRead: {
+    scope: ['The newest items of an RSS, Atom or JSON feed, all in one shape.'],
+    outScope: ['Web pages without a feed: use [[httpRequest]].', 'Feeds that need a sign-in.'],
+    use: ['The news of the week for a newsletter.', 'The latest releases of a program.'],
+    steps: ['Enter the feed address.', 'Set how many items you want and, if you like, words that must appear.', 'Connect <strong>empty</strong> for the case that nothing matches.'],
+    output: ['<code>items</code> with <code>title</code>, <code>link</code>, <code>summary</code> (plain text), <code>content</code>, <code>author</code>, <code>publishedAt</code>, <code>categories</code> and <code>image</code>; <code>title</code> and <code>link</code> of the feed; <code>count</code>.'],
+  },
+  feedTrigger: {
+    scope: ['Starting a Sutra once for each new item of a feed.'],
+    outScope: ['Items that only changed: they do not start a second run.'],
+    use: ['A new article becomes a post on LinkedIn and X.', 'A security notice goes to the support team.'],
+    steps: ['Enter the feed address and how often to check it.', 'Enter words if only some items matter.', 'Deploy. What is in the feed already starts nothing, unless <em>Items at the first check</em> says so.'],
+    output: ['One item: <code>title</code>, <code>link</code>, <code>summary</code>, <code>content</code>, <code>author</code>, <code>publishedAt</code>, <code>categories</code>, <code>image</code>, and <code>feed</code> with its name and link.'],
+    guide: ['The place reached is saved, so a restart neither misses nor repeats an item. A feed shows only its newest items: check often enough that none drops out in between.', 'Text in a feed was written by somebody else. When you give it to AI, let a person approve the result.'],
+  },
+  ntfy: {
+    scope: ['A notification with title, text, priority, tags and a link, to every phone and browser that follows the topic.'],
+    outScope: ['Answers from the phone: use [[telegram]] or an approval.', 'Attached files.'],
+    use: ['An approval is waiting.', 'The nightly import failed.'],
+    steps: ['Add an ntfy server connection with your topic. See <a href="#ntfy-setup">how to begin</a>.', 'Write the title and the message.', 'Choose the priority: <em>urgent</em> keeps sounding, <em>min</em> stays silent.'],
+    output: ['<code>id</code>, <code>topic</code>, <code>sentAt</code>, and <code>shortened</code> when the text was longer than 4096 bytes.'],
+    guide: ['On the public server, everybody who knows the topic can read it. Send no private data there.'],
   },
   wordpress: {
     scope: ['Posts and pages: list, read, create and update, with categories, tags, excerpt and scheduled publishing.', 'Images: upload, set as featured image, and replace an image inside the text.'],

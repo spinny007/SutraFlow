@@ -100,6 +100,10 @@ export interface Field {
   /** A General-tab code/text area may use administrator-managed project and engine variables. */
   vars?: boolean;
   help?: string;
+  /** Shown on the Settings tab of the step instead of General (2.2.4). */
+  tab?: 'settings';
+  /** Its starting value depends on another field (2.2.4): it follows that field while nobody has typed a value of their own. */
+  presets?: { by: string; values: Record<string, string> };
   /** Show only when another field has one of these values. */
   showIf?: { k: string; in: any[] };
   /** Show when any of these conditions holds. */

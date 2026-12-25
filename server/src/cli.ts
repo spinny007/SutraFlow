@@ -888,11 +888,11 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
       const apps: any[] = await call('GET', '/api/console/apps');
       const rows = [['PROJECT', 'SUTRA', 'VERSION', 'STATE', 'RUNS 24H', 'FAILED']];
       for (const p of apps) if (!str(a, 'project') || p.name.toLowerCase() === str(a, 'project')!.toLowerCase())
-        for (const s of p.sutras) rows.push([p.name, s.name, String(s.version), s.enabled ? 'started' : 'stopped', String(s.runs24h.done + s.runs24h.failed), String(s.runs24h.failed)]);
+        for (const s of p.sutras) rows.push([p.name, s.name, String(s.version), s.paused ? 'paused' : s.enabled ? 'started' : 'stopped', String(s.runs24h.done + s.runs24h.failed), String(s.runs24h.failed)]);
       table(rows);
       return 0;
     }
-    case 'sutras start': case 'sutras stop': case 'sutras restart': {
+    case 'sutras start': case 'sutras stop': case 'sutras restart': case 'sutras resume': {
       const names = a._.slice(2);
       if (a.all === true || names.length > 1) {
         // Many at once (2.1.12): one change for the routes, timers and listeners.
@@ -913,9 +913,9 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
         return r.failed ? 1 : 0;
       }
       const { sutra } = await findSutra(call, a, arg);
-      if (sub === 'restart') await call('POST', `/api/console/sutras/${sutra.id}/restart`);
+      if (sub === 'restart' || sub === 'resume') await call('POST', `/api/console/sutras/${sutra.id}/${sub}`);
       else await call('PUT', `/api/console/sutras/${sutra.id}/enabled`, { enabled: sub === 'start' });
-      out(`${sutra.name}: ${sub === 'restart' ? 'restarted' : sub === 'start' ? 'started' : 'stopped'}`);
+      out(`${sutra.name}: ${sub === 'resume' ? 'resumed' : sub === 'restart' ? 'restarted' : sub === 'start' ? 'started' : 'stopped'}`);
       return 0;
     }
     case 'sutras deploy': {
@@ -1005,6 +1005,7 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
     }
     case 'engines lead': { if (!arg) throw new Usage('Give the engine name'); const yes = !a.no; const r = await call('PUT', `/api/console/engines/${encodeURIComponent(arg)}/lead`, { mayLead: yes }); out(`${arg} ${r.mayLead ? 'may lead' : 'never leads'}`); return 0; }
     case 'engines cluster-name': { const r = await call('PUT', '/api/console/cluster/name', { name: arg || '' }); out(r.name ? `The cluster is named ${r.name}` : 'The cluster has no name'); return 0; }
+    case 'engines log': { const r: any = await call('GET', `/api/console/engine-log?lines=${Number(str(a, 'lines')) || 100}`); out(r.lines.join('\n') || `No lines yet${r.file ? ` in ${r.file}` : ''}`); return 0; }
     case 'engines restart': { if (!arg) throw new Usage('Give the engine name'); await call('POST', `/api/console/engines/${encodeURIComponent(arg)}/restart`); out(`${arg} restarts on its next heartbeat: running steps finish first`); return 0; }
     case 'engines drain': { if (!arg) throw new Usage('Give the engine name'); await call('POST', `/api/console/engines/${encodeURIComponent(arg)}/drain`); out(`${arg} drains and stops on its next heartbeat`); return 0; }
     case 'engines housekeeping': { const r = await call('POST', '/api/engine/housekeeping', {}); out(`${r.deletedRuns} runs and ${r.deletedAudit ?? 0} audit entries deleted`); return 0; }

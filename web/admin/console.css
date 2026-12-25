@@ -233,3 +233,5 @@ button.c-tile:not(:disabled):hover { border-color: var(--edge); }
 .c-warnings { border-left: 4px solid var(--warn); }
 .c-warn-line { margin: 4px 0; overflow-wrap: anywhere; }
 .c-num { width: 7em; }
+
+.c-enginelog { max-height: 420px; overflow: auto; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; }

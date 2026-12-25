@@ -337,10 +337,10 @@ registerListener('emailTrigger', async c => {
       } finally { lock.release(); }
       await client.logout();
     } catch (e: any) {
-      c.status('error', e.message);
+      c.failed(e);
       try { await client?.logout(); } catch { /* ignore */ }
     }
-  }).catch((e: any) => c.status('error', e?.message || String(e)));
+  }).catch((e: any) => c.failed(e));
   tick();
   const t = setInterval(tick, every);
   return () => { stopped = true; clearInterval(t); };

@@ -84,8 +84,8 @@ export function watchChanges(c: ListenerContext, o: {
         if (warning) { console.error(`${c.node.name}: ${warning}`); c.status('error', warning); } else c.status('ok', `Watching ${s.label} (${o.kinds.join(', ')})`);
       });
     } catch (e: any) {
-      if (e instanceof ServiceLimit) waitUntil = e.until;
-      if (!stopped) c.status('error', e.message);
+      // Too many requests: a wait the service asked for, not a failure.
+      if (e instanceof ServiceLimit) { waitUntil = e.until; if (!stopped) c.status('error', e.message); } else if (!stopped) c.failed(e);
     } finally { busy = false; }
   };
   void tick();

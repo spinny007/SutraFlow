@@ -411,8 +411,8 @@ registerListener('githubTrigger', c => {
         c.status('ok', `Watching ${repository} (${want.join(', ')})`);
       });
     } catch (e: any) {
-      if (e instanceof GithubLimit) waitUntil = e.until;
-      if (!stopped) c.status('error', e.message);
+      // Too many requests: a wait the service asked for, not a failure.
+      if (e instanceof GithubLimit) { waitUntil = e.until; if (!stopped) c.status('error', e.message); } else if (!stopped) c.failed(e);
     } finally { busy = false; }
   };
   void tick();

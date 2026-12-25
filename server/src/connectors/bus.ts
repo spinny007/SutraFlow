@@ -549,7 +549,8 @@ registerListener('busSubscribe', async c => {
         }
       } catch { /* a topic made later: the consumer starts at its beginning anyway */ } finally { await admin.disconnect().catch(() => {}); }
     }
-    const consumer = client.consumer({ groupId });
+    // The trigger's own retry settings decide when to connect again (2.2.4), not the client's.
+    const consumer = client.consumer({ groupId, retry: { restartOnFailure: async () => false } });
     const deliveryAttempts = new Map<string, number>();
     await consumer.connect();
     await consumer.subscribe({ topic: dest, fromBeginning: !!cfg.fromBeginning });
@@ -629,10 +630,10 @@ registerListener('busSubscribe', async c => {
         for (const p of toRecord) if (unset.has(p.partition) && mine.includes(p.partition) && !confirmed.has(p.partition)) await consumer.commitOffsets([{ topic: dest, partition: p.partition, offset: p.offset, metadata: '' }]);
       } catch { /* the first confirm saves the place */ } finally { await admin.disconnect().catch(() => {}); }
     }
-    // The client connects again by itself after most errors; after the others it stopped without a word (2.2.2).
+    // The client stops here without a word; the trigger starts again as its retry settings say (2.2.2, 2.2.4).
     consumer.on(consumer.events.CRASH, (e: any) => {
       const why = `Connection to Kafka lost: ${e.payload?.error?.message || 'the consumer stopped'}`;
-      if (e.payload?.restart) c.status('error', `${why}; connecting again`); else { stopHolds(c); c.lost(why); }
+      stopHolds(c); c.lost(why);
     });
     consumer.on(consumer.events.GROUP_JOIN, () => c.status('ok', `Consuming ${dest} as ${cfg.groupId}`));
     c.status('ok', `Consuming ${dest} as ${cfg.groupId}`);
@@ -703,7 +704,7 @@ registerListener('busSubscribe', async c => {
   // A queue listener's name includes this engine, so a new leader never collides with the one letting go;
   // a durable topic subscription keeps a stable name (ActiveMQ ties the subscription to it).
   const durable = !!(cfg.durableName && cfg.destinationType === 'topic');
-  const { conn, rhea } = amqpConnect(r, secret, true, durable ? `listener-${c.flowId}-${c.node.id}` : `listener-${c.flowId}-${c.node.id}-${config.engineId}`);
+  const { conn, rhea } = amqpConnect(r, secret, false, durable ? `listener-${c.flowId}-${c.node.id}` : `listener-${c.flowId}-${c.node.id}-${config.engineId}`);
   const source: any = { address: amqpAddress(r, cfg.destinationType, dest) };
   if (cfg.selector) source.filter = rhea.filter.selector(cfg.selector);
   if (cfg.durableName && cfg.destinationType === 'topic') { source.durable = 2; source.expiry_policy = 'never'; }
@@ -724,7 +725,6 @@ registerListener('busSubscribe', async c => {
     }, count, m.message_id ? `amqp1:${source.address}:${m.message_id}` : '');
   });
   conn.on('connection_open', () => c.status('ok', `Receiving from ${source.address}${cfg.selector ? ` where ${cfg.selector}` : ''}`));
-  conn.on('disconnected', (ctx: any) => c.status('error', `Disconnected: ${ctx?.error?.message || 'broker not reachable'}; reconnecting`));
   // Do not let the listener registry announce "Listening" merely because the
   // asynchronous connection attempt was started. Deployment/rebuild completes
   // only after ActiveMQ has accepted the receiver link, so an immediately
@@ -752,6 +752,8 @@ registerListener('busSubscribe', async c => {
   });
   // The broker let go of the queue or topic (deleted, access taken away) while the connection stays up.
   let stopping = false;
+  // The trigger starts again as its retry settings say (2.2.4), with a new connection.
+  conn.on('disconnected', (ctx: any) => { if (!stopping) { stopHolds(c); c.lost(`Disconnected: ${ctx?.error?.message || 'broker not reachable'}`); } });
   receiver.on('receiver_close', (ctx: any) => { if (!stopping) c.lost(`${source.address} was closed by the broker: ${ctx?.receiver?.error?.description || 'no reason given'}`); });
   return async () => { stopping = true; stopHolds(c); await closeAmqpConnection(conn); };
 });

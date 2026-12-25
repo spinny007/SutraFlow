@@ -360,7 +360,7 @@ registerListener('googleDriveTrigger', c => {
       for (const [id, k] of known) if (!seen.has(id)) { known.delete(id); c.fire({ event: 'removed', id, name: k.name }); }
       c.status('ok', `Watching ${files.length} files`);
     } catch (e: any) {
-      c.status('error', e.message);
+      c.failed(e);
     }
   });
   tick();
@@ -391,7 +391,7 @@ registerListener('twitchLiveTrigger', c => {
       state = next;
       c.status('ok', `Watching ${users.map((u: any) => u.login).join(', ')}: ${live.length} live`);
     } catch (e: any) {
-      c.status('error', e.message);
+      c.failed(e);
     }
   });
   tick();

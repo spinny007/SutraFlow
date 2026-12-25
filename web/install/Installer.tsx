@@ -85,7 +85,7 @@ export function Installer() {
   const [publicUrl, setPublicUrl] = useState('');
   const [tls, setTls] = useState({ mode: 'off' as 'off' | 'selfSigned' | 'uploaded' | 'acme', domains: '', certFile: '', keyFile: '', email: '', staging: true, agreeTos: false });
   const [workers, setWorkers] = useState({ studio: 0, engine: 0 });
-  const [timing, setTiming] = useState({ heartbeatSeconds: 5, drainSeconds: 30 });
+  const [timing, setTiming] = useState({ heartbeatSeconds: 5, drainSeconds: 30, stopOnLoss: false, stopAfterDbLossMin: 10 });
   const [samples, setSamples] = useState(false);
   const [ports, setPorts] = useState<{ port: number; free: boolean; suggest?: number }[] | null>(null);
   const [engines, setEngines] = useState<Engine[]>([]);
@@ -128,7 +128,7 @@ export function Installer() {
     database: db.kind === 'sqlite' ? { kind: 'sqlite', file: db.file.trim() || 'sutra.db' } : { kind: 'postgres', host: db.host, port: Number(db.port), database: db.database, user: db.user, password: db.password || undefined, sslMode: db.sslMode, create: db.create, pgvector: db.pgvector },
     server: { host: server.host, studioPort: Number(server.studioPort), gatewayHttp: Number(server.gatewayHttp), gatewayHttps: Number(server.gatewayHttps), environment: server.environment, studioMemoryMb: Number(server.studioMemoryMb) || 0, engineId: server.engineId.trim() || undefined, studioMayLead: server.studioMayLead, studioWorkers: Number(workers.studio) || 0,
       ...(server.engine ? { enginePort: Number(server.enginePort), engineHttp: Number(server.engineHttp), engineHttps: Number(server.engineHttps), engineMemoryMb: Number(server.engineMemoryMb) || 0, engineName: server.engineName.trim() || undefined, engineMayLead: server.engineMayLead, engineWorkers: Number(workers.engine) || 0 } : {}) },
-    cluster: { name: clusterName.trim(), engines, heartbeatSeconds: Number(timing.heartbeatSeconds) || undefined, drainSeconds: Number(timing.drainSeconds) || undefined },
+    cluster: { name: clusterName.trim(), engines, heartbeatSeconds: Number(timing.heartbeatSeconds) || undefined, drainSeconds: Number(timing.drainSeconds) || undefined, ...(db.kind === 'postgres' && timing.stopOnLoss ? { stopAfterDbLossMin: Number(timing.stopAfterDbLossMin) || 10 } : {}) },
     start,
     ...(publicUrl.trim() ? { publicUrl: publicUrl.trim() } : {}),
     ...(tls.mode !== 'off' ? { tls: { mode: tls.mode, domains: tls.domains.split(/[\s,]+/).filter(Boolean), ...(tls.mode === 'uploaded' ? { certFile: tls.certFile.trim(), keyFile: tls.keyFile.trim() } : {}), ...(tls.mode === 'acme' ? { email: tls.email.trim(), staging: tls.staging, agreeTos: tls.agreeTos } : {}) } } : {}),
@@ -359,6 +359,11 @@ export function Installer() {
             <Field label="Heartbeat (seconds)" help="How often each engine reports in; an engine silent for three beats is taken as stopped and its steps are taken over"><input type="number" min={1} max={60} value={timing.heartbeatSeconds} onChange={e => setTiming({ ...timing, heartbeatSeconds: Number(e.target.value) })} /></Field>
             <Field label="Finish steps on stop (seconds)" help="How long a stopping engine lets its running steps finish before handing the rest to the others"><input type="number" min={5} max={3600} value={timing.drainSeconds} onChange={e => setTiming({ ...timing, drainSeconds: Number(e.target.value) })} /></Field>
           </div>
+          {db.kind === 'postgres' && <>
+            <p><label><input type="checkbox" checked={timing.stopOnLoss} onChange={e => setTiming({ ...timing, stopOnLoss: e.target.checked })} /> Stop the engine after a long database loss</label><br />
+              <span className="muted">Off: an engine waits and goes on when the database is back. Turn it on where Docker, Kubernetes or a system service starts the engine again. It can be changed later in the Admin Console, Database.</span></p>
+            {timing.stopOnLoss && <div className="i-grid"><Field label="Stop after (minutes)" help="Minutes without the database, 1 to 1440"><input type="number" min={1} max={1440} value={timing.stopAfterDbLossMin} onChange={e => setTiming({ ...timing, stopAfterDbLossMin: Number(e.target.value) })} /></Field></div>}
+          </>}
           <table className="i-engines"><thead><tr><th>Engine name</th><th>Where</th><th>Listen on</th><th>Port</th><th>Gateway HTTP</th><th>Gateway HTTPS</th><th>Memory (MB)</th><th>Steps at once</th><th>May lead</th><th /></tr></thead>
             <tbody>
               <tr><td><input aria-label="This server's engine name" value={server.engineId} onChange={e => setServer({ ...server, engineId: e.target.value })} /></td><td className="muted">this server</td><td colSpan={5} className="muted">{server.host}:{server.studioPort}, gateway {server.gatewayHttp}/{server.gatewayHttps} (Server page)</td>

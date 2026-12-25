@@ -24,7 +24,7 @@ export function safeError(e: unknown): string {
   return (e instanceof Error ? inspect(e, { depth: 3 }) : String(e))
     .replace(/(:\/\/[^\s:/@]*):[^\s/]*@/g, '$1:***@')
     .replace(/\b(Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi, '$1 ***')
-    .replace(/([?&;\s"'](?:[\w-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|signature))["']?\s*[=:]\s*["']?)[^\s"'&;,}]+/gi, '$1***');
+    .replace(/([?&;\s"'](?:[\w-]*(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|signature))["']?\s*[=:]\s*["']?)(?!the selected stored secret)[^\s"'&;,}]+/gi, '$1***');
 }
 
 /**

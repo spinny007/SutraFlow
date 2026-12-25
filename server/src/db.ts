@@ -109,7 +109,12 @@ function postgresBackend(url: string): Backend {
   const { port1, port2 } = new MessageChannel();
   const here = import.meta.url;
   const file = new URL(here.endsWith('.ts') ? './pgworker.ts' : './pgworker.js', here);
-  const worker = new Worker(file, { workerData: { url, ctrl, port: port2 }, transferList: [port2 as unknown as MessagePort] });
+  const say = new MessageChannel();
+  const worker = new Worker(file, { workerData: { url, ctrl, port: port2, say: say.port2 }, transferList: [port2 as unknown as MessagePort, say.port2 as unknown as MessagePort] });
+  // Its messages go through the engine log: with a time, and without passwords (2.2.4). A channel of its own,
+  // because reading the worker's stderr would keep a process open that has nothing left to do.
+  say.port1.on('message', line => console.error(String(line)));
+  say.port1.unref();
   worker.unref();
   const nap = new Int32Array(new SharedArrayBuffer(4));
   let seq = 0;
@@ -201,6 +206,7 @@ create table if not exists secrets(
   name text primary key, iv text not null, tag text not null, data text not null, updated_at text not null);
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists file_listener_state(flow_id text not null, node_id text not null, primary key(flow_id, node_id));
+create table if not exists trigger_holds(flow_id text not null, node_id text not null, version integer not null, at text not null, details text not null, primary key(flow_id, node_id));
 create table if not exists trigger_state(flow_id text not null, node_id text not null, state text not null, updated_at text not null, primary key(flow_id, node_id));
 create table if not exists file_listener_files(flow_id text not null, node_id text not null, path text not null, size integer not null, mtime text not null, primary key(flow_id, node_id, path));
 create table if not exists bus_messages(flow_id text not null, node_id text not null, message_key text not null, run_id text not null, status text not null, updated_at integer not null, primary key(flow_id, node_id, message_key));
@@ -306,7 +312,7 @@ export function openDb(file?: string) {
   if (!file && /^(postgres(ql)?:|pglite:)/.test(url)) {
     db = postgresBackend(url);
     // Saved reconnect settings reach the worker once the settings table can be read (end of openDb).
-    queueMicrotask(() => { try { const r = reconnectSettings(); db?.reconnect?.({ tries: r.tries, retryMs: r.retryMs, connectMs: r.connectMs }); } catch { /* defaults stay */ } });
+    queueMicrotask(() => { try { const r = reconnectSettings(); db?.reconnect?.(r); } catch { /* defaults stay */ } });
     // Engines starting together on an empty database would create the same tables at once: one at a time.
     db.exec('select pg_advisory_lock(424243)');
     try {
@@ -363,6 +369,8 @@ function migrate(d = getDb()) {
     : (d.all(`select column_name as name from information_schema.columns where table_name = ?`, [t]) as any[]).map(c => c.name);
   const add = (t: string, c: string, ddl: string) => { if (!cols(t).includes(c)) d.exec(`alter table ${t} add column ${d.kind === 'postgres' ? pgSchema(ddl) : ddl}`); };
   add('flows', 'project_id', 'project_id text');
+  // 2.2.4: one alert per trigger, not one for all of a rule.
+  add('alerts', 'item', "item text not null default ''");
   // 2.1.0: who or what started a run (traceability): a person, an API client, the system, or another run.
   add('runs', 'started_by', 'started_by text');
   // 2.1.0: leases for listener polls and background work share the permit table with durable steps.
@@ -637,9 +645,14 @@ export const now = () => new Date().toISOString();
  * waits while it does, so the most it can wait is kept small: tries x (connect time + wait between).
  * Server-wide (Admin Console, Database); start-up always tries 10 times with growing waits.
  */
-export interface ReconnectSettings { tries: number; retryMs: number; connectMs: number }
-export const reconnectLimits = { tries: [1, 5], retryMs: [0, 2000], connectMs: [500, 10000] } as const;
-export const RECONNECT_DEFAULTS: ReconnectSettings = { tries: 1, retryMs: 500, connectMs: 3000 };
+export interface ReconnectSettings {
+  tries: number; retryMs: number; connectMs: number;
+  /** Minutes without the database after which an engine stops (2.2.4); 0 = never. */
+  stopAfterMin: number;
+}
+export const reconnectLimits = { tries: [1, 5], retryMs: [0, 2000], connectMs: [500, 10000], stopAfterMin: [0, 1440] } as const;
+/** stopAfterMin: the installer's choice (SUTRA_DB_LOSS_STOP_MIN) until it is changed in the Admin Console. */
+export const RECONNECT_DEFAULTS: ReconnectSettings = { tries: 1, retryMs: 500, connectMs: 3000, stopAfterMin: Math.min(1440, Math.max(0, Math.round(Number(process.env.SUTRA_DB_LOSS_STOP_MIN) || 0))) };
 export function cleanReconnect(input: any): ReconnectSettings {
   const out = { ...RECONNECT_DEFAULTS };
   for (const k of Object.keys(reconnectLimits) as (keyof ReconnectSettings)[]) {

@@ -171,7 +171,7 @@ registerListener('msFilesTrigger', c => {
       for (const [id, k] of known) if (!seen.has(id)) { known.delete(id); c.fire({ event: 'removed', id, name: k.name, path: k.path }); }
       c.status('ok', `Watching ${files.length} files in ${label}`);
     } catch (e: any) {
-      c.status('error', e.message);
+      c.failed(e);
     }
   });
   tick();

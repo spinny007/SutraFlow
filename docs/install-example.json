@@ -41,7 +41,9 @@
     ],
     "_timing": "heartbeatSeconds: how often engines report in (1 to 60, default 5); drainSeconds: how long a stopping engine lets running steps finish (5 to 3600, default 30). 2.1.5.",
     "heartbeatSeconds": 5,
-    "drainSeconds": 30
+    "drainSeconds": 30,
+    "_databaseLoss": "stopAfterDbLossMin: an engine stops after this many minutes without its PostgreSQL database (0 = never, the default; at most 1440). Only where Docker, Kubernetes or a system service starts it again. Changed later in the Admin Console, Database. 2.2.4.",
+    "stopAfterDbLossMin": 0
   },
   "_publicUrl": "The address people and callers use, behind a proxy or a DNS name (single sign-on, OAuth, links). 2.1.5.",
   "publicUrl": "https://sutra.example.com",

@@ -206,7 +206,8 @@ registerListener('wsClientTrigger', ctx => {
     ws.on('close', () => {
       clearInterval(ping);
       if (stopped) return;
-      ctx.status('error', `${why ? `No connection: ${why}` : 'Connection lost'}; reconnecting in ${Math.round(wait / 1000)} s`);
+      ctx.failed(`${why ? `No connection: ${why}` : 'Connection lost'}; reconnecting in ${Math.round(wait / 1000)} s`);
+      if (stopped) return; // paused after the last retry
       retry = setTimeout(connect, wait);
       wait = Math.min(max, wait * 2);
     });

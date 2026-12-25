@@ -741,6 +741,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>Work that is waiting is kept in the database, and the new version continues it when it starts. This includes approvals, timers, queued runs, steps that wait to retry, and runs that wait for a connection.</li>
 <li>During the upgrade, the gateway does not answer. Callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade the folder of every engine before you start any of them, as described below.</li>
 </ul>
+<p class="h">Upgrading to 2.2.4: retries of triggers, the engine log, and archives</p>
+<ul>
+<li>The upgrade adds one table, <code>trigger_holds</code>, and one column, <code>item</code> in the table <code>alerts</code>. You can upgrade to 2.2.4 directly from 2.1.0 or later. If you come from a version before 2.2.3, also read the parts below.</li>
+<li><strong>Triggers</strong> keep retrying as before until you choose <em>pause trigger</em>. The waits now begin at 5 seconds and grow to 60.</li>
+<li><strong>Alerts</strong>: the new rule <em>Trigger paused</em> is added once. <em>Listeners in error</em> now opens one alert for each trigger. Before, a second trigger in trouble was hidden behind the first. The JSON of a webhook has the new fields <code>type</code> and <code>trigger</code>; nothing was removed. <code>server.version</code> now holds the version, and the mode moved to <code>server.mode</code>.</li>
+<li><strong>Engine log</strong>: read <code>logs/sutraflow-studio.log</code> instead of <code>studio.out.log</code>. Change log collectors that read the old file. See <a href="#ch-trigger-retries">Lost connections</a>.</li>
+<li><strong>7-Zip</strong> is optional. [[archivePack]] and [[archiveUnpack]] need the program only for 7z, rar, xz, bzip2 and passwords. SutraFlow finds it on the PATH or in its usual folder; <code>SUTRA_7ZIP</code> sets the full path, or <code>off</code>. The Docker image does not contain it.</li>
+</ul>
 <p class="h">Upgrading to 2.2.3: timeouts on every connection</p>
 <ul>
 <li>There are no new tables, columns or server settings. You can upgrade to 2.2.3 directly from 2.1.0 or later. If you come from a version before 2.2.2, also read the parts below.</li>
@@ -974,6 +982,9 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_DEPLOY_DIR</code></td><td>(none)</td><td>Folder of packages deployed at start</td></tr>
 <tr><td><code>SUTRA_PUBLIC_URL</code></td><td>(none)</td><td>The studio address as people reach it behind a proxy (single sign-on)</td></tr>
 <tr><td><code>SUTRA_KEEPALIVE_MS</code></td><td>65000</td><td>Idle connections kept by the admin and gateway servers; above the idle time of a load balancer in front</td></tr>
+<tr><td><code>SUTRA_ENGINE_LOG</code>, <code>SUTRA_ENGINE_LOG_MB</code>, <code>SUTRA_ENGINE_LOG_FILES</code></td><td>in the data folder, 10, 5</td><td>The engine log: path or <code>off</code>, size of a file, files kept</td></tr>
+<tr><td><code>SUTRA_DB_LOSS_STOP_MIN</code>, <code>SUTRA_OPS_WEBHOOK_URL</code>, <code>SUTRA_OPS_WEBHOOK_SECRET</code></td><td>0, none, none</td><td>When the engine database is away: stop after so many minutes, and whom to tell</td></tr>
+<tr><td><code>SUTRA_7ZIP</code></td><td>found by itself</td><td>Full path of the 7-Zip program, or <code>off</code></td></tr>
 <tr><td><code>SUTRA_HEARTBEAT_MS</code>, <code>SUTRA_DRAIN_MS</code></td><td>5000, 30000</td><td>Heartbeat (dead after three missed); time running steps get on shutdown</td></tr>
 <tr><td><code>SUTRA_RUN_RETENTION_DAYS</code>, <code>SUTRA_AUDIT_RETENTION_DAYS</code></td><td>30, 365</td><td>Delete finished runs and audit entries after so many days; 0 keeps them</td></tr>
 <tr><td><code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code></td><td>7</td><td>Delete finished design runs (tests, debugging, drafts) after so many days, before the runtime retention; 0 leaves them to the runtime retention</td></tr>
@@ -1053,7 +1064,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <ul>
 <li>Set <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> to an OpenTelemetry collector, Jaeger, Tempo or Honeycomb. Each run is then one trace across all engines, with a span for each step (activity, outcome, attempt, engine, error). If a caller sends a <code>traceparent</code>, the trace continues it. Every answer of the gateway carries the one of the run.</li>
 <li><code>SUTRA_LOG_FORMAT=json</code> writes one JSON object per line on standard output: time, level, engine, project, Sutra, run, step, message. Each project's own log file stays as configured.</li>
-<li>The output of each process, written by the launcher, is in <code>&lt;data&gt;/logs/studio.out.log</code> and <code>engine.out.log</code>. The log of the installer is <code>installer.log</code>.</li>
+<li>Each engine writes its log to <code>&lt;data&gt;/logs/sutraflow-studio.log</code> or <code>sutraflow-engine.log</code>. See <a href="#engine-log">The engine log</a>. The log of the installer is <code>installer.log</code>.</li>
 </ul>
 <p class="h">Design runs and runtime runs</p>
 <p>Every run records its <strong>stage</strong>:</p>
@@ -1070,7 +1081,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <li><strong>Run again from the failed step</strong> is in the Admin Console under Traceability and under Applications, Runs, and on the command line as <code>sutra runs resubmit &lt;id&gt;</code>. The failed step runs again with the same input. Everything the earlier steps produced is kept.</li>
 <li>Audit entries older than <code>SUTRA_AUDIT_RETENTION_DAYS</code> (365) are deleted in the same way. You can set the retention and clear entries under Admin Console, Audit log.</li>
 </ul>
-<p>Alerts that tell people when something goes wrong (failed runs, slow runs, gateway errors, engines down, work waiting, certificates ending) are set in the Admin Console: <a href="#ch-console">Alerts</a>.</p>`,
+<p>Alerts that tell people when something goes wrong (failed runs, slow runs, gateway errors, engines down, work waiting, certificates ending, triggers paused) are set in the Admin Console: <a href="#ch-console">Alerts</a>. For automation, see <a href="#devops-alerts">Alerts for support and DevOps</a>.</p>`,
   },
   {
     id: 'engine-health', title: 'Engine health and back-pressure',
@@ -1128,6 +1139,76 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 [[tip:Sizing|Give an engine enough Node memory for its runs and its cache memory, and leave room for the system.<br>If the memory of an engine is often amber, give it more Node memory (Engines, Tuning, then Restart) or add an engine.<br>If its memory tables are the reason, reduce the cache memory. The Engines page shows how much of it is used.]]`,
   },
   {
+    id: 'trigger-retries', title: 'Lost connections: retries, paused triggers and the engine log',
+    html: `
+<p>A trigger that listens to a broker, a mailbox, a folder or an online service depends on something SutraFlow does not control. This chapter describes what happens when that system is away, how the retries must be configured, and how support and automation are informed.</p>
+<p class="h">What stops, and what does not</p>
+<table class="t"><thead><tr><th>What is lost</th><th>What SutraFlow does</th></tr></thead><tbody>
+<tr><td>The connection of a trigger</td><td>Only this trigger is affected. It retries with the settings below. Other Sutras, also those that use the same connection, go on.</td></tr>
+<tr><td>The connection of a step</td><td>The step fails, and its own retries and error output apply. The engine and other runs go on.</td></tr>
+<tr><td>The engine database</td><td>The engine takes no new work and keeps trying to reconnect. It never pauses a trigger for this reason. It stops only when <em>Stop the engine after a long database loss</em> is ticked.</td></tr>
+</tbody></table>
+<p class="h">Configure the retries of a trigger</p>
+<p>In the designer, open the trigger and its <em>Settings</em> tab. Each value can be a project or engine property, for example <code>{{ev.RETRIES}}</code>, so that production can differ from test.</p>
+<table class="t"><thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>Retries</td><td>10</td><td>Retries after the first failure. A successful connection sets the count back to zero.</td></tr>
+<tr><td>Retry interval (s)</td><td>5</td><td>The wait before the first retry. It doubles after each failure, up to 60 seconds, or up to the interval itself when that is longer. A trigger that checks at intervals retries at its next check.</td></tr>
+<tr><td>After last retry</td><td>keep retrying</td><td><em>keep retrying</em>: it goes on every minute at the latest, and the alert is sent once. <em>pause trigger</em>: it stops trying until somebody presses Resume.</td></tr>
+</tbody></table>
+<p>The Settings tab shows how long the retries take in total. Recommended starting values:</p>
+<table class="t"><thead><tr><th>System</th><th>Retries</th><th>Interval</th><th>After last retry</th></tr></thead><tbody>
+<tr><td>Broker or database inside your network</td><td>10</td><td>5 s (about 7 minutes)</td><td>keep retrying</td></tr>
+<tr><td>Broker or service on the internet</td><td>20</td><td>10 s (about 18 minutes)</td><td>keep retrying</td></tr>
+<tr><td>Mailbox or service that locks an account after wrong sign-ins</td><td>3</td><td>60 s</td><td>pause trigger</td></tr>
+<tr><td>Partner system with planned maintenance</td><td>Longer than the maintenance</td><td>60 s</td><td>keep retrying</td></tr>
+<tr><td>System that must not be called again without a person looking first</td><td>5</td><td>30 s</td><td>pause trigger</td></tr>
+</tbody></table>
+<p>A limit of the service (<em>too many requests</em>) is not a failure and does not use up a retry. Signed messages, such as those of WhatsApp, have no connection to retry.</p>
+<p class="h">Resume a paused trigger</p>
+<ol>
+<li>Open <em>Admin Console &rarr; Applications</em>. The Sutra shows <em>trigger paused</em> with the reason, the number of attempts, the time of the first failure and the next action.</li>
+<li>Correct the cause, for example the password or the address.</li>
+<li>Press <em>Resume</em>. To resume many, tick them and press <em>Resume</em> above the list.</li>
+</ol>
+<p>On the command line: <code>sutra sutras resume "Orders in" --project Shop</code>. The API: <code>POST /api/console/sutras/&lt;id&gt;/resume</code>, with the permission <em>Operate</em>. A new deployment, or Stop and Start, also ends the pause. A restart of the engine does not. Messages that wait in a queue, mailbox or folder are handled after Resume. What the other system discards in the meantime is lost.</p>
+<p class="h" id="devops-alerts">Alerts for support and DevOps</p>
+<p>The rule <strong>Trigger paused</strong> exists on every server from 2.2.4. It sends to the channels of the rule <em>Listeners in error</em>. If there is none, open <em>Admin Console &rarr; Alerts</em> and choose its channels. There is one alert for each trigger, sent at once, and one more when the trigger works again. A failed delivery is tried three times.</p>
+<pre>{
+  "event": "firing",
+  "type": "trigger.paused",
+  "text": "[SutraFlow] Critical: Trigger paused. Orders in / New message (project Shop, production) is paused. Connection Orders broker: ... Next: check the user, password or token of the connection, then press Resume.",
+  "trigger": {
+    "project": "Shop", "sutra": "Orders in", "step": "New message", "kind": "busSubscribe", "connection": "Orders broker",
+    "attempts": 11, "firstFailureAt": "2026-12-25T09:00:00.000Z", "pausedAt": "2026-12-25T09:07:15.000Z",
+    "cause": "authentication", "error": "...", "next": "check the user, password or token of the connection",
+    "resume": { "method": "POST", "path": "/api/console/sutras/&lt;id&gt;/resume" }
+  },
+  "alert": { ... }, "server": { "engine": "studio-1", "version": "[[version]]", "environment": "production" }
+}</pre>
+<ul>
+<li><strong>type</strong> is for automation: <code>trigger.paused</code>, <code>trigger.retries_exhausted</code> (keeps retrying), <code>trigger.resumed</code>, and <code>alert.&lt;kind&gt;</code> for the other rules.</li>
+<li><strong>cause</strong> is one of <code>authentication</code>, <code>permission</code>, <code>certificate</code>, <code>address</code>, <code>refused</code>, <code>timeout</code>, <code>not-found</code>, <code>configuration</code> and <code>other</code>.</li>
+<li><strong>Resume from a pipeline</strong>: call <code>resume.path</code> with the token of a system account that has <em>Operate</em> on the project. Resume automatically only for causes that pass by themselves, such as <code>refused</code> and <code>timeout</code>. With a wrong password, repeated sign-ins can lock the account.</li>
+<li>Check the signature in <code>X-Sutra-Signature</code> before you act on a message.</li>
+</ul>
+<p class="h">When the engine database is away</p>
+<p>The alert rules and their channels are stored in the engine database, so they cannot report its loss. Set a second, independent address in <code>sutraflow.env</code> or in the container:</p>
+<table class="t"><thead><tr><th>Variable</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>SUTRA_OPS_WEBHOOK_URL</code></td><td>Receives <code>engine.database_lost</code>, <code>engine.database_restored</code> and <code>engine.stopped</code> directly from the engine</td></tr>
+<tr><td><code>SUTRA_OPS_WEBHOOK_SECRET</code></td><td>Optional: signs these messages, in the same way as the alerts</td></tr>
+<tr><td><code>SUTRA_DB_LOSS_STOP_MIN</code></td><td>The starting value of the setting below. The installer writes it. 0 = never</td></tr>
+</tbody></table>
+<p><strong>Stop the engine after a long database loss</strong> is off by default: the engine waits and continues when the database is back. Tick it in the installer (<em>Cluster</em>) or later in <em>Admin Console &rarr; Database</em>, and set the minutes. The engine then ends with exit code 1, so that Docker, Kubernetes or a system service starts it again. Do not tick it when nothing restarts the engine, because it then stays stopped until somebody starts it. The setting applies to every engine of the cluster, without a restart.</p>
+<p class="h" id="engine-log">The engine log</p>
+<p>Each engine writes its own log file: <code>&lt;data&gt;/logs/sutraflow-studio.log</code>, and <code>sutraflow-engine.log</code> for the engine beside it. Every line has the time, the level and the name of the engine. It answers these questions without the database:</p>
+<ul>
+<li>When did it start, with which version, database and memory?</li>
+<li>Why did it stop: a normal stop, an unexpected error, or the database limit? If the process was killed, for example by the system for lack of memory, the next start notes that <em>the previous run ended without a normal stop</em>.</li>
+<li>When was the database lost and found again? Which triggers used up their retries, and why?</li>
+</ul>
+<p>Read it with <code>sutraflow logs</code>, with <code>sutra engines log</code>, or under <em>Admin Console &rarr; Engines &rarr; Engine log</em>, where you can also download it. Passwords and tokens are masked. A new file begins at 10 MB, and five files are kept. Change this with <code>SUTRA_ENGINE_LOG_MB</code> and <code>SUTRA_ENGINE_LOG_FILES</code>. <code>SUTRA_ENGINE_LOG</code> sets another path, or <code>off</code>. With <code>SUTRA_LOG_FORMAT=json</code>, the lines are JSON. In a container, the same lines also go to standard output. The former files <code>studio.out.log</code> and <code>engine.out.log</code> now hold only what a process says while it starts.</p>`,
+  },
+  {
     id: 'admin-trouble', title: 'Troubleshooting servers',
     html: `
 <table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
@@ -1143,7 +1224,9 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <tr><td>The upgrade stopped at Backup</td><td>The dump could not be read back, or the backup folder is full: nothing was changed. Free space, or give another backup folder.</td></tr>
 <tr><td>The upgrade failed and put the previous version back</td><td>The page and <code>data/logs/installer.log</code> name the step and the reason; the backup is in <code>backups/&lt;version&gt;-&lt;time&gt;</code>. Fix the cause and run the upgrade again.</td></tr>
 <tr><td>"The database was not restored" after a failed upgrade</td><td>A process still held its tables (an engine on another machine). Stop every engine of the cluster and restore the dump from the backup by hand: <code>pg_restore --clean --if-exists -d &lt;database&gt; database.dump</code>.</td></tr>
-<tr><td>An engine does not start; the log ends with the Node.js version</td><td>That line only ends a crash: read the error above it in <code>&lt;data&gt;/logs/&lt;name&gt;.out.log</code>. A Node memory size too large for the machine is one cause; lower it in <code>sutraflow.env</code> (<code>STUDIO_MEMORY_MB</code>, <code>ENGINE_MEMORY_MB</code>).</td></tr>
+<tr><td>An engine does not start; the log ends with the Node.js version</td><td>That line only ends a crash: read the error in the engine log, <code>&lt;data&gt;/logs/sutraflow-&lt;name&gt;.log</code>, or in <code>&lt;name&gt;.out.log</code> when the process could not even begin. A Node memory size too large for the machine is one cause; lower it in <code>sutraflow.env</code> (<code>STUDIO_MEMORY_MB</code>, <code>ENGINE_MEMORY_MB</code>).</td></tr>
+<tr><td>An engine stopped, and nobody knows why</td><td>Read the end of the <a href="#engine-log">engine log</a>. It names the reason, or the next start notes that the process was killed.</td></tr>
+<tr><td>A Sutra receives nothing any more; Applications says <em>trigger paused</em></td><td>Its retries are used up. Correct the cause that is shown, and press <em>Resume</em> (<a href="#ch-trigger-retries">Lost connections</a>).</td></tr>
 <tr><td>Timers and listeners stopped in a cluster</td><td>No engine that may lead is alive. Admin Console, Engines shows the leader and <em>never leads</em>; allow another engine to lead, or start one that may.</td></tr>
 <tr><td>Secrets cannot be read after a move or a restore</td><td>The master key differs. Use the same <code>data/master.key</code> (or <code>SUTRA_MASTER_KEY</code>) as the server the data came from.</td></tr>
 <tr><td>Callers get 403 behind a proxy</td><td>The proxy forwards to the HTTP port of the gateway, but the policy requires HTTPS. List the proxy under <em>Trusted proxies</em> and let it send <code>X-Forwarded-Proto: https</code>, or forward to the HTTPS port (<a href="#ch-plan">Planning a server</a>).</td></tr>

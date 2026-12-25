@@ -409,7 +409,7 @@ registerListener('remoteTrigger', ctx => {
       });
       ctx.status('ok', 'Listening');
     } catch (e: any) {
-      ctx.status('error', e.message);
+      ctx.failed(e);
     } finally { busy = false; }
   });
   const t = setInterval(poll, Math.max(1, Number(cfg.pollSeconds) || 60) * 1000);

@@ -33,6 +33,17 @@ const timing = (sftp: boolean): Field[] => [
 ];
 
 /** Connection kinds for the connector palettes (email, databases, service bus, Firebase, OAuth apps). */
+/** What a new connection asks for, by service (2.2.4). LinkedIn: posting as the person; an app for company pages needs others, see the help. */
+export const OAUTH_SCOPES: Record<string, string> = {
+  google: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive',
+  dropbox: 'files.content.read files.content.write',
+  facebook: 'pages_show_list pages_read_engagement pages_manage_posts',
+  linkedin: 'openid profile w_member_social',
+  microsoft: 'Files.Read.All Sites.Read.All offline_access',
+  twitch: 'user:read:email channel:manage:broadcast clips:edit user:write:chat moderator:read:followers',
+  x: 'tweet.read tweet.write users.read media offline.access',
+  custom: '',
+};
 export const CONNECTOR_KINDS: ResourceKind[] = [
   {
     kind: 'smtp', name: 'Email (SMTP)', desc: 'Outgoing mail server for Send email.',
@@ -156,7 +167,7 @@ export const CONNECTOR_KINDS: ResourceKind[] = [
       F('provider', 'Service', 'select', 'google', { options: ['google', 'dropbox', 'facebook', 'linkedin', 'microsoft', 'twitch', 'x', 'custom'] }),
       F('tenant', 'Tenant', 'text', 'common', { help: 'Microsoft: the directory (tenant) ID or domain of an app registered for one organisation (Microsoft Entra ID > App registrations > Overview). common: an app for any organisation or personal accounts.', showIf: { k: 'provider', in: ['microsoft'] } }),
       F('clientId', 'Client ID', 'text', ''), F('clientSecretSecret', 'Client secret', 'secret', ''),
-      F('scopes', 'Scopes', 'text', 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive', { help: 'Space separated. Google: .../auth/spreadsheets, .../auth/drive, .../auth/youtube.readonly, .../auth/youtube.upload, .../auth/youtube.force-ssl, .../auth/yt-analytics.readonly. Twitch: user:read:email channel:manage:broadcast clips:edit user:write:chat moderator:read:followers. Dropbox: files.content.read files.content.write. Facebook: pages_show_list pages_read_engagement pages_manage_posts; for comments also pages_read_user_content pages_manage_engagement; for a trigger with signed messages also pages_manage_metadata. LinkedIn: openid profile w_member_social; for company pages also w_organization_social r_organization_social rw_organization_admin, and for their comments r_organization_social_feed w_organization_social_feed. X: tweet.read tweet.write users.read media offline.access.' }),
+      F('scopes', 'Scopes', 'text', 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive', { presets: { by: 'provider', values: OAUTH_SCOPES }, help: 'Space separated. Google: .../auth/spreadsheets, .../auth/drive, .../auth/youtube.readonly, .../auth/youtube.upload, .../auth/youtube.force-ssl, .../auth/yt-analytics.readonly. Twitch: user:read:email channel:manage:broadcast clips:edit user:write:chat moderator:read:followers. Dropbox: files.content.read files.content.write. Facebook: pages_show_list pages_read_engagement pages_manage_posts; for comments also pages_read_user_content pages_manage_engagement; for a trigger with signed messages also pages_manage_metadata. LinkedIn: openid profile w_member_social to post as a person. For company pages, an app of its own with the Community Management API: w_member_social w_organization_social r_organization_social rw_organization_admin r_organization_social_feed w_organization_social_feed. X: tweet.read tweet.write users.read media offline.access.' }),
       F('xPremium', 'X Premium', 'bool', false, { ...when('provider', 'x'), help: 'The account has X Premium: posts may be longer than 280 characters, and videos larger than 512 MB.' }),
       F('longTokenSecret', 'Long-lived token (secret)', 'secret', '', { ...when('provider', 'facebook', 'linkedin'), help: 'Optional, used instead of Connect account; no client ID or secret is needed for it. LinkedIn: a token made with the token generator of its developer portal; it ends after about 60 days, so note the day. Facebook, one of: the token of a system user (Meta Business settings > System users), which can be made without an end date; a Page token taken from a long-lived one, which has none either; or a person\'s long-lived token, about 60 days; Test connection tells its end date.' }),
       F('refreshTokenSecret', 'Refresh token (secret)', 'secret', '', { ...when('provider', 'google', 'dropbox', 'linkedin', 'microsoft', 'twitch', 'x', 'custom'), help: 'Optional, for servers without the studio: a refresh token of the account kept as a secret on that server (set by your pipeline with sutra secret set). Used instead of Connect account. LinkedIn gives refresh tokens to approved partners only.' }),

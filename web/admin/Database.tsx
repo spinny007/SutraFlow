@@ -32,7 +32,7 @@ const STEPS = [['stopping', 'Stop SutraFlow'], ['copying', 'Copy the data'], ['s
  * now runs tools/migrate-to-postgres: it stops SutraFlow, copies everything, switches sutraflow.env,
  * starts SutraFlow and checks it (back to SQLite on any failure). This page waits through the restart.
  */
-interface Reconnect { tries: number; retryMs: number; connectMs: number; longestWaitMs: number; defaults: { tries: number; retryMs: number; connectMs: number }; limits: Record<'tries' | 'retryMs' | 'connectMs', [number, number]> }
+interface Reconnect { tries: number; retryMs: number; connectMs: number; stopAfterMin: number; longestWaitMs: number; defaults: { tries: number; retryMs: number; connectMs: number; stopAfterMin: number }; limits: Record<'tries' | 'retryMs' | 'connectMs' | 'stopAfterMin', [number, number]> }
 
 /**
  * Reconnecting to the engine database after its connection was lost (PostgreSQL). The engine pauses while a
@@ -41,9 +41,10 @@ interface Reconnect { tries: number; retryMs: number; connectMs: number; longest
 function ReconnectCard() {
   const toast = useToast();
   const [r, setR] = useState<Reconnect | null>(null);
-  const [f, setF] = useState({ tries: '', retryMs: '', connectMs: '' });
+  const [f, setF] = useState({ tries: '', retryMs: '', connectMs: '', stopAfterMin: '' });
+  const [stops, setStops] = useState(false);
   const [err, setErr] = useState('');
-  const show = (x: Reconnect) => { setR(x); setF({ tries: String(x.tries), retryMs: String(x.retryMs), connectMs: String(x.connectMs) }); };
+  const show = (x: Reconnect) => { setR(x); setF({ tries: String(x.tries), retryMs: String(x.retryMs), connectMs: String(x.connectMs), stopAfterMin: String(x.stopAfterMin || 10) }); setStops(x.stopAfterMin > 0); };
   useEffect(() => { get<Reconnect>('/api/server/database/reconnect').then(show, e => setErr(e.message)); }, []);
   if (!r) return err ? <Err text={err} /> : null;
   const n = (k: keyof typeof f) => Number(f[k]);
@@ -63,9 +64,12 @@ function ReconnectCard() {
         <div className="fld"><label htmlFor="rc-connect">Time per try (ms)</label><input id="rc-connect" type="number" min={r.limits.connectMs[0]} max={r.limits.connectMs[1]} value={f.connectMs} onChange={e => setF({ ...f, connectMs: e.target.value })} /></div>
       </div>
       <p className="xs">Longest pause of an engine: <b>{Number.isFinite(longest) ? `${(longest / 1000).toFixed(1)} s` : '-'}</b> <span className="muted">(tries {r.limits.tries[0]}-{r.limits.tries[1]}, wait {r.limits.retryMs[0]}-{r.limits.retryMs[1]} ms, time per try {r.limits.connectMs[0]}-{r.limits.connectMs[1]} ms)</span></p>
+      <div className="fld"><label className="check"><input type="checkbox" checked={stops} onChange={e => setStops(e.target.checked)} /> Stop the engine after a long database loss</label>
+        <div className="hint">Off: an engine waits and goes on when the database is back. On: use it where Docker, Kubernetes or a system service starts the engine again; otherwise it stays stopped until somebody starts it.</div></div>
+      {stops && <div className="fld" style={{ maxWidth: 220 }}><label htmlFor="rc-stop">Stop after (min)</label><input id="rc-stop" type="number" min={1} max={r.limits.stopAfterMin[1]} value={f.stopAfterMin} onChange={e => setF({ ...f, stopAfterMin: e.target.value })} /></div>}
       <Err text={err} />
       <div className="c-actions">
-        <button className="btn primary" onClick={() => save({ tries: n('tries'), retryMs: n('retryMs'), connectMs: n('connectMs') })}>Save</button>
+        <button className="btn primary" onClick={() => { if (stops && !(n('stopAfterMin') >= 1)) { setErr('Stop after: at least 1 minute'); return; } void save({ tries: n('tries'), retryMs: n('retryMs'), connectMs: n('connectMs'), stopAfterMin: stops ? n('stopAfterMin') : 0 }); }}>Save</button>
         <button className="btn" onClick={() => save(r.defaults)}>Use defaults</button>
       </div>
     </section>

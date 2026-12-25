@@ -51,7 +51,7 @@ test('the words follow the details of the entry', () => {
   assert.equal(auditWords('POST /api/console/sutras/bulk', { action: 'stop', ids: ['x', 'y'] }), 'Stopped 2 Sutras');
   assert.equal(auditWords('POST /api/console/sutras/bulk', { action: 'restart', ids: ['x'] }), 'Restarted 1 Sutra');
   assert.equal(auditWords('POST /api/console/sutras/bulk', { action: 'start' }), 'Started every Sutra of the project');
-  assert.equal(auditWords('POST /api/console/sutras/bulk', {}), 'Stopped, started or restarted Sutras');
+  assert.equal(auditWords('POST /api/console/sutras/bulk', {}), 'Stopped, started, restarted or resumed Sutras');
   assert.equal(auditWords('POST /api/console/sutras/:id/restart'), 'Restarted a Sutra');
   assert.equal(auditWords('GET /api/something-new'), 'GET /api/something-new', 'an action without words shows as recorded');
 });

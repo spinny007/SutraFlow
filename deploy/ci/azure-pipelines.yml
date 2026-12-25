@@ -30,7 +30,7 @@ variables:
 resources:
   containers:
     - container: sutraflow
-      image: ghcr.io/spinny007/sutraflow:2.2.3
+      image: ghcr.io/spinny007/sutraflow:2.2.4
       options: --user 0:0
 
 stages:

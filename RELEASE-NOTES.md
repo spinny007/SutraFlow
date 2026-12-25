@@ -1,29 +1,75 @@
-# SutraFlow 2.2.3 release notes
+# SutraFlow 2.2.4 release notes
 
 Prepared 2026-12-25. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.3-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.3-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.3-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.3-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.3.zip` | The website of the chat sample |
+| `sutraflow-2.2.4-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.4-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.4-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.4-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.4.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.3`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.4`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.3 puts the waiting time of every connection in your hands, makes signing in to X and other services clearer, and lets you choose your LinkedIn page by name.
+2.2.4 decides what happens when a connection stays away: a trigger retries as often as you say, then goes on or pauses and tells support why. The engine writes a log that explains why it stopped. New steps pack and unpack archives, read news feeds and send notifications to a phone.
 
 ## In short
+
+- **Triggers**: *Retries*, *Retry interval* and *After last retry* (keep retrying, or pause the trigger) on the Settings tab. A paused trigger is resumed in the Admin Console, on the command line or through the API. Only this trigger stops; everything else runs on.
+- **Alerts**: the new rule *Trigger paused* sends at once, one alert for each trigger, with the cause and the next action. The webhook has fixed fields for automation.
+- **Engine log**: time, level and reason on every line, without passwords, kept to a size. It can be read and downloaded in the Admin Console.
+- **Engine database away**: a webhook that does not need the database, and, when it is ticked, the engine stops after the minutes you set. The web and the silent installer offer it, and the Admin Console changes it later.
+- **Archives**: *Pack files* and *Unpack archive* for zip, tar, tar.gz and gz; with the 7-Zip program also 7z, rar, xz, bzip2 and passwords. The Sutra waits, or goes on meanwhile.
+- **Feeds and notifications**: *Read feed* and *Feed trigger* (RSS, Atom, JSON Feed), and *Push notification* through ntfy.
+- **OAuth connections**: the scopes follow the chosen service. The guide explains the separate app that LinkedIn wants for company pages.
+- **Samples**: *News feed to social posts*, and *Pack and unpack files*.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/sutraflow upgrade` from there. The upgrade adds the table `trigger_holds` and the column `item` in `alerts`.
+
+**What changes for you:**
+- **Triggers** keep retrying as before, until you choose *Pause trigger*. The rule *Trigger paused* is added once, with the channels of *Listeners in error*.
+- **Listeners in error** opens one alert for each trigger. In the JSON of a webhook, `server.version` now holds the version, and the mode is in `server.mode`; `type` and `trigger` are new.
+- **Log collectors**: read `logs/sutraflow-studio.log` and `logs/sutraflow-engine.log` instead of the `.out.log` files.
+
+## Fixes in 2.2.4
+
+| Seen | Cause | Now |
+|---|---|---|
+| A trigger whose broker or mailbox was away tried again without end, and nobody could change how often | The waits were fixed in the program | Retries, interval and what happens afterwards are settings of the trigger |
+| A second trigger in trouble raised no alert while the alert of the first was open | A rule had one open alert for everything it found | One alert for each trigger |
+| An alert was lost when its webhook or mail server did not answer at that moment | It was sent once | Three tries; the engine log notes an alert that could not be delivered |
+| Support could not tell why an engine had stopped, or when it lost its database | The output file had no time and no reason, and grew without limit | The engine log, also after a process was killed |
+| A message about a lost engine database could show the address with its password in the output file | Two messages were written without masking | Every line of the log and of the output is masked |
+| Kafka and ActiveMQ triggers went on connecting by themselves beside the retries of SutraFlow | The clients had a reconnect of their own | Only the settings of the trigger count |
+| An OAuth connection for LinkedIn or X began with the scopes of Google, and the sign-in failed | The starting value did not follow the service | The scopes change with the service, unless you typed your own |
+| *Test connection* failed for a LinkedIn app that may only manage company pages | It wanted to read the person, which such an app may not | It names the pages |
+| In the webhook of an alert, `version` held the mode of the server | A wrong value | The version, and the mode beside it |
+
+## 2.2.4 release gate
+
+- New tests `reliability224` (retries, pause and Resume, one alert per trigger, the webhook, the engine log, a lost engine database) and `files-feeds224` (every archive format, damaged and harmful archives, feeds, notifications); the two new samples in `samples222`.
+- Full suite on the final code: 976 results, 936 passed, none failed, 40 skipped. The round on PostgreSQL in memory (PGlite) is part of it.
+- The skipped tests need servers of their own. Most of them were run separately, on real servers, and passed: PostgreSQL and MySQL on this machine and over the internet, Kafka (FlowMQ, over TLS), RabbitMQ, ActiveMQ, and a live exchange-rate service.
+- Not run: MongoDB Atlas, which refused this computer's address; the Kafka REST service; and a separate PostgreSQL server that insists on SSL.
+- The new pages looked at in a browser: the settings of a trigger, a paused trigger in Applications, and the engine log. Type checks clean.
+
+## Previous release: 2.2.3
+
+2.2.3 puts the waiting time of every connection in your hands, makes signing in to X and other services clearer, and lets you choose your LinkedIn page by name.
+
+### In short in 2.2.3
 
 - **Timeouts**: every connection has its own setting for how long it waits, and it can be a property. Databases, brokers and mail servers also have one for connecting.
 - **LinkedIn**: choose the company page from a list with the names of your pages, in the LinkedIn step and trigger.
 - **Signing in**: a connection says *Connected* only when the service has accepted the sign-in, and explains what is wrong when it has not.
 - **User guide**: a check before you connect X (credit, callback address, tokens), with pictures, and a chapter on timeouts.
 
-## Install and upgrade
+### Upgrading to 2.2.3
 
 Upgrade from 2.1.0 or later: unpack 2.2.3 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables or columns after 2.2.2.
 
@@ -31,7 +77,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.3 in a folder of its own and run `bin/su
 - **SQL Server** statements are no longer cut off after 15 seconds; the step's own time limit counts, unless you set one on the connection.
 - **PostgreSQL** gives up connecting after 30 seconds, as does the token request of an outgoing sign-in. Before, they waited as long as the step allowed. Both are settings now.
 
-## Fixes in 2.2.3
+### Fixes in 2.2.3
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -42,13 +88,13 @@ Upgrade from 2.1.0 or later: unpack 2.2.3 in a folder of its own and run `bin/su
 | A WebSocket trigger that could not connect did not say why | The reason was not passed on | Its state names the reason |
 | Links from one chapter of the user guide to a part of another did not always go there, and small pictures were stretched | The page moved before the pictures were loaded; every picture got the same width | Links go to the right place, and pictures keep a fitting size |
 
-## Tested with real accounts
+### Tested with real accounts in 2.2.3
 
 - **X**: sign-in, posts with text, pictures, a GIF, a video and a poll, a reply, deleting a post, own posts with their figures, and mentions read.
 - **LinkedIn**: sign-in and a post with a picture, as a person.
 - **Not yet**: posting as a LinkedIn page and its list of pages (LinkedIn must approve the app first), comments and statistics on LinkedIn, the X mention trigger, and Facebook, WhatsApp, Telegram, YouTube and Wix. These were tested with stand-in servers.
 
-## 2.2.3 release gate
+### 2.2.3 release gate
 
 - New tests `timeouts223` (every kind of connection against a server that never answers, and a slow statement on real PostgreSQL and MySQL); more in `linkedin222`, `x222` and `social221`.
 - Full suite on the final code: 954 results, 914 passed, none failed, 40 skipped. The round on PostgreSQL in memory (PGlite) is part of it.
@@ -57,7 +103,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.3 in a folder of its own and run `bin/su
 - The Docker image was built and started: normal user, health check, a Sutra run, a password reaching PostgreSQL, and the data still there after a restart.
 - The page list looked at in a browser with a stand-in for LinkedIn: choosing, saving, a property in its place, and LinkedIn refusing the list. Type checks clean.
 
-## Previous release: 2.2.2
+## Earlier release: 2.2.2
 
 2.2.2 connects LinkedIn, X and Wix, gives Facebook Page statistics, shows in one line what each step did, and keeps the engine running when a network or a server goes away.
 

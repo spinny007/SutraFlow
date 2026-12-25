@@ -587,7 +587,7 @@ registerListener('adfRunTrigger', c => {
       since = new Date(Date.parse(until) - 5000).toISOString();
       c.status('ok', `Watching ${r.config.factoryName}${only.length ? ` (${only.join(', ')})` : ''}`);
     } catch (e: any) {
-      c.status('error', e.message);
+      c.failed(e);
     }
   });
   tick();

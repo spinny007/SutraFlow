@@ -268,6 +268,8 @@ export const RULES: Record<string, Rule> = {
   'PUT /api/console/engines/:id/lead': R('engines'),
   'PUT /api/console/cluster/name': R('engines'),
   'POST /api/console/sutras/:id/restart': R('operate', 'flow'),
+  'POST /api/console/sutras/:id/resume': R('operate', 'flow'),
+  'GET /api/console/engine-log': R('engines'),
   'POST /api/console/sutras/bulk': R('operate', 'bodyProject'),
   'GET /api/console/tuning': R(null),
   'PUT /api/console/tuning/engine': R('engines'),

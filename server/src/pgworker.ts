@@ -23,7 +23,7 @@ import { createRequire } from 'node:module';
  * url: postgres://... (a server), or pglite:memory / pglite:<folder> (PostgreSQL inside Node, for tests).
  */
 const require = createRequire(import.meta.url);
-const { url, ctrl, port } = workerData as { url: string; ctrl: SharedArrayBuffer; port: MessagePort };
+const { url, ctrl, port, say } = workerData as { url: string; ctrl: SharedArrayBuffer; port: MessagePort; say: MessagePort };
 const flag = new Int32Array(ctrl);
 
 type Q = { id: number; sql: string; params: unknown[]; mode: 'get' | 'all' | 'run' | 'exec' };
@@ -64,13 +64,13 @@ async function connect() {
       // An idle connection that is closed under it ends without an error: both mean it is gone.
       const lost = (why: string) => {
         if (client !== c) return;
-        console.error('PostgreSQL connection lost:', why);
+        say.postMessage(`PostgreSQL connection lost: ${why}`);
         client = null;
         if (inTx) broken = true;
       };
       c.on('error', (e: Error) => lost(e.message));
       c.on('end', () => lost('closed'));
-      try { await c.connect(); client = c; downUntil = 0; if (i > 1 || started) console.error(`PostgreSQL connection open again${i > 1 ? ` (try ${i})` : ''}`); started = true; return; } catch (e: any) {
+      try { await c.connect(); client = c; downUntil = 0; if (i > 1 || started) say.postMessage(`PostgreSQL connection open again${i > 1 ? ` (try ${i})` : ''}`); started = true; return; } catch (e: any) {
         c.end().catch(() => {});
         // A database that does not exist or refuses the account: trying again cannot help.
         if (['3D000', '28P01', '28000', '42501'].includes(e?.code)) throw e;

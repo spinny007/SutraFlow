@@ -228,6 +228,8 @@ export async function listFiles(dir: string, pattern: string, recursive: boolean
       const full = path.join(d, e.name);
       // Links and junctions are not followed: they could lead outside the folder.
       if (e.isSymbolicLink()) continue;
+      // Work in progress of Pack files and Unpack archive (2.2.4): not a file of anybody yet.
+      if (/^\.sutra-unpack-[0-9a-f]{8}$|^\..+\.[0-9a-f]{8}\.part(\.tar)?$/.test(e.name)) continue;
       if (e.isDirectory()) { if (recursive && depth < 10) await walk(full, depth + 1); continue; }
       if (!e.isFile() || !match(e.name)) continue;
       const st = await fsp.stat(full);

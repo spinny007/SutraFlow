@@ -386,14 +386,18 @@ export async function linkedinPages(id: string, fresh = false): Promise<{ id: st
 
 /** Test connection of a LinkedIn account: the person, the pages when allowed, and until when the sign-in works. */
 export async function testLinkedIn(r: Resource) {
-  const li = linkedinClient(r.id), who = await li.person(), cfg = effectiveResource(r.id)?.config || r.config;
+  const li = linkedinClient(r.id), cfg = effectiveResource(r.id)?.config || r.config;
+  // An app for company pages may have only that product (LinkedIn asks for it): then the person cannot be read, and that is right (2.2.4).
+  let noPerson: LinkedInError | null = null;
+  const who = await li.person().catch(e => { if (e instanceof LinkedInError && (e.status === 403 || e.status === 401)) { noPerson = e; return null; } throw e; });
   let pages = '';
   try { pages = `; pages: ${(await linkedinPages(r.id, true)).map(p => `${p.name} (${p.id})`).join(', ') || 'none'}`; }
   catch (e) {
     if (!(e instanceof LinkedInError) || e.status !== 403) throw e;
+    if (noPerson) throw noPerson;
     pages = '; company pages: not allowed for this app or account, posting as the person works';
   }
   const st = connectionStatus(r.id), days = st.expiresAt ? Math.floor((Date.parse(st.expiresAt) - Date.now()) / 86400000) : 0;
   const until = st.longToken || !st.expiresAt ? '' : st.canRefresh ? ', renewed automatically' : `; press Reconnect account before ${st.expiresAt.slice(0, 10)}${days < 8 ? `: only ${days} days left` : ''}`;
-  return `Signed in to LinkedIn as ${who.name}${pages}${until} (API version ${linkedinVersion(cfg.apiVersion)})`;
+  return `Signed in to LinkedIn${who ? ` as ${who.name}` : ' for company pages only (posting as the person is not part of this app)'}${pages}${until} (API version ${linkedinVersion(cfg.apiVersion)})`;
 }

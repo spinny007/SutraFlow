@@ -45,7 +45,8 @@ export const TABLE_TEXT: Record<string, string> = {
   leases: 'Cluster-wide locks with an expiry: the leader lease and the deploy-folder lock.',
   file_listener_state: 'One row per deployed file trigger after its first folder baseline, shared by leaders so a takeover does not baseline the folder again.',
   file_listener_files: 'The last durably handled size and modification time of each path for a file trigger, shared across leader changes.',
-  trigger_state: 'How far each deployed GitHub, Facebook Page, YouTube, Telegram or email trigger has read: the time per kind of event and the events already seen, so a restart or another engine neither misses nor repeats one.',
+  trigger_holds: 'Paused triggers (2.2.4): the deployed version, since when, how many attempts failed and why. Resume, a new deployment, or Stop and Start removes the row; a restart does not.',
+  trigger_state: 'How far each deployed GitHub, Facebook Page, YouTube, Telegram, feed or email trigger has read: the time per kind of event and the events already seen, so a restart or another engine neither misses nor repeats one.',
   bus_messages: 'Durable queue/topic delivery identities and their reserved run: Kafka offset or RabbitMQ/AMQP message id, used to avoid starting a second run after redelivery or leader takeover.',
   alert_channels: 'Where alerts go: email (an SMTP connection and addresses), webhook (address and signing secret name), or a Sutra.',
   alert_rules: 'What to watch: kind, settings, severity, channels, on or off, tell when resolved, reminder minutes.',
@@ -93,7 +94,7 @@ export const TABLE_TEXT: Record<string, string> = {
 export const TABLE_GROUPS: [string, string[]][] = [
   ['Projects and Sutras', ['projects', 'flows', 'flow_versions', 'deployments', 'resources', 'schemas', 'schema_files', 'schema_versions', 'folders', 'counters', 'mem_rows', 'mem_meta']],
   ['Runs and the work queue', ['runs', 'tasks', 'connection_permits', 'connection_waits', 'connection_usage', 'run_outputs', 'payloads', 'approval_votes']],
-  ['Releases and the cluster', ['package_deployments', 'engines', 'leases', 'file_listener_state', 'file_listener_files', 'trigger_state', 'bus_messages']],
+  ['Releases and the cluster', ['package_deployments', 'engines', 'leases', 'file_listener_state', 'file_listener_files', 'trigger_state', 'trigger_holds', 'bus_messages']],
   ['People, access and audit', ['users', 'roles', 'grants', 'api_tokens', 'sso_states', 'audit']],
   ['Vault and server settings', ['secrets', 'settings']],
   ['API gateway', ['gw_apps', 'gw_keys', 'gw_plans', 'gw_usage', 'gw_requests', 'api_idempotency', 'replay_guard', 'acme_challenges', 'ws_connections', 'ws_outbox']],

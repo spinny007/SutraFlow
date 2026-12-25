@@ -26,11 +26,13 @@ interface SutraApp {
   triggers: { step: string; type: string; name: string; what: string }[];
   runs24h: { done: number; failed: number; running: number; queued: number };
   tuning: Record<string, unknown>;
+  /** Its trigger used up its retries (2.2.4). */
+  paused: { at: string; since: string; attempts: number; error: string; connection: string; next: string } | null;
 }
 interface ProjectApp { id: string; name: string; package: { version: string; deployedAt: string; deployedBy: string } | null; sutras: SutraApp[] }
 type Ask = { title: string; text: ReactNode; action: string; danger?: boolean; cmd: Action; done: string | ((out: any) => { text: string; err?: boolean }); after?(): void };
-type Bulk = 'stop' | 'start' | 'restart';
-const BULK_WORD: Record<Bulk, [string, string]> = { stop: ['Stop', 'stopped'], start: ['Start', 'started'], restart: ['Restart', 'restarted'] };
+type Bulk = 'stop' | 'start' | 'restart' | 'resume';
+const BULK_WORD: Record<Bulk, [string, string]> = { stop: ['Stop', 'stopped'], start: ['Start', 'started'], restart: ['Restart', 'restarted'], resume: ['Resume', 'resumed'] };
 
 /** Deployed projects and their Sutras: start, stop, restart, runs, versions, tuning, packages. */
 export function Apps() {
@@ -54,17 +56,18 @@ export function Apps() {
     const ids = pickedOf(p);
     const chosen = shown.filter(s => ids.includes(s.id));
     const [Word, done] = BULK_WORD[what];
-    const left = chosen.filter(s => (what === 'start' ? s.enabled : !s.enabled));
+    const left = chosen.filter(s => (what === 'resume' ? !s.paused : what === 'start' ? s.enabled : !s.enabled));
     const every = chosen.length === ((data || []).find(x => x.id === p.id)?.sutras.length ?? -1);
     setAsk({
       title: `${Word} ${chosen.length} Sutra${chosen.length === 1 ? '' : 's'} of ${p.name}`,
       text: <>
         <p>{what === 'stop' ? 'Their triggers stop starting runs: requests get 404, timers and listeners pause. Runs in progress finish, and they stay deployed.'
           : what === 'start' ? 'Their triggers start runs again on every engine.'
+            : what === 'resume' ? 'Paused triggers connect again now, with their count of failures at zero.'
             : 'They stop and start at once: addresses, timers and listeners start fresh with the current connections and settings. Runs in progress finish.'}
           {' '}This is one change: the other Sutras keep running and only these listeners stop or start.</p>
         <ul className="c-bulklist">{chosen.slice(0, 12).map(s => <li key={s.id}>{s.name} <span className="muted xs">{s.enabled ? 'started' : 'stopped'}</span></li>)}{chosen.length > 12 && <li className="muted">and {chosen.length - 12} more</li>}</ul>
-        {left.length > 0 && <p className="muted xs">{what === 'restart'
+        {left.length > 0 && <p className="muted xs">{what === 'resume' ? `${left.length} of them ${left.length === 1 ? 'is' : 'are'} not paused: left as ${left.length === 1 ? 'it is' : 'they are'}.` : what === 'restart'
           ? `${left.length} of them ${left.length === 1 ? 'is' : 'are'} stopped: Restart leaves ${left.length === 1 ? 'it' : 'them'} stopped.`
           : `${left.length} of them ${left.length === 1 ? 'is' : 'are'} already ${done}: left as ${left.length === 1 ? 'it is' : 'they are'}.`}</p>}
       </>,
@@ -80,6 +83,10 @@ export function Apps() {
     });
   };
 
+  const resume = (p: ProjectApp, s: SutraApp) => setAsk({
+    title: `Resume the trigger of ${s.name}?`, text: 'It connects again now, and its count of failures starts from zero. Messages that waited in a queue, mailbox or folder are handled.', action: 'Resume',
+    cmd: { label: `Resume ${s.name}`, method: 'POST', url: `/api/console/sutras/${s.id}/resume`, cli: ['sutras', 'resume', s.name, '--project', p.name] }, done: `${s.name} resumed`,
+  });
   const lifecycle = (p: ProjectApp, s: SutraApp, what: 'stop' | 'start' | 'restart') => setAsk({
     title: `${what === 'stop' ? 'Stop' : what === 'start' ? 'Start' : 'Restart'} ${s.name}`,
     text: what === 'stop' ? `Its triggers stop starting runs: requests get 404, timers and listeners pause. Runs in progress finish. It stays deployed at version ${s.version}.`
@@ -113,6 +120,7 @@ export function Apps() {
             <div className="c-actions">
               {can(me, 'operate', p.id) && pickedOf(p).length > 0 && <span className="c-bulkbar" role="group" aria-label={`Ticked Sutras of ${p.name}`}>
                 <span className="muted xs">{pickedOf(p).length} ticked</span>
+                {p.sutras.some(s => s.paused && pickedOf(p).includes(s.id)) && <button className="btn small" onClick={() => bulk(p, p.sutras, 'resume')}>Resume</button>}
                 <button className="btn small" onClick={() => bulk(p, p.sutras, 'restart')}>Restart</button>
                 <button className="btn small" onClick={() => bulk(p, p.sutras, 'start')}>Start</button>
                 <button className="btn small c-danger-soft" onClick={() => bulk(p, p.sutras, 'stop')}>Stop</button>
@@ -132,7 +140,7 @@ export function Apps() {
                 <tr key={s.id}>
                   {can(me, 'operate', p.id) && <td className="c-pick"><input type="checkbox" aria-label={`Tick ${s.name}`} checked={pickedOf(p).includes(s.id)} onChange={e => toggle(p, [s.id], e.target.checked)} /></td>}
                   <td><button className="btn link c-name" onClick={() => setOpen({ project: p, sutra: s })}>{s.name}</button><span className="muted xs"> v{s.version}</span>{tuned && <button className="c-badge soft c-badgebtn" title="Tuned: open its tuning" onClick={() => setOpen({ project: p, sutra: s, tab: 'tuning' })}>tuned</button>}</td>
-                  <td>{s.enabled ? <State kind="ok">started</State> : <State kind="warn">stopped</State>}</td>
+                  <td>{s.enabled && s.paused ? <><State kind="err">trigger paused</State><div className="muted xs" style={{ maxWidth: 320, whiteSpace: 'normal' }}>{s.paused.connection && `${s.paused.connection}: `}{s.paused.error}. {s.paused.attempts} failed attempt{s.paused.attempts === 1 ? '' : 's'} since {when(s.paused.since)}. Next: {s.paused.next}, then press Resume.</div></> : s.enabled ? <State kind="ok">started</State> : <State kind="warn">stopped</State>}</td>
                   <td><div className="c-triggers">{s.triggers.map(t => <span key={t.step} className="c-trig" title={t.step}>{t.name}{t.what && <code>{t.what}</code>}</span>)}</div></td>
                   <td className="right nowrap"><span className="c-ok">{s.runs24h.done}</span>{s.runs24h.failed > 0 && <span className="c-bad"> · {s.runs24h.failed} failed</span>}{s.runs24h.running > 0 && <span className="muted"> · {s.runs24h.running} open</span>}{s.runs24h.queued > 0 && <span className="c-warn"> · {s.runs24h.queued} queued</span>}</td>
                   <td className="nowrap muted">{s.lastRun ? ago(s.lastRun) : 'never'}</td>
@@ -140,6 +148,7 @@ export function Apps() {
                     <span className="c-rowacts">
                       <button className="btn small" onClick={() => setOpen({ project: p, sutra: s })}>Runs</button>
                       {can(me, 'operate', p.id) && <>
+                        {s.enabled && s.paused && <button className="btn small primary" onClick={() => resume(p, s)}>Resume</button>}
                         {s.enabled && <button className="btn small" onClick={() => lifecycle(p, s, 'restart')}>Restart</button>}
                         <button className={`btn small${s.enabled ? ' c-danger-soft' : ''}`} onClick={() => lifecycle(p, s, s.enabled ? 'stop' : 'start')}>{s.enabled ? 'Stop' : 'Start'}</button>
                       </>}
