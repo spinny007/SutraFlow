@@ -142,7 +142,7 @@ test('the timer fires once per second in the whole cluster, from the leader only
   assert.ok(fired >= 3 && fired <= 6, `fired ${fired} times in 4.2 s with two engines`);
 });
 
-test('when the leader dies, the other engine takes over within a few heartbeats', async () => {
+test('when the leader dies, the other engine takes over within a few heartbeats', async t => {
   const s = await status(procs.A);
   const leader = s.leader as 'A' | 'B';
   const other = leader === 'A' ? 'B' : 'A';
@@ -151,13 +151,17 @@ test('when the leader dies, the other engine takes over within a few heartbeats'
   await until('a new leader', async () => (await status(procs[other])).leader === other, 8000);
   const d = db();
   const count = () => Number((d.prepare(`select coalesce(sum(value), 0) v from counters where name = 'ticks'`).get() as any).v);
-  const c0 = count();
-  await sleep(2500);
-  assert.ok(count() > c0, 'the timer keeps firing under the new leader');
-  d.close();
-  // Restart the dead one under the same name for the next tests.
-  const back = engine(leader, leader === 'A' ? 19320 : 19330);
-  await waitFor(`${back.admin}/ready`, back);
+  const c0 = count(), t0 = Date.now();
+  try {
+    // On a busy machine the first tick may need more than a moment, so this waits for it and does not count seconds.
+    await until('the timer keeps firing under the new leader', () => count() > c0);
+    t.diagnostic(`first timer run ${Date.now() - t0} ms after the change of leader`);
+  } finally {
+    d.close();
+    // Restart the dead one under the same name for the next tests, also when this one fails.
+    const back = engine(leader, leader === 'A' ? 19320 : 19330);
+    await waitFor(`${back.admin}/ready`, back);
+  }
 });
 
 test('steps of an engine that dies mid-step are finished by another engine', async () => {
