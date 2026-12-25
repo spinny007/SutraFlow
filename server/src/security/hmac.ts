@@ -101,7 +101,7 @@ export function pruneReplayGuard(now = Date.now()) {
 
 const introspected = new Map<string, { until: number; r: any }>();
 
-export async function introspect(o: { url: string; clientId: string; clientSecret: string; cacheSec: number }, token: string) {
+export async function introspect(o: { url: string; clientId: string; clientSecret: string; cacheSec: number; timeoutMs?: number }, token: string) {
   const key = crypto.createHash('sha256').update(`${o.url}|${token}`).digest('base64url');
   const hit = introspected.get(key);
   if (hit && hit.until > Date.now()) return hit.r;
@@ -109,7 +109,7 @@ export async function introspect(o: { url: string; clientId: string; clientSecre
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', authorization: `Basic ${Buffer.from(`${encodeURIComponent(o.clientId)}:${encodeURIComponent(o.clientSecret)}`).toString('base64')}` },
     body: new URLSearchParams({ token, token_type_hint: 'access_token' }),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(o.timeoutMs || 10000),
   });
   if (!r.ok) throw new Error(`The token could not be checked (introspection answered ${r.status})`);
   const j = await r.json() as any;

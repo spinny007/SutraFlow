@@ -19,7 +19,7 @@ import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { getSecret } from '../secrets.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 import { META_API, META_VERSION, metaCall, metaReason, metaVersion, versionNote } from './meta.js';
 import { fileField, saveServerFile } from './send-files.js';
 
@@ -39,6 +39,7 @@ export const WHATSAPP_KIND: ResourceKind = {
     F('verifySecret', 'Verify token (secret)', 'secret', '', { help: 'Only for the WhatsApp trigger: a long random text of your own, typed again in Meta\'s webhook settings.' }),
     F('apiVersion', 'API version', 'text', '', { placeholder: META_VERSION, help: `Empty = ${META_VERSION}. Meta ends each version two years after the next one comes out.` }),
     F('apiBase', 'API address', 'text', META_API, { help: 'Leave as it is.' }),
+    timeoutField(60000, CALL_HELP),
   ],
 };
 
@@ -49,7 +50,7 @@ export function whatsappClient(r: Resource, secret: Secret, signal?: AbortSignal
   const token = secret(r.config.tokenSecret, 'Access token'), version = metaVersion(r.config.apiVersion);
   const base = `${String(r.config.apiBase || META_API).replace(/\/+$/, '')}/${version}`;
   const number = String(r.config.phoneNumberId || '').trim();
-  const call = (what: string, p: string, o: Partial<Parameters<typeof metaCall>[0]> = {}) => metaCall({ what: `WhatsApp ${what}`, token, signal, url: /^https?:/.test(p) ? p : `${base}/${p}`, ...o });
+  const call = (what: string, p: string, o: Partial<Parameters<typeof metaCall>[0]> = {}) => metaCall({ what: `WhatsApp ${what}`, token, signal, url: /^https?:/.test(p) ? p : `${base}/${p}`, ...o, timeoutMs: timeoutOf(r, 60000, o.timeoutMs) });
   const own = () => { if (!/^\d+$/.test(number)) throw new Error('Phone number ID is not set on the connection: it is a number from Meta app > WhatsApp > API Setup'); return number; };
   return { call, own, version };
 }

@@ -84,9 +84,9 @@ async function main() {
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     };
-    const shot = async (name) => {
+    const shot = async (name, clip) => {
       await sleep(500);
-      const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 84 });
+      const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 84, ...(clip ? { clip: { ...clip, scale: 1.5 } } : {}) });
       fs.writeFileSync(path.join(OUT, `${name}.jpg`), Buffer.from(r.data, 'base64'));
       console.log('saved', name);
     };
@@ -495,6 +495,19 @@ async function main() {
         await go('?tour#resources');
         await connection('OAuth', 'Sample X'); await shot('x-connection');
         await connection('Wix', 'Sample Wix'); await shot('wix-connection');
+        // Only the end of the X connection in the designer: Connect account, and the callback address for the X app.
+        await go('?tour#designer');
+        const end = await js(`${H} [...document.querySelectorAll('.ltabs button')].find(b => b.textContent === 'Project').click(); await wait(700);
+          const find = () => [...document.querySelectorAll('.xitem')].find(b => b.textContent.includes('Sample X'));
+          for (const f of [...document.querySelectorAll('[aria-expanded="false"]')]) { if (find()) break; f.click(); await wait(200); }
+          if (!find()) throw new Error('Sample X is not in the list: ' + [...document.querySelectorAll('.xitem')].map(b => b.textContent).join(', '));
+          find().click(); await wait(1500);
+          // The address of a usual studio, whatever port this one has.
+          const code = [...document.querySelectorAll('p code')].find(x => x.textContent.endsWith('/api/oauth/callback')); code.textContent = 'http://127.0.0.1:4800/api/oauth/callback';
+          btn('Connect account').scrollIntoView({ block: 'center' }); await wait(400);
+          const save = btn('Test connection').closest('.row').getBoundingClientRect(), p = [...document.querySelectorAll('p')].find(x => x.textContent.startsWith('Register this redirect URI')).getBoundingClientRect();
+          return { x: Math.round(save.left - 16), y: Math.round(save.top - 14), width: Math.round(save.width + 32), height: Math.round(p.bottom - save.top + 28) };`);
+        await shot('x-account', end);
       } finally { await removeProject(project); await go('#designer'); }
     };
     if (ONLY === 'sites') { await siteShots(); ws.close(); return; }

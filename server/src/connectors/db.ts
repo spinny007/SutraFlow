@@ -21,7 +21,7 @@ import type { Activity, ExecCtx } from '../engine/types.js';
 import { requireResource, kvToObject, type Resource } from '../resources.js';
 import { config } from '../config.js';
 import { getSecret, missingSecretError } from '../secrets.js';
-import { F } from '../palettes/common.js';
+import { F, timeoutOf, connectTimeoutOf } from '../palettes/common.js';
 import { resolveAdminText, booleanSetting } from '../settings.js';
 import { resolve, asText } from '../template.js';
 import { admitCall } from '../connection-limits.js';
@@ -193,10 +193,14 @@ async function open(r: Resource, secret: (n: string, w?: string) => string): Pro
   const pass = () => (c.passwordSecret ? secret(c.passwordSecret, 'Database password') : undefined);
   const ssl = databaseTlsOptions(c);
   const max = Number(c.poolMax) || 10;
+  const connect = connectTimeoutOf(r, 30000), limit = timeoutOf(r, 0);
   switch (driver) {
     case 'postgres': {
-      const { Pool } = require('pg');
-      const pool = new Pool({ host: c.host, port: Number(c.port) || 5432, database: c.database, user: c.user, password: pass(), ssl, max, keepAlive: true, keepAliveInitialDelayMillis: 30000 });
+      const { Pool, Client } = require('pg');
+      // On the client only: the pool's own setting would also end the wait of a step for a free connection.
+      // The pool hides the password from a copy of its settings, so it is named here.
+      class Limited extends Client { constructor(o: any) { super({ ...o, password: o.password, connectionTimeoutMillis: connect }); } }
+      const pool = new Pool({ host: c.host, port: Number(c.port) || 5432, database: c.database, user: c.user, password: pass(), ssl, max, keepAlive: true, keepAliveInitialDelayMillis: 30000, Client: Limited, ...(limit ? { statement_timeout: limit } : {}) });
       // A server that restarts, or an administrator, closes connections nobody is using at that moment.
       // Without a listener Node counts that as an uncaught error and the engine stops (seen before 2.2.1).
       pool.on('error', lost(r));
@@ -228,29 +232,35 @@ async function open(r: Resource, secret: (n: string, w?: string) => string): Pro
     }
     case 'mysql': {
       const mysql = require('mysql2/promise');
-      const pool = mysql.createPool({ host: c.host, port: Number(c.port) || 3306, database: c.database, user: c.user, password: pass(), ssl: ssl ? { ...ssl, verifyIdentity: ssl.rejectUnauthorized } : undefined, connectionLimit: max, dateStrings: true });
+      const pool = mysql.createPool({ host: c.host, port: Number(c.port) || 3306, database: c.database, user: c.user, password: pass(), ssl: ssl ? { ...ssl, verifyIdentity: ssl.rejectUnauthorized } : undefined, connectionLimit: max, dateStrings: true, connectTimeout: connect });
+      const timed = (sql: string) => (limit ? { sql, timeout: limit } : sql);
       const run = async (cl: any, sql: string, p: Record<string, any>): Promise<DbResult> => {
         const b = bindFor(driver, sql, p);
         // Prepared statements first; some statements (CREATE or DROP PROCEDURE, ...) are not allowed in
         // them (MySQL error 1295), so those run as text with every value escaped by the driver.
-        const [res, fields] = await cl.execute(b.sql, b.values).catch((e: any) => {
+        const [res, fields] = await cl.execute(timed(b.sql), b.values).catch((e: any) => {
           if (e?.errno !== 1295) throw e;
-          return cl.query(b.sql, b.values);
+          return cl.query(timed(b.sql), b.values);
+        }).catch((e: any) => {
+          if (e?.code !== 'PROTOCOL_SEQUENCE_TIMEOUT') throw e;
+          cl.destroy(); // the server still works on it: this connection cannot be used again
+          throw new Error(`The statement did not finish within ${limit} ms (Timeout of the connection ${r.name})`);
         });
         // CALL returns several result sets (the procedure's rows, then a status); the first holds the rows.
         if (Array.isArray(res) && Array.isArray(res[0])) return toRows(res[0], Array.isArray((fields as any)?.[0]) ? (fields as any)[0] : undefined);
         return Array.isArray(res) ? toRows(res as any[], fields) : { rows: [], rowCount: (res as any).affectedRows ?? 0, columns: [], ...(res as any).insertId ? { insertId: (res as any).insertId } : {} } as any;
       };
+      const once = async (sql: string, p: Record<string, any>) => { const cl = await pool.getConnection(); try { return await run(cl, sql, p); } finally { cl.release(); } };
       return {
-        query: (sql, p) => run(pool, sql, p),
-        procedure: async (name, p) => { const r2 = await run(pool, `CALL ${ident(name)}(${Object.keys(p).map(k => ':' + k).join(', ')})`, p); return { ...r2, rows: Array.isArray(r2.rows[0]) ? r2.rows[0] : r2.rows }; },
+        query: once,
+        procedure: async (name, p) => { const r2 = await once(`CALL ${ident(name)}(${Object.keys(p).map(k => ':' + k).join(', ')})`, p); return { ...r2, rows: Array.isArray(r2.rows[0]) ? r2.rows[0] : r2.rows }; },
         transaction: async fn => { const cl = await pool.getConnection(); try { await cl.beginTransaction(); const v = await fn((s, p) => run(cl, s, p)); await cl.commit(); return v; } catch (e) { await cl.rollback().catch(() => {}); throw e; } finally { cl.release(); } },
         close: () => pool.end(),
       };
     }
     case 'mssql': {
       const sql = require('mssql');
-      const pool = new sql.ConnectionPool({ server: c.host, port: Number(c.port) || 1433, database: c.database, user: c.user, password: pass(), pool: { max }, options: { encrypt: !!ssl, trustServerCertificate: ssl?.rejectUnauthorized === false, ...(ssl?.ca ? { cryptoCredentialsDetails: { ca: ssl.ca } } : {}) } });
+      const pool = new sql.ConnectionPool({ server: c.host, port: Number(c.port) || 1433, database: c.database, user: c.user, password: pass(), connectionTimeout: connect, requestTimeout: limit, pool: { max, createTimeoutMillis: Math.max(30000, connect + 1000) }, options: { encrypt: !!ssl, trustServerCertificate: ssl?.rejectUnauthorized === false, ...(ssl?.ca ? { cryptoCredentialsDetails: { ca: ssl.ca } } : {}) } });
       pool.on('error', lost(r)); // as for PostgreSQL
       await pool.connect();
       const run = async (req: any, s: string, p: Record<string, any>): Promise<DbResult> => {
@@ -268,13 +278,13 @@ async function open(r: Resource, secret: (n: string, w?: string) => string): Pro
     }
     case 'oracle': {
       const oracledb = require('oracledb');
-      const pool = await oracledb.createPool({ user: c.user, password: pass(), connectString: String(c.connectString || '').trim() || `${c.host}:${Number(c.port) || 1521}/${c.database}`, poolMax: max });
+      const pool = await oracledb.createPool({ user: c.user, password: pass(), connectString: String(c.connectString || '').trim() || `${c.host}:${Number(c.port) || 1521}/${c.database}`, poolMax: max, transportConnectTimeout: Math.ceil(connect / 1000), connectTimeout: Math.ceil(connect / 1000) }); // reaching the server, and signing in; whole seconds
       const run = async (conn: any, s: string, p: Record<string, any>, commit: boolean): Promise<DbResult> => {
         const b = bindFor(driver, s, p);
         const res = await conn.execute(b.sql, b.values, { outFormat: oracledb.OUT_FORMAT_OBJECT, autoCommit: commit });
         return { rows: res.rows || [], rowCount: res.rows ? res.rows.length : res.rowsAffected ?? 0, columns: (res.metaData || []).map((m: any) => m.name) };
       };
-      const withConn = async <T>(fn: (cn: any) => Promise<T>) => { const cn = await pool.getConnection(); try { return await fn(cn); } finally { await cn.close(); } };
+      const withConn = async <T>(fn: (cn: any) => Promise<T>) => { const cn = await pool.getConnection(); cn.callTimeout = limit; try { return await fn(cn); } finally { await cn.close(); } };
       return {
         query: (s, p) => withConn(cn => run(cn, s, p, true)),
         procedure: (name, p) => withConn(cn => run(cn, `BEGIN ${ident(name)}(${Object.keys(p).map(k => ':' + k).join(', ')}); END;`, p, true)),

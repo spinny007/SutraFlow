@@ -19,7 +19,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 import type { Activity, ExecCtx } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { F, when, isObj } from '../palettes/common.js';
+import { F, when, isObj, timeoutOf } from '../palettes/common.js';
 
 /**
  * Firebase with a service account: Firestore (document database), Realtime
@@ -30,7 +30,7 @@ const tokens = new Map<string, { token: string; exp: number }>();
 
 interface Sa { project_id: string; client_email: string; private_key: string; token_uri?: string }
 
-export async function googleServiceToken(sa: Sa, scopes: string, cacheKey: string, signal?: AbortSignal) {
+export async function googleServiceToken(sa: Sa, scopes: string, cacheKey: string, signal?: AbortSignal, timeoutMs = 20000) {
   const hit = tokens.get(cacheKey);
   if (hit && hit.exp > Date.now() + 60000) return hit.token;
   const aud = sa.token_uri || 'https://oauth2.googleapis.com/token';
@@ -38,7 +38,7 @@ export async function googleServiceToken(sa: Sa, scopes: string, cacheKey: strin
   const now = Math.floor(Date.now() / 1000);
   const assertion = await new SignJWT({ scope: scopes }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
     .setIssuer(sa.client_email).setSubject(sa.client_email).setAudience(aud).setIssuedAt(now).setExpirationTime(now + 3600).sign(key);
-  const r = await httpCall({ method: 'POST', url: aud, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(), timeoutMs: 20000, signal, parse: 'json', retryReset: true });
+  const r = await httpCall({ method: 'POST', url: aud, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString(), timeoutMs, signal, parse: 'json', retryReset: true });
   if (r.status >= 400 || !r.body?.access_token) throw new Error(`Google token request failed (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
   tokens.set(cacheKey, { token: r.body.access_token, exp: Date.now() + (Number(r.body.expires_in) || 3600) * 1000 });
   return r.body.access_token as string;
@@ -84,8 +84,8 @@ const OPS: Record<string, string> = { '=': 'EQUAL', '!=': 'NOT_EQUAL', '<': 'LES
 async function call(c: ExecCtx, method: string, url: string, body?: unknown) {
   const r = requireResource(c.raw('connection'), 'firebase', 'Firebase connection');
   const sa = account(c, r);
-  const token = await googleServiceToken(sa, SCOPES, r.rev!, c.signal);
-  const res = await httpCall({ method, url, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: 30000, signal: c.signal, parse: 'json' });
+  const token = await googleServiceToken(sa, SCOPES, r.rev!, c.signal, timeoutOf(r, 30000));
+  const res = await httpCall({ method, url, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: timeoutOf(r, 30000), signal: c.signal, parse: 'json' });
   return { res, sa, r };
 }
 const base = (r: Resource, real: string) => (r.config.apiBase ? r.config.apiBase.replace(/\/+$/, '') : real);
@@ -208,6 +208,6 @@ export async function testFirebase(r: Resource, secret: (n: string, w?: string) 
   let sa: Sa;
   try { sa = JSON.parse(secret(r.config.serviceAccountSecret, 'Firebase service account')); } catch (e: any) { throw new Error(/secret/.test(e?.message) ? e.message : 'The Firebase service account secret is not valid JSON'); }
   if (!sa.client_email || !sa.private_key || !sa.project_id) throw new Error('The service account JSON needs project_id, client_email and private_key');
-  await googleServiceToken(sa, SCOPES, `test:${crypto.randomUUID()}`);
+  await googleServiceToken(sa, SCOPES, `test:${crypto.randomUUID()}`, undefined, timeoutOf(r, 30000));
   return `Signed in to Firebase project ${sa.project_id} as ${sa.client_email}`;
 }

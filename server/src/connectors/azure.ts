@@ -20,7 +20,7 @@ import { requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 import { inlineRunData, namedParameterErrors, namedParameterWarnings } from './db.js';
 
 /**
@@ -63,6 +63,7 @@ export const AZURE_KINDS: ResourceKind[] = [
       F('factoryName', 'Data factory', 'text', ''),
       F('pollSeconds', 'Check status every (seconds)', 'number', 15, { help: 'How often a waiting step asks for the run status.' }),
       ...cloudFields(),
+      timeoutField(60000, CALL_HELP),
     ],
   },
   {
@@ -76,6 +77,7 @@ export const AZURE_KINDS: ResourceKind[] = [
       F('warehouseId', 'Default SQL warehouse id', 'text', '', { help: 'For Databricks SQL: SQL Warehouses > the warehouse > Connection details.' }),
       F('pollSeconds', 'Check status every (seconds)', 'number', 10),
       ...cloudFields().map(f => ({ ...f, showIfAny: [{ k: 'auth', in: ['Azure service principal', 'Azure managed identity', 'Azure CLI (az login)'] }] })),
+      timeoutField(60000, CALL_HELP),
     ],
   },
 ];
@@ -127,7 +129,7 @@ export async function azureToken(r: Resource, secret: Secret, resource: string, 
     if (!tenant) throw new Error('Tenant id is not set');
     if (!r.config.clientId) throw new Error('Client id is not set');
     const res = await httpCall({
-      method: 'POST', url: `${endpoints(r).login}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, timeoutMs: 20000, parse: 'json', retryReset: true,
+      method: 'POST', url: `${endpoints(r).login}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, timeoutMs: timeoutOf(r, 60000), parse: 'json', retryReset: true,
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'client_credentials', client_id: r.config.clientId, client_secret: secret(r.config.clientSecretSecret, 'Client secret'), scope: `${resource}/.default` }).toString(),
     });
@@ -155,7 +157,7 @@ export function adfClient(r: Resource, secret: Secret, signal?: AbortSignal) {
     const u = new URL(`${mgmt}${path}${sub}`);
     u.searchParams.set('api-version', '2018-06-01');
     for (const [k, v] of Object.entries(query)) if (v !== '' && v !== undefined) u.searchParams.set(k, v);
-    const res = await httpCall({ method, url: u.toString(), headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: 60000, signal, parse: 'json' });
+    const res = await httpCall({ method, url: u.toString(), headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: timeoutOf(r, 60000), signal, parse: 'json' });
     if (res.status >= 400) throw new Error(`Data Factory ${method} ${sub || 'factory'} failed (${res.status}): ${errText(res.body, res.text)}`);
     return res.body;
   };
@@ -215,7 +217,7 @@ export function dbxClient(r: Resource, secret: Secret, signal?: AbortSignal) {
       const cached = tokens.get(key);
       if (cached && cached.until > Date.now() + 120000) return cached.token;
       if (!r.config.clientId) throw new Error('Client id is not set');
-      const res = await httpCall({ method: 'POST', url: `${host}/oidc/v1/token`, timeoutMs: 20000, parse: 'json', retryReset: true, headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + Buffer.from(`${r.config.clientId}:${secret(r.config.clientSecretSecret, 'Client secret')}`).toString('base64') }, body: 'grant_type=client_credentials&scope=all-apis' });
+      const res = await httpCall({ method: 'POST', url: `${host}/oidc/v1/token`, timeoutMs: timeoutOf(r, 60000), parse: 'json', retryReset: true, headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + Buffer.from(`${r.config.clientId}:${secret(r.config.clientSecretSecret, 'Client secret')}`).toString('base64') }, body: 'grant_type=client_credentials&scope=all-apis' });
       if (res.status >= 400 || !res.body?.access_token) throw new Error(`Databricks sign-in failed (${res.status}): ${errText(res.body, res.text)}`);
       tokens.set(key, { token: res.body.access_token, until: Date.now() + (Number(res.body.expires_in) || 3600) * 1000 });
       return res.body.access_token as string;
@@ -225,7 +227,7 @@ export function dbxClient(r: Resource, secret: Secret, signal?: AbortSignal) {
   const call = async (method: string, path: string, body?: unknown, query: Record<string, string | number | undefined> = {}) => {
     const u = new URL(path.startsWith('http') ? path : `${host}${path}`);
     for (const [k, v] of Object.entries(query)) if (v !== '' && v !== undefined) u.searchParams.set(k, String(v));
-    const res = await httpCall({ method, url: u.toString(), headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: 60000, signal, parse: 'json' });
+    const res = await httpCall({ method, url: u.toString(), headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: timeoutOf(r, 60000), signal, parse: 'json' });
     if (res.status >= 400) throw new Error(`Databricks ${method} ${u.pathname} failed (${res.status}): ${errText(res.body, res.text)}`);
     return res.body ?? {};
   };

@@ -1462,6 +1462,14 @@ export async function buildAdmin(): Promise<FastifyInstance> {
     return saveResource({ ...req.body, id: r.id, project_id: r.project_id ?? null });
   });
   app.delete('/api/resources/:id', async (req: any) => { try { return { ok: true, ...deleteItem('resource', req.params.id) }; } catch (e: any) { throw bad(e.message); } });
+  /** The pages a social media connection may post as, for the Page dropdown of its steps (2.2.3). */
+  app.get('/api/resources/:id/pages', async (req: any) => {
+    const r = getResource(req.params.id);
+    if (r?.kind !== 'oauthApp' || r.config.provider !== 'linkedin') throw bad('This connection has no list of pages');
+    const { linkedinPages, LinkedInError } = await import('./connectors/linkedin.js');
+    try { return { pages: await inProject(r.project_id ?? null, () => linkedinPages(r.id, req.query?.fresh === '1')) }; }
+    catch (e: any) { throw bad(e instanceof LinkedInError && e.status === 403 ? 'LinkedIn does not give out the list of pages for this sign-in. It needs the product Community Management API on the LinkedIn app and the scope rw_organization_admin on the connection; then press Reconnect account.' : e.message); }
+  });
   /** Knowledge base on pgvector: its search index, and building it for a table that already holds passages. */
   const knowledgeOf = (id: string) => { const r = getResource(id); if (!r || r.kind !== 'aiKnowledge') throw bad('Not a knowledge base'); return r; };
   app.get('/api/resources/:id/search-index', async (req: any) => { const r = knowledgeOf(req.params.id); const { knowledgeSearchIndex } = await import('./ai/knowledge.js'); return inProject(r.project_id ?? null, () => knowledgeSearchIndex(r, (n: string, w?: string) => requireSecret(n, w))).catch((e: any) => { throw bad(e.message); }); });

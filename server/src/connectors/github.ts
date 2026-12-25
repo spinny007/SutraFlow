@@ -23,7 +23,7 @@ import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
 import { eventRunId, readPosition, runExists, savePosition } from './trigger-state.js';
-import { F, listOf, when } from '../palettes/common.js';
+import { F, listOf, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 
 /**
  * GitHub: issues, comments, pull requests, files, releases and workflow runs of a repository, and a
@@ -40,6 +40,7 @@ export const GITHUB_KIND: ResourceKind = {
     F('repository', 'Default repository', 'text', '', { help: 'owner/name, for example asha-traders/orders. A step can name another one.' }),
     F('webhookSecret', 'Webhook secret (secret)', 'secret', '', { help: 'Only for a GitHub trigger that receives signed messages: the same secret as in the repository\'s webhook settings.' }),
     F('apiBase', 'API address', 'text', GITHUB_API, { help: 'Leave as it is, unless you use GitHub Enterprise Server: https://github.example.com/api/v3.' }),
+    timeoutField(60000, CALL_HELP),
   ],
 };
 
@@ -65,7 +66,7 @@ export function githubClient(r: Resource, secret: Secret, signal?: AbortSignal) 
     const u = new URL(api + url);
     for (const [k, v] of Object.entries(o.query || {})) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
     const res = await httpCall({
-      method, url: u.toString(), timeoutMs: 60000, signal, retryConnect: true, parse: o.buffer ? 'buffer' : 'auto',
+      method, url: u.toString(), timeoutMs: timeoutOf(r, 60000), signal, retryConnect: true, parse: o.buffer ? 'buffer' : 'auto',
       headers: { authorization: `Bearer ${token}`, accept: o.accept || 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'SutraFlow', ...(o.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: o.body === undefined ? undefined : JSON.stringify(o.body),
     });

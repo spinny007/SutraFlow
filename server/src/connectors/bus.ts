@@ -20,7 +20,7 @@ import type { Activity, Field } from '../engine/types.js';
 import { requireResource, effectiveResource, kvToObject, type Resource } from '../resources.js';
 import { requireSecret } from '../secrets.js';
 import { registerListener, type ListenerContext } from '../listeners.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, timeoutOf, connectTimeoutOf } from '../palettes/common.js';
 import { q } from '../db.js';
 import { config } from '../config.js';
 import { resolve } from '../template.js';
@@ -90,7 +90,7 @@ function kafkaClient(r: Resource, secret: Secret) {
   return new Kafka({
     clientId: c.clientId || 'sutraflow', brokers: c.brokers, ssl: kafkaTlsOptions(c, secret), logLevel: logLevel.NOTHING,
     // The library gives up after 1 second: too short for TLS to a broker on another continent, whose consumer then stopped (2.2.2).
-    connectionTimeout: 10000, authenticationTimeout: 10000,
+    connectionTimeout: connectTimeoutOf(r, 10000), authenticationTimeout: connectTimeoutOf(r, 10000), requestTimeout: timeoutOf(r, 30000),
     sasl: c.sasl && c.sasl !== 'none' ? { mechanism: c.sasl, username: c.user, password: secret(c.passwordSecret, 'Kafka password') } : undefined,
   });
 }
@@ -100,7 +100,7 @@ function rabbitConnection(r: Resource, secret: Secret) {
   if (r.config.vhost && r.config.vhost !== '/') u.pathname = '/' + encodeURIComponent(r.config.vhost);
   // A network that goes silent gives no error: the heartbeat ends such a connection within a minute, and connecting has a limit (2.2.2).
   if (!u.searchParams.has('heartbeat')) u.searchParams.set('heartbeat', '30');
-  return { url: u.toString(), socket: { timeout: 15000, ...(u.protocol === 'amqps:' ? brokerTlsOptions(r.config, secret, 'RabbitMQ') : {}) } };
+  return { url: u.toString(), socket: { timeout: connectTimeoutOf(r, 15000), ...(u.protocol === 'amqps:' ? brokerTlsOptions(r.config, secret, 'RabbitMQ') : {}) } };
 }
 function amqpConnect(r: Resource, secret: Secret, reconnect = true, role = 'connection') {
   const rhea = require('rhea');
@@ -179,11 +179,14 @@ async function publisher(b: Broker, r: Resource, secret: Secret) {
         return ch;
       }
       const { conn } = amqpConnect(r, secret, true, `publisher-${process.pid}`);
+      let timer: NodeJS.Timeout | undefined;
       await new Promise<void>((res, rej) => {
+        const limit = connectTimeoutOf(r, 15000);
+        timer = setTimeout(() => rej(new Error(`AMQP: no answer within ${limit / 1000} seconds`)), limit);
         conn.once('connection_open', () => res());
         conn.once('connection_error', (ctx: any) => rej(new Error(ctx?.connection?.error?.description || 'AMQP connection failed')));
         conn.once('disconnected', (ctx: any) => rej(new Error(ctx?.error?.message || 'AMQP broker not reachable')));
-      });
+      }).catch(e => { void closeAmqpConnection(conn).catch(() => {}); throw e; }).finally(() => clearTimeout(timer));
       return { conn, senders: new Map<string, any>() };
     })();
     producers.set(key, p);
@@ -736,7 +739,8 @@ registerListener('busSubscribe', async c => {
     };
     const opened = () => done();
     const failed = (ctx: any) => done(new Error(ctx?.connection?.error?.description || ctx?.error?.message || 'AMQP broker not reachable'));
-    const timer = setTimeout(() => done(new Error('AMQP receiver did not open within 15 seconds')), 15000);
+    const opening = connectTimeoutOf(r, 15000);
+    const timer = setTimeout(() => done(new Error(`AMQP receiver did not open within ${opening / 1000} seconds`)), opening);
     receiver.once('receiver_open', opened);
     conn.once('connection_error', failed);
     conn.once('disconnected', failed);
@@ -754,7 +758,8 @@ registerListener('busSubscribe', async c => {
 
 /** Test connection: connects to the broker and disconnects. */
 export async function testBroker(r: Resource, secret: Secret): Promise<string> {
-  const within = <T>(p: Promise<T>, what: string) => Promise.race([p, new Promise<T>((_, j) => setTimeout(() => j(new Error(`${what}: no answer within 15 seconds`)), 15000))]);
+  const limit = connectTimeoutOf(r, 15000);
+  const within = <T>(p: Promise<T>, what: string) => Promise.race([p, new Promise<T>((_, j) => setTimeout(() => j(new Error(`${what}: no answer within ${limit / 1000} seconds`)), limit))]);
   if (r.kind === 'kafka') {
     const admin = kafkaClient(r, secret).admin();
     await within(admin.connect(), 'Kafka');

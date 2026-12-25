@@ -20,7 +20,7 @@ import { requireResource } from '../resources.js';
 import { requireSecret } from '../secrets.js';
 import { registerListener } from '../listeners.js';
 import { q } from '../db.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, timeoutOf, connectTimeoutOf } from '../palettes/common.js';
 
 const require = createRequire(import.meta.url);
 const nodemailer = require('nodemailer');
@@ -30,7 +30,7 @@ function newImap(c: Record<string, any>, pass: string): any {
   const client = new ImapFlow({
     host: c.host, port: Number(c.port) || 993, secure: c.tls !== false, auth: { user: c.user, pass },
     tls: { rejectUnauthorized: c.verifyTls !== false }, logger: false,
-    connectionTimeout: 20000, greetingTimeout: 15000, socketTimeout: 60000, // a network that is down answers nothing
+    connectionTimeout: connectTimeoutOf({ config: c }, 20000), greetingTimeout: connectTimeoutOf({ config: c }, 20000), socketTimeout: timeoutOf({ config: c }, 60000), // a network that is down answers nothing
   });
   client.on('error', () => { /* the next command, or the one that was running, reports it */ });
   return client;
@@ -49,7 +49,7 @@ function transportFor(id: string, secret: (n: string, w?: string) => string) {
       secure: c.security === 'TLS', requireTLS: c.security === 'STARTTLS', ignoreTLS: c.security === 'none',
       auth: c.user ? { user: c.user, pass: secret(c.passwordSecret, 'SMTP password') } : undefined,
       tls: { rejectUnauthorized: c.verifyTls !== false },
-      connectionTimeout: 20000,
+      connectionTimeout: connectTimeoutOf(r, 20000), greetingTimeout: connectTimeoutOf(r, 20000), socketTimeout: timeoutOf(r, 600000),
     });
     transports.set(r.rev!, t);
   }
@@ -359,7 +359,7 @@ export async function testMail(r: { kind: string; config: Record<string, any> },
     const t = nodemailer.createTransport({
       host: c.host, port: Number(c.port) || 587, secure: c.security === 'TLS', requireTLS: c.security === 'STARTTLS', ignoreTLS: c.security === 'none',
       auth: c.user ? { user: c.user, pass: secret(c.passwordSecret, 'SMTP password') } : undefined, tls: { rejectUnauthorized: c.verifyTls !== false },
-      connectionTimeout: 15000,
+      connectionTimeout: connectTimeoutOf({ config: c }, 20000), greetingTimeout: connectTimeoutOf({ config: c }, 20000), socketTimeout: Math.min(60000, timeoutOf({ config: c }, 600000)),
     });
     try { await t.verify(); } finally { t.close(); }
     return `SMTP server ${c.host} accepted the connection${c.user ? ' and the login' : ''}`;

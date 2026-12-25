@@ -118,6 +118,8 @@ export interface Field {
   group?: string;
   /** A resource left empty is a choice of its own (such as built-in rules instead of an AI model): samples leave it empty (2.1.5). */
   emptyAllowed?: boolean;
+  /** A text field whose values the connection of the step can list (2.2.3): shown as a dropdown, a value or variable can still be typed. */
+  choices?: 'pages';
   placeholder?: string;
   required?: boolean;
   /** For type mapping: the sibling schema field that defines the target tree. */

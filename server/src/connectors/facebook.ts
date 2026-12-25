@@ -18,7 +18,7 @@ import type { Activity } from '../engine/types.js';
 import { effectiveResource, requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { F, when } from '../palettes/common.js';
-import { accessToken, connectionStatus, pageToken, providerUrl, savePageToken } from './oauth.js';
+import { accessToken, callTimeout, connectionStatus, pageToken, providerUrl, savePageToken } from './oauth.js';
 import { META_API, META_VERSION, MetaError, metaCall, metaVersion, versionNote } from './meta.js';
 import { fileField } from './send-files.js';
 import { type Change, watchChanges } from './trigger-state.js';
@@ -41,12 +41,12 @@ export function facebookClient(id: string, page: string, o: { signal?: AbortSign
     if (kept) return kept;
     const person = await accessToken(id);
     let got: string | undefined;
-    try { got = (await metaCall({ what: 'Facebook Page access', token: person.token, url: at(page), query: { fields: 'access_token' }, signal: o.signal })).body?.access_token; } catch (e) {
+    try { got = (await metaCall({ what: 'Facebook Page access', token: person.token, url: at(page), query: { fields: 'access_token' }, signal: o.signal, timeoutMs: callTimeout(r) })).body?.access_token; } catch (e) {
       if (!person.resource.config.longTokenSecret || !(e instanceof MetaError) || e.code === 190) throw e;
     }
     // The long-lived token may be the Page's own already.
     if (!got && person.resource.config.longTokenSecret) {
-      const me = (await metaCall({ what: 'Facebook account', token: person.token, url: at('me'), query: { fields: 'id' }, signal: o.signal })).body?.id;
+      const me = (await metaCall({ what: 'Facebook account', token: person.token, url: at('me'), query: { fields: 'id' }, signal: o.signal, timeoutMs: callTimeout(r) })).body?.id;
       if (String(me) === page) got = person.token;
     }
     if (!got) throw new Error('No page access token: the connected account must manage this Page and grant pages_show_list, pages_read_engagement and pages_manage_posts');
@@ -56,7 +56,7 @@ export function facebookClient(id: string, page: string, o: { signal?: AbortSign
   const call = async (what: string, p: string, x: Partial<Parameters<typeof metaCall>[0]> & { video?: boolean } = {}) => {
     const { video, ...rest } = x;
     const url = /^https?:/.test(p) ? providerUrl(r, base, p) : at(p, video ? base.replace('//graph.', '//graph-video.') : base);
-    const send = async () => metaCall({ what: `Facebook ${what}`, token: await token(), url, signal: o.signal, ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}), ...rest });
+    const send = async () => metaCall({ what: `Facebook ${what}`, token: await token(), url, signal: o.signal, ...rest, timeoutMs: o.timeoutMs && !rest.timeoutMs ? o.timeoutMs : callTimeout(r, rest.timeoutMs) });
     try { return await send(); } catch (e) {
       // The kept token was withdrawn: a new one is asked for, once. Meta did nothing with a call it refused this way.
       if (!(e instanceof MetaError) || e.code !== 190 || !pageToken(id, page)) throw e;
@@ -321,7 +321,7 @@ registerListener('facebookTrigger', async c => {
 /** Test connection of a Facebook account: who is signed in, the Pages it manages and until when. */
 export async function testFacebook(r: Resource) {
   const { token } = await accessToken(r.id), version = metaVersion(r.config.apiVersion), eff = effectiveResource(r.id) || r;
-  const get = (what: string, p: string, query: Record<string, any>, as = token) => metaCall({ what, token: as, url: providerUrl(eff, `${META_API}/${version}`, `${META_API}/${version}/${p}`), query });
+  const get = (what: string, p: string, query: Record<string, any>, as = token) => metaCall({ what, token: as, url: providerUrl(eff, `${META_API}/${version}`, `${META_API}/${version}/${p}`), query, timeoutMs: callTimeout(eff) });
   const st = connectionStatus(r.id);
   let a: Awaited<ReturnType<typeof metaCall>>, who: string;
   try {

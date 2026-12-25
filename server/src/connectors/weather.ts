@@ -17,7 +17,7 @@
 import type { Activity, ResourceKind } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 
 /**
  * Weather now, the forecast and a place search, from Open-Meteo (no key for non-commercial use, or a paid
@@ -31,6 +31,7 @@ export const WEATHER_KIND: ResourceKind = {
     F('service', 'Service', 'select', 'OpenWeather', { options: ['OpenWeather', 'Open-Meteo'] }),
     F('apiKeySecret', 'API key (secret)', 'secret', '', { help: 'OpenWeather: openweathermap.org > API keys; a new key can take two hours to work. Open-Meteo: only for a paid plan, which commercial use needs.' }),
     F('apiBase', 'API address', 'text', '', { help: 'Leave empty, unless you run your own Open-Meteo server or use a proxy.' }),
+    timeoutField(30000, CALL_HELP),
   ],
 };
 
@@ -54,7 +55,7 @@ export function weatherClient(r: Resource | null, secret: Secret, signal?: Abort
     if (key) u.searchParams.set(service === 'OpenWeather' ? 'appid' : 'apikey', key);
     const clean = (s: string) => (key.length > 6 ? s.split(key).join('***') : s);
     let res;
-    try { res = await httpCall({ method: 'GET', url: u.toString(), headers: { accept: 'application/json', 'user-agent': 'SutraFlow' }, timeoutMs: 30000, signal, retryConnect: true, parse: 'auto' }); }
+    try { res = await httpCall({ method: 'GET', url: u.toString(), headers: { accept: 'application/json', 'user-agent': 'SutraFlow' }, timeoutMs: r ? timeoutOf(r, 30000) : 30000, signal, retryConnect: true, parse: 'auto' }); }
     catch (e: any) { throw new Error(clean(e.message)); }
     if (res.status >= 400) throw new Error(clean(`${service} answered ${res.status}: ${String(res.body?.message || res.body?.reason || res.text || '').slice(0, 200)}${res.status === 401 ? '. A new key can take two hours to work' : ''}`));
     return res.body;

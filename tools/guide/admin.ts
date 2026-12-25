@@ -741,6 +741,13 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>Work that is waiting is kept in the database, and the new version continues it when it starts. This includes approvals, timers, queued runs, steps that wait to retry, and runs that wait for a connection.</li>
 <li>During the upgrade, the gateway does not answer. Callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade the folder of every engine before you start any of them, as described below.</li>
 </ul>
+<p class="h">Upgrading to 2.2.3: timeouts on every connection</p>
+<ul>
+<li>There are no new tables, columns or server settings. You can upgrade to 2.2.3 directly from 2.1.0 or later. If you come from a version before 2.2.2, also read the parts below.</li>
+<li><strong>Timeouts</strong>: each connection has its own, and it accepts a project or engine property, so that a production server can use a value of its own. Existing connections use the default until you set one.</li>
+<li><strong>SQL Server</strong>: a statement may run as long as its step allows. The former limit of 15 seconds is gone. Set <em>Timeout</em> on the connection if you relied on it.</li>
+<li><strong>PostgreSQL connections of Sutras</strong> give up connecting after 30 seconds, as does the token request of an outgoing sign-in. A cloud database that sleeps when nobody uses it may need more: set <em>Connect timeout</em> on the connection.</li>
+</ul>
 <p class="h">Upgrading to 2.2.2: LinkedIn, X, Wix, and lost connections</p>
 <ul>
 <li>The upgrade adds one column, <code>note</code> in the table <code>tasks</code>, for the Result line of each step. There are no new tables or settings. You can upgrade to 2.2.2 directly from 2.1.0 or later. If you come from a version before 2.2.1, also read the parts below.</li>

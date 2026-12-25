@@ -21,7 +21,7 @@ import { registerListener } from '../listeners.js';
 import { F, when } from '../palettes/common.js';
 import { effectiveResource, requireResource, type Resource } from '../resources.js';
 import { httpCall, type HttpResult } from '../security/outbound.js';
-import { accessToken, connectionStatus, providerUrl } from './oauth.js';
+import { accessToken, callTimeout, connectionStatus, providerUrl } from './oauth.js';
 import { fileField } from './send-files.js';
 import { type Change, ServiceLimit, watchChanges } from './trigger-state.js';
 
@@ -81,7 +81,7 @@ export function xClient(id: string, o: { signal?: AbortSignal } = {}) {
     try {
       // A POST whose answer is lost is not repeated: the post may already be out.
       a = await httpCall({
-        method: x.method || 'GET', url: u.toString(), timeoutMs: 60000, signal: o.signal, retryConnect: true, parse: 'auto',
+        method: x.method || 'GET', url: u.toString(), timeoutMs: callTimeout(r), signal: o.signal, retryConnect: true, parse: 'auto',
         headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...(x.json === undefined ? {} : { 'content-type': 'application/json' }), ...(x.headers || {}) },
         body: x.json === undefined ? undefined : JSON.stringify(x.json),
       });
@@ -114,7 +114,7 @@ export function xClient(id: string, o: { signal?: AbortSignal } = {}) {
         form.set('segment_index', String(n)); form.set('media', f.blob.slice(n * PART, (n + 1) * PART), f.name);
         let status = 0, said = '', err: Error | undefined;
         try {
-          const a = await fetch(providerUrl(r, X_API, `${X_API}/2/media/upload/${up.id}/append`), { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.any([AbortSignal.timeout(600000), ...(o.signal ? [o.signal] : [])]) });
+          const a = await fetch(providerUrl(r, X_API, `${X_API}/2/media/upload/${up.id}/append`), { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form, signal: AbortSignal.any([AbortSignal.timeout(callTimeout(r, 600000)), ...(o.signal ? [o.signal] : [])]) });
           said = await a.text().catch(() => '');
           if (a.ok) break;
           status = a.status;

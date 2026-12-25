@@ -21,7 +21,7 @@ import { requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 import { fileField, saveServerFile } from './send-files.js';
 import { eventRunId, readPosition, runExists, savePosition } from './trigger-state.js';
 
@@ -43,6 +43,7 @@ export const CHAT_KINDS: ResourceKind[] = [
       F('botTokenSecret', 'Bot token (secret)', 'secret', '', when('mode', 'bot')),
       F('channelId', 'Default channel id', 'text', '', { ...when('mode', 'bot'), help: 'Turn on Developer Mode in Discord, then right-click the channel > Copy Channel ID.' }),
       F('apiBase', 'API address', 'text', DISCORD_API, { help: 'Leave as it is.' }),
+      timeoutField(30000, CALL_HELP),
     ],
   },
   {
@@ -51,6 +52,7 @@ export const CHAT_KINDS: ResourceKind[] = [
       F('botTokenSecret', 'Bot token (secret)', 'secret', '', { help: 'From @BotFather: /newbot gives the token. Add the bot to a group or channel to post there.' }),
       F('chatId', 'Default chat id', 'text', '', { help: 'A chat, group (-100...) or @channelusername. The trigger shows the chat id of every message.' }),
       F('apiBase', 'API address', 'text', TELEGRAM_API, { help: 'Leave as it is, unless you run your own Bot API server.' }),
+      timeoutField(30000, CALL_HELP),
     ],
   },
 ];
@@ -74,12 +76,12 @@ export function discordClient(r: Resource, secret: Secret, signal?: AbortSignal)
       const form = new FormData();
       form.append('payload_json', JSON.stringify(body ?? {}));
       files.forEach((f, i) => form.append(`files[${i}]`, new Blob([new Uint8Array(f.data)]), f.name));
-      const r = await fetch(full, { method, headers, body: form, signal });
-      const text = await r.text();
+      const a = await fetch(full, { method, headers, body: form, signal: AbortSignal.any([AbortSignal.timeout(timeoutOf(r, 30000, 600000)), ...(signal ? [signal] : [])]) });
+      const text = await a.text();
       let j: any = text; try { j = JSON.parse(text); } catch { /* text */ }
-      res = { status: r.status, body: j, text };
+      res = { status: a.status, body: j, text };
     } else {
-      res = await httpCall({ method, url: full, headers: { ...headers, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: 30000, signal, parse: 'json' });
+      res = await httpCall({ method, url: full, headers: { ...headers, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: timeoutOf(r, 30000), signal, parse: 'json' });
     }
     if (res.status >= 400) throw new Error(hide(`Discord ${method} failed (${res.status}): ${res.body?.message || res.text || ''}${res.body?.retry_after ? ` (try again in ${res.body.retry_after} s)` : ''}`, key));
     return res.body;
@@ -98,7 +100,8 @@ const shapeDiscord = (m: any) => ({ id: m.id, channelId: m.channel_id, author: m
 export function telegramClient(r: Resource, secret: Secret, signal?: AbortSignal) {
   const token = secret(r.config.botTokenSecret, 'Bot token');
   const api = `${String(r.config.apiBase || TELEGRAM_API).replace(/\/+$/, '')}/bot${token}`;
-  const call = async (method: string, body: Record<string, unknown> = {}, files?: { field: string; name: string; data: Blob }[], timeoutMs = 30000) => {
+  const call = async (method: string, body: Record<string, unknown> = {}, files?: { field: string; name: string; data: Blob }[], least = 0) => {
+    const timeoutMs = timeoutOf(r, 30000, least);
     let status: number, j: any;
     try {
       if (files?.length) {
@@ -118,7 +121,7 @@ export function telegramClient(r: Resource, secret: Secret, signal?: AbortSignal
   /** The content of a file people sent; its address holds the token, so it is never shown. */
   const download = async (filePath: string) => {
     try {
-      const res = await httpCall({ method: 'GET', url: `${String(r.config.apiBase || TELEGRAM_API).replace(/\/+$/, '')}/file/bot${token}/${filePath}`, headers: {}, timeoutMs: 300000, signal, parse: 'buffer' });
+      const res = await httpCall({ method: 'GET', url: `${String(r.config.apiBase || TELEGRAM_API).replace(/\/+$/, '')}/file/bot${token}/${filePath}`, headers: {}, timeoutMs: timeoutOf(r, 30000, 300000), signal, parse: 'buffer' });
       if (res.status >= 400) throw new Error(`the server answered ${res.status}`);
       return res.buffer!;
     } catch (e: any) { throw new Error(hide(`Telegram file: ${e.message}`, token)); }

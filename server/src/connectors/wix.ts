@@ -16,7 +16,7 @@
  * @end-sutra-file-overview */
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { F, isObj, listOf, parseJsonText, when } from '../palettes/common.js';
+import { F, isObj, listOf, parseJsonText, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { fileField } from './send-files.js';
@@ -39,6 +39,7 @@ export const WIX_KIND: ResourceKind = {
     F('siteId', 'Site ID', 'text', '', { help: 'The part after /dashboard/ in the address of the site\'s dashboard. You may paste the whole address.' }),
     F('author', 'Author of new articles', 'text', '', { help: 'The e-mail address or member id of a member of the site. Needed when Wix asks who wrote an article; a step can name another member.' }),
     F('apiBase', 'API address', 'text', WIX_API, { help: 'Leave as it is.' }),
+    timeoutField(60000, CALL_HELP),
   ],
 };
 
@@ -89,7 +90,7 @@ export function wixClient(r: Resource, secret: Secret, signal?: AbortSignal) {
     let a;
     try {
       a = await httpCall({
-        method, url: u.toString(), timeoutMs: 60000, signal, retryConnect: true, retryReset: method === 'GET' || !!o.read, parse: 'auto',
+        method, url: u.toString(), timeoutMs: timeoutOf(r, 60000), signal, retryConnect: true, retryReset: method === 'GET' || !!o.read, parse: 'auto',
         headers: { authorization: key, 'wix-site-id': site, accept: 'application/json', ...(o.json === undefined ? {} : { 'content-type': 'application/json' }) },
         body: o.json === undefined ? undefined : JSON.stringify(o.json),
       });
@@ -112,7 +113,7 @@ export function wixClient(r: Resource, secret: Secret, signal?: AbortSignal) {
     } while (cursor && items.length < o.max);
     return items.slice(0, o.max);
   };
-  return { call, list, fail, site, api, signal, resource: r, clock: () => (ahead.has(api) ? Date.now() + ahead.get(api)! : undefined) };
+  return { limit: (least: number) => timeoutOf(r, 60000, least), call, list, fail, site, api, signal, resource: r, clock: () => (ahead.has(api) ? Date.now() + ahead.get(api)! : undefined) };
 }
 type Wix = ReturnType<typeof wixClient>;
 
@@ -178,7 +179,7 @@ async function uploadImage(w: Wix, o: { file?: string; url?: string; name?: stri
     if (u.protocol !== 'https:' && u.origin !== new URL(w.api).origin) throw new Error('Wix gave an upload address without https; nothing was sent');
     u.searchParams.set('filename', name);
     // The upload address carries its own permission; the API key is not sent there.
-    const a = await fetch(u, { method: 'PUT', headers: { 'content-type': type }, body: file.blob, signal: AbortSignal.any([AbortSignal.timeout(600000), ...(w.signal ? [w.signal] : [])]) }).catch((e: any) => { throw new Error(`Wix image upload failed: ${e.cause?.message || e.message}`); });
+    const a = await fetch(u, { method: 'PUT', headers: { 'content-type': type }, body: file.blob, signal: AbortSignal.any([AbortSignal.timeout(w.limit(600000)), ...(w.signal ? [w.signal] : [])]) }).catch((e: any) => { throw new Error(`Wix image upload failed: ${e.cause?.message || e.message}`); });
     const said = await a.text();
     let body: any; try { body = JSON.parse(said); } catch { /* text */ }
     if (!a.ok) throw w.fail('media', 'image upload', a.status, body, said, Object.fromEntries(a.headers));

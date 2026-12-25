@@ -188,6 +188,7 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'POST /api/resources/models': { does: 'The models an AI provider connection offers.' },
   'POST /api/resources/ai/resolve': { does: 'Which provider and model an AI connection would use now, without generating text.' },
   'POST /api/resources/ollama/:action': { does: 'Ollama: `pull` a model (online) or `import` a .gguf file on this server (offline). Body: `{model, file}`.' },
+  'GET /api/resources/:id/pages': { does: 'The company pages a LinkedIn connection may use: `{pages: [{id, name}]}`. Kept for ten minutes; `fresh=1` asks LinkedIn again.' },
   'GET /api/resources/:id/search-index': { does: 'The search index of a knowledge base: size and when built.' },
   'POST /api/resources/:id/search-index': { does: 'Builds the knowledge base\'s search index again.' },
   'GET /api/oauth/:id': { does: 'Whether an OAuth connection is authorised, and the redirect address to register.', cli: 'sutra connect <connection> --project <name>' },

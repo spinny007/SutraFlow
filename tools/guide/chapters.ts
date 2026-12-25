@@ -140,9 +140,21 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.2',
+    id: 'whats-new', title: 'What is new in 2.2.3',
     html: `
-<p>This chapter lists what changed in 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.3</p>
+<ul>
+<li><strong>You decide how long a connection waits.</strong> Every connection has its own timeout. See <a href="#connection-timeouts">How long a connection waits</a>.</li>
+<li><strong>LinkedIn pages by name</strong>: when you post as a company page, you choose it from a list ([[linkedin]], [[linkedinTrigger]]).</li>
+<li><strong>Clearer sign-ins</strong>: a connection says <em>Connected</em> only when the service has accepted the sign-in. If not, it tells you what to correct.</li>
+<li><strong>Connecting X step by step</strong>: a short check <a href="#x-before">before you press Connect account</a>, with pictures.</li>
+</ul>
+<p class="h">Changed in 2.2.3: check after the upgrade</p>
+<ul>
+<li>SQL Server statements may now run as long as their step allows. Before, they stopped after 15 seconds.</li>
+<li>PostgreSQL gives up connecting after 30 seconds. If your server needs longer, for example a cloud database that sleeps when nobody uses it, set it on the connection.</li>
+</ul>
 <p class="h">New in 2.2.2</p>
 <ul>
 <li><strong>You see what each step did.</strong> After a test, the Output tab begins with <em>Result</em>. An If / else says <em>20 greater than 19: true</em>, and a Log shows the text it wrote. You find the same line in Runs.</li>
@@ -1325,6 +1337,19 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li>With an API split across Sutras, the first deployed Sutra with <em>Publish contract</em> on publishes the whole API, behind its policy.</li>
 <li>The Admin Console <em>APIs</em> page lists published APIs with links to their contract and console. Publishing is off until it is turned on.</li>
 </ul>
+<p class="h" id="connection-timeouts">How long a connection waits</p>
+<p>Sometimes the other side simply does not answer. Every connection that talks to another system therefore has its own time limit, and you decide how long that is. You find it at the end of the connection's settings.</p>
+<div class="tw"><table class="t"><thead><tr><th>Setting</th><th>What it means</th></tr></thead><tbody>
+<tr><td><em>Timeout (ms)</em></td><td>How long one call may take. 60000 is one minute. For a database it is the time of one statement, and 0 leaves it to the time limit of the step.</td></tr>
+<tr><td><em>Connect timeout (ms)</em></td><td>How long to wait until the server takes the connection. Mail servers, databases, message brokers and WebSocket servers have it.</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>You can leave it as it is.</strong> The value you see at the start suits the service.</li>
+<li><strong>A variable works too.</strong> Press <em>{x}</em> beside the field and choose a number property, such as <code>{{gv.CRM_TIMEOUT}}</code>. Your test server and your live server can then wait differently.</li>
+<li><strong>The step has a clock of its own.</strong> It is <em>Timeout (ms)</em> in the step's Settings, and it covers all calls of the step together. Keep it longer than the timeout of the connection.</li>
+<li><strong>Large files get the time they need.</strong> A video upload is not cut off by a short timeout.</li>
+</ul>
+<p>SFTP, FTP and MCP connections have had such limits for longer, in seconds. AI memory, memory tables and MCP servers have none, because they wait for nobody themselves or use the limit of their database.</p>
 <p class="h">Time-outs in order: an API that calls another one</p>
 <p>Often the Sutra behind your API has to ask another service before it can reply. Three clocks are then running, one inside the other. Each has to run longer than the one inside it. Otherwise your side gives up while the other service still has time, and the caller gets a 504 although the answer was on its way.</p>
 <div class="tw"><table class="t"><thead><tr><th>Clock</th><th>Where it is set</th><th>Bounds</th></tr></thead><tbody>
@@ -2361,6 +2386,14 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li><strong>Check.</strong> <em>Test connection</em> reads the account (the Drive user, the YouTube channel, the Microsoft user, the Dropbox account).</li>
 <li><strong>Use it.</strong> Pick the connection in [[googleDrive]], [[googleSheets]], [[youtube]], [[msFiles]], [[dropbox]], [[facebookPage]], [[twitch]] or [[oauthRequest]] (Connected API call), and in their triggers.</li>
 </ol>
+<p class="h" id="oauth-secret">What has to be secret, and what does not</p>
+<table class="t"><thead><tr><th>Field</th><th>How to keep it</th><th>Why</th></tr></thead><tbody>
+<tr><td><strong>Client secret</strong></td><td>Always in a <strong>Secret</strong> property. The field offers nothing else.</td><td>It proves to the provider that the call comes from your app.</td></tr>
+<tr><td><strong>Client ID</strong></td><td>As plain text, or in an ordinary property of type <strong>string</strong></td><td>It only names your app. The provider shows it in the address bar each time somebody signs in, and nobody can do anything with it alone.</td></tr>
+<tr><td><strong>Long-lived token, refresh token</strong></td><td>Always in a <strong>Secret</strong> property</td><td>Whoever has it can act as your account.</td></tr>
+</tbody></table>
+<p>When is a property useful for the Client ID? When your test server and your live server use <em>different</em> apps at the provider. Make a string property, for example <code>X_CLIENT_ID</code>, and enter <code>{{gv.X_CLIENT_ID}}</code> in the field. Then each server has its own value. If both use the same app, type the Client ID into the field, and you are done.</p>
+[[tip:Is the account really connected?|Saving the connection does not sign you in. After <em>Connect account</em>, go on until the page says <em>Account connected</em>. The connection then shows <em>Connected</em>, and <em>Test connection</em> names the account.]]
 [[tip:One app per environment|Make one app (one client ID) for development and another for production, ideally in separate projects or registrations, each with its own redirect address. A test account in development and a service account or shared mailbox in production keep people's own files out of your Sutras.]]
 
 <p class="h">Google: Drive, Sheets, Docs, YouTube</p>
@@ -2459,7 +2492,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>Post as yourself</td><td><em>Share on LinkedIn</em> and <em>Sign In with LinkedIn using OpenID Connect</em>: given at once</td><td><code>openid profile w_member_social</code></td></tr>
 <tr><td>Post as a company page, read its posts</td><td><em>Community Management API</em>: LinkedIn checks the request, and grants it only to registered organisations</td><td>also <code>w_organization_social r_organization_social</code></td></tr>
 <tr><td>Comments on the page</td><td>The same</td><td>also <code>r_organization_social_feed w_organization_social_feed</code></td></tr>
-<tr><td>Statistics, and the list of pages in Test connection</td><td>The same</td><td>also <code>rw_organization_admin</code></td></tr>
+<tr><td>Statistics, and the list of your pages</td><td>The same</td><td>also <code>rw_organization_admin</code></td></tr>
 </tbody></table>
 <ol>
 <li>Open <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> &rarr; <em>Create app</em>. LinkedIn asks for a company page. An administrator of that page then confirms the app under <em>Settings</em> &rarr; <em>Verify</em>.</li>
@@ -2470,20 +2503,57 @@ print(json.dumps({"total": 42}))                              # the last line, a
 </ol>
 <p><strong>The sign-in ends after about 60 days.</strong> LinkedIn lets programs renew it only for partners it has approved. For everybody else, a person presses <em>Reconnect account</em> before that day. The connection shows you the date, so put a reminder in your calendar.</p>
 <p><strong>A server without the studio.</strong> In the developer portal, <em>Docs and tools</em> &rarr; <em>OAuth token tools</em> makes a token by hand. Keep it in a Secret property and pick that under <em>Long-lived token</em>. It ends after about 60 days too.</p>
-<p><strong>API version.</strong> LinkedIn brings out a version each month and ends it after about a year. SutraFlow 2.2.2 uses 202611, which works until 16 November 2027. After that, install a newer SutraFlow, or enter a newer version (year and month) on the connection.</p>
-<p>The Page id is the number in the address of the page's admin view: <code>linkedin.com/company/12345/admin</code>. Use it in [[linkedin]] and [[linkedinTrigger]].</p>
+<p><strong>API version.</strong> LinkedIn brings out a version each month and ends it after about a year. SutraFlow 2.2.3 uses 202611, which works until 16 November 2027. After that, install a newer SutraFlow, or enter a newer version (year and month) on the connection.</p>
+<p><strong>Your profile or your page?</strong> In [[linkedin]], the field <em>As</em> decides: <em>person</em> posts as you, and <em>company page</em> as your page. When you choose the page, <em>Page</em> shows a list with the names of the pages you manage. To post in both places, use two steps.</p>
+<p>Is there no list? LinkedIn gives it out only when the app has the <em>Community Management API</em> and the connection has the scope <code>rw_organization_admin</code>. Add both, press <em>Reconnect account</em>, and then <em>Load the list again</em> in the step. You can always enter the page's number yourself. It stands in the address of its admin view: <code>linkedin.com/company/12345/admin</code>. A project property such as <code>{{gv.LINKEDIN_PAGE_ID}}</code> works too. Being an administrator of the page is not enough for posting as the page: LinkedIn must also have approved the app for it.</p>
 
 <p class="h" id="x-setup">X (Twitter)</p>
 <p>X is different from the other services in one way: it charges for every call. The amounts are small, but a Sutra can make many calls, so begin with the spending limit.</p>
 <ol>
-<li>Open <a href="https://console.x.com" target="_blank" rel="noopener">console.x.com</a> and sign in with the account that owns the app. Buy a little credit, and set a <strong>spending limit</strong> for the month. When it is reached, X stops the calls instead of charging more.</li>
-<li>Create an app and open its <em>User authentication settings</em>. Choose <strong>Read and write</strong>, and the type <strong>Web App, Automated App or Bot</strong>.</li>
-<li>Under <em>Callback URI</em>, add the connection's redirect address. X does not accept <code>localhost</code>. On your own computer, open the designer at <code>http://127.0.0.1:4800</code>, and the connection shows an address that X takes.</li>
-<li>Copy the OAuth 2.0 <strong>Client ID</strong> and <strong>Client Secret</strong>. These are not the <em>API key</em> and its secret, which stand on the same page.</li>
-<li>In the designer, choose the Service <strong>x</strong> and enter the scopes <code>tweet.read tweet.write users.read media offline.access</code>. The last one keeps you signed in. Without it, the sign-in ends after two hours.</li>
-<li><em>Connect account</em>, then <em>Test connection</em>. It names the account, and says whether the sign-in is renewed by itself.</li>
+<li>Open <a href="https://console.x.com" target="_blank" rel="noopener">console.x.com</a> and sign in with the account that owns the app. Under <em>Credits</em>, buy a little credit, and set a <strong>spending limit</strong> for the month. When it is reached, X stops the calls instead of charging more.</li>
+<li>Open <em>Apps</em>. Is your app in the list already? Then click its name. Otherwise press <em>Create app</em> first. The list itself does not show the keys you need.</li>
+<li>Inside the app, open <em>User authentication settings</em>. Choose <strong>Read and write</strong>, and the type <strong>Web App, Automated App or Bot</strong>. A <em>Native App</em> gets no client secret.</li>
+<li>Under <em>Callback URI</em>, add the redirect address that your connection shows. On your own computer it is <code>http://127.0.0.1:4800/api/oauth/callback</code>. If you open the designer at <code>http://localhost:4800</code>, the address begins with <code>localhost</code> instead. For X these are two different addresses, so add both, and it works either way. Under <em>Website URL</em>, enter the address of your own website.</li>
+<li>Save. Only now does X make the <strong>Client ID</strong> and the <strong>Client Secret</strong>. Copy both at once, because X shows the secret only this one time. Did you miss it? Make a new one under <em>Keys and tokens</em>. The old one then stops working.</li>
+<li>In the designer, keep the secret in a Secret property. Create an OAuth connection with the Service <strong>x</strong>, the Client ID, that property, and the scopes <code>tweet.read tweet.write users.read media offline.access</code>. The last one keeps you signed in. Without it, the sign-in ends after two hours.</li>
+<li>Go through the <a href="#x-before">short list below</a>, press <em>Connect account</em> and allow the access on X. Then press <em>Test connection</em>. It names the account, and says whether the sign-in is renewed by itself.</li>
 </ol>
+<p class="h" id="x-before">Before you press Connect account</p>
+<p>Three small things cause most of the trouble. Checking them takes a minute:</p>
+<ol>
+<li><strong>Is there credit?</strong> Look under <em>Credits</em> at console.x.com. Add the credit first, because the sign-in and <em>Test connection</em> can both succeed without any. You would then only notice at the first post, which X refuses with <em>credits depleted</em>.</li>
+<li><strong>Is the callback address in the X app?</strong> Copy it from the connection in the designer (<em>Project</em> tab, <em>Resources</em>), where it stands under <em>Connect account</em>. In the X app, open <em>User authentication settings</em>, add it under <em>Callback URI</em> and save. The port counts too: a server on port 4810 needs <code>http://127.0.0.1:4810/api/oauth/callback</code>, even if the address with 4800 is already there. The same goes for <code>localhost</code> and <code>127.0.0.1</code>: add both when you use both. Then give X about a minute.</li>
+<li><strong>Is <em>Refresh token (secret)</em> empty?</strong> The Client Secret belongs in the field <em>Client secret</em> only. Save the connection when you have changed something.</li>
+</ol>
+[[img:x-callback|The User authentication settings of an X app: the type Web app, automated app or bot, and one callback address for each way the studio is opened. Add another makes room for the next one.]]
+[[img:x-account|The end of an X connection in the designer. The address under Connect account is the one that belongs in the X app.]]
+<p class="h" id="x-keys">Which of X's keys do I need?</p>
+<p>X shows several keys, and their names sound alike. You need only the first pair.</p>
+<table class="t"><thead><tr><th>In the X console</th><th>Whom it stands for</th><th>Use it in SutraFlow?</th></tr></thead><tbody>
+<tr><td><strong>Client ID and Client Secret</strong> (OAuth 2.0)</td><td>Your app, and you as soon as you have signed in</td><td><strong>Yes</strong></td></tr>
+<tr><td>Bearer Token</td><td>Only your app, not a person</td><td>No. It cannot post.</td></tr>
+<tr><td>API Key and Secret, Access Token and Secret (OAuth 1.0a)</td><td>You, in the older way</td><td>No</td></tr>
+</tbody></table>
+<p class="h" id="x-servers">One X app for several installations</p>
+<p>Perhaps you have a studio for testing and a server for the real work. Both can use the same Client ID and Client Secret. There are two things to do:</p>
+<ol>
+<li>Add the redirect address of <strong>each</strong> installation in the X app, for example <code>http://127.0.0.1:4800/api/oauth/callback</code> and <code>https://sutra.example.com/api/oauth/callback</code>. X takes up to ten.</li>
+<li>Press <em>Connect account</em> on each installation. Every one needs a sign-in of its own.</li>
+</ol>
+<p class="h" id="x-trouble">When it does not work</p>
+<table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
+<tr><td>You cannot find the Client ID</td><td>You are on the list of apps, or the <em>User authentication settings</em> are not saved yet. Do steps 2 to 5.</td></tr>
+<tr><td>There is a Client ID, but no secret</td><td>The type of the app is <em>Native App</em> or <em>Single Page App</em>. Change it to <em>Web App, Automated App or Bot</em>.</td></tr>
+<tr><td>X says that the callback address is not approved</td><td>The address in the X app has to be the same, sign for sign. Look at the port, at <code>http</code> or <code>https</code>, and for a <code>/</code> too many at the end.</td></tr>
+<tr><td>X shows <em>Something went wrong. You weren't able to give access to the App.</em></td><td>The callback address of this server is missing in the X app, or it is there with <code>127.0.0.1</code> while you opened the designer at <code>localhost</code>. The connection shows the address: add it exactly like that under <em>User authentication settings</em>, save, wait a minute and press <em>Connect account</em> again. Each server needs its own address in the list.</td></tr>
+<tr><td><em>Value passed for the token was invalid</em></td><td>The field <em>Refresh token (secret)</em> holds something else, often the Client Secret. Empty the field, press <em>Save</em>, and then press <em>Connect account</em>. With <em>Connect account</em> you never need that field.</td></tr>
+<tr><td>The step says that the credit is used up, or that the spending limit is reached</td><td>Buy credit or raise the limit at console.x.com. Nothing has been posted.</td></tr>
+</tbody></table>
 [[img:x-connection|The X connection with the scopes a Sutra needs.]]
+<p>When everything is right, <em>Test connection</em> names your account, and the box below says <em>Connected</em>:</p>
+[[img:x-connected|A connected X account. Tokens refresh automatically means that you do not have to sign in again.]]
+<p>Now send a short first post. This one was written by a Sutra, and so was the reply below it:</p>
+[[img:x-post-and-reply|A first test post on X and a reply to it, both sent by a Sutra.]]
 <p>Does the account have X Premium? Then tick <em>X Premium</em> on the connection, and posts may be longer than 280 characters.</p>
 <p class="h" id="x-prices">What X charges</p>
 <table class="t"><thead><tr><th>What the Sutra does</th><th>Price in US dollars</th></tr></thead><tbody>

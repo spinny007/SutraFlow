@@ -38,6 +38,8 @@ export interface Field {
   ports?: boolean;
   group?: string;
   placeholder?: string;
+  /** The connection of the step lists the values: a dropdown, beside typing (2.2.3). */
+  choices?: 'pages';
   schemaField?: string;
   schemaKinds?: string[];
 }

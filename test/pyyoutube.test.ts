@@ -261,7 +261,7 @@ test('a token request is repeated once when the server had just closed the conne
     assert.equal((await accessToken(conn('Google reset').id)).token, 'at-2');
 
     asked = 0; resets = 1;
-    const code = conn('Google code');
+    const code = saveResource({ kind: 'oauthApp', name: 'Google code', project_id: pid, config: { provider: 'google', clientId: 'g-client', tokenUrl: `${at}/token`, apiBase: at } });
     const state = new URL(startUrl(code.id, 'http://127.0.0.1/back')).searchParams.get('state')!;
     await assert.rejects(finish('one-time-code', state), /ECONNRESET|other side closed|failed/);
     assert.equal(asked, 1, 'the code is sent once');

@@ -19,7 +19,7 @@ import path from 'node:path';
 import type { Activity, ExecCtx, Field, ResourceKind } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { F, listOf, when } from '../palettes/common.js';
+import { F, listOf, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 
 /**
  * WordPress posts and pages, and Joomla articles: list, read, create and update them, upload images, set
@@ -34,6 +34,7 @@ export const CMS_KINDS: ResourceKind[] = [
       F('url', 'Site address', 'text', '', { help: 'For example https://blog.example.com. https is needed, except for a site on this computer or network.' }),
       F('user', 'User name', 'text', '', { help: 'A user with the Editor or Author role is enough.' }),
       F('passwordSecret', 'Application password (secret)', 'secret', '', { help: 'WordPress: Users > Profile > Application Passwords. Not the password used to sign in.' }),
+      timeoutField(120000, CALL_HELP),
     ],
   },
   {
@@ -42,6 +43,7 @@ export const CMS_KINDS: ResourceKind[] = [
       F('url', 'Site address', 'text', '', { help: 'For example https://www.example.com, without /administrator. https is needed, except for a site on this computer or network.' }),
       F('tokenSecret', 'API token (secret)', 'secret', '', { help: 'Joomla administrator: your user profile > Joomla API Token. The plugins Web Services - Content, Web Services - Media and API Authentication - Token must be on.' }),
       F('adapter', 'Media folder', 'text', 'local-images', { help: 'The media adapter that images are uploaded to. Leave as it is for the images folder.' }),
+      timeoutField(120000, CALL_HELP),
     ],
   },
 ];
@@ -130,7 +132,7 @@ export function wordpressClient(r: Resource, secret: Secret, signal?: AbortSigna
     u.searchParams.set('rest_route', `/wp/v2/${route}`);
     for (const [k, v] of Object.entries(o.query || {})) if (v !== undefined && v !== '') u.searchParams.set(k, String(v));
     const res = await httpCall({
-      method, url: u.toString(), timeoutMs: 120000, signal, retryConnect: true, parse: 'auto',
+      method, url: u.toString(), timeoutMs: timeoutOf(r, 120000), signal, retryConnect: true, parse: 'auto',
       headers: { authorization, accept: 'application/json', 'user-agent': 'SutraFlow', ...(o.file ? { 'content-type': o.file.type, 'content-disposition': `attachment; filename="${o.file.name}"` } : o.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: o.file ? o.file.data : o.body === undefined ? undefined : JSON.stringify(o.body),
     });
@@ -152,7 +154,7 @@ export function joomlaClient(r: Resource, secret: Secret, signal?: AbortSignal) 
     const u = new URL(`${site}/api/index.php/v1/${route}`);
     for (const [k, v] of Object.entries(o.query || {})) if (v !== undefined && v !== '') u.searchParams.set(k, String(v));
     const res = await httpCall({
-      method, url: u.toString(), timeoutMs: 120000, signal, retryConnect: true, parse: 'text',
+      method, url: u.toString(), timeoutMs: timeoutOf(r, 120000), signal, retryConnect: true, parse: 'text',
       headers: { 'x-joomla-token': token, accept: 'application/vnd.api+json', 'user-agent': 'SutraFlow', ...(o.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: o.body === undefined ? undefined : JSON.stringify(o.body),
     });

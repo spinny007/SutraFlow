@@ -1,22 +1,65 @@
-# SutraFlow 2.2.2 release notes
+# SutraFlow 2.2.3 release notes
 
 Prepared 2026-12-25. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.2-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.2-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.2-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.2-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.2.zip` | The website of the chat sample |
+| `sutraflow-2.2.3-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.3-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.3-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.3-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.3.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.2`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.3`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.2 connects LinkedIn, X and Wix, gives Facebook Page statistics, shows in one line what each step did, and keeps the engine running when a network or a server goes away.
+2.2.3 puts the waiting time of every connection in your hands, makes signing in to X and other services clearer, and lets you choose your LinkedIn page by name.
 
 ## In short
+
+- **Timeouts**: every connection has its own setting for how long it waits, and it can be a property. Databases, brokers and mail servers also have one for connecting.
+- **LinkedIn**: choose the company page from a list with the names of your pages, in the LinkedIn step and trigger.
+- **Signing in**: a connection says *Connected* only when the service has accepted the sign-in, and explains what is wrong when it has not.
+- **User guide**: a check before you connect X (credit, callback address, tokens), with pictures, and a chapter on timeouts.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.3 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables or columns after 2.2.2.
+
+**What changes for you:**
+- **SQL Server** statements are no longer cut off after 15 seconds; the step's own time limit counts, unless you set one on the connection.
+- **PostgreSQL** gives up connecting after 30 seconds, as does the token request of an outgoing sign-in. Before, they waited as long as the step allowed. Both are settings now.
+
+## Fixes in 2.2.3
+
+| Seen | Cause | Now |
+|---|---|---|
+| A slow service or database could not be given more time, or less | The waiting time was fixed in the program | Each connection has its own timeout setting, which can be a property |
+| A step on an Oracle server that accepts the connection and then stays silent waited without end | Only the network connection had a limit | Connecting has a limit of its own, and the step reports it |
+| SQL Server statements stopped after 15 seconds, although the step allowed more | The driver's own limit was in force | The step's time limit counts |
+| A connection showed *Connected*, but every call failed with *Value passed for the token was invalid* | The field *Refresh token (secret)* held the client secret. It was taken for a sign-in and replaced the real one | The connection says that the token has not been accepted yet, names the mistake, and keeps the real sign-in |
+| A WebSocket trigger that could not connect did not say why | The reason was not passed on | Its state names the reason |
+| Links from one chapter of the user guide to a part of another did not always go there, and small pictures were stretched | The page moved before the pictures were loaded; every picture got the same width | Links go to the right place, and pictures keep a fitting size |
+
+## Tested with real accounts
+
+- **X**: sign-in, posts with text, pictures, a GIF, a video and a poll, a reply, deleting a post, own posts with their figures, and mentions read.
+- **LinkedIn**: sign-in and a post with a picture, as a person.
+- **Not yet**: posting as a LinkedIn page and its list of pages (LinkedIn must approve the app first), comments and statistics on LinkedIn, the X mention trigger, and Facebook, WhatsApp, Telegram, YouTube and Wix. These were tested with stand-in servers.
+
+## 2.2.3 release gate
+
+- New tests `timeouts223` (every kind of connection against a server that never answers, and a slow statement on real PostgreSQL and MySQL); more in `linkedin222`, `x222` and `social221`.
+- Full suite on the final code: 954 results, 914 passed, none failed, 40 skipped. The round on PostgreSQL in memory (PGlite) is part of it.
+- The skipped tests need servers of their own. Most of them were run separately, on real servers, and passed: PostgreSQL and MySQL on this machine and over the internet, Kafka (FlowMQ, over TLS), RabbitMQ, ActiveMQ, MongoDB Atlas, and a live exchange-rate service.
+- Not run: the Kafka REST service, and a separate PostgreSQL server that insists on SSL.
+- The Docker image was built and started: normal user, health check, a Sutra run, a password reaching PostgreSQL, and the data still there after a restart.
+- The page list looked at in a browser with a stand-in for LinkedIn: choosing, saving, a property in its place, and LinkedIn refusing the list. Type checks clean.
+
+## Previous release: 2.2.2
+
+2.2.2 connects LinkedIn, X and Wix, gives Facebook Page statistics, shows in one line what each step did, and keeps the engine running when a network or a server goes away.
 
 - **LinkedIn**: posts with text, a link, images, a video, a document or a poll, as a person or as a company page; comments, page statistics, and a trigger for new comments.
 - **X**: posts, replies, polls, images and videos; your posts with their figures; mentions, and a trigger for them. X charges for each call: the user guide lists the prices, and how to set a limit.
@@ -27,7 +70,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **New sample Sutras**: new WordPress or Joomla articles to LinkedIn and X after an approval, *X mention helper*, *LinkedIn page comments*, WooCommerce orders and a Wix order to the team. They call each other, and show how to handle errors.
 - **The three guides** are rewritten in plain, friendly language.
 
-## Install and upgrade
+### Upgrading to 2.2.2
 
 Upgrade from 2.1.0 or later: unpack 2.2.2 in a folder of its own and run `bin/sutraflow upgrade` from there. The upgrade adds one column (`tasks.note`, for the Result line) and no table. The Administration Guide, *Upgrading*, has the notes for each version.
 
@@ -35,7 +78,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.2 in a folder of its own and run `bin/su
 - **The Output tab** of If / else, Switch, Router, Log, Set Local Variable, Wait and Confirm message shows *Result* first. The data is under *Data passed on*, which opens with a click. The data itself has not changed, so Sutras and mappings keep working.
 - **Facebook statistics** need the scope `read_insights`: add it to the connection and press *Reconnect account*.
 
-## Fixes in 2.2.2
+### Fixes in 2.2.2
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -57,14 +100,14 @@ Upgrade from 2.1.0 or later: unpack 2.2.2 in a folder of its own and run `bin/su
 | On some Kafka-compatible brokers (seen with FlowMQ) no message was ever confirmed, so messages came again | The library sends an empty note in a form these brokers refuse, by closing the connection | The note is sent as empty text, which every broker takes |
 | On such a broker, a Kafka trigger cut off before its first message skipped what arrived meanwhile | The starting place could not be saved before the group existed | It is saved right after joining |
 
-## Not tested against the real service
+### Not tested against the real service in 2.2.2
 
 - **LinkedIn, X and Facebook statistics**, for want of test accounts, as before with WhatsApp, Telegram, Facebook Pages and YouTube. Every step and trigger was tested with stand-in servers that answer as the services' documentation says.
 - **Wix**: the same. Wix accepted the key of a real account, but that account has no site to try the steps on.
 - **X mentions**: X gives only the newest 800. When more arrive between two checks, the trigger says that some may be missing.
 - **Lost connections** of SQL Server and Oracle: guarded, not tried with real servers.
 
-## 2.2.2 release gate
+### 2.2.2 release gate
 
 - New tests `lostconnections222`, `stepresult222`, `linkedin222`, `x222`, `wix222` and `samples222`; more in `kafka`, `remote`, `email220` and `social221`.
 - Kafka against a real FlowMQ broker over TLS: 10 of 10.
@@ -75,7 +118,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.2 in a folder of its own and run `bin/su
 - Load test, 2.2.2 beside 2.2.1 on the same computer: the same speed, about 350 steps a second on SQLite with one engine; no failed and no repeated step.
 - The guide pictures, the new samples and the Traceability page looked at in a browser. Type checks clean.
 
-## Previous release: 2.2.1
+## Earlier release: 2.2.1
 
 2.2.1 connects WhatsApp, and lets Sutras do more with Telegram, Facebook Pages and YouTube, with triggers that lose nothing when the server restarts. It also repairs the Facebook connection, which used a version of Meta's API that has ended.
 

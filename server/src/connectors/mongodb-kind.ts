@@ -42,7 +42,7 @@ export const MONGODB_KIND: ResourceKind = {
     F('capabilities', 'Deployment capabilities', 'select', 'Atlas M0 baseline', { options: ['Atlas M0 baseline', 'General MongoDB'], help: 'M0 baseline retains its limits. General enables explicitly opted-in aggregation disk/write-stage options; server capabilities and privileges still apply. Compatible services require separate certification.' }),
     F('database', 'Database', 'text', 'sutraflow_test', { help: 'Explicit application database; authentication database remains an option in the secret URI. Supports project/engine variables.' }),
     F('maxPoolSize', 'Maximum pooled connections', 'number', 5),
-    F('timeoutMs', 'Operation timeout (ms)', 'number', 15000),
-    F('serverSelectionTimeoutMS', 'Server selection timeout (ms)', 'number', 15000),
+    F('timeoutMs', 'Operation timeout (ms)', 'number', 15000, { vars: true }),
+    F('serverSelectionTimeoutMS', 'Server selection timeout (ms)', 'number', 15000, { vars: true }),
   ],
 };

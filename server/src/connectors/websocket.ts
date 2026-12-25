@@ -26,7 +26,7 @@ import { requireResource, kvToObject, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { getSecret } from '../secrets.js';
 import { resolve as resolveTemplate } from '../template.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, connectTimeoutField, connectTimeoutOf } from '../palettes/common.js';
 import { wsSend } from '../gateway/websocket.js';
 import { messageStartPayload } from '../contracts.js';
 
@@ -40,6 +40,7 @@ export const WS_KINDS: ResourceKind[] = [
       F('pingSeconds', 'Ping every (seconds)', 'number', 30, { help: 'Keeps the connection open through proxies; a server that stops answering is reconnected. 0 = off.' }),
       F('reconnectMinMs', 'Reconnect after (ms)', 'number', 1000, { help: 'The first wait after a lost connection; it doubles up to the maximum.' }),
       F('reconnectMaxMs', 'Longest wait (ms)', 'number', 30000),
+      connectTimeoutField(15000),
     ],
   },
 ];
@@ -189,7 +190,7 @@ registerListener('wsClientTrigger', ctx => {
     if (stopped) return;
     let t;
     try { t = target(r); } catch (e: any) { ctx.status('error', e.message); return; }
-    ws = new WebSocket(t.url, t.protocols.length ? t.protocols : undefined, { headers: t.headers, handshakeTimeout: 15000 });
+    ws = new WebSocket(t.url, t.protocols.length ? t.protocols : undefined, { headers: t.headers, handshakeTimeout: connectTimeoutOf(r, 15000) });
     ws.on('open', () => {
       wait = min; alive = true;
       ctx.status('ok', `Connected to ${t.url.replace(/\?.*$/, '')}`);
@@ -199,12 +200,13 @@ registerListener('wsClientTrigger', ctx => {
     });
     ws.on('pong', () => { alive = true; });
     ws.on('message', d => { void ctx.fire({ message: parse(d, cfg.format || 'json'), connection: r.name, receivedAt: new Date().toISOString() }); });
-    ws.on('unexpected-response', (_req, res) => { ctx.status('error', `The server refused the connection: ${res.statusCode}`); ws?.terminate(); });
-    ws.on('error', e => ctx.status('error', e.message));
+    ws.on('unexpected-response', (_req, res) => { why = `the server refused the connection: ${res.statusCode}`; ctx.status('error', why); ws?.terminate(); });
+    let why = '';
+    ws.on('error', e => { why = e.message; ctx.status('error', why); });
     ws.on('close', () => {
       clearInterval(ping);
       if (stopped) return;
-      ctx.status('error', `Connection lost; reconnecting in ${Math.round(wait / 1000)} s`);
+      ctx.status('error', `${why ? `No connection: ${why}` : 'Connection lost'}; reconnecting in ${Math.round(wait / 1000)} s`);
       retry = setTimeout(connect, wait);
       wait = Math.min(max, wait * 2);
     });

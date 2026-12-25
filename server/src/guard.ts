@@ -192,6 +192,7 @@ export const RULES: Record<string, Rule> = {
   'POST /api/flows/:id/rename': R('design', 'flow'),
   'POST /api/schemas/:id/rename': R('design', 'schema'),
   'POST /api/resources/:id/rename': R('connections', 'resource'),
+  'GET /api/resources/:id/pages': R('design', 'resource'),
   'GET /api/resources/:id/search-index': R('view', 'resource'),
   'POST /api/resources/:id/search-index': R('connections', 'resource'),
   'GET /api/projects/:id/usage': R('view', 'project'),

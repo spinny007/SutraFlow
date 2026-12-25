@@ -38,7 +38,7 @@ const oauth = await import('../server/src/connectors/oauth.js');
 const setSecret = await engineSecrets();
 
 type Seen = { method: string; url: URL; path: string; headers: http.IncomingHttpHeaders; body: string; json: any };
-type Reply = { status?: number; body?: any; headers?: Record<string, string>; cut?: boolean };
+type Reply = { status?: number; body?: any; headers?: Record<string, string>; cut?: boolean; hang?: boolean };
 const POST = '1880028106020515840';
 let srv: Awaited<ReturnType<typeof boot>>, fake: http.Server, base = '', pid = '', seen: Seen[] = [], uploads = 0;
 let answer: (r: Seen) => Reply | undefined = () => undefined;
@@ -62,6 +62,7 @@ before(async () => {
       const url = new URL(req.url!, 'http://x'), r: Seen = { method: req.method!, url, path: url.pathname, headers: req.headers, body, json };
       seen.push(r);
       const a = answer(r) || common(r);
+      if (a.hang) return;
       if (a.cut) return req.socket.destroy();
       res.writeHead(a.status || 200, { 'content-type': 'application/json', ...(a.headers || {}) });
       res.end(JSON.stringify(a.body ?? {}));
@@ -225,7 +226,21 @@ test('the connection: sign-in with proof, the app in the header, renewal with a 
   const expire = () => setSetting(`oauth:${pipe.id}`, { ...(getSetting(`oauth:${pipe.id}`, null) as any), expiresAt: 1 });
   assert.equal(await used(), 'fromPipeline'); assert.equal(await used(), ''); const last = `refresh${given}`; expire(); assert.equal(await used(), last);
   setSecret('X_REFRESH', 'fromPipeline2'); assert.equal(await used(), 'fromPipeline2'); assert.equal(await used(), '');
+  // A secret picked in the wrong field: never shown as connected, told in plain words, and a sign-in is not started in vain.
+  const wrong = signedIn({ refreshTokenSecret: 'X_CLIENT', tokenUrl: `${base}/2/oauth2/token` }); setSetting(`oauth:${wrong.id}`, null); seen = [];
+  assert.deepEqual(oauth.connectionStatus(wrong.id), { connected: false, fromSecret: true });
+  assert.match((await testResource(wrong as any)).message, /holds the client secret, not a refresh token[^]*Empty that field[^]*Connect account/); assert.equal(seen.length, 0, 'the client secret is not sent as a token');
+  assert.throws(() => oauth.startUrl(wrong.id, 'http://127.0.0.1/back'), /Refresh token \(secret\) is set/);
+  setSecret('X_BAD', 'nonsense'); const bad = signedIn({ refreshTokenSecret: 'X_BAD', tokenUrl: `${base}/2/oauth2/token` }); setSetting(`oauth:${bad.id}`, null);
+  const before = answer; answer = x => (x.path === '/2/oauth2/token' ? { status: 400, body: { error: 'invalid_request', error_description: 'Value passed for the token was invalid.' } } : undefined);
+  assert.match((await testResource(bad as any)).message, /refresh token in the secret "X_BAD" was refused[^]*Value passed for the token was invalid/); assert.equal(oauth.connectionStatus(bad.id).connected, false, 'refused is not connected');
+  answer = before; assert.ok((await testResource(bad as any)).ok); assert.equal(oauth.connectionStatus(bad.id).connected, true);
   const open = signedIn({ clientSecretSecret: '', tokenUrl: `${base}/2/oauth2/token` }); seen = []; await oauth.finish('CODE', new URL(oauth.startUrl(open.id, 'http://127.0.0.1/back')).searchParams.get('state')!);
   assert.equal(seen[0].headers.authorization, undefined); assert.equal(new URLSearchParams(seen[0].body).get('client_id'), 'app1');
+  // The time one call may take is a setting of the connection, also as a variable.
+  const tp = projects.saveProject({ name: 'X slow', config: { variables: [{ name: 'WAIT', type: 'number', value: '400' }] as any } }).id, slow = signedIn({ timeoutMs: '{{gv.WAIT}}' }, tp);
+  answer = x => (x.path === '/2/tweets' ? { hang: true } : undefined); const at = Date.now(), late = await run({ connection: slow.id, op: 'post text', text: 'x' }, tp);
+  assert.equal(late.ok, false); assert.match(late.error, /400 ms|timed out|did not answer/i); assert.ok(Date.now() - at < 8000, 'not the usual minute');
+  answer = () => undefined;
   assert.match((await testResource(signedIn() as any)).message, /ends after two hours: add the scope offline\.access/);
 });

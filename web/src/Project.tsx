@@ -387,7 +387,7 @@ function ResourceEditor({ sel, setSel }: { sel: Extract<ExplorerSel, { kind: 're
 /** Connect / disconnect an OAuth account; the provider redirects back to the studio. */
 function OAuthPanel({ id }: { id: string }) {
   const toast = useToast();
-  const [st, setSt] = useState<{ connected: boolean; connectedAt?: string; expiresAt?: string; canRefresh?: boolean; longToken?: boolean; redirectUri: string } | null>(null);
+  const [st, setSt] = useState<{ connected: boolean; connectedAt?: string; expiresAt?: string; canRefresh?: boolean; longToken?: boolean; fromSecret?: boolean; redirectUri: string } | null>(null);
   const load = () => get(`/api/oauth/${id}`).then(setSt).catch(e => toast(e.message, true));
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const connect = async () => {
@@ -403,8 +403,8 @@ function OAuthPanel({ id }: { id: string }) {
       <div className="group">Account</div>
       {st.connected
         ? <div className="okbox">Connected {st.connectedAt ? new Date(st.connectedAt).toLocaleString() : ''}{st.longToken ? 'with the long-lived token. Press Test connection to check it.' : st.canRefresh ? '. Tokens refresh automatically.' : st.expiresAt && Date.parse(st.expiresAt) < Date.now() ? '. The sign-in has ended: press Reconnect account.' : `. ${st.expiresAt ? `Press Reconnect account before ${new Date(st.expiresAt).toLocaleDateString()}: ` : ''}the service does not renew this sign-in by itself.`}</div>
-        : <div className="warnbox">Not connected yet.</div>}
-      <div className="row"><button className="btn go" onClick={connect}>{st.connected ? 'Reconnect account' : 'Connect account'}</button>
+        : <div className="warnbox">{st.fromSecret ? 'Not connected yet. The refresh token of the field Refresh token (secret) is used: press Test connection to check it. To sign in here instead, empty that field and save.' : 'Not connected yet.'}</div>}
+      <div className="row"><button className="btn go" onClick={connect} disabled={st.fromSecret}>{st.connected ? 'Reconnect account' : 'Connect account'}</button>
         {st.connected && <button className="btn danger" onClick={() => del(`/api/oauth/${id}`).then(load)}>Disconnect</button>}</div>
       <p className="muted xs" style={{ marginTop: 8 }}>Register this redirect URI in the provider's developer console: <code>{st.redirectUri}</code>. Save the connection before connecting.</p>
     </>
