@@ -50,6 +50,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.2 in a folder of its own and run `bin/su
 | In the sample shop's chat, the earlier messages disappeared when the conversation got a new id | The page began afresh with each new id | The shop keeps the messages, while an approval is awaited and after it, until *New conversation* or a new sign-in |
 | A chat page that waited for an approval lost the answer when the server restarted or the login ended meanwhile, and stopped asking after some minutes | Any error was taken for the answer | It asks again until the answer is there. In the shop it says *Waiting for approval* |
 | An unexpected error of a library could write a password or token of its address into the engine's log | The text was logged as the library gave it | Passwords, tokens and keys in such a text are replaced by \*\*\* |
+| In the Admin Console, the text of *Open the Approval Center* could not be read, in both themes | A rule for links that look like buttons gave the text the colour of the button | The text has its own colour in both themes |
 | With several engines, a sign-in (OAuth) could end without a reason | Two engines renewed it at the same moment, and some services accept each renewal once | One engine renews it, and the others use the result |
 | A new refresh token stored under the same secret name was ignored | The engine kept using the one it had saved | It notices the new one and uses it |
 | A Kafka trigger with a broker far away did not start | The client library gave up connecting after one second | Ten seconds |
