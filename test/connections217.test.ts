@@ -118,6 +118,8 @@ function cssVars(css: string, selector: string) {
 
 test('the palette has 3:1 contrast with the canvas in both themes, and the stylesheet uses the same values', () => {
   const css = fs.readFileSync('web/src/styles.css', 'utf8');
+  // A link shown as a button: a stronger colour rule would hide the text of a highlighted one (text and button in one colour).
+  for (const f of ['web/src/styles.css', 'web/admin/console.css']) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /[\w.\])] +a\.btn\b[^{}]*\{[^}]*color:/, f);
   const light = cssVars(css, ':root {'), dark = cssVars(css, ':root[data-theme="dark"]');
   const darkAuto = cssVars(css, ':root:not([data-theme="light"])');
   for (const c of LINE_COLOURS) {
