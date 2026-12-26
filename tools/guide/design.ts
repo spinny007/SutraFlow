@@ -372,6 +372,7 @@ const BASE: Chapter[] = [
 <tr><td>Identity</td><td><strong>Must</strong>: a connection with its own account and security profile (Basic, bearer, API key, OAuth 2.0 client credentials, WS-Security, client certificate); never credentials in the step.</td><td>Connection</td></tr>
 <tr><td>Time</td><td><strong>Must</strong>: a timeout that fits the system: short for lookups (a few seconds), longer for known slow work. The default 2 minutes is rarely right for an API call.</td><td>Step Settings, <em>Timeout</em></td></tr>
 <tr><td>Retries</td><td><strong>Should</strong>: retries for transient failures (3 retries, 1 s first wait, doubling) on calls that are safe to repeat; none on calls that are not, unless the call carries an idempotency key.</td><td>Step Settings, or Sutra tuning for all steps</td></tr>
+<tr><td>If the engine stops during this step</td><td><strong>Must</strong> be <em>Fail</em> on a step that pays, orders or sends and has no idempotency key. <em>Run again</em> for all others.</td><td>Step Settings</td></tr>
 <tr><td>What counts as failure</td><td><strong>Should</strong>: <em>Fail on</em> 4xx or 5xx (the default) and the error output connected; handle the 404 you expect as data, not as an error.</td><td>[[httpRequest]] <em>Fail on</em></td></tr>
 <tr><td>A system that keeps failing</td><td><strong>Should</strong>: the connection's circuit breaker, so calls stop for a while instead of piling up.</td><td>HTTP connection</td></tr>
 <tr><td>How much at once</td><td><strong>Should</strong>: a connection limit (<em>Maximum concurrent activities</em>) on systems with a capacity: across all engines, steps wait for a place instead of overloading it (<a href="#ch-connection-limits">Connection limits</a>).</td><td>Connection</td></tr>
@@ -570,6 +571,7 @@ const BASE: Chapter[] = [
 <ul>
 <li>Calls that are safe to repeat <strong>should</strong> have 3 retries, the first after one second, with the wait doubling each time. Set this once for the whole Sutra in its tuning (<em>Retries</em>, <em>First retry after</em>), and change it on single steps where needed.</li>
 <li>You <strong>must not</strong> retry what is not safe to repeat. A payment without an idempotency key is how our Monday in March began. Nor does it make sense to retry what cannot succeed, such as failed validation, a 401 or a 404.</li>
+<li>A crash is a retry that nobody asked for. When an engine dies in the middle of a step, the step runs again from its beginning. For the payment, Ravi therefore sends <code>{{run.id}}</code> as the idempotency key. For the courier, whose system knows no such key, he sets <em>If the engine stops during this step</em> to <em>Fail</em> and connects the error output to a task for Meera, who checks whether the parcel was booked.</li>
 <li>A Sutra that waits for people or long jobs <strong>should</strong> have a run time limit, so that forgotten runs come to an end.</li>
 </ul>
 <p class="h">Undoing what already happened</p>

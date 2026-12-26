@@ -132,6 +132,7 @@ function describe(s: DocSutra, resources: DocResource[], allSutras: Map<string, 
     const st = n.settings || {};
     if (st.retries) settings.push(['Retries', `${st.retries}${st.retryDelayMs ? `, ${st.retryDelayMs} ms apart` : ''}`]);
     if (st.timeoutMs) settings.push(['Time limit', `${st.timeoutMs} ms`]);
+    if (st.onStop === 'fail') settings.push(['If the engine stops', 'the step fails and is not run again']);
     if (st.loop) settings.push(['Loop', st.loop === 'for each item' ? `once per item of ${st.loopOver || ''}` : `while ${st.loopWhile || ''}`]);
     if (st.disabled) settings.push(['Disabled', 'yes: skipped when the Sutra runs']);
     const out = doc.edges.filter(e => e.from === n.id);

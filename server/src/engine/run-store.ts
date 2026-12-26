@@ -29,6 +29,8 @@ export interface TaskRow {
   wait: string | null;
   released: number;
   claim: number;
+  /** An engine stopped while it ran this step (2.2.7). */
+  interrupted?: number;
 }
 
 /** A transition lost ownership because another engine recovered, handed back or cancelled its task. */

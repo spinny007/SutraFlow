@@ -87,7 +87,7 @@ export interface FlowNode {
   config: Record<string, any>;
   /** What the step does and why: canvas tooltip and generated documentation. */
   description?: string;
-  settings?: { retries?: number; retryDelayMs?: number; timeoutMs?: number; disabled?: boolean; loop?: '' | 'for each item' | 'repeat while'; loopOver?: string; loopWhile?: string; loopDelayMs?: number; loopMax?: number };
+  settings?: { retries?: number; retryDelayMs?: number; timeoutMs?: number; onStop?: '' | 'fail'; disabled?: boolean; loop?: '' | 'for each item' | 'repeat while'; loopOver?: string; loopWhile?: string; loopDelayMs?: number; loopMax?: number };
 }
 export interface FlowEdge { id: string; from: string; port: string; to: string; label?: string; when?: 'always' | 'when' | 'otherwise'; condition?: string; /** Line colour chosen by hand (2.1.7): a palette name; absent = automatic. */ color?: string }
 export interface ProcessVariable { name: string; type: string; value: any; description?: string }

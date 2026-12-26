@@ -419,6 +419,8 @@ function migrate(d = getDb()) {
   add('tasks', 'queued_at', 'queued_at integer');
   // Each claim of a step counts up: a transition applies only for the claim that made it (fencing).
   add('tasks', 'claim', 'claim integer not null default 0');
+  // 2.2.7: an engine stopped while it ran this step, so whether the step did its work is not known.
+  add('tasks', 'interrupted', 'interrupted integer not null default 0');
   add('engines', 'drain_requested', 'drain_requested integer not null default 0');
   add('engines', 'can_lead', 'can_lead integer not null default 1');
   // 2.1.1: each engine's memory (heap used and limit, process, machine) and a memory change waiting for a restart.

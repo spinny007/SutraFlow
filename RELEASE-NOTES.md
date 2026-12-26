@@ -1,22 +1,62 @@
-# SutraFlow 2.2.6 release notes
+# SutraFlow 2.2.7 release notes
 
 Prepared 2026-12-26. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.6-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.6-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.6-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.6-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.6.zip` | The website of the chat sample |
+| `sutraflow-2.2.7-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.7-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.7-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.7-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.7.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.6`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.7`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.6 connects devices and sensors over MQTT, and gives the messages of all brokers a filter, a sequencing key and properties with a type.
+2.2.7 connects WooCommerce shops, Excel files, Slack and Google Calendar, and lets a designer decide what happens to a step when the engine stops in the middle of it.
 
 ## In short
+
+- **WooCommerce**: a connection, a trigger for orders, their status, customers, products and low stock, and an activity for orders, products, stock, prices, customers and coupons, also for up to 100 changes in one call. Refunds stay in the shop.
+- **Excel**: *Read Excel file* and *Write Excel file* for .xlsx, without Excel on the server and without a new library. New rows take over the formats of the rows above.
+- **Slack**: a connection with a bot token or an incoming webhook, an activity for messages, threads, files and reactions, and a trigger that knows commands such as `!status A-1001`.
+- **Google Calendar**: events, guests, Meet links and busy times, and a trigger for new, changed, cancelled and beginning events.
+- **If the engine stops during this step**: a new setting of every step. *Run again* is how it was, and *Fail* is for work that must not be done twice.
+- **Samples**: *WooCommerce: orders and low stock, and stock from a file*, *Excel: order list and report*, *Slack: appointments and order questions* (two Sutras each).
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.7 in a folder of its own and run `bin/sutraflow upgrade` from there. The first engine that starts adds one column to the table `tasks`.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.2.7
+
+| Seen | Cause | Now |
+|---|---|---|
+| After a crash or a restart, a step that was running was done again, and nobody was told. A payment could be sent twice | The engine cannot know how far the step had come, and always repeated it | *If the engine stops during this step* offers *Fail*. The run then stops with a message that says to check the other system first |
+| *MQTT request* with a fixed answer topic: when two runs asked the same device, both could take the first answer | An answer of an older device does not name its question | *Match field* and *Match value* compare a field of the answer with the question; without them, the requests on one answer topic take turns |
+| *Messages that do not match: Reject* did nothing when messages were confirmed on receipt | Such messages are confirmed before the filter looks at them | The choice is hidden there, and the help says what happens |
+| The sample *Cold room alarm* sent an alarm for every value above the limit | It did not remember the last state | One alarm when the limit is passed, and one message when the room is cold again |
+| An update of the MQTT library could have changed how messages are confirmed | SutraFlow uses an internal method of the library, and any 5.x version was allowed | Exactly one tested version is used |
+
+## 2.2.7 release gate
+
+- New tests: `woocommerce227` (8), `recovery227` (3, with an engine process that is killed in the middle of its work), `excel227` (6), `slackcal227` (8), and one for the Excel samples.
+- Full suite on the final code: 1067 results, 1024 passed, none failed, 43 skipped.
+- The skipped tests need servers of their own. The tests on real servers ran separately: RabbitMQ 9 of 9, ActiveMQ 15 of 15, the REST interfaces of the brokers 3 passed and 1 skipped, MQTT over TLS 6 of 6, MongoDB 10 of 10, remote PostgreSQL and MySQL 6 of 6, and public services 4 of 4.
+- Kafka over TLS, on a hosted broker: 10 of 11 in the first run. In the test *listener restart and partition concurrency*, a new trigger got no connection within 140 seconds. The same test passed when it was repeated on the same code.
+- WooCommerce was read on a real shop on this computer; changes were tested against a stand-in. New and extended workbooks were opened in Microsoft Excel without a repair.
+- Slack was tested in a real workspace: messages, threads, changes, reactions, files, direct messages, lists, error messages, and the protection against @channel in texts and blocks. The trigger answered three messages of a person once each, also after it was started again.
+- Google Calendar was tested with a real account: creating (also with a Meet link and for whole days), reading, listing, changing and deleting events, busy times, the list of calendars, and the trigger, which reported each event once, also after it was started again. Invitations to guests were not sent in this test.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.2.6
+
+2.2.6 connects devices and sensors over MQTT, and gives the messages of all brokers a filter, a sequencing key and properties with a type.
+
+### In short in 2.2.6
 
 - **MQTT**: a new palette with *MQTT trigger*, *Publish MQTT message*, *Read MQTT message* and *MQTT request*, and a connection for MQTT 5 and 3.1.1 with TLS, WebSocket and client certificates. Retained values, wildcards, shared topics, groups of messages, and a session that the broker keeps while an engine restarts.
 - **Message filter** for RabbitMQ, Kafka and MQTT: a formula over headers, properties, key and body. On a RabbitMQ queue you choose whether messages that do not match are rejected (dead-letter) or confirmed and skipped. ActiveMQ and AMQP 1.0 keep their *Message selector*.
@@ -24,13 +64,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Request and answer**: message id, correlation id and reply to can be mapped on both sides; the guide and a sample show how.
 - **Samples**: *Request and answer over a queue* (three Sutras) and *MQTT: cold room alarm and order display* (two Sutras).
 
-## Install and upgrade
-
-Upgrade from 2.1.0 or later: unpack 2.2.6 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables, columns or settings.
-
-**Listeners are paused after the upgrade**, as with 2.2.4 and 2.2.5: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
-
-## Fixes in 2.2.6
+### Fixes in 2.2.6
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -40,13 +74,13 @@ Upgrade from 2.1.0 or later: unpack 2.2.6 in a folder of its own and run `bin/su
 | Messages to ActiveMQ and other AMQP 1.0 brokers had no time of sending | It was not sent | It is sent |
 | *Publish message* offered priority, time to live and delivery mode for Kafka, which has none of them | The form did not look at the broker | They are hidden |
 
-## 2.2.6 release gate
+### 2.2.6 release gate
 
 - New tests: `mqtt226` (19, with a small broker), `message-fields226`, `listener-stop226`, and one for Kafka.
 - Full suite on the final code: 1037 results, 993 passed, 43 skipped, one failed: ten thousand MQTT messages with cut connections. The small broker of the test gave one number to two waiting messages, which MQTT forbids, and lost the second. SutraFlow had confirmed none of the lost messages. With the numbering corrected in the test, it passed 45 times out of 45.
 - The skipped tests need servers of their own. The broker tests ran separately on real servers: RabbitMQ 9 of 9, ActiveMQ 15 of 15, Kafka over the internet 11 of 11, the message fields and samples on RabbitMQ and ActiveMQ 14 of 14, and an MQTT broker over the internet with TLS, with versions 5 and 3.1.1. *MQTT request* ran only on the small broker. PostgreSQL, MySQL and MongoDB servers were last tested with 2.2.4 on the same day.
 
-## Previous release: 2.2.5
+## Earlier release: 2.2.5
 
 2.2.5 makes the recognition of repeated messages reliable: the *Duplicate key* of the *Queue / topic trigger* works, comes before the message id, and never drops a message by mistake.
 

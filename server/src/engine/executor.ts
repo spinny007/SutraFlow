@@ -54,7 +54,7 @@ export interface ExecutorPorts {
   outputsOf(db: TxQ, run: LoadedRun): Promise<Record<string, any>>;
   fence(task: ClaimedTask): [string, any[]];
   settle(runId: string): Promise<void>;
-  fail(task: ClaimedTask, doc: FlowDoc, node: FlowNode | undefined, error: Error, extra?: { ms?: number; logs?: RunState['logs'] }): Promise<void>;
+  fail(task: ClaimedTask, doc: FlowDoc, node: FlowNode | undefined, error: Error, extra?: { ms?: number; logs?: RunState['logs']; final?: boolean }): Promise<void>;
   complete(task: ClaimedTask, doc: FlowDoc, node: FlowNode, result: StepResult, extra: { ms: number; revealed: Set<string>; logs: RunState['logs']; varsSet: Record<string, any>; replied?: ReplyPayload }): Promise<void>;
   emitNow(task: ClaimedTask, node: FlowNode, port: string, output: any): Promise<void>;
   controller(taskId: number, controller?: AbortController): void;
@@ -97,6 +97,11 @@ export class Executor {
     const input = task.input == null ? null : hasPayloadRef(task.input) ? await internalize(this.ports.store(), JSON.parse(task.input)) : JSON.parse(task.input);
     if (!node || !activity) {
       await this.ports.fail(task, run.doc, node, new Error(`Step ${task.node_id} has an unknown type`));
+      return;
+    }
+    // A step that must not repeat its outside work (2.2.7): what it did before the engine stopped is not known.
+    if (Number(task.interrupted) && node.settings?.onStop === 'fail' && !node.settings.disabled) {
+      await this.ports.fail(task, run.doc, node, new Error('The engine stopped while this step was running. Its work may be done already, so it was not run again. Check the other system first'), { final: true });
       return;
     }
     const started = Date.now();

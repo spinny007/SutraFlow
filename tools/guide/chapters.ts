@@ -140,9 +140,19 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.6',
+    id: 'whats-new', title: 'What is new in 2.2.7',
     html: `
-<p>This chapter lists what changed in 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.7</p>
+<ul>
+<li><strong>Your WooCommerce shop.</strong> [[woocommerceTrigger]] starts a Sutra for a new order or for goods that run low, and [[woocommerce]] sets prices and stock, completes orders and creates coupons. See <a href="#woocommerce-setup">how to connect your shop</a>.</li>
+<li><strong>Excel files.</strong> [[excelRead]] and [[excelWrite]] read and write .xlsx files, and add rows to a workbook that you have formatted in Excel. Excel itself is not needed. See <a href="#excel">Excel files</a>.</li>
+<li><strong>Slack.</strong> [[slack]] sends messages and files, and [[slackTrigger]] lets your team ask questions such as <code>!status A-1001</code>. See <a href="#slack-setup">how to set it up</a>.</li>
+<li><strong>Google Calendar.</strong> [[googleCalendar]] enters appointments and finds out when people are busy, and [[googleCalendarTrigger]] reminds you before they begin. See <a href="#google-calendar-setup">how to set it up</a>.</li>
+<li><strong>Work that must not be done twice.</strong> For each step, you decide what happens when the engine stops in the middle of it. See <a href="#engine-stops">When the engine stops</a>.</li>
+<li><strong>Clear answers from devices</strong>: [[mqttRequest]] can check that an answer belongs to its question, also with older devices.</li>
+<li><strong>New samples</strong> for WooCommerce, Excel and Slack.</li>
+</ul>
 <p class="h">New in 2.2.6</p>
 <ul>
 <li><strong>Devices and sensors.</strong> With the new MQTT palette, your Sutras listen to sensors, switch machines and show the state of an order on a display. See <a href="#ch-mqtt">MQTT: devices and sensors</a>.</li>
@@ -503,6 +513,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <tr><td><strong>Retries on failure</strong></td><td>Runs the activity again after a failure, up to this many times (at most 20), before the error output is used.</td><td>0</td></tr>
 <tr><td><strong>First retry delay (ms)</strong></td><td>Wait before the first retry; each retry waits twice as long as the one before.</td><td>1000</td></tr>
 <tr><td><strong>Timeout (ms)</strong></td><td>Fails the activity if it takes longer.</td><td>120000</td></tr>
+<tr><td><strong>If the engine stops during this step</strong></td><td>What happens after a crash or a restart in the middle of the activity. <em>Run again</em> starts it from its beginning. <em>Fail</em> does not repeat it; the error output takes over. See <a href="#engine-stops">When the engine stops</a>.</td><td>Run again</td></tr>
 <tr><td><strong>Skip this activity</strong></td><td>Passes the input through without running the activity.</td><td>off</td></tr>
 <tr><td><strong>Breakpoint</strong></td><td>The debugger pauses before this activity.</td><td>off</td></tr>
 <tr><td><strong>Loop</strong></td><td>Run once, for each item of a list, or repeat while a condition holds (see <a href="#ch-build">Loops</a>).</td><td>Run once</td></tr>
@@ -919,6 +930,14 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>Else the Sutra's <strong>Error handler</strong>, when it has one: the other branches stop and the handler's path decides how the run ends.</li>
 <li>Else the run <strong>fails</strong>, with the step and the message. A failed run can be <strong>resubmitted</strong> (Runs, Admin Console, <code>sutra runs resubmit</code>): it runs again from the failed step with the same input, keeping everything before it.</li>
 </ol>
+<p class="h" id="engine-stops">When the engine stops in the middle of a step</p>
+<p>A computer can lose its power at any moment. Nothing that a run has finished is lost: every finished step is saved with its output, and another engine, or the same one after its restart, goes on from there. Only the steps that were running at that very moment are special. They may have done their work, or half of it, but nobody was left to write it down.</p>
+<p>As it is set, such a step <strong>runs again</strong> from its beginning. For reading, calculating and saving a row with a key, this is exactly right. For a payment, an order or an email it could mean twice. You have two good ways to deal with that:</p>
+<ul>
+<li>Best is to let the other system recognise the repetition. Many payment and order services take an <code>Idempotency-Key</code>. Send <code>{{run.id}}</code> together with the name of the step: it stays the same when the step runs again.</li>
+<li>If the other system cannot do this, open the Settings of the step and set <em>If the engine stops during this step</em> to <strong>Fail</strong>. The step is then not repeated, also when it has retries. Connect its error output to somebody who looks in the other system and decides.</li>
+</ul>
+<p>An engine that stops in the normal way, for an upgrade for example, first gives running steps time to finish. Only a step that takes longer than this is treated as described here.</p>
 <p class="h">Limits that protect the server</p>
 <table class="t"><thead><tr><th>Limit</th><th>Default</th><th>Set in</th></tr></thead><tbody>
 <tr><td>Steps at once, per engine</td><td>by machine size (4 to 32)</td><td>Admin Console &gt; Engines &gt; Tuning, or <code>SUTRA_WORKERS</code></td></tr>
@@ -1729,7 +1748,12 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <p>A message can be marked as <em>Retained</em>. The broker then keeps it as the last value of its topic, and gives it to everyone who subscribes later. This is just right for a display: it shows the present state as soon as it is switched on. To remove the value again, choose the action <em>Clear the retained value</em>.</p>
 <p>The trigger skips retained values, because they are old news after a restart. Choose <em>Process</em> if you want them.</p>
 <p class="h">When a device cannot name the question</p>
-<p>A device with MQTT 3.1.1 always answers on the same topic and cannot say which question it means. If two runs ask it at the same moment, both take the first answer. For such a device, let only one run ask at a time: make a connection of its own for it, and set <em>Maximum concurrent activities</em> there to 1. The others then wait for their turn. Devices with MQTT 5 do not have this problem.</p>
+<p>A device with MQTT 3.1.1 always answers on the same topic. If two runs ask at the same moment, whose answer is it? There are two ways out:</p>
+<ul>
+<li><strong>The answer holds a number or a name from the question.</strong> Enter it in [[mqttRequest]]: <em>Match field</em> <code>body.id</code>, <em>Match value</em> <code>{{input.id}}</code>. Each run then takes only its own answer, and all can ask at once.</li>
+<li><strong>The answer holds nothing of the kind.</strong> Leave both fields empty. The runs of one engine then take turns by themselves. If several engines work on your Sutras, also make a connection of its own for this device, and set <em>Maximum concurrent activities</em> there to 1.</li>
+</ul>
+<p>Devices with MQTT 5 do not have this problem when you leave <em>Answer topic</em> empty.</p>
 <p class="h">What happens when something is away?</p>
 <ul>
 <li><strong>Your Sutra is paused, or the engine restarts</strong>: the broker keeps the messages with QoS 1 and delivers them afterwards, for as long as <em>Session kept</em> on the connection says, and as long as the broker allows.</li>
@@ -1820,6 +1844,14 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li><strong>Read them.</strong> If you give [[fileRead]] a <strong>row schema</strong>, the lines of a CSV become proper rows with names and types, ready for a For-Each in the mapper.</li>
 <li><strong>Write them.</strong> [[fileWrite]] adds to a file or replaces it, and tells you afterwards the name, the path, the size and what it did.</li>
 </ul>
+<p class="h" id="excel">Excel workbooks</p>
+<p>In many offices, the most important list is an Excel file. [[excelRead]] gives you the rows of a sheet, and [[excelWrite]] writes a new workbook or adds rows to one. Excel need not be installed on the server.</p>
+<ol>
+<li><strong>To read:</strong> choose the file. The first row gives the names of the fields, so a column called <em>City</em> becomes <code>{input.rows.City}</code>.</li>
+<li><strong>To write a report:</strong> map your rows, for example those of an SQL query, and name the file. Further sheets go under <em>More sheets</em>.</li>
+<li><strong>To keep a list:</strong> choose <em>Add rows to a file</em>. The first run makes the file. After that, format it in Excel as you like, and close it. Every new row will look like the one above.</li>
+</ol>
+<p>The sample <em>Excel: order list and report</em> shows both: one Sutra adds each order to a workbook, and the other makes a report from it.</p>
 <p class="h" id="archives">Archives: pack and unpack</p>
 <p>Ten files are easier to send as one. [[archivePack]] puts the files of a folder into an archive, and [[archiveUnpack]] takes them out again, or only tells you what is inside.</p>
 <ol>
@@ -2375,12 +2407,13 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p><em>Python scripts</em> in New Sutra &rarr; Samples adds an inline script with parameters and a script file (<code>sales_report.py</code>, in the project's files folder, found through the project variable <code>SCRIPTS_FOLDER</code>).</p>`,
   },
   {
-    id: 'social', title: 'WhatsApp, Telegram, Facebook, LinkedIn, X, YouTube, Wix, GitHub and other services',
+    id: 'social', title: 'WhatsApp, Slack, Telegram, Facebook, LinkedIn, X, YouTube, Google Calendar and other services',
     html: `
 <p>Your customers are on WhatsApp, your team is on Telegram, your news goes to LinkedIn, and your videos are on YouTube. With the Apps and social palette, your Sutras can be there as well. They can post, answer, and start when somebody writes to you.</p>
 <table class="t"><thead><tr><th>Service</th><th>Post, send or read</th><th>Start a Sutra</th></tr></thead><tbody>
 <tr><td>WhatsApp</td><td>[[whatsapp]]</td><td>[[whatsappTrigger]]</td></tr>
 <tr><td>Telegram</td><td>[[telegram]]</td><td>[[telegramTrigger]]</td></tr>
+<tr><td>Slack</td><td>[[slack]]</td><td>[[slackTrigger]]</td></tr>
 <tr><td>Discord</td><td>[[discord]]</td><td>[[discordTrigger]]</td></tr>
 <tr><td>Facebook Pages</td><td>[[facebookPage]]</td><td>[[facebookTrigger]]</td></tr>
 <tr><td>LinkedIn</td><td>[[linkedin]]</td><td>[[linkedinTrigger]]</td></tr>
@@ -2389,6 +2422,8 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>Twitch</td><td>[[twitch]]</td><td>[[twitchLiveTrigger]]</td></tr>
 <tr><td>GitHub</td><td>[[github]]</td><td>[[githubTrigger]]</td></tr>
 <tr><td>WordPress and Joomla</td><td>[[wordpress]], [[joomla]]</td><td></td></tr>
+<tr><td>Google Calendar</td><td>[[googleCalendar]]</td><td>[[googleCalendarTrigger]]</td></tr>
+<tr><td>WooCommerce</td><td>[[woocommerce]]</td><td>[[woocommerceTrigger]]</td></tr>
 <tr><td>Wix</td><td>[[wix]]</td><td>[[wixTrigger]]</td></tr>
 <tr><td>News feeds (RSS, Atom, JSON)</td><td>[[feedRead]]</td><td>[[feedTrigger]]</td></tr>
 <tr><td>Push notifications (ntfy)</td><td>[[ntfy]]</td><td></td></tr>
@@ -2445,6 +2480,96 @@ print(json.dumps({"total": 42}))                              # the last line, a
 [[img:whatsapp-connection|The WhatsApp connection. The token, the app secret and the verify token are picked from Secret properties.]]
 [[img:whatsapp-buttons|A WhatsApp message with buttons. The text after = comes back in the trigger when the button is pressed.]]
 <p>You may write freely to a person for 24 hours after that person last wrote to you. Later, only a template that Meta has approved can be sent.</p>
+<p class="h" id="slack-setup">Slack</p>
+<p>Your Sutras speak in Slack through a small app that you make for your own workspace. It takes about five minutes, and nobody outside your workspace sees it:</p>
+<ol>
+<li>Open <code>api.slack.com/apps</code> and press <em>Create New App</em>. Under <em>From scratch</em>, choose <strong>Paste a manifest</strong>, and then your workspace. You do not need the templates for an AI agent or a starter app, because SutraFlow does the work behind the app.</li>
+<li>Choose JSON, and paste the manifest that you find below these steps. It names the app and asks for what the Slack steps need. Then create the app.</li>
+<li>Press <em>Install to Workspace</em> and allow it. Open <em>OAuth &amp; Permissions</em> and copy the <em>Bot User OAuth Token</em>, which begins with <code>xoxb-</code>. Put it into a Secret property, such as <code>SLACK_BOT_TOKEN</code>. Whoever has this token can speak as your app, so do not send it by email or chat.</li>
+<li>In Slack, open the channel and write <code>/invite @SutraFlow</code>, or the name that you gave your app.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>Slack</em>, pick the secret, and enter the channel. <strong>Test connection</strong> then shows line by line what works: the workspace, the channel, and what the app may do there. It sends nothing.</li>
+</ol>
+<p>This is the manifest to paste in step 2. You may change the name, and take out what you do not need:</p>
+<pre>&#123;
+  "display_information": &#123;
+    "name": "SutraFlow"
+  &#125;,
+  "features": &#123;
+    "bot_user": &#123;
+      "display_name": "SutraFlow",
+      "always_online": false
+    &#125;
+  &#125;,
+  "oauth_config": &#123;
+    "scopes": &#123;
+      "bot": [
+        "chat:write",
+        "channels:read",
+        "channels:history",
+        "groups:read",
+        "groups:history",
+        "files:write",
+        "reactions:write",
+        "users:read",
+        "users:read.email",
+        "im:write"
+      ]
+    &#125;
+  &#125;,
+  "settings": &#123;
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  &#125;
+&#125;</pre>
+<table class="t"><thead><tr><th>Scope</th><th>Needed to</th></tr></thead><tbody>
+<tr><td><code>chat:write</code></td><td>Send, change and delete messages</td></tr>
+<tr><td><code>channels:read</code>, <code>groups:read</code></td><td>Find a public or a private channel by its name</td></tr>
+<tr><td><code>channels:history</code>, <code>groups:history</code></td><td>Read messages, also for the trigger</td></tr>
+<tr><td><code>files:write</code></td><td>Send files</td></tr>
+<tr><td><code>reactions:write</code></td><td>Add reactions</td></tr>
+<tr><td><code>users:read</code>, <code>users:read.email</code></td><td>Show the names of the writers, and find a person by email address</td></tr>
+<tr><td><code>im:write</code></td><td>Send a file to one person, or read the messages with that person</td></tr>
+<tr><td><code>im:read</code>, <code>mpim:read</code></td><td>List direct messages, and those of a group</td></tr>
+<tr><td><code>im:history</code>, <code>mpim:history</code></td><td>Read direct messages, and those of a group</td></tr>
+<tr><td><code>chat:write.public</code></td><td>Send to public channels without an invitation</td></tr>
+</tbody></table>
+<p>When you add a scope later, install the app again. When a scope is missing, the error message names it. Give the app only what your Sutras need.</p>
+<p class="h">Which of the keys is the right one?</p>
+<p>Slack shows several keys and secrets for one app. Your Sutras need only the first one:</p>
+<table class="t"><thead><tr><th>Key</th><th>Where Slack shows it</th><th>Do you need it?</th></tr></thead><tbody>
+<tr><td>Bot User OAuth Token, <code>xoxb-</code></td><td><em>OAuth &amp; Permissions</em>, after you have installed the app</td><td><strong>Yes</strong></td></tr>
+<tr><td>Webhook address, <code>https://hooks.slack.com/...</code></td><td><em>Incoming Webhooks</em></td><td>Only when the connection uses a webhook</td></tr>
+<tr><td>App-level token, <code>xapp-</code></td><td><em>Basic Information</em></td><td>No</td></tr>
+<tr><td>Client ID, client secret and signing secret</td><td><em>Basic Information</em></td><td>No</td></tr>
+</tbody></table>
+<p>Has somebody seen the token who should not have it? Press <em>Revoke</em> under <em>OAuth &amp; Permissions</em>, install the app again, and put the new token into the Secret property. Your Sutras then go on without any other change.</p>
+<p>If you only want to post into one channel, there is a shorter way: turn on <em>Incoming Webhooks</em> in the app, copy the address into a Secret property, and choose <em>Incoming webhook</em> in the connection.</p>
+<p class="h" id="slack-sample">Try it with the sample</p>
+<p>The sample <em>Slack: appointments and order questions</em> has two Sutras. Begin with <em>Order questions in Slack</em>, because it needs nothing but Slack. Somebody asks for an order in the channel, and your Sutra answers:</p>
+<ol>
+<li>In the designer, choose <em>New Sutra</em> &rarr; <em>Samples</em>, tick <em>Slack: appointments and order questions</em> and add it. This also makes the connection <em>Sample Slack</em> and the Secret property <code>SLACK_BOT_TOKEN</code>.</li>
+<li>Enter your token as the value of <code>SLACK_BOT_TOKEN</code>.</li>
+<li>Open the connection <em>Sample Slack</em>, enter your channel, for example <code>#orders</code>, and press <strong>Test connection</strong>. When all is well, you see this:
+<pre>&#10003; Workspace: Tea shop, as sutraflow
+&#10003; Default channel: #orders found
+&#10003; Member of the channel
+&#10003; Send messages: allowed
+&#10003; Read messages, also for the trigger: allowed
+&#10003; Send files: allowed
+&#10003; Add reactions: allowed</pre>
+If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</code> in the channel and test again.</li>
+<li>Open <em>Order questions in Slack</em> and press <strong>Deploy</strong>.</li>
+<li>In Slack, write <code>!status A-1001</code> in the channel. Within about 20 seconds, the answer appears in the thread of your message: the order is on its way. Try <code>!status Z-9</code> as well. The Sutra says that it does not know this order.</li>
+</ol>
+[[img:slack-sample|The sample Order questions in Slack: the trigger reads the channel, a step looks up the order, and the answer goes into the thread.]]
+<p>The two orders in <em>Look up the order</em> are only examples. Put your own lookup there, for example [[dbQuery]] or [[httpRequest]], and give its text to <em>Answer in the thread</em>.</p>
+<p>The second Sutra, <em>Appointments to Slack</em>, reminds your team 15 minutes before an appointment begins. For it, also connect your calendar as described in the next section, and then deploy.</p>
+<p>Nothing happens? Look at three things: the Sutra is deployed, the message begins with <code>!</code>, and you wrote it in the channel itself and not in a thread.</p>
+<p class="h" id="google-calendar-setup">Google Calendar</p>
+<p>The calendar uses the same Google connection as Sheets and Drive. In the Google Cloud project of your client ID, turn on the <em>Google Calendar API</em>. In the connection, add the scope <code>https://www.googleapis.com/auth/calendar.events</code>, save, and press <em>Connect account</em> again, so that Google can ask you about the new permission. Then <strong>Test connection</strong> names your calendar. To list your calendars or to find busy times, add <code>https://www.googleapis.com/auth/calendar.readonly</code> as well.</p>
+<p>Google may show <em>Google hasn't verified this app</em> when you connect. It does this for every app that asks for calendar access and that Google has not reviewed. If the page names your own email address as the developer, choose <em>Advanced</em> and then <em>Go to ...</em> to continue. If it names somebody you do not know, go back.</p>
+<p>Do you already have a Google project for the login of your website? A project of its own is better for SutraFlow, because the publishing status and the limit of 100 people for an unverified app count for the whole project.</p>
 <p class="h">Discord and Telegram</p>
 <p>These use keys, not OAuth. <strong>Discord</strong>: a webhook address (Channel settings &gt; Integrations &gt; Webhooks) posts to one channel with nothing to install; a bot (discord.com/developers &gt; Applications &gt; Bot) sends to any channel it is invited to and, with Message Content Intent on, lets [[discordTrigger]] answer commands such as <code>!status A-1001</code>. <strong>Telegram</strong>: @BotFather's <code>/newbot</code> gives a token; [[telegramTrigger]] receives messages by long polling, so the server needs no public address. Keep the webhook address and bot tokens as secrets: on production, set them in that server's vault.</p>
 <p>Buttons turn a Telegram chat into a small form: the bot sends a request with <em>Approve</em> and <em>Reject</em>, the press starts the Sutra through the <em>button</em> output, and <em>edit message</em> writes the decision in the message.</p>
@@ -2463,7 +2588,17 @@ print(json.dumps({"total": 42}))                              # the last line, a
 [[img:wordpress-step|The WordPress step that saves a draft with a featured image.]]
 [[img:joomla-input|The Joomla step on its Input tab: each part of the article comes from the start of the Sutra.]]
 [[img:weather-output|The output of a weather forecast after a test run.]]
-<p>Do you have a shop on WordPress? The sample <em>WooCommerce: new orders to the team</em> asks it for new orders and announces each one in your chat. In WordPress, open <em>WooCommerce</em> &rarr; <em>Settings</em> &rarr; <em>Advanced</em> &rarr; <em>REST API</em>, add a key with the permission <strong>Read</strong>, and enter its two parts in the sample connection. The site needs https for such a key. The sample <em>Wix: new order to the team</em> does the same for a Wix shop.</p>
+<p class="h" id="woocommerce-setup">WooCommerce</p>
+<p>Do you have a shop on WordPress? Then your Sutras can look after its orders, products and stock. All they need is a key of the shop:</p>
+<ol>
+<li>In WordPress, open <em>WooCommerce</em> &rarr; <em>Settings</em> &rarr; <em>Advanced</em> &rarr; <em>REST API</em> and press <em>Add key</em>.</li>
+<li>Give it a name such as SutraFlow, and choose the permission. <strong>Read</strong> is enough for lists and for [[woocommerceTrigger]]. Choose <strong>Read/Write</strong> when your Sutras also change something.</li>
+<li>The shop now shows the consumer key and the consumer secret. The secret is shown only this once, so put it into a Secret property at once, such as <code>WOO_SECRET</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>WooCommerce shop</em>. Enter the address and the key, and pick the secret.</li>
+<li><strong>Test connection</strong> names your shop, and tells you whether the key may write.</li>
+</ol>
+<p>The shop needs https. Only a shop on this computer or in your own network may use http; SutraFlow then signs each request, so the secret itself is never sent.</p>
+<p>To begin, add the sample <em>WooCommerce: orders and low stock, and stock from a file</em>. An older sample, <em>WooCommerce: new orders to the team</em>, does the first part with an HTTP request and a table. It is a good example when you want to see how such a connection is built by hand.</p>
 <p class="h" id="wix-setup">Wix</p>
 <p>A Wix site needs two things from you: a key, and the ID of the site. Both take a few minutes.</p>
 <ol>
@@ -2555,6 +2690,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td><code>https://www.googleapis.com/auth/spreadsheets</code></td><td>Google Sheets</td></tr>
 <tr><td><code>https://www.googleapis.com/auth/documents</code></td><td>Google Docs</td></tr>
 <tr><td><code>https://www.googleapis.com/auth/youtube.upload</code>, <code>.../youtube.readonly</code>, <code>.../yt-analytics.readonly</code></td><td>YouTube upload, reading, analytics</td></tr>
+<tr><td><code>https://www.googleapis.com/auth/calendar.events</code>, <code>.../calendar.readonly</code></td><td>Google Calendar: events; the list of calendars and busy times</td></tr>
 </tbody></table></li>
 <li>Back in the designer: <em>Connect account</em>, sign in, <em>Test connection</em>.</li>
 </ol>
@@ -2734,6 +2870,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p>Is your service not in the list? The Service <strong>custom</strong> works with any provider that offers the OAuth 2.0 authorization code flow. Look up its <em>Authorization URL</em>, <em>Token URL</em> and <em>API base URL</em> in its documentation, and register the redirect address there. In your Sutra, use [[oauthRequest]] to call its API. If the provider gives out refresh tokens, the connection stays signed in. If not, press <em>Reconnect account</em> when the token ends.</p>
 
 <p class="h">On production servers (Admin Console and deployment)</p>
+<p>Your operations team never needs the password of the account. The team has the client ID and the client secret, the owner of the account signs in once through a link that is valid for 10 minutes, and the server keeps the tokens. Who does what, and what to agree on beforehand, is in the Administration Guide: <a href="sutraflow-admin-guide.html#ch-oauth-production">OAuth in production</a>.</p>
 <p>A release carries the connection (service, client ID, scopes) and the <em>name</em> of its secret, never the secret's value or the account's tokens. On each server:</p>
 <ol>
 <li><strong>Register the server's redirect address</strong> in the provider's app (<code>https://prod.example.com/api/oauth/callback</code>), or use a separate production app.</li>
@@ -2780,6 +2917,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>Facebook Page</td><td>Client secret, or a long-lived token; for signed messages the client secret and the verify token</td><td>The scopes for the operations used, on the one Page</td><td><code>graph.facebook.com</code> and <code>graph-video.facebook.com</code> (videos), port 443</td></tr>
 <tr><td>LinkedIn</td><td>Client secret, or a token</td><td>The scopes for the operations used, by a person who manages only the pages needed</td><td><code>api.linkedin.com</code> and <code>www.linkedin.com</code>, port 443</td></tr>
 <tr><td>X</td><td>Client secret, and a sign-in or refresh token for this server alone</td><td>The scopes for the operations used, and a spending limit at X</td><td><code>api.x.com</code>, port 443; <code>x.com</code> for the sign-in</td></tr>
+<tr><td>WooCommerce</td><td>Consumer key and secret of a shop user made for SutraFlow</td><td>Read, or Read/Write only when Sutras change something</td><td>The shop, https, port 443</td></tr>
 <tr><td>Wix</td><td>API key of the account that owns the site</td><td>Only the one site, and only the parts the Sutras use</td><td><code>www.wixapis.com</code> and <code>upload.wixmp.com</code> (images), port 443</td></tr>
 <tr><td>Telegram</td><td>Bot token</td><td>A bot of its own for each server: one bot has one listener</td><td><code>api.telegram.org</code>, port 443</td></tr>
 <tr><td>Weather</td><td>None for Open-Meteo without a key; else the API key</td><td></td><td><code>api.open-meteo.com</code> and <code>geocoding-api.open-meteo.com</code>, or <code>api.openweathermap.org</code></td></tr>
@@ -2798,6 +2936,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <p><strong>Meta API version.</strong> Meta ends each version about two years after the next one comes out. SutraFlow uses v27.0 and never changes it by itself on a running server. If Meta answers with another version than the one requested, <strong>Test connection</strong> tells you. Then upgrade SutraFlow, or set <em>API version</em> on the connection.</p>
 [[img:github-connection|The GitHub connection. The token and the webhook secret are picked from Secret properties; their values never show.]]
 <p class="h">sutra connect</p>
+<p>Who signs in, and what the operations team needs for it, is described in <a href="#ch-oauth-production">OAuth in production</a>.</p>
 <pre>sutra connect "Sample Google (Drive and YouTube)" --project Media --server https://prod-engine:4800 --token $TOKEN</pre>
 <p>The command prints the sign-in address for that server. Open it in a browser and sign in to the account. The command reports when the server has its tokens. The OAuth app must list the redirect address of that server, which the command shows. This also works for headless engines.</p>
 <p class="h">A refresh token secret</p>
@@ -3674,7 +3813,7 @@ export const ADMIN_PARTS: [string, string[]][] = [
   ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-settings', 'engine-health']],
   ['Docker, Kubernetes and the application lifecycle', ['docker-basics', 'containers', 'lifecycle', 'add-application', 'cluster-console', 'docker-faq']],
   ['The Admin Console', ['console', 'knowledge-admin']],
-  ['Security and connections', ['secrets', 'prod-connections']],
+  ['Security and connections', ['secrets', 'prod-connections', 'oauth-production']],
   ['Releases on servers', ['deploy-releases', 'redeploy-approval', 'config-files', 'ci-pipelines']],
   ['The admin API', API_CHAPTER_IDS],
   ['Reference and troubleshooting', ['command-guide', 'command-glossary', 'commands', 'admin-trouble']],

@@ -279,7 +279,7 @@ export class Engine {
   async start() {
     // Steps this engine (same name) or an unnamed one was running when it stopped go back to the queue.
     // Steps of other engines are recovered by the cluster leader when their heartbeat stops.
-    await this.a.run(`update tasks set status = 'pending', owner = null where status = 'running' and (owner = ? or owner is null)`, this.id);
+    await this.a.run(`update tasks set status = 'pending', owner = null, interrupted = 1 where status = 'running' and (owner = ? or owner is null)`, this.id);
     this.scheduler.start();
     if (!this.parent) {
       this.queueNotifications ??= new QueueNotifications(() => this.scheduler.wake());
@@ -310,7 +310,7 @@ export class Engine {
     const left = await this.a.all<{ id: number }>(`select id from tasks where status = 'running' and owner = ?`, this.id);
     for (const t of left) {
       this.handedOver.add(Number(t.id));
-      await this.a.run(`update tasks set status = 'pending', owner = null where id = ? and status = 'running' and owner = ?`, t.id, this.id);
+      await this.a.run(`update tasks set status = 'pending', owner = null, interrupted = 1 where id = ? and status = 'running' and owner = ?`, t.id, this.id);
       this.controllers.get(Number(t.id))?.abort();
     }
     return { finished: left.length === 0, handedOver: left.length };
@@ -606,14 +606,14 @@ export class Engine {
    * "otherwise" connections when no "when" connection of the same output was taken.
    * partial: other ports are not passed over (the step goes on).
    */
-  private async fail(t: TaskRow, doc: FlowDoc, node: FlowNode | undefined, err: Error, extra: { ms?: number; logs?: RunState['logs'] } = {}): Promise<void> {
+  private async fail(t: TaskRow, doc: FlowDoc, node: FlowNode | undefined, err: Error, extra: { ms?: number; logs?: RunState['logs']; /** No retries, whatever the settings say. */ final?: boolean } = {}): Promise<void> {
     const s = node?.settings || {};
     // A step's own retry settings win; otherwise the Sutra's tuning, if any.
     const unset = (v: unknown) => v === undefined || v === null || v === '';
     const tuned = unset(s.retries) || unset(s.retryDelayMs) ? sutraTuning((await this.a.get<any>('select flow_id from runs where id = ?', t.run_id))?.flow_id) : {};
     const retries = Math.max(0, Math.min(20, Number(unset(s.retries) ? tuned.retries : s.retries) || 0));
     try {
-      if (node && t.attempt < retries) {
+      if (node && !extra.final && t.attempt < retries) {
         const delay = Math.max(0, Number(unset(s.retryDelayMs) ? (tuned.retryDelayMs ?? 1000) : s.retryDelayMs)) * 2 ** t.attempt;
         metrics.retries.inc({ activity: node.type });
         await this.a.transaction(`run:${t.run_id}`, async tx => {
@@ -718,7 +718,7 @@ export class Engine {
     const cutoff = new Date(t - 60000).toISOString();
     const rows = await this.a.all<{ id: number }>(`select id from tasks where status = 'running' and owner = ? and started_at < ?`, this.id, cutoff);
     const lost = rows.map(r => Number(r.id)).filter(id => !this.controllers.has(id) && !this.handedOver.has(id));
-    for (const id of lost) await this.a.run(`update tasks set status = 'pending', owner = null where id = ? and status = 'running' and owner = ?`, id, this.id);
+    for (const id of lost) await this.a.run(`update tasks set status = 'pending', owner = null, interrupted = 1 where id = ? and status = 'running' and owner = ?`, id, this.id);
     if (lost.length) { console.error(`Steps marked running here but not running: ${lost.length} back to the queue`); this.pump(); }
     return lost.length;
   }

@@ -758,6 +758,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.2.7: a new column, and steps that must not run twice</p>
+<ul>
+<li>You can upgrade to 2.2.7 directly from 2.1.0 or later. The table <code>tasks</code> gets the column <code>interrupted</code>. The first engine that starts adds it, and no work is needed from you. If you come from a version before 2.2.6, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li><strong>Clusters</strong>: upgrade all engines before you use <em>If the engine stops during this step</em> in a Sutra. An engine with an older version does not know the setting and would run the step again.</li>
+<li><strong>Payments and similar steps</strong>: ask the designers to look at steps whose work must not be done twice, and to choose <em>Fail</em> there. Until then, everything works as before: the step runs again. See <a href="#unexpected-errors">Unexpected errors</a>.</li>
+<li><strong>Google Calendar</strong>: turn on the Google Calendar API in the Google Cloud project, add its scope to the connection, and connect the account again.</li>
+<li><strong>Outgoing connections</strong>: the engines need HTTPS to <code>slack.com</code>, <code>files.slack.com</code> and <code>hooks.slack.com</code>, to <code>www.googleapis.com</code>, or to your shop, when these are used.</li>
+</ul>
 <p class="h">Upgrading to 2.2.6: MQTT and message filters</p>
 <ul>
 <li>There are no new tables, columns or settings. You can upgrade to 2.2.6 directly from 2.1.0 or later. If you come from a version before 2.2.5, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
@@ -1077,6 +1085,85 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 [[tip:Good practice|Promote the same zip from UAT to production. Never rebuild it for production.<br>Give each environment its own system account and token, with Deploy on the project only.<br>Keep the zips. They are the record of what went live, and the way back.]]`,
   },
   {
+    id: 'oauth-production', title: 'OAuth in production: signing in without sharing the password',
+    html: `
+<p>Google, Microsoft, LinkedIn and similar services connect through OAuth. The operations team can set up such a connection on a production server without the password of the account. SutraFlow does not see the password either, because the owner of the account enters it only on the provider's own page.</p>
+<p class="h">Who has what</p>
+<table class="t"><thead><tr><th>Who</th><th>Has</th><th>Does</th></tr></thead><tbody>
+<tr><td>Operations team</td><td>Client ID, client secret, and the redirect address of the server</td><td>Registers the redirect address in the provider's app, stores the client secret on the server, and starts the sign-in</td></tr>
+<tr><td>Owner of the account</td><td>The password and the second factor</td><td>Signs in on the provider's page and allows the access, once</td></tr>
+<tr><td>SutraFlow server</td><td>The tokens that the provider gives after the sign-in</td><td>Keeps them encrypted with its master key, and renews them by itself when the provider allows it</td></tr>
+</tbody></table>
+<p class="h">Way 1: the owner signs in through a link</p>
+<ol>
+<li>Agree on a time with the owner of the account. The link is valid for 10 minutes.</li>
+<li>Run the command for the production server. The token needs the right to manage the connections of this project:
+<pre>sutra connect "Google account" --project Shop --server https://prod.example.com --token $TOKEN</pre></li>
+<li>Send the address that the command prints to the owner. The owner opens it on their own computer, signs in, and allows the access. They do not need a user account in SutraFlow.</li>
+<li>The command reports <em>Connected</em>. If the time has run out, run it again for a new link.</li>
+</ol>
+<p>After the sign-in, the provider sends the browser of the owner to the redirect address, so this computer must be able to reach the server, for example through the company network or a VPN. The redirect address is built from the address after <code>--server</code>, and the provider's app must list exactly this address.</p>
+<p class="h" id="oauth-commands">The commands for each service</p>
+<p>The command is the same for every service. Only the name of the connection changes, and it is the name that the connection has in your project. Replace <code>Shop</code> with your project, and the address with that of your server. The admin token comes from the environment variable <code>SUTRA_ADMIN_TOKEN</code>, so that it is not written in the command.</p>
+<p>On Windows (PowerShell):</p>
+<pre># Google Calendar, Drive, Sheets, Docs
+sutra connect "Google account" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# YouTube
+sutra connect "YouTube channel" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# Microsoft: SharePoint, OneDrive
+sutra connect "Microsoft account" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# Dropbox
+sutra connect "Dropbox account" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# Facebook Page
+sutra connect "Facebook Page" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# LinkedIn
+sutra connect "LinkedIn page" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# X
+sutra connect "X account" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# Twitch
+sutra connect "Twitch channel" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN
+# Any other service (custom)
+sutra connect "My service" --project "Shop" --server https://prod.example.com --token $env:SUTRA_ADMIN_TOKEN</pre>
+<p>On Linux and macOS:</p>
+<pre># Google Calendar, Drive, Sheets, Docs
+sutra connect "Google account" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# YouTube
+sutra connect "YouTube channel" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# Microsoft: SharePoint, OneDrive
+sutra connect "Microsoft account" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# Dropbox
+sutra connect "Dropbox account" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# Facebook Page
+sutra connect "Facebook Page" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# LinkedIn
+sutra connect "LinkedIn page" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# X
+sutra connect "X account" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# Twitch
+sutra connect "Twitch channel" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"
+# Any other service (custom)
+sutra connect "My service" --project "Shop" --server https://prod.example.com --token "$SUTRA_ADMIN_TOKEN"</pre>
+<table class="t"><thead><tr><th>Service</th><th>Who signs in</th><th>How long it lasts</th></tr></thead><tbody>
+<tr><td>Google and YouTube</td><td>The owner of the calendar, the files or the channel</td><td>Renews itself. While the app has the status <em>Testing</em>, it ends after 7 days</td></tr>
+<tr><td>Microsoft</td><td>An account that may open the site or the files. Some organisations also need the consent of an administrator</td><td>Renews itself when the scopes contain <code>offline_access</code></td></tr>
+<tr><td>Dropbox</td><td>The owner of the folder</td><td>Renews itself</td></tr>
+<tr><td>Facebook</td><td>An administrator of the Page</td><td>About 60 days, and nobody can renew it by program. For servers, the token of a system user is better: enter it under <em>Long-lived token</em></td></tr>
+<tr><td>LinkedIn</td><td>An administrator of the page, or the member who posts</td><td>About 60 days for most apps. Then the owner signs in again</td></tr>
+<tr><td>X</td><td>The account that posts</td><td>Renews itself when the scopes contain <code>offline.access</code>. Sign in separately for each server</td></tr>
+<tr><td>Twitch</td><td>The owner of the channel</td><td>Renews itself</td></tr>
+<tr><td>Other services</td><td>The owner of the account</td><td>Renews itself when the service gives a refresh token</td></tr>
+</tbody></table>
+<p>When the sign-in renews itself, the command ends with <em>Connected</em> and <em>(refreshed automatically)</em>. If these words are missing, note the end date and plan the next sign-in. The scopes and the page for the redirect address of each service are in the user guide: <a href="sutraflow-user-guide.html#ch-oauth-setup">OAuth connections step by step</a>.</p>
+<p>WhatsApp, Telegram, Slack, Discord, WordPress, WooCommerce, Joomla, Wix and GitHub do not use this command. They work with a key or a token that you store as a secret on the server: <a href="#ch-prod-connections">Connections on production servers</a>.</p>
+<p class="h">Way 2: a refresh token from your secret store</p>
+<p>Use this way when nobody may sign in on production. The owner creates a refresh token once, and puts it directly into the secret store of the organisation. The deployment stores it as a secret on the server, and the connection names it under <em>Refresh token (secret)</em>. How to get the token: <a href="sutraflow-user-guide.html#ch-oauth-setup">OAuth connections step by step</a> in the user guide.</p>
+<p>Treat this token like a password. Together with the client ID and the client secret, it opens everything that the owner has allowed.</p>
+<p class="h">When a sign-in ends</p>
+<p>A provider can end a sign-in, for example when the owner withdraws the access or when the token reaches its end date. The steps then fail with a message such as <code>invalid_grant</code>, and the owner has to sign in again in the same way. Set up an <a href="#ch-trigger-retries">alert for paused triggers</a>, so that your team hears about it early.</p>
+[[tip:Good practice|Use an account that belongs to the organisation, such as <code>automation@example.com</code>, and not the account of one person. Otherwise the Sutras stop when this person leaves.<br>Use a separate app at the provider for production, with its own client ID and secret. Do not use the app that serves the login of your website.<br>In Google Workspace, make the app Internal: there is then no warning about an unverified app, and the sign-in does not end after 7 days.<br>Request only the scopes that the Sutras use.<br>Note who owns the account and who may withdraw the access.]]
+`,
+  },
+  {
     id: 'monitoring', title: 'Monitoring, runs and housekeeping',
     html: `
 <table class="t"><thead><tr><th>Endpoint</th><th>Purpose</th></tr></thead><tbody>
@@ -1283,6 +1370,14 @@ sutra engines tune --workers ""                      # back to the default</pre>
 <tr><td><code>SUTRA_DB_LOSS_STOP_MIN</code></td><td>The starting value of the setting below. The installer writes it. 0 = never</td></tr>
 </tbody></table>
 <p><strong>Stop the engine after a long database loss</strong> is off by default: the engine waits and continues when the database is back. Tick it in the installer (<em>Cluster</em>) or later in <em>Admin Console &rarr; Database</em>, and set the minutes. The engine then ends with exit code 1, so that Docker, Kubernetes or a system service starts it again. Do not tick it when nothing restarts the engine, because it then stays stopped until somebody starts it. The setting applies to every engine of the cluster, without a restart.</p>
+<p class="h" id="unexpected-errors">What an engine survives, and what stops it</p>
+<table class="t"><thead><tr><th>What happens</th><th>The engine</th><th>The work</th></tr></thead><tbody>
+<tr><td>A connection to another system breaks: a broker, a mail server, a database, a website</td><td>Keeps running, and writes <em>A connection was lost</em> to its log if no step was using it</td><td>Only steps that use this connection are affected. They fail or retry as they are set. A step that hears nothing more ends at its time limit, and gives back its place on the connection</td></tr>
+<tr><td>Its own database is out of reach</td><td>Keeps running, takes no new work, and connects again</td><td>Goes on when the database is back. A step that finished meanwhile, and could not save its result, runs again</td></tr>
+<tr><td>An unexpected error in the program</td><td>Writes the error to its log, tells the operations webhook, and stops with exit code 1, because its state can no longer be trusted</td><td>Is taken over by another engine, or by the same one after its restart</td></tr>
+<tr><td>The process is killed, or the machine fails</td><td>Is gone</td><td>The same. In a cluster, the leader hands the steps to another engine when the heartbeat has been missing long enough</td></tr>
+</tbody></table>
+<p>Two things follow from this. First, let something start the engine again: <code>sutraflow service</code>, Docker or Kubernetes. Second, a step that was running at the moment of a crash runs again from its beginning, because nobody knows how far it came. An external write can therefore happen twice. Designers choose <em>Fail</em> under <em>If the engine stops during this step</em> in the Settings of a step whose work must not be repeated, or send an idempotency key. After a crash, look for failed runs with the text <em>The engine stopped while this step was running</em>, check the other system, and then resubmit the run or close it.</p>
 <p class="h" id="engine-log">The engine log</p>
 <p>Each engine writes its own log file: <code>&lt;data&gt;/logs/sutraflow-studio.log</code>, and <code>sutraflow-engine.log</code> for the engine beside it. Every line has the time, the level and the name of the engine. It answers these questions without the database:</p>
 <ul>

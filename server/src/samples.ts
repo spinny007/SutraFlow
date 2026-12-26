@@ -129,12 +129,15 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'xmention', name: 'X: mention helper', palettes: 'Apps and social, AI, Flow control', desc: 'AI drafts an answer to each post that mentions your account on X; a person approves it before it is posted.', needs: 'an X app with a little credit and a spending limit; Ollama with a model, or another AI provider' },
   { id: 'socialpost', name: 'Article to social media', palettes: 'Apps and social, Databases, Flow control', desc: 'A new article on a WordPress or Joomla site is offered for LinkedIn and X; after a person approves the texts, it is posted on both.', needs: 'a WordPress application password or a Joomla API token; a LinkedIn app; an X app with a little credit' },
   { id: 'newsposts', name: 'News feed to social posts', palettes: 'Apps and social, AI, Flow control', desc: 'AI turns each new item of a news feed into a short post for LinkedIn and one for X. Your phone tells you, and a person approves the texts before they are posted.', needs: 'a LinkedIn app and an X app with a little credit; Ollama or another AI provider; an ntfy topic for your phone' },
+  { id: 'excel', name: 'Excel: order list and report', palettes: 'Files, Data & mapping', desc: 'Adds each new order as a row to an Excel workbook, and makes a report from it: totals per city on one sheet, the open orders on another.', needs: 'nothing' },
   { id: 'zipfiles', name: 'Pack and unpack files', palettes: 'Files, Flow control', desc: 'Packs the files of a folder into a zip while the Sutra goes on with other work, then unpacks it again.', needs: 'nothing' },
   { id: 'ytcomment', name: 'YouTube: comment helper', palettes: 'Apps and social, AI, Flow control', desc: 'AI drafts an answer to each new comment on the channel; a person approves it before it is posted.', needs: 'a Google OAuth app with the YouTube scopes; Ollama with a model, or another AI provider' },
   { id: 'github', name: 'GitHub: new issue to the team chat', palettes: 'Apps and social', desc: 'A new issue in a repository goes to the team\'s Telegram chat, and the person who opened it gets a reply on the issue.', needs: 'a GitHub token for one repository; a Telegram bot token' },
   { id: 'weather', name: 'Weather alert', palettes: 'Apps and social, Flow control', desc: 'Every morning, reads the forecast for a town and warns when rain is likely. Works at once with the free Open-Meteo service.', needs: 'internet access; for commercial use, an OpenWeather or paid Open-Meteo key' },
   { id: 'articles', name: 'Article with an image to WordPress and Joomla', palettes: 'Apps and social, Data and mapping', desc: 'One article with its picture becomes a draft on a WordPress site and on a Joomla site at the same time.', needs: 'a WordPress application password; a Joomla API token' },
+  { id: 'slackteam', name: 'Slack: appointments and order questions', palettes: 'Apps and social, Flow control', desc: 'Reminds the team in Slack before an appointment of a Google calendar begins; a second Sutra answers !status A-1001 in the thread of the question.', needs: 'a Slack app with a bot token; a Google client ID and secret for the reminders' },
   { id: 'wooorders', name: 'WooCommerce: new orders to the team', palettes: 'HTTP / REST, Databases, Apps and social', desc: 'New orders of a WooCommerce shop are kept in a table and announced once in the team\'s Telegram chat.', needs: 'a key of the shop that may read orders; a Telegram bot token' },
+  { id: 'wooshop', name: 'WooCommerce: orders and low stock, and stock from a file', palettes: 'Apps and social, Files', desc: 'Tells the team in Telegram about each new order and about goods that run low; a second Sutra sets the stock of the shop from a CSV file.', needs: 'a key of the shop (Read for the first Sutra, Read/Write for the second); a Telegram bot token' },
   { id: 'wixorders', name: 'Wix: new order to the team', palettes: 'Apps and social, Databases', desc: 'A new order of a Wix shop is kept in a table and announced in the team\'s Telegram chat.', needs: 'a Wix site with a store and an API key; a Telegram bot token' },
   { id: 'mailreply', name: 'Email: answer, file and list', palettes: 'Email, Flow control', desc: 'Answers each new order email in the same conversation and moves it to a folder; every evening lists the emails still unread.', needs: 'an Email (IMAP) and an Email (SMTP) connection' },
   { id: 'webform', name: 'Website form to action', palettes: 'Databases, Email, Data and mapping', desc: 'Reads each new entry of a Metro Form Builder form (Joomla) once from the website\'s database, and sends the visitor a confirmation email.', needs: 'a database user of the website that may only read; an Email (SMTP) connection' },
@@ -169,7 +172,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Folders the samples write to are project properties in the project's files folder, named sample_<objective>
   // like all sample data, so the installer can find and remove them (2.1.5).
   const wanted = (id: string) => !ids?.length || ids.includes(id);
-  if (['csv', 'folder', 'timer', 'filetrigger', 'zipfiles'].some(wanted)) ensureVar('SAMPLE_CSV_FOLDER', '${files}/sample_csv', 'Folder of the CSV file samples (sales.csv, archive/, clean/). ${files} is the project files folder.');
+  if (['csv', 'folder', 'timer', 'filetrigger', 'zipfiles', 'excel'].some(wanted)) ensureVar('SAMPLE_CSV_FOLDER', '${files}/sample_csv', 'Folder of the CSV file samples (sales.csv, archive/, clean/). ${files} is the project files folder.');
   if (wanted('filetrigger')) ensureVar('SAMPLE_INBOX_FOLDER', '${files}/sample_inbox', 'Drop folder of Sample: File trigger CSV drop folder. ${files} is the project files folder.');
   if (wanted('skills')) ensureVar('SAMPLE_OUTBOX_FOLDER', '${files}/sample_outbox', 'Folder the skill Write CSV file writes to. ${files} is the project files folder.');
   const typedMappings = want('mappingtyped') ? typedMappingSamples().map(save) : [];
@@ -1991,17 +1994,23 @@ export function addSamples(projectId: string, ids?: string[]) {
     edges: [E('t', 'l')],
   });
   const mqttConn = want('mqttshop') ? conn('mqtt', 'Sample MQTT', { url: 'mqtt://localhost:1883', version: '5', user: '', passwordSecret: '', clientPrefix: 'sutraflow-samples' }) : null;
-  if (mqttConn) ensureVar('COLD_ROOM_LIMIT', '8', 'Degrees Celsius. The sample Cold room alarm warns when a room is warmer than this.');
+  if (mqttConn) ensureVar('COLD_ROOM_LIMIT', '8', 'Degrees Celsius. The sample Cold room alarm switches the alarm on above this.');
   const coldRoom = mqttConn && save({
     name: 'Sample: Cold room alarm',
-    description: 'Every cold room sends its temperature over MQTT, for example {"value": 9.5} to the topic coldroom/north/temperature. Only values above the property COLD_ROOM_LIMIT start a run: it writes a warning and sends an alarm to the display of that room, on coldroom/north/alarm. The alarm is retained, so a display that is switched on later shows it as well. A sensor that sends every minute warns every minute; put an email or a chat message in place of the log only with a pause in between.',
+    description: 'Every cold room sends its temperature over MQTT, for example {"value": 9.5} to the topic coldroom/north/temperature. When a room becomes warmer than the property COLD_ROOM_LIMIT, the Sutra warns once and switches on the alarm at the display of that room, on coldroom/north/alarm. When the room is cold again, it says so once and switches the alarm off. The broker keeps the last alarm of each room (a retained value), so the Sutra needs no table to remember it, and a display that is switched on later shows it as well. Put an email or a chat message in place of the two logs.',
     nodes: [
-      D(N('t', 'mqttTrigger', 'Temperature', 60, 220, { connection: mqttConn.id, topics: ['coldroom/+/temperature'], qos: '1', messageType: 'JSON', retained: 'skip', keep: true, filter: '={body.value} > {gv.COLD_ROOM_LIMIT}', deduplicate: 'off', duplicateKey: '', groupSize: 1, groupSeconds: 5, testMessage: JSON.stringify({ topic: 'coldroom/north/temperature', levels: ['coldroom', 'north', 'temperature'], body: { value: 9.5 } }, null, 2) }), 'The + stands for every room. The Message filter lets only values above the limit through.'),
-      D(N('l', 'log', 'Warn', 340, 220, { level: 'warn', message: 'Cold room {{trigger.levels.1}}: {{trigger.body.value}} degrees, limit {{gv.COLD_ROOM_LIMIT}}' }), 'The second part of the topic is the name of the room.'),
-      D(N('p', 'mqttPublish', 'Alarm on the display', 620, 220, { connection: mqttConn.id, action: 'publish', topic: 'coldroom/{{trigger.levels.1}}/alarm', messageType: 'JSON', body: '{"alarm":true,"value":{{trigger.body.value}}}', qos: '1', retain: true, expirySeconds: 0, contentType: '', responseTopic: '', correlationData: '', properties: [] }), 'Retained: the broker keeps it for displays that connect later.'),
-      ...onError(400, 'Cold room {{trigger.topic}}'),
+      D(N('t', 'mqttTrigger', 'Temperature', 40, 260, { connection: mqttConn.id, topics: ['coldroom/+/temperature'], qos: '1', messageType: 'JSON', retained: 'skip', keep: true, filter: '', deduplicate: 'off', duplicateKey: '', groupSize: 1, groupSeconds: 5, testMessage: JSON.stringify({ topic: 'coldroom/north/temperature', levels: ['coldroom', 'north', 'temperature'], body: { value: 9.5 } }, null, 2) }), 'The + stands for every room. The second part of the topic is the name of the room.'),
+      D(N('r', 'mqttRead', 'Read the alarm', 300, 260, { connection: mqttConn.id, read: 'retained', topic: 'coldroom/{{trigger.levels.1}}/alarm', messageType: 'JSON', waitSeconds: 1 }), 'Is the alarm of this room on already? A room without an alarm so far leaves by the output nothing.'),
+      D(N('w', 'if', 'Too warm', 580, 260, { left: '{{trigger.body.value}}', op: 'greater than', right: '{{gv.COLD_ROOM_LIMIT}}' }), 'The limit is the property COLD_ROOM_LIMIT of the project.'),
+      D(N('n', 'if', 'Alarm is still off', 840, 140, { left: '{{steps.Read the alarm.body.alarm}}', op: 'not equals', right: 'true' }), 'Only the first warm value warns.'),
+      D(N('o', 'if', 'Alarm was on', 840, 400, { left: '{{steps.Read the alarm.body.alarm}}', op: 'equals', right: 'true' }), 'Only the first cold value after an alarm says that all is well.'),
+      D(N('l', 'log', 'Warn', 1100, 140, { level: 'warn', message: 'Cold room {{trigger.levels.1}} is too warm: {{trigger.body.value}} degrees, limit {{gv.COLD_ROOM_LIMIT}}' }), 'Put an email or a chat message here.'),
+      D(N('m', 'log', 'Say that it is cold again', 1100, 400, { level: 'info', message: 'Cold room {{trigger.levels.1}} is cold again: {{trigger.body.value}} degrees' }), 'And here.'),
+      D(N('p', 'mqttPublish', 'Alarm on', 1360, 140, { connection: mqttConn.id, action: 'publish', topic: 'coldroom/{{trigger.levels.1}}/alarm', messageType: 'JSON', body: '{"alarm":true,"value":{{trigger.body.value}}}', qos: '1', retain: true, expirySeconds: 0, contentType: '', responseTopic: '', correlationData: '', properties: [] }), 'Retained: the broker keeps it for displays that connect later, and for the next temperature.'),
+      D(N('q', 'mqttPublish', 'Alarm off', 1360, 400, { connection: mqttConn.id, action: 'publish', topic: 'coldroom/{{trigger.levels.1}}/alarm', messageType: 'JSON', body: '{"alarm":false,"value":{{trigger.body.value}}}', qos: '1', retain: true, expirySeconds: 0, contentType: '', responseTopic: '', correlationData: '', properties: [] }), 'Replaces the alarm that the broker keeps.'),
+      ...onError(560, 'Cold room {{trigger.topic}}'),
     ],
-    edges: [E('t', 'l'), E('l', 'p'), ...onErrorEdges],
+    edges: [E('t', 'r'), E('r', 'w'), E('r', 'w', 'nothing'), E('w', 'n', 'true'), E('w', 'o', 'false'), E('n', 'l', 'true'), E('l', 'p'), E('o', 'm', 'true'), E('m', 'q'), ...onErrorEdges],
   });
   const orderDisplay = mqttConn && save({
     name: 'Sample: Order status to a display',
@@ -2013,6 +2022,28 @@ export function addSamples(projectId: string, ids?: string[]) {
       D(N('p', 'mqttPublish', 'Show it', 600, 320, { connection: mqttConn.id, action: 'publish', topic: 'shop/orders/{{trigger.order}}/status', messageType: 'JSON', body: '{"order":"{{trigger.order}}","status":"{{trigger.status}}"}', qos: '1', retain: true, expirySeconds: 0, contentType: '', responseTopic: '', correlationData: '', properties: [] }), 'Retained is on.'),
     ],
     edges: [E('s', 'i'), E('i', 'c', 'true'), E('i', 'p', 'false')],
+  });
+  const excelRow = want('excel') && save({
+    name: 'Sample: Order into Excel',
+    description: 'Adds one order as a row to orders.xlsx in SAMPLE_CSV_FOLDER. The first run makes the workbook with its headings. You may format the columns in Excel: new rows take over the format of the row above. When somebody has the workbook open in Excel, the step waits and tries again. To use it for real, replace the start with your REST service, a message or a shop trigger.',
+    nodes: [
+      D(N('s', 'start', 'New order', 60, 200, { payload: JSON.stringify({ no: 1041, date: today.slice(0, 10), customer: 'Asha Rao', city: 'Lucknow', total: 900, paid: true }, null, 2) }), 'One order, as another system would send it.'),
+      D(N('w', 'excelWrite', 'Add the row', 320, 200, { op: 'add', folder: '{{gv.SAMPLE_CSV_FOLDER}}', path: 'orders.xlsx', rows: '{{input}}', sheet: '', columns: 'no, date, customer, city, total, paid', header: true, more: '', overwrite: true, create: true, cells: '', maxMb: 20 }, { retries: 3, retryDelayMs: 5000 }), 'The value of each field goes under the heading with its name. Three retries give a person time to close the workbook.'),
+      D(N('l', 'log', 'Log the row', 580, 200, { level: 'info', message: 'Order {{trigger.no}} is in row {{input.firstRow}} of {{input.name}}' }), 'The output says where the row is.'),
+    ],
+    edges: [E('s', 'w'), E('w', 'l')],
+  });
+  const excelReport = excelRow && save({
+    name: 'Sample: Order report in Excel',
+    description: 'Reads orders.xlsx, adds up the orders of each city, and writes order-report.xlsx with two sheets: the totals, and the orders that are not paid yet. Test Order into Excel first, so there is something to read. To make the report every morning, put a Timer in place of the start, and an email step with the file at the end.',
+    nodes: [
+      D(N('s', 'start', 'Start', 60, 200, { payload: '{}' }), 'Needs no input.'),
+      D(N('r', 'excelRead', 'Read the orders', 300, 200, { folder: '{{gv.SAMPLE_CSV_FOLDER}}', path: 'orders.xlsx', sheet: '', header: true, cells: '', maxRows: 100000, maxMb: 20 }), 'Each row comes with the headings as field names. Numbers are numbers, and dates look like 2026-12-26.'),
+      D(N('j', 'jsonata', 'Totals per city', 540, 200, { source: '{{input}}', expression: '(\n  $all := rows;\n  {\n    "cities": [$distinct($all.city).($c := $; $of := $all[city = $c]; { "city": $c, "orders": $count($of), "total": $sum($of.total) })],\n    "open": [$all[paid != true].{ "no": no, "date": date, "customer": customer, "total": total }]\n  }\n)' }), 'One row for each city, and the orders that wait for their money.'),
+      D(N('w', 'excelWrite', 'Write the report', 780, 200, { op: 'new', folder: '{{gv.SAMPLE_CSV_FOLDER}}', path: 'order-report.xlsx', rows: '{{input.cities}}', sheet: 'Cities', columns: '', header: true, more: '{ "Open orders": {{input.open}} }', overwrite: true, create: true, cells: '', maxMb: 20 }), 'The first sheet comes from Rows, the second from More sheets.'),
+      D(N('l', 'log', 'Log the report', 1020, 200, { level: 'info', message: '{{input.path}}: {{input.rowsWritten}} cities' }), 'Put the email with this file here.'),
+    ],
+    edges: [E('s', 'r'), E('r', 'j'), E('j', 'w'), E('w', 'l')],
   });
   const zipFiles = want('zipfiles') && save({
     name: 'Sample: Pack and unpack files',
@@ -2112,6 +2143,61 @@ export function addSamples(projectId: string, ids?: string[]) {
     ],
     edges: [E('t', 'c'), E('c', 'h'), E('h', 'j'), E('j', 'k'), E('k', 'q'), E('q', 'f'), E('f', 'p', 'item'), E('h', 'he', 'error'), E('p', 'pl', 'error'), ...onErrorEdges],
   });
+  const shopC = want('wooshop') ? conn('woocommerce', 'Sample WooCommerce', { url: 'https://shop.example.com', key: '', secret: secretProperty('WOOCOMMERCE_KEY_SECRET', 'Consumer secret (cs_...) of a WooCommerce key, for the Sample WooCommerce connection. Set its value here.') }) : null;
+  const shopBot = shopC && teamBot();
+  if (shopC) ensureVar('SHOP_STOCK_FOLDER', '${files}/sample_shop_stock', 'Folder with stock.csv for the sample Stock file to the shop. ${files} is the project files folder.');
+  const shopWatch = shopC && shopBot && save({
+    name: 'Sample: Shop orders and low stock to the team',
+    description: 'Watches a WooCommerce shop. A new order that is paid, or paid on delivery, is announced in the team chat in Telegram, and so is a product that runs low. Set the address and the key on the Sample WooCommerce connection, the secret in WOOCOMMERCE_KEY_SECRET, and the default chat of the Sample Telegram bot, then deploy. The place reached is saved, so no order is told twice or left out after a restart.',
+    nodes: [
+      D(N('t', 'woocommerceTrigger', 'Shop', 60, 260, { connection: shopC.id, onOrder: true, orderStatuses: 'processing, on-hold, completed', onStatus: false, changedStatuses: 'completed', onCustomer: false, onProduct: false, onStock: true, pollSeconds: 120 }), 'Asks the shop every two minutes. Each kind of event has an output of its own.'),
+      D(N('j', 'jsonata', 'Short form', 340, 160, { source: '{{trigger}}', expression: '{\n  "number": number, "customer": customer, "total": total & " " & currency,\n  "items": $join([items.(quantity & " x " & name)], ", ")\n}' }), 'What the team wants to know. Addresses and phone numbers are left out, because a chat is not the place for them.'),
+      D(N('m', 'telegram', 'Tell about the order', 620, 160, { connection: shopBot.id, op: 'send message', chatId: '', text: 'Order {{input.number}} from {{input.customer}}\n{{input.items}}\nTotal {{input.total}}', format: 'plain', replyTo: '', preview: false, silent: false }), 'One message for each order, in the default chat of the connection.'),
+      D(N('w', 'telegram', 'Tell about low stock', 340, 380, { connection: shopBot.id, op: 'send message', chatId: '', text: 'Only {{trigger.stock}} left: {{trigger.name}} ({{trigger.sku}})', format: 'plain', replyTo: '', preview: false, silent: false }), 'Once when a product falls to its low stock threshold, and again after it was filled up.'),
+      ...onError(540, 'Shop {{trigger.event}}'),
+    ],
+    edges: [E('t', 'j', 'order'), E('j', 'm'), E('t', 'w', 'stock'), ...onErrorEdges],
+  });
+  const shopStock = shopC && save({
+    name: 'Sample: Stock file to the shop',
+    description: 'Reads stock.csv with the columns sku and stock from SHOP_STOCK_FOLDER and sets these numbers in the WooCommerce shop, up to 100 products in one call. A row that the shop does not know does not stop the others: it is written to the log. Test makes a small stock.csv first, for a shop with the SKUs TEA-1 and CUP-1. To run it every night, put a Timer in place of the start. The key needs the permission Read/Write.',
+    nodes: [
+      D(N('s', 'start', 'Start', 40, 220, { payload: JSON.stringify({ rows: [{ sku: 'TEA-1', stock: 40 }, { sku: 'CUP-1', stock: 12 }] }, null, 2) }), 'Two rows to try it with.'),
+      D(N('f', 'fileWrite', 'Make a small file', 300, 220, { folder: '{{gv.SHOP_STOCK_FOLDER}}', path: 'stock.csv', format: 'CSV from rows', rows: '{{input.rows}}', delimiter: ',', header: true, encoding: 'utf-8', lineEnding: 'LF', append: false, overwrite: true }), 'Only for the test. Take this step out when your own system writes the file.'),
+      D(N('r', 'fileRead', 'Read the stock', 560, 220, { folder: '{{gv.SHOP_STOCK_FOLDER}}', path: 'stock.csv', format: 'CSV rows', encoding: 'utf-8', delimiter: ',', header: true, trimValues: true, decimal: '.', schema: '', maxMb: 50 }), 'One row for each product.'),
+      D(N('u', 'woocommerce', 'Set the stock', 820, 220, { connection: shopC.id, op: 'update many', many: 'products', rows: '{{input.rows}}' }), 'Finds each product by its SKU, also sizes and colours.'),
+      D(N('i', 'if', 'Did a row fail', 1080, 220, { left: '{{input.failedCount}}', op: 'greater than', right: '0' }), 'For example a SKU that the shop does not have.'),
+      D(N('x', 'log', 'Rows that failed', 1340, 120, { level: 'warn', message: '{{steps.Set the stock.failedCount}} rows failed: {{steps.Set the stock.failed}}' }), 'Put an email to the person who keeps the list here.'),
+      D(N('l', 'log', 'All set', 1340, 340, { level: 'info', message: '{{steps.Set the stock.count}} products have their new stock' }), 'The numbers in the shop are now those of the file.'),
+      ...onError(460, 'Stock file'),
+    ],
+    edges: [E('s', 'f'), E('f', 'r'), E('r', 'u'), E('u', 'i'), E('i', 'x', 'true'), E('i', 'l', 'false'), ...onErrorEdges],
+  });
+  const slackC = want('slackteam') ? conn('slack', 'Sample Slack', { mode: 'bot', botTokenSecret: secretProperty('SLACK_BOT_TOKEN', 'Bot User OAuth Token (xoxb-...) of your Slack app, for the Sample Slack connection. Set its value here.'), channel: '#orders' }) : null;
+  const calC = slackC && conn('oauthApp', 'Sample Google (Calendar)', { provider: 'google', scopes: 'https://www.googleapis.com/auth/calendar.events' });
+  const slackCal = slackC && calC && save({
+    name: 'Sample: Appointments to Slack',
+    description: 'Reminds the team in Slack 15 minutes before an appointment of a Google calendar begins. Set the client ID and the client secret on the Sample Google (Calendar) connection and press Connect account, set SLACK_BOT_TOKEN and the channel of the Sample Slack connection, then deploy.',
+    nodes: [
+      D(N('t', 'googleCalendarTrigger', 'Calendar', 60, 220, { connection: calC.id, calendarId: 'primary', onCreated: false, onChanged: false, onCancelled: false, onStarting: true, before: 15, pollSeconds: 60 }), 'Looks into the calendar every minute. Tick New events as well when the team should hear about those.'),
+      D(N('j', 'jsonata', 'Short form', 340, 220, { source: '{{trigger}}', expression: '$join([title, "Begins at " & $substring(start, 11, 5) & (place ? ", " & place : ""), meet ? meet : []], "\\n")' }), 'The title, the hour, the place, and the link to the video call when there is one.'),
+      D(N('m', 'slack', 'Remind the team', 620, 220, { connection: slackC.id, op: 'send message', channel: '', text: '{{input}}', format: 'plain', everyone: false }), 'Plain text, because the title was written by somebody who may not know the signs of Slack.'),
+      D(N('l', 'log', 'Log the reminder', 900, 220, { level: 'info', message: 'Reminder sent for {{trigger.title}}' }), 'Your next step goes here.'),
+      ...onError(400, 'Appointment {{trigger.title}}'),
+    ],
+    edges: [E('t', 'j', 'starting'), E('j', 'm'), E('m', 'l'), ...onErrorEdges],
+  });
+  const slackAsk = slackC && save({
+    name: 'Sample: Order questions in Slack',
+    description: 'Somebody writes !status A-1001 in the channel, and the answer comes in the thread of the question. Set SLACK_BOT_TOKEN and the channel of the Sample Slack connection, invite the app to that channel, then deploy. The two orders are examples: put your own lookup in their place.',
+    nodes: [
+      D(N('t', 'slackTrigger', 'Question', 60, 220, { connection: slackC.id, channel: '', prefix: '!', bots: false, names: true, pollSeconds: 20 }), 'Reads the channel every 20 seconds. Messages without the ! go to message, which leads nowhere here.'),
+      D(N('j', 'jsonata', 'Look up the order', 340, 220, { source: '{{trigger}}', expression: '(\n  $orders := { "A-1001": "on its way, arrives tomorrow", "A-1002": "being packed" };\n  $no := $uppercase($trim(args)); $state := $lookup($orders, $no);\n  { "text": command != "status" ? "I understand !status and an order number, such as !status A-1001." : $state ? "Order " & $no & ": " & $state : "I do not know the order " & $no & "." }\n)' }), 'Two example orders. Read your own table or system here.'),
+      D(N('m', 'slack', 'Answer in the thread', 640, 220, { connection: slackC.id, op: 'send message', channel: '{{trigger.channel}}', threadTs: '{{trigger.ts}}', text: '{{input.text}}', format: 'plain', everyone: false }), 'The thread keeps the channel tidy.'),
+      ...onError(400, 'Question in Slack'),
+    ],
+    edges: [E('t', 'j', 'command'), E('j', 'm'), ...onErrorEdges],
+  });
   const wixC = want('wixorders') ? conn('wix', 'Sample Wix', { keySecret: secretProperty('WIX_API_KEY', 'API key of the account that owns the Wix site, for the Sample Wix connection. Set its value here.'), siteId: '', author: '' }) : null;
   const wixBot = wixC && teamBot(), wixDb = wixC && sampleDb();
   const wixOrders = wixC && wixBot && wixDb && save({
@@ -2207,9 +2293,9 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
-  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
+  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
-    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
+    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
     .map(f => ({ id: f.id, name: f.name, folder: folderOf(made.find(m => m.id === f.id)?.sample || '') }));
 }
@@ -2221,7 +2307,7 @@ const FOLDERS: Record<string, string[]> = {
   'REST and microservices': ['apicontracts', 'quoteapi', 'rest', 'microservices'],
   'Dashboards': ['dashboard', 'dashboarddb', 'dashboardjson'],
   'SOAP': ['soapcall', 'soappublic', 'soapmock'],
-  'Files': ['csv', 'folder', 'filetrigger', 'timer', 'zipfiles'],
+  'Files': ['csv', 'folder', 'filetrigger', 'timer', 'excel', 'zipfiles'],
   'SFTP and FTP': ['sftp', 'ftp'],
   'SQL': ['database', 'dbmore', 'sqlinstall'],
   'MongoDB': ['mongodb'],
@@ -2234,7 +2320,7 @@ const FOLDERS: Record<string, string[]> = {
   'Azure and Databricks': ['adf', 'databricks'],
   'Python': ['python'],
   'Social media': ['youtube', 'ytcomment', 'twitch', 'discord', 'telegram', 'tgapproval', 'whatsapp', 'fbcomment', 'licomment', 'xmention', 'socialpost', 'newsposts'],
-  'Websites and services': ['github', 'weather', 'articles', 'webform', 'wooorders', 'wixorders'],
+  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'wooorders', 'wooshop', 'wixorders'],
 };
 const folderOf = (sample: string) => { const t = Object.entries(FOLDERS).find(([, ids]) => ids.includes(sample)); return t ? `Samples/${t[0]}` : 'Samples'; };
 for (const s of SAMPLES) s.folder = folderOf(s.id);
@@ -2244,10 +2330,10 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
   'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
-  'Samples/Websites and services': ['GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Wix order to the team'],
+  'Samples/Websites and services': ['GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
   'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Quote API calling an outside rates service', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
-  'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Pack and unpack files'],
+  'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Order into Excel', 'Order report in Excel', 'Pack and unpack files'],
   'Samples/SQL': ['Database (SQLite)', 'SQL update', 'Stored procedure', 'SQL install script', 'Procedure as a microservice'],
   'Samples/MongoDB': ['MongoDB M0 document lifecycle'],
   'Samples/Operations': ['Scripts', 'Release pipeline'],

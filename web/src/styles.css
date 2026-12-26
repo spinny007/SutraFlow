@@ -174,7 +174,7 @@ pre.json { font-family: var(--mono); font-size: 12px; background: var(--card); b
 .sub { font-size: 12px; font-weight: 600; margin: 0 0 2px; }
 .muted { color: var(--muted); }
 .errbox { border: 1px solid var(--err); color: var(--err); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 12px; white-space: pre-wrap; }
-.okbox { border: 1px solid var(--ok); color: var(--ok); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 12px; }
+.okbox { border: 1px solid var(--ok); color: var(--ok); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 12px; white-space: pre-wrap; }
 .warnbox { border: 1px solid var(--warn); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 12px; white-space: pre-wrap; }
 
 .page { overflow: auto; padding: 20px; min-height: 0; }

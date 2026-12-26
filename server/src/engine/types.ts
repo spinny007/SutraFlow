@@ -30,6 +30,8 @@ export interface StepSettings {
   retries?: number;
   retryDelayMs?: number;
   timeoutMs?: number;
+  /** When the engine stops during the step (2.2.7): run it again (default), or fail it because its work may be done already. */
+  onStop?: '' | 'fail';
   disabled?: boolean;
   /** Loop the activity: once per item of a list (results collected), or again while a condition holds. */
   loop?: '' | 'for each item' | 'repeat while';
