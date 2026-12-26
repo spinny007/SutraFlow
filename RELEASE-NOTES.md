@@ -20,6 +20,10 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 
 - **Triggers**: *Retries*, *Retry interval* and *After last retry* (keep retrying, or pause the trigger) on the Settings tab. A paused trigger is resumed in the Admin Console, on the command line or through the API. Only this trigger stops; everything else runs on.
 - **Alerts**: the new rule *Trigger paused* sends at once, one alert for each trigger, with the cause and the next action. The webhook has fixed fields for automation.
+- **Listeners after an upgrade** are paused until you start them in the Admin Console, one kind of connection after another or all. They connect in groups of 2 to 10, a number for each kind (email, brokers, files, APIs), also after a restart and when they retry. The next one follows when one is connected, or after 5 seconds without an answer. `sutra listeners start --wait` ends when they are connected, for pipelines.
+- **Guides**: the administration guide explains every engine setting in plain words and lists all commands from A to Z. The architecture page has a new picture of the server, one of how listeners start, and all engine settings. All of them describe SutraFlow as it is now; version numbers are left to *What is new* and the upgrade.
+- **Paste connection string**: a database connection, the web installer and the Database page take the address that a hosted database shows (`postgres://...`, `mysql://...`) and fill in the fields. The password becomes a Secret property.
+- **Example scripts for alerts** in `deploy/alerts`, for PowerShell and shell: they receive the webhook, check its signature, write each alert to a file and send it by email. A start for your own automation.
 - **Engine log**: time, level and reason on every line, without passwords, kept to a size. It can be read and downloaded in the Admin Console.
 - **Engine database away**: a webhook that does not need the database, and, when it is ticked, the engine stops after the minutes you set. The web and the silent installer offer it, and the Admin Console changes it later.
 - **Archives**: *Pack files* and *Unpack archive* for zip, tar, tar.gz and gz; with the 7-Zip program also 7z, rar, xz, bzip2 and passwords. The Sutra waits, or goes on meanwhile.
@@ -32,6 +36,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/sutraflow upgrade` from there. The upgrade adds the table `trigger_holds` and the column `item` in `alerts`.
 
 **What changes for you:**
+- **Listeners are paused after this upgrade.** Open *Applications* in the Admin Console and start them, or run `sutra listeners start`. Timers and services work at once. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 - **Triggers** keep retrying as before, until you choose *Pause trigger*. The rule *Trigger paused* is added once, with the channels of *Listeners in error*.
 - **Listeners in error** opens one alert for each trigger. In the JSON of a webhook, `server.version` now holds the version, and the mode is in `server.mode`; `type` and `trigger` are new.
 - **Log collectors**: read `logs/sutraflow-studio.log` and `logs/sutraflow-engine.log` instead of the `.out.log` files.
@@ -41,6 +46,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/su
 | Seen | Cause | Now |
 |---|---|---|
 | A trigger whose broker or mailbox was away tried again without end, and nobody could change how often | The waits were fixed in the program | Retries, interval and what happens afterwards are settings of the trigger |
+| After a start, or when a broker came back, a mail server or broker could refuse some of the listeners | Every listener connected at the same moment | They connect in groups, with a size for each kind of connection |
 | A second trigger in trouble raised no alert while the alert of the first was open | A rule had one open alert for everything it found | One alert for each trigger |
 | An alert was lost when its webhook or mail server did not answer at that moment | It was sent once | Three tries; the engine log notes an alert that could not be delivered |
 | Support could not tell why an engine had stopped, or when it lost its database | The output file had no time and no reason, and grew without limit | The engine log, also after a process was killed |
@@ -48,14 +54,26 @@ Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/su
 | Kafka and ActiveMQ triggers went on connecting by themselves beside the retries of SutraFlow | The clients had a reconnect of their own | Only the settings of the trigger count |
 | An OAuth connection for LinkedIn or X began with the scopes of Google, and the sign-in failed | The starting value did not follow the service | The scopes change with the service, unless you typed your own |
 | *Test connection* failed for a LinkedIn app that may only manage company pages | It wanted to read the person, which such an app may not | It names the pages |
+| An engine stopped within ten seconds of its start, or without its database at that moment, could log an unexpected error | The first check of the HTTPS certificate was not cancelled, and did not expect a missing database | The check ends with the engine. Without the database it is noted and repeated later |
+| Found in review, before release: an upgrade whose first start was cut off could leave some listeners running that should have waited | The new version was saved before the pauses | Both are saved together, or neither; the next start does it again |
+| Found while upgrading, before release: after `sutraflow stop`, the engine log said that the engine had been killed | This way of stopping did not note that it was a normal stop | *Engine stopped normally*, and no warning at the next start |
+| Found in review, before release: `sutra listeners waiting` and `start` answered *Unknown command* | The program did not pass them on | They work, and a test checks that every documented command is known |
+| Found in review, before release: a pasted connection string could be saved with the password of the old server | The fields changed before the new password was confirmed | Address and password change together; Cancel changes nothing |
+| A hosted database that accepts only SSL gave no answer without it, and the message blamed the firewall | The message did not name the likely cause | It says to turn SSL on first |
+| In the administration guide, the contents list disappeared from the chapter *Knowledge admin* on | A table there closed the box of the page | The list stays beside every chapter, and the guide build checks it |
 | In the webhook of an alert, `version` held the mode of the server | A wrong value | The version, and the mode beside it |
 
 ## 2.2.4 release gate
 
+- New test `listener-start224`: 40 broker listeners never exceed their group size, also with refused connections and servers that do not answer; the pause after an upgrade, its alert and its start; and after a killed engine the listeners start by themselves with the retries of their trigger.
+- New test `connection-string224`: addresses of hosted services, odd passwords, harmful or incomplete text, and the message of servers that want SSL.
+- New test `guide-settings224`: the guides explain every engine setting and every command.
 - New tests `reliability224` (retries, pause and Resume, one alert per trigger, the webhook, the engine log, a lost engine database) and `files-feeds224` (every archive format, damaged and harmful archives, feeds, notifications); the two new samples in `samples222`.
-- Full suite on the final code: 976 results, 936 passed, none failed, 40 skipped. The round on PostgreSQL in memory (PGlite) is part of it.
+- Full suite on the final code: 998 results, 958 passed, none failed, 40 skipped. The round on PostgreSQL in memory (PGlite) is part of it.
 - The skipped tests need servers of their own. Most of them were run separately, on real servers, and passed: PostgreSQL and MySQL on this machine and over the internet, Kafka (FlowMQ, over TLS), RabbitMQ, ActiveMQ, and a live exchange-rate service.
-- Not run: MongoDB Atlas, which refused this computer's address; the Kafka REST service; and a separate PostgreSQL server that insists on SSL.
+- MongoDB Atlas passed too, 10 of 10, on 26 December.
+- The example receivers were tested with signed messages and a stand-in mail server: PowerShell 5.1 on Windows, and the shell script on Ubuntu (without socat, which only passes the connection on).
+- Not run: the Kafka REST service; and a separate PostgreSQL server that insists on SSL.
 - The new pages looked at in a browser: the settings of a trigger, a paused trigger in Applications, and the engine log. Type checks clean.
 
 ## Previous release: 2.2.3

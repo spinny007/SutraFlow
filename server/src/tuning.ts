@@ -51,6 +51,12 @@ export const ENGINE_FIELDS: Field[] = [
   { k: 'pressureLoopMs', group: 'Back-pressure', name: 'Also stop at event loop delay', help: 'Also stop taking work while the event loop delay (99th percentile) is above this. 0 = memory only.', type: 'number', min: 0, max: 10000, step: 10, unit: 'ms', perEngine: true },
   { k: 'pressureNotReady', group: 'Back-pressure', name: 'Not ready while paused', help: 'Whether /ready answers 503 while the engine takes no work, so a load balancer or Kubernetes sends requests to other engines. Only while another engine takes work, so every engine is never taken out of service.', type: 'select', options: ['when another engine takes work', 'never'], perEngine: true },
   { k: 'pressureGateway', group: 'Back-pressure', name: 'Services when every engine is paused', help: 'refuse: REST, SOAP, MCP and new WebSocket calls that wait for a reply are answered at once with 503 and Retry-After, and no run is written, so a retry makes no second run. queue: they wait in the queue as usual and get 504 after the reply wait. Services that answer at once (202) always queue.', type: 'select', options: ['refuse', 'queue'] },
+  // 2.2.4: listeners after an upgrade, and how many of one kind connect at the same time (listener-start.ts).
+  { k: 'afterUpgrade', group: 'Listeners', name: 'After an upgrade', help: 'pause listeners: they wait until you start them under Applications, one kind of connection after another. start listeners: they start by themselves, in groups. Timers and services are not affected.', type: 'select', options: ['pause listeners', 'start listeners'] },
+  { k: 'startEmail', group: 'Listeners', name: 'Email at once', help: 'Email listeners that begin to connect together, at every start and retry. The next one follows when one is connected, or after 5 seconds without an answer.', type: 'number', min: 2, max: 10, unit: 'listeners' },
+  { k: 'startBroker', group: 'Listeners', name: 'Message brokers at once', help: 'The same for queues and topics.', type: 'number', min: 2, max: 10, unit: 'listeners' },
+  { k: 'startFiles', group: 'Listeners', name: 'Files at once', help: 'The same for folders, SFTP and cloud files.', type: 'number', min: 2, max: 10, unit: 'listeners' },
+  { k: 'startApi', group: 'Listeners', name: 'APIs and online services at once', help: 'The same for every other trigger that asks a service or keeps a connection to it.', type: 'number', min: 2, max: 10, unit: 'listeners' },
 ];
 
 export const SUTRA_FIELDS: Field[] = [
@@ -65,12 +71,13 @@ export const SUTRA_FIELDS: Field[] = [
 ];
 
 /** The environment (or built-in) values, read once at start. */
-const DEFAULTS: Record<string, number | string> = {
+export const DEFAULTS: Record<string, number | string> = {
   workers: config.workerConcurrency, maxStepsPerRun: config.maxStepsPerRun, replyTimeoutMs: config.replyTimeoutMs,
   runRetentionDays: config.runRetentionDays, designRetentionDays: config.designRetentionDays, auditRetentionDays: config.auditRetentionDays, traceSampling: config.traceSampling,
   memoryWorkers: config.memoryWorkers, pollMs: config.pollMs, settingsRefreshMs: settingsCache.ms, memoryMb: config.memoryMb,
   cachePercent: 25, cacheMb: 0, pressure: 'on', pressureStopPct: 80, pressureResumePct: 70, pressureLoopMs: 0,
   pressureNotReady: 'when another engine takes work', pressureGateway: 'refuse',
+  afterUpgrade: 'pause listeners', startEmail: 2, startBroker: 5, startFiles: 10, startApi: 5,
 };
 
 function clean(fields: Field[], values: Record<string, unknown>, only?: (f: Field) => boolean) {

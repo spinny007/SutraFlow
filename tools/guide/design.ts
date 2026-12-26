@@ -525,7 +525,7 @@ const BASE: Chapter[] = [
 <li>If the rows come from a database, you <strong>should</strong> read them page by page, by key (<code>where id &gt; :last order by id limit 1000</code>), and save the last key after each page. A batch that was stopped then continues where it was.</li>
 <li>For SFTP you <strong>should</strong> check the fingerprint of the server and sign in with a key instead of a password. Plain FTP has neither, so avoid it where you can. Put the date into the names of archived files.</li>
 </ul>
-<p>The same thinking helps when you teach large documents to a knowledge base. Stream them into [[knowledgeAdd]] in parts of a few thousand lines, give each part a source name, and use a pgvector knowledge base when there is a lot of text. In a measurement with release 2.1.4, a document of 48 MB in 54 parts used about 140 MB of memory with 32 workers, and afterwards the memory went back to where it had started.</p>`,
+<p>The same thinking helps when you teach large documents to a knowledge base. Stream them into [[knowledgeAdd]] in parts of a few thousand lines, give each part a source name, and use a pgvector knowledge base when there is a lot of text. In a measurement, a document of 48 MB in 54 parts used about 140 MB of memory with 32 workers, and afterwards the memory went back to where it had started.</p>`,
   },
   {
     id: 'dg-data', title: 'Databases and data stores',

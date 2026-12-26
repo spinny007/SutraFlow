@@ -213,15 +213,19 @@ export function requestAcme(onIssued: () => void) {
   return acmeRunning;
 }
 
-/** Daily check: renew Let's Encrypt certificates with fewer than 30 days left. */
-export function startRenewal(onIssued: () => void) {
+/** Twice a day: renew Let's Encrypt certificates with fewer than 30 days left. Returns what stops the check. */
+export function startRenewal(onIssued: () => void): () => void {
   const check = () => {
-    const t = getTls();
-    if (t.mode !== 'acme') return;
-    const info = certInfo();
-    if (!info || !('daysLeft' in info) || (info.daysLeft ?? 0) < 30) requestAcme(onIssued).catch(() => {});
+    // The settings are read at once and fail while the database is away: the next check looks again (2.2.4).
+    try {
+      if (getTls().mode !== 'acme') return;
+      const info = certInfo();
+      if (!info || !('daysLeft' in info) || (info.daysLeft ?? 0) < 30) requestAcme(onIssued).catch(() => {});
+    } catch (e: any) { console.error('Certificate check:', e?.message || e); }
   };
   const timer = setInterval(check, 12 * 3600 * 1000);
   timer.unref?.();
-  setTimeout(check, 10000).unref?.();
+  const first = setTimeout(check, 10000);
+  first.unref?.();
+  return () => { clearInterval(timer); clearTimeout(first); };
 }

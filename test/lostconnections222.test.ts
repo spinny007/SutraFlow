@@ -206,7 +206,7 @@ test('network down, every kind of trigger: no engine stop, no other trigger held
     await listeners.rebuildListeners();
     assert.ok(Date.now() - at < 8000, 'the rebuild does not wait for servers that say nothing');
     await until('the healthy trigger works beside them', () => listeners.listenerStatus.get(`${folder}:${step}`)?.state === 'ok', 3000);
-    assert.ok(open.size > 0, 'the silent server was called');
+    await until('the silent server is called', () => open.size > 0);
     // Now every connection is cut and new ones are refused.
     mode = 'cut'; for (const s of open) s.resetAndDestroy();
     for (const [name, f, t] of ids.slice(0, -1)) await until(`${name} reports it`, () => listeners.listenerStatus.get(`${f}:${t}`)?.state === 'error', 20000);

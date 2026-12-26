@@ -47,9 +47,9 @@ import { ssoSettings, saveSsoSettings, startSignIn, finishSignIn, SsoError } fro
 import { listApprovals, approvalHistory, decideApproval, reassign } from './approvals.js';
 import { deleteItem, renameItem, usageOf, folderContents, deleteFolderTree } from './deletes.js';
 import { audit, listAudit, auditCsv, auditStats, clearAudit } from './audit.js';
-import { overview, applications, setSutraEnabled, requestDrain, requestRestart, restartSutra, resumeSutra, bulkSutras, healthView } from './console.js';
+import { overview, applications, setSutraEnabled, requestDrain, requestRestart, restartSutra, resumeSutra, bulkSutras, healthView, waitingListeners, startWaitingListeners } from './console.js';
 import * as gwa from './gateway/apps.js';
-import { tailEngineLog } from './engine-log.js';
+import { tailEngineLog, engineEnds } from './engine-log.js';
 import * as alerts from './alerts.js';
 import { apiRoutes as gatewayRoutes, gatewayOpenApi, refreshFirewall } from './gateway/gateway.js';
 import { publishedApis } from './gateway/api-publish.js';
@@ -78,7 +78,7 @@ import { tailLog, clearLog, hidesPersonalData } from './logger.js';
 import { maskPersonalData } from './ai/personal-data.js';
 import { registerStudioMcp } from './studio-mcp.js';
 import * as oauth from './connectors/oauth.js';
-import { listenerStatus, listenersSettled } from './listeners.js';
+import { listenerStatus, listenerConnected, listenersSettled } from './listeners.js';
 import { assertReadOnlyPreviewSql, inlineRunData, previewDatabaseQuery } from './connectors/db.js';
 import { testResource, prepare } from './resourceTest.js';
 import { listModels, resolveAiModel, engineOf, rootOf, ollamaPull, ollamaImport } from './ai/providers.js';
@@ -511,6 +511,9 @@ export async function buildAdmin(): Promise<FastifyInstance> {
   app.post('/api/console/engines/:id/drain', async (req: any) => { try { return requestDrain(req.params.id); } catch (e: any) { throw new HttpError(404, e.message); } });
   app.post('/api/console/engines/:id/restart', async (req: any) => { try { return requestRestart(req.params.id); } catch (e: any) { throw new HttpError(/No engine/.test(e.message) ? 404 : 409, e.message); } });
   app.post('/api/console/sutras/:id/resume', async (req: any) => { try { return await oneChangeAtATime(() => resumeSutra(req.params.id)); } catch (e: any) { throw bad(e.message); } });
+  // Listeners that wait after an upgrade (2.2.4): what waits, and starting one kind of connection or all.
+  app.get('/api/console/listeners/waiting', async (req: any) => waitingListeners(id => access.can(caller(req), 'operate', id)));
+  app.post('/api/console/listeners/start', async (req: any) => { try { return await oneChangeAtATime(() => startWaitingListeners(id => access.can(caller(req), 'operate', id), req.body?.kind)); } catch (e: any) { throw bad(e.message); } });
   app.get('/api/console/engine-log', async (req: any) => tailEngineLog(Math.min(5000, Math.max(1, Number(req.query?.lines) || 300))));
   app.post('/api/console/sutras/:id/restart', async (req: any) => { try { return await oneChangeAtATime(() => restartSutra(req.params.id)); } catch (e: any) { throw bad(e.message); } });
   // Stop, Start or Restart many Sutras of one project as one change (2.1.12).
@@ -865,7 +868,7 @@ export async function buildAdmin(): Promise<FastifyInstance> {
   app.post('/api/engine/drain', async (req: any, reply) => {
     if (!lifecycle.shutdown) throw bad('This server cannot be stopped from the API');
     reply.code(202).send({ draining: true, engine: config.engineId, drainMs: config.drainMs });
-    setTimeout(() => { lifecycle.shutdown!().finally(() => { if (req.body?.exit !== false) process.exit(0); }); }, 50);
+    setTimeout(() => { lifecycle.shutdown!().finally(() => { if (req.body?.exit !== false) { engineEnds('info', 'Engine stopped normally'); process.exit(0); } }); }, 50);
   });
 
   app.get('/api/releases/policy', async () => ({ allowed: projects.releasesAllowed() }));
@@ -1542,7 +1545,7 @@ export async function buildAdmin(): Promise<FastifyInstance> {
     return {
     gateway: getGatewaySettings(), status: gatewayStatus, tls: getTls(), cert: certInfo(), acme: getAcmeStatus(),
     routes: listRoutes().filter(r => mine(r.flowId)), schedulerErrors: everything ? schedulerErrors : [],
-    listeners: [...listenerStatus.entries()].filter(([key]) => mine(key.split(':')[0])).map(([, v]) => v),
+    listeners: [...listenerStatus.entries()].filter(([key]) => mine(key.split(':')[0])).map(([key, v]) => ({ ...v, flowId: key.split(':')[0], connected: listenerConnected(key) })),
     engine: {
       workers: engine.concurrency,
       ...Object.fromEntries(q.all<any>(`select status, count(*) n from runs group by status`).map(r => [r.status, r.n])),

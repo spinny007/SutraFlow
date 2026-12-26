@@ -9,7 +9,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
 ![Database](https://img.shields.io/badge/database-SQLite%20%7C%20PostgreSQL-4169e1?logo=postgresql&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Docker-555)
-![Tests](https://img.shields.io/badge/tests-927-success)
+![Tests](https://img.shields.io/badge/tests-949-success)
 
 ![The SutraFlow designer: the sample chat agent with its eight skills, the palettes and the step inspector](docs/guide-images/designer-ai-chat.jpg)
 
@@ -47,7 +47,7 @@
 - **Chat for signed-in people**: published agents hand out signed conversation tokens that expire (administrators clear expired conversations), read who is chatting from a website's own login (claims and scopes), and the chat button carries that login; sample *Chat for customers and support* comes with *Sutra Sample Shop*, a PHP website with its own login and eight chat skills (orders, tracking, returns, invoices, address, products, a person, help), downloadable as a zip and pointed at a local or remote SutraFlow (`samples/sutra-sample-shop`).
 - **Dashboards**: gateway-hosted dashboard pages (`/dash/<name>`) drawn with Apache ECharts served by SutraFlow itself: charts from database queries or any JSON, KPI cards, slicers and filters (bound SQL parameters or JSON filtering), grouping of raw rows, chart settings suggested by AI and checked against an allow-list, a refresh interval with a cache shared by viewers, a security policy per dashboard, PNG/SVG export and an embed script.
 - **Knowledge admin**: one knowledge base shared by many projects, by area (`products`, `hr`), to search or also to change; managed sources keep areas in step with folders, SFTP, SharePoint, Google Drive, web pages, a database or an API (only changed items get new vectors); an MCP search tool per knowledge base; one writer per area, enforced by the engine.
-- **Samples**: 60 working samples to learn from, added from *New Sutra, Samples* or by the installer; everything they store is named `sample_<objective>`, so the installer's *Samples* mode and `sutraflow samples list|add|remove` add them or remove them with their data. None is installed unless chosen.
+- **Samples**: 78 working samples to learn from, added from *New Sutra, Samples* or by the installer; everything they store is named `sample_<objective>`, so the installer's *Samples* mode and `sutraflow samples list|add|remove` add them or remove them with their data. None is installed unless chosen.
 - **Connectors**: HTTP, SOAP with WS-Security, files, SFTP and FTP, PostgreSQL, MySQL, SQL Server, Oracle and SQLite, MongoDB (documents, aggregation and bulk write), Kafka, RabbitMQ and ActiveMQ, email, Firebase, Google Drive, Sheets and Docs, SharePoint and OneDrive, Dropbox, YouTube, Twitch, Discord, Telegram, WhatsApp, Facebook Pages, LinkedIn, X, Wix, Azure Data Factory, Databricks, Python, PowerShell and shell scripts, and any OAuth REST API.
 - **Operations**: an Admin Console for deployed applications (start, stop, tuning, runs, approvals, engines, alerts, gateway traffic, connection limits, users and roles, system accounts, audit log, releases, the database), with graphs drawn by Apache ECharts; clusters of engines on PostgreSQL with a leader, failover and graceful drain, each engine with its own Node memory, set and restarted from the Admin Console; Prometheus metrics, OpenTelemetry traces and JSON logs; single sign-on for people with OpenID Connect or SAML 2.0, with roles from identity-provider groups.
 - **Installer and upgrader**: a page-by-page web installer (administrator, database with a connection test, ports checked free, Node memory, cluster engines) or a silent install from a JSON file; upgrades from 2.1.0 on with a backup, a before-and-after data comparison and an automatic way back, keeping, removing or refreshing the samples; a Samples mode that lists, adds and removes the samples and their `sample_` data; a release unpacked under a web root (Laragon `www`, `htdocs`, IIS) shows only a page saying how to install it, never its settings or keys.
@@ -123,17 +123,19 @@ The guide and the architecture page are built from the code (`npm run guide`, `n
 | WebSocket | WebSocket send (answer, push, broadcast, close), WebSocket client send |
 | Data & mapping | Map JSON Data, Map XML Data, Map data (generic), Parse / Render JSON, Parse / Render XML, Parse / Render CSV, Filter list, Sort list, Aggregate, Transform (JSONata) |
 | Flow control | If / else, Switch, Router, For each, Merge, Wait, Human approval, Set Local Variable, Get Local Variables, Get Properties, Throw error, End, Call Sutra, Return, Error handler, No operation |
-| Files | File trigger, Read file, List / read directory, Write file, Move / copy / delete file |
+| Files | File trigger, Read file, List / read directory, Write file, Move / copy / delete file, Pack files, Unpack archive |
 | SFTP / FTP | Remote file trigger, List, Read, Write, Move / copy / delete remote file |
 | DB Ops | SQL query, SQL update, Call procedure, SQL script, SQL transaction |
+| MongoDB | List collections, Insert, Find, Update, Delete, Bulk write, Aggregate documents |
 | Memory tables | Get Memory Record, Set Memory, Query Memory Records, Delete Memory Records, Refresh Memory Table |
 | Service Bus | Publish message, Queue / topic trigger, Confirm message (Kafka, RabbitMQ, ActiveMQ / AMQP 1.0) |
 | Email | Send email, Email trigger |
 | Firebase | Firestore, Realtime Database, Push notification (FCM) |
-| Apps and social | Connected API call, Google Sheets, Google Drive / Docs (and trigger), SharePoint / OneDrive (and trigger), Dropbox, YouTube (and trigger), Facebook Page (and trigger), WhatsApp (and trigger), Twitch (and live trigger), Discord (and trigger), Telegram (and trigger), LinkedIn (and trigger), X (and trigger), Wix (and trigger) |
+| Apps and social | Connected API call, Google Sheets, Google Drive / Docs (and trigger), SharePoint / OneDrive (and trigger), Dropbox, YouTube (and trigger), Facebook Page (and trigger), WhatsApp (and trigger), Twitch (and live trigger), Discord (and trigger), Telegram (and trigger), LinkedIn (and trigger), X (and trigger), Wix (and trigger), GitHub (and trigger), WordPress, Joomla, Weather, Read feed, Feed trigger, Push notification (ntfy) |
 | Azure Data Factory & Databricks | Run ADF pipeline, ADF pipeline run, ADF run finished trigger, Run Databricks job or notebook, Databricks code block, Databricks SQL |
 | Custom code | JavaScript code (sandboxed), HTML template |
 | Scripts | Python script, PowerShell script, Shell script, Run program (off until an administrator allows scripts) |
+| Dashboards | Dashboard page, Chart, Charts from AI, Dashboard reply |
 | Release | Build package, Check package, Deploy package, Roll back |
 | General | Log, Validate fields, Send to channel, Counter |
 | AI | AI prompt, classify, router, extract, summarize, translate, sentiment, Ollama; AI agent, Ask a person, Hand off to agent, memory, knowledge (add, read document text, search, ask, remove, embed), Call MCP tool, Agent channel, Agent reply, AI guard, AI tool, Reply to AI |
@@ -206,7 +208,7 @@ See the [Administration Guide](docs/sutraflow-admin-guide.html).
 SutraFlow sizes itself: an engine takes its steps at once, queue check and settings refresh from the machine it runs on (from 1 vCPU / 1 GB up), unless environment variables set them. The Admin Console (*Engines → Tuning → This machine*) shows the profile and applies it; `sutra engines machine` prints it.
 
 - Load test: `node tools/loadtest.mjs` (durable or in memory, one or more engines, small or big outputs, a killed engine, a soak, one core and a small heap); big files: `node tools/bigfiletest.mjs`.
-- Results measured for this release are in [docs/benchmarks](docs/benchmarks), and explained in the Administration Guide's *Sizing and performance*, with which services suit which machine and what file sizes to read whole or stream.
+- Measured results are in [docs/benchmarks](docs/benchmarks): load tests of 1.6 to 1.8, soak runs up to 2.1.1, each with its date and machine. They are not repeated for every release. They are explained in the Administration Guide's *Sizing and performance*, with which services suit which machine and what file sizes to read whole or stream.
 
 ## Configuration
 

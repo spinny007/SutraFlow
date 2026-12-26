@@ -68,7 +68,8 @@ export function TuningForm({ fields, values, defaults, readOnly, action, onSaved
 interface EngineTuningData { fields: { engine: Field[] }; defaults: Record<string, number | string>; cluster: Record<string, number | string>; perEngine: Record<string, Record<string, number | string>> }
 
 const ENGINE_FLAGS: Record<string, string> = { workers: 'workers', maxStepsPerRun: 'max-steps', replyTimeoutMs: 'reply-timeout-ms', runRetentionDays: 'retention-days', designRetentionDays: 'design-retention-days', auditRetentionDays: 'audit-retention-days', traceSampling: 'trace-sampling', memoryWorkers: 'memory-workers', pollMs: 'poll-ms', settingsRefreshMs: 'settings-refresh-ms', memoryMb: 'memory-mb',
-  cachePercent: 'cache-percent', cacheMb: 'cache-mb', pressure: 'pressure', pressureStopPct: 'pressure-stop', pressureResumePct: 'pressure-resume', pressureLoopMs: 'pressure-loop-ms', pressureNotReady: 'pressure-not-ready', pressureGateway: 'pressure-gateway' };
+  cachePercent: 'cache-percent', cacheMb: 'cache-mb', pressure: 'pressure', pressureStopPct: 'pressure-stop', pressureResumePct: 'pressure-resume', pressureLoopMs: 'pressure-loop-ms', pressureNotReady: 'pressure-not-ready', pressureGateway: 'pressure-gateway',
+  afterUpgrade: 'after-upgrade', startEmail: 'start-email', startBroker: 'start-broker', startFiles: 'start-files', startApi: 'start-api' };
 // Choices with spaces are written with hyphens on the command line (sutra engines tune --pressure-not-ready never).
 const flags = (v: Record<string, unknown>) => Object.entries(ENGINE_FLAGS).flatMap(([k, f]) => (v[k] !== undefined ? [`--${f}`, String(v[k]).replace(/ /g, '-')] : []));
 

@@ -34,7 +34,7 @@ const ACTIONS: Record<string, string> = {
   'POST /api/gateway/apps/:id/keys': 'Created an app key', 'DELETE /api/gateway/apps/:id/keys/:keyId': 'Revoked an app key',
   'POST /api/gateway/plans': 'Added a plan', 'PUT /api/gateway/plans/:id': 'Changed a plan', 'DELETE /api/gateway/plans/:id': 'Deleted a plan',
   'PUT /api/gateway/firewall': 'Changed the gateway firewall', 'PUT /api/gateway/options': 'Changed gateway options',
-  'POST /api/console/sutras/:id/restart': 'Restarted a Sutra', 'POST /api/console/sutras/:id/resume': 'Resumed a paused trigger', 'PUT /api/console/tuning/engine': 'Tuned the engines', 'PUT /api/console/tuning/engines/:id': 'Tuned an engine', 'PUT /api/console/sutras/:id/tuning': 'Tuned a Sutra',
+  'POST /api/console/sutras/:id/restart': 'Restarted a Sutra', 'POST /api/console/sutras/:id/resume': 'Resumed a paused trigger', 'POST /api/console/listeners/start': 'Started listeners after an upgrade', 'PUT /api/console/tuning/engine': 'Tuned the engines', 'PUT /api/console/tuning/engines/:id': 'Tuned an engine', 'PUT /api/console/sutras/:id/tuning': 'Tuned a Sutra',
   'POST /api/projects/import': 'Imported a project', 'POST /api/projects/:id/copy': 'Copied a project',
   'POST /api/engine/drain': 'Stopped an engine', 'POST /api/engine/housekeeping': 'Deleted old runs',
   'PUT /api/audit/policy': 'Changed the audit retention', 'Audit cleared': 'Cleared the audit log',

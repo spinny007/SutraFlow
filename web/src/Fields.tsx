@@ -344,8 +344,8 @@ function SecretPropertyPick({ id, value, onChange, keyFile }: { id: string; labe
  * its value and adds the property; only the gv reference enters the connection draft. Existing
  * names are never overwritten. Cancellation/unmount clears the masked draft without saving it.
  */
-function CreateSecretProperty({ projectId, names, privateKey, onClose, onCreated }: {projectId: string; names: string[]; privateKey: boolean; onClose(): void; onCreated(name: string): void}) {
-  const [name, setName] = useState(''), [plain, setPlain] = useState(''), [show, setShow] = useState(false);
+export function CreateSecretProperty({ projectId, names, privateKey, onClose, onCreated, start }: {projectId: string; names: string[]; privateKey: boolean; onClose(): void; onCreated(name: string): void; /** A name and value to begin with, as read from a pasted connection string. */ start?: { name: string; value: string }}) {
+  const [name, setName] = useState(start?.name || ''), [plain, setPlain] = useState(start?.value || ''), [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);

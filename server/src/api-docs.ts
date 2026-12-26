@@ -231,6 +231,8 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'PUT /api/console/sutras/:id/enabled': { does: 'Starts or stops a deployed Sutra\'s triggers. Body: `{enabled}`.', cli: 'sutra sutras start | stop <sutra> --project <name>' },
   'POST /api/console/sutras/:id/restart': { does: 'Stops and starts a deployed Sutra\'s triggers.', cli: 'sutra sutras restart <sutra> --project <name>' },
   'POST /api/console/sutras/:id/resume': { does: 'Resumes the paused trigger of a deployed Sutra: it connects again, with its count of failures at zero. For automation, the webhook of the alert *Trigger paused* carries this address.', cli: 'sutra sutras resume <sutra> --project <name>' },
+  'GET /api/console/listeners/waiting': { does: 'Listeners that wait to be started after an upgrade, by kind of connection: `[{id, name, atOnce, waiting}]`, in the projects you may operate.', cli: 'sutra listeners waiting' },
+  'POST /api/console/listeners/start': { does: 'Starts the listeners that wait after an upgrade, in the projects you may operate. Body: `{kind}` with `email`, `broker`, `files` or `api`; without it, all. They connect in groups of the size set in Tuning.', cli: 'sutra listeners start [email|broker|files|api] [--wait [seconds]]' },
   'GET /api/console/engine-log': { does: 'The last lines of the log of the engine that answers: `{file, bytes, lines}`. Query: `lines` (at most 5000).', cli: 'sutra engines log' },
   'POST /api/console/sutras/bulk': { does: 'Stops, starts or restarts many deployed Sutras of one project as one change. Body: `{projectId, action, ids}` with action `stop`, `start`, `restart` or `resume` (only paused triggers); without `ids`, every deployed Sutra of the project. A Sutra already in that state is left alone, and Restart leaves stopped ones stopped. Answers the outcome of each Sutra.', cli: 'sutra sutras stop | start | restart <sutra>... --project <name> (or --all)' },
   'GET /api/console/sutras/:id/tuning': { does: 'A deployed Sutra\'s tuning: runs at once, priority, time limit, retries, step data kept, retention.' },
@@ -315,7 +317,7 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'POST /api/alerts/channels/:id/test': { does: 'Sends a test message through a channel.', cli: 'sutra alerts test <channel>' },
 
   // ---------- server settings ----------
-  'GET /api/server': { does: 'Server settings and state: gateway ports and status, TLS and certificate, routes, listeners, schedule errors, run counts, admin address.' },
+  'GET /api/server': { does: 'Server settings and state: gateway ports and status, TLS and certificate, routes, listeners, schedule errors, run counts, admin address. Each listener has its `flowId`, its `state`, and `connected`: true once it has reached its server. In a cluster, the engine that leads knows the listeners.', cli: 'sutra listeners start --wait' },
   'PUT /api/server/gateway': { does: 'Gateway address and ports. Body: `{host, httpPort, httpsPort}`. The gateway restarts on them.' },
   'PUT /api/server/tls': { does: 'TLS settings. Body: `{mode: "off"|"selfSigned"|"uploaded"|"acme", domains, email, staging, agreeTos, clientCaPem}`.' },
   'POST /api/server/tls/self-signed': { does: 'Makes a self-signed certificate for the domains and uses it.' },
@@ -330,7 +332,7 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'GET /api/scripts/policy': { does: 'Whether script steps (JavaScript, Python) may run on this server.' },
   'PUT /api/scripts/policy': { does: 'Allows or stops script steps. Body: `{allowed}`.' },
   'GET /api/ai/cli-policy': { does: 'AI command-line tools (2.1.8): whether AI providers that use a command-line tool and MCP servers started by a command may run, the allowed command lines (the command line of a connection must start with one, word for word) and further environment variable names the programs get.' },
-  'PUT /api/ai/cli-policy': { does: 'Changes the AI command-line tools policy. Body: `{allowed, commands, env, approve, dismiss}`; any part may be left out. `approve` and `dismiss` name command lines waiting for approval (found in connections when the server was upgraded to 2.1.8): approved ones join the allowed commands. Server settings permission.' },
+  'PUT /api/ai/cli-policy': { does: 'Changes the AI command-line tools policy. Body: `{allowed, commands, env, approve, dismiss}`; any part may be left out. `approve` and `dismiss` name command lines waiting for approval (found in connections when the server was upgraded): approved ones join the allowed commands. Server settings permission.' },
   'GET /api/env-bindings': { does: 'Environment variables projects may read with `${env:NAME}` in their properties, deployment config, logging and connections (2.1.8), and `requested`: names projects use that are not allowed, with where (names only, never values). Server settings permission.' },
   'PUT /api/env-bindings': { does: 'Sets the environment variables projects may read. Body: `{allowed: [names]}`. The server\'s own variables (SUTRA_...) are refused. Server settings permission.' },
   'GET /api/scripts/python': { does: 'Which Python runs Python steps here, and the path an administrator set.', cli: 'sutra python' },

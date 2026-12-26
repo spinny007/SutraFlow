@@ -54,7 +54,7 @@ export const retryWait = (p: RetryPolicy, n: number) => Math.min(Math.max(LONGES
 /** The engine's own database is away: that is not a failure of the trigger's connection. */
 export const ownDatabaseAway = (e: unknown) => (e as any)?.code === 'SUTRA_DB_UNREACHABLE' || /^PostgreSQL cannot be reached|connection to PostgreSQL was lost/.test(String((e as any)?.message ?? e));
 
-export type Cause = 'authentication' | 'permission' | 'address' | 'timeout' | 'certificate' | 'not-found' | 'refused' | 'configuration' | 'other';
+export type Cause = 'authentication' | 'permission' | 'address' | 'timeout' | 'certificate' | 'not-found' | 'refused' | 'configuration' | 'upgrade' | 'other';
 /** Why it failed, for people and for automation, and what to do next. */
 export function causeOf(message: string): { cause: Cause; next: string } {
   const m = String(message || '');

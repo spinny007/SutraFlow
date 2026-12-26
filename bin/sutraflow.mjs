@@ -42,11 +42,11 @@ const HELP = `sutraflow <command>
                              The same without a browser, from a JSON file (passwords as {"env": "NAME"}
                              or {"file": "path"}); --dry-run prints the plan. See docs/install-example.json.
                              upgrade.json: {"from": "<installation>", "backupDir": "...", "start": true,
-                             "samples": "keep|add|remove|refresh"} (samples 2.1.5; production: remove).
+                             "samples": "keep|add|remove|refresh"} (samples; production: remove).
   samples list|add|remove [--folder <installation>] [--no-start]
                              The samples of an installation (this folder by default): list them and
                              their sample_ data, add them (project Samples), or remove them with their
-                             data; a change stops SutraFlow and starts it again (2.1.5).
+                             data; a change stops SutraFlow and starts it again.
   setup [--ports]            Installs the packages and builds SutraFlow (from a source folder), and
                              makes sutraflow.env and the local admin token; asks for the ports when it
                              makes sutraflow.env (or with --ports), checking that each is free.
@@ -78,7 +78,7 @@ const HELP = `sutraflow <command>
   docker cluster up | down | status | logs
                              PostgreSQL, a studio and two engines (docker-compose.cluster.yml).
   image build [--tag name:version] [--base image] [--platform linux/amd64]
-                             Builds the SutraFlow image (2.1.6). From a release package (the offline
+                             Builds the SutraFlow image. From a release package (the offline
                              one holds its runtime packages): no npm and no internet, only the base
                              image (node:24-bookworm-slim, docker pull once or docker load). From a
                              source folder: the Dockerfile, which needs the npm registry.

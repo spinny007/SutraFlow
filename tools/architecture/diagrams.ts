@@ -69,30 +69,46 @@ const row = (x0: number, y: number, w: number, h: number, gap: number, items: [s
   + items.slice(1).map((_x, i) => arrow([[x0 + i * (w + gap) + w, y + h / 2], [x0 + (i + 1) * (w + gap) - 2, y + h / 2]])).join('');
 
 export const DIAGRAMS = {
-  runtime: figure('runtime', 980, 540, 'One SutraFlow server: who talks to it, what runs inside, and what it talks to.',
-    group(240, 20, 500, 500, 'One SutraFlow server (Node.js 24)')
-    + box(20, 50, 180, 64, 'Browser', ['studio, user guide'], 'ext')
-    + box(20, 150, 180, 64, 'sutra CLI, CI', ['packages, Bearer token'], 'ext')
-    + box(20, 290, 180, 64, 'API callers', ['REST, SOAP'], 'ext')
-    + box(20, 400, 180, 64, 'AI assistants', ['MCP tools'], 'ext')
-    + box(264, 50, 200, 64, 'Admin API :4800', ['studio, runs, resources'])
-    + box(264, 150, 200, 64, 'Packages', ['check, deploy, rollback'])
-    + box(264, 290, 200, 64, 'Gateway :8080 / :8443', ['REST, SOAP, TLS, policies'])
-    + box(264, 400, 200, 64, 'MCP endpoint', ['/mcp, Sutras as skills'])
-    + box(510, 50, 210, 110, 'Engine', ['worker slots claim tasks', 'checkpoint after each step', 'activities from palettes'], 'acc')
-    + box(510, 190, 210, 64, 'Timers and listeners', ['leader engine only'])
-    + box(510, 284, 210, 64, 'Cluster beat', ['heartbeat, lease, recovery'])
-    + box(510, 378, 210, 50, 'Housekeeping', ['old runs deleted'])
-    + box(510, 450, 210, 50, 'Metrics, traces, logs')
-    + box(780, 40, 180, 100, 'Outside systems', ['HTTP, SOAP, databases,', 'bus, email, apps, AI'], 'ext')
-    + box(780, 180, 180, 130, 'Storage', ['SQLite or PostgreSQL', 'Sutras, runs, tasks,', 'vault, engines, leases'], 'acc')
-    + box(780, 440, 180, 70, 'Monitoring', ['Prometheus, OTLP, logs'], 'ext')
-    + arrow([[200, 82], [262, 82]]) + arrow([[200, 182], [262, 182]]) + arrow([[200, 322], [262, 322]]) + arrow([[200, 432], [262, 432]])
-    + arrow([[364, 114], [364, 148]]) + arrow([[364, 400], [364, 356]], 'same listener', '', [420, 382])
-    + arrow([[464, 70], [508, 70]]) + arrow([[464, 322], [487, 322], [487, 125], [508, 125]], 'start run', '', [440, 280])
-    + arrow([[615, 190], [615, 162]])
-    + arrow([[720, 80], [778, 80]]) + arrow([[720, 140], [750, 140], [750, 210], [778, 210]]) + arrow([[720, 316], [750, 316], [750, 280], [778, 280]])
-    + arrow([[720, 475], [778, 475]])),
+  runtime: figure('runtime', 1060, 660, 'One SutraFlow server: who talks to it, what runs inside, and what it talks to.',
+    group(220, 20, 600, 620, 'One SutraFlow server (one Node.js 24 process)')
+    + box(20, 50, 170, 72, 'People', ['designer, Admin Console,', 'Approval Center'], 'ext')
+    + box(20, 160, 170, 64, 'sutra, pipelines', ['releases, commands'], 'ext')
+    + box(20, 290, 170, 64, 'API callers', ['REST, SOAP, WebSocket'], 'ext')
+    + box(20, 400, 170, 64, 'AI assistants', ['MCP tools'], 'ext')
+    + box(20, 520, 170, 84, 'Events', ['mailboxes, queues,', 'folders, online services'], 'ext')
+    + box(244, 54, 220, 64, 'Admin API :4800', ['pages, sign-in, roles, audit'])
+    + box(244, 160, 220, 64, 'Releases and config', ['check, deploy, roll back'])
+    + box(244, 290, 220, 64, 'Gateway :8080 / :8443', ['TLS, firewall, keys, plans'])
+    + box(244, 400, 220, 64, 'MCP endpoint', ['/mcp, Sutras as skills'])
+    + box(244, 520, 220, 84, 'Timers and listeners', ['on the leader only', 'connect in groups, retry'], 'acc')
+    + box(520, 54, 270, 110, 'Engine', ['takes steps from a durable queue', 'steps at once: by machine', 'saves after every step'], 'acc')
+    + box(520, 200, 270, 64, 'Memory tables', ['reference data close to the steps'])
+    + box(520, 300, 270, 64, 'Connections and secrets', ['time limits, places, encryption'])
+    + box(520, 410, 270, 64, 'Cluster and health', ['heartbeat, leader, back-pressure'])
+    + box(520, 520, 270, 84, 'Alerts and logs', ['alert rules, engine log, audit log', 'metrics and traces'], 'acc')
+    + box(860, 50, 180, 118, 'Storage', ['SQLite or PostgreSQL', 'Sutras, runs, queue,', 'settings, secrets'], 'acc')
+    + box(860, 286, 180, 92, 'Outside systems', ['databases, brokers, apps,', 'email, files, AI models'], 'ext')
+    + box(860, 520, 180, 84, 'Support and DevOps', ['email, webhook,', 'monitoring'], 'ext')
+    + arrow([[190, 86], [242, 86]]) + arrow([[190, 192], [242, 192]]) + arrow([[190, 322], [242, 322]]) + arrow([[190, 432], [242, 432]]) + arrow([[190, 562], [242, 562]])
+    + arrow([[354, 118], [354, 158]]) + arrow([[464, 86], [518, 86]])
+    + arrow([[464, 322], [492, 322], [492, 135], [518, 135]], 'start runs', '', [440, 262]) + arrow([[464, 432], [492, 432], [492, 135], [518, 135]]) + arrow([[464, 562], [492, 562], [492, 135], [518, 135]])
+    + arrow([[655, 164], [655, 198]]) + arrow([[790, 146], [806, 146], [806, 318], [792, 318]])
+    + arrow([[790, 95], [858, 95]]) + arrow([[790, 345], [858, 345]]) + arrow([[790, 562], [858, 562]]) + arrow([[655, 474], [655, 518]])),
+
+  listeners: figure('listeners', 1070, 310, 'How listeners start. After an upgrade a person starts them. After a restart, a crash or a reboot they start by themselves.',
+    row(20, 40, 150, 76, 26, [
+      ['Engine starts', ['upgrade, restart,', 'crash or reboot'], 'ext'],
+      ['New version?', ['compared with the', 'last start']],
+      ['Listeners wait', ['one alert stays open', 'while they wait'], 'acc'],
+      ['Admin starts them', ['one kind after', 'another, or all'], 'ext'],
+      ['Groups', ['2 to 10 of a kind', 'connect at once'], 'acc'],
+      ['Connected', ['messages, emails and', 'files start runs']],
+    ])
+    + arrow([[271, 116], [271, 160], [745, 160], [745, 118]], 'no: restart, crash or reboot', '', [508, 153])
+    + arrow([[850, 116], [850, 208]], 'refused', '', [882, 168]) + arrow([[790, 210], [790, 118]])
+    + box(724, 210, 230, 76, 'Retry', ['waits as the trigger is configured,', 'then takes its turn again'])
+    + arrow([[724, 248], [642, 248]], 'used up', '', [683, 240])
+    + box(400, 210, 240, 76, 'After last retry', ['keeps retrying or pauses,', 'and an alert tells support'])),
 
   engine: figure('engine', 1080, 520, 'Inside the engine. The facade composes focused services; PostgreSQL is both the durable queue and the source of wake-up hints.',
     group(20, 20, 760, 470, 'server/src/engine')

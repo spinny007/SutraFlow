@@ -150,6 +150,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>News feeds</strong>: [[feedTrigger]] starts a Sutra for each new item of a site, and [[feedRead]] reads the latest ones.</li>
 <li><strong>A note on your phone</strong>: [[ntfy]] sends push notifications. You need no account to begin.</li>
 <li><strong>Easier sign-ins</strong>: when you choose another <em>Service</em> on an OAuth connection, the right scopes come with it. <a href="#linkedin-page-app">LinkedIn company pages</a> are explained step by step.</li>
+<li><strong>Hosted databases in one step</strong>: paste the address your provider shows, and the connection fills itself in. See <a href="#paste-address">Paste connection string</a>.</li>
 <li><strong>New samples</strong>: <em>News feed to social posts</em> and <em>Pack and unpack files</em>.</li>
 </ul>
 <p class="h">New in 2.2.3</p>
@@ -352,7 +353,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <p>You can use properties nearly everywhere. If a setting has an <strong>{x}</strong> button, click it and pick one. In a mapping, write <code>{gv.NAME}</code>. In SQL, properties become part of the statement, while data from the run is always sent safely as a parameter. <a href="#ch-design">Designing Sutras</a> shows both in one query.</p>
 <p class="h">Checkboxes that follow a property</p>
 <p>A checkbox can follow a property too. Click its <strong>{x}</strong> and choose one, for example <code>{{gv.VALIDATE}}</code>. You can then switch something on for test and off for production without touching the Sutra. A Boolean property is best. The values <code>true</code>, <code>1</code>, <code>on</code> and <code>yes</code> mean On, and <code>false</code>, <code>0</code>, <code>off</code> and <code>no</code> mean Off. If the property is empty or has any other value, the activity stops with an error, because guessing would be dangerous.</p>
-<p>The checkbox <em>Validate against schema</em> is off until you tick it, and then it needs a schema. If you use a JSON sample as the schema, it is taken very exactly: every field in the sample is required, and no other field is allowed. If some of your fields are optional, use a real JSON Schema. (Do you have drafts from release 2.0.7 or older? Open them and look at this checkbox once, because it could look ticked in those days without being saved.)</p>
+<p>The checkbox <em>Validate against schema</em> is off until you tick it, and then it needs a schema. If you use a JSON sample as the schema, it is taken very exactly: every field in the sample is required, and no other field is allowed. If some of your fields are optional, use a real JSON Schema. (Do you have very old drafts? Open them and look at this checkbox once, because it could look ticked in those days without being saved.)</p>
 <p>The documentation SutraFlow writes for you contains the settings of every activity. Passwords from the vault are left out. Whatever you type into a script or a description is not, so never write a password there.</p>
 <p class="h">Add a connection</p>
 <ol>
@@ -708,7 +709,7 @@ const ALL_CHAPTERS: Chapter[] = [
 </ul>
 [[img:paths-trigger-data|Sutra Data on a later step: Trigger data (trigger) and only the steps before it on its path.]]
 [[img:paths-ref-origin|Under the SQL field: where each reference comes from, and that run data is sent as a bound parameter.]]
-[[note:Sutras made before 2.1.7|The rule applies to every Sutra from 2.1.7, with no setting to turn it off. Open older Sutras and run the design check: when a step uses a step on another lane, connect that step before it, or move the step after the place where the lanes meet (for example a Merge). The samples follow the rule.]]
+[[note:Older Sutras|The rule applies to every Sutra, with no setting to turn it off. Open older Sutras and run the design check: when a step uses a step on another lane, connect that step before it, or move the step after the place where the lanes meet (for example a Merge). The samples follow the rule.]]
 <p class="h">Reading the lines</p>
 <ul>
 <li><strong>Pointing at a line</strong> shows <em>from step (port) &rarr; to step</em> and highlights the line and both ends.</li>
@@ -774,7 +775,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <table class="t"><thead><tr><th>Kind</th><th>Who sees it</th><th>How you read it</th><th>Where you set it</th></tr></thead><tbody>
 <tr><td><strong>Local variables</strong></td><td>Only this run. When the run ends, they are gone. Two runs never share them, even at the same moment.</td><td><code>{vars.name}</code>, or <code>{vars.1.name}</code> for a value in record 1; [[getVar]]</td><td>[[setVar]] in the Sutra</td></tr>
 <tr><td><strong>Project properties</strong></td><td>All Sutras of the project. Sutras can read them but not change them.</td><td><code>{gv.NAME}</code>, <code>{{gv.NAME}}</code> or <code>get-project-variable('NAME')</code>; [[getProperties]]</td><td>Project &rarr; Configuration, or the deployment config, by an administrator</td></tr>
-<tr><td><strong>Engine properties</strong></td><td>All projects on the server. Sutras can only read them.</td><td><code>{ev.NAME}</code>, <code>{{ev.NAME}}</code> or <code>get-engine-variable('NAME')</code>; [[getProperties]]</td><td>Admin Console → Server → Runtime, by an administrator</td></tr>
+<tr><td><strong>Engine properties</strong></td><td>All projects on the server. Sutras can only read them. (How the engine itself works is set elsewhere: <a href="#ch-engine-settings">Engine settings explained</a>.)</td><td><code>{ev.NAME}</code>, <code>{{ev.NAME}}</code> or <code>get-engine-variable('NAME')</code>; [[getProperties]]</td><td>Admin Console → Server → Runtime, by an administrator</td></tr>
 </tbody></table>
 <p>You rarely have to type these names. Wherever you see an <strong>{x}</strong> button, click it and pick the property from the list. It works for folders, addresses, schedules, limits, queues, connections and much more. If an administrator changes a value, running engines notice it at once. Things that are set up when you deploy, such as a gateway path or a timer, are set up again with the new value.</p>
 <p>A project property has a type: string, number, boolean or secret. A <strong>secret</strong> property points to a value in the vault, and Get Properties never shows it. In SQL, properties are written into the statement as text, which is useful for the name of a table. Values from a request or an earlier step are always sent safely as parameters.</p>
@@ -798,7 +799,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>An ID can come from the data, <code>{{input.orderId}}</code>, so a For-Each over orders keeps one record per order instead of overwriting one value.</li>
 <li>The values belong to the run: two runs at the same moment each have their own records, even with the same IDs.</li>
 <li>After a test, the Set Local Variable step's Output tab lists what it set under <em>Result</em> (<code>1.name = "Jane Doe"</code>). Its output is its input, passed on.</li>
-<li>Steps made before 2.1.3 have no Record ID: they set plain variables, read as <code>{vars.name}</code>, as before. Clearing a step's Record ID does the same.</li>
+<li>Some older steps have no Record ID: they set plain variables, read as <code>{vars.name}</code>, as before. Clearing a step's Record ID does the same.</li>
 </ul>
 <p><em>Sample: Counter, Wait and Sutra variables</em> sets records 1 and 2, reads them back and compares them with a Counter, which the server keeps across runs.</p>
 <p class="h">The deployment config file</p>
@@ -1754,7 +1755,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <ul>
 <li>The file is read piece by piece. Every <em>Rows per batch</em> rows (1,000 by default) go out on the <strong>batch</strong> port as <code>{input.rows}</code>, with <code>{input.batch}</code> (1, 2, 3 ...), <code>{input.count}</code> and <code>{input.file}</code>. The steps connected to batch start at once, while reading goes on.</li>
 <li>When the whole file is read, <strong>out</strong> gives the file details with <code>{input.count}</code> (rows) and <code>{input.batches}</code>: connect the steps that should run once, at the end, there.</li>
-<li>Only a few batches are in memory or in the work queue at a time: reading pauses while more wait than the engine runs at once, or while the batches handed on (waiting or running) hold more than 8 MB of input (<code>SUTRA_STREAM_BUFFER_MB</code>), and one batch always goes on (back pressure). Memory and disk use stay the same for a 10 MB file and a 10 GB one. Measured in 2.1.4: a 48 MB document streamed in 54 parts of 2,000 lines into a pgvector knowledge base with 32 workers peaked at about 140 MB of live heap instead of 300 MB, in the same time, and the engine was back at its starting memory after the run.</li>
+<li>Only a few batches are in memory or in the work queue at a time: reading pauses while more wait than the engine runs at once, or while the batches handed on (waiting or running) hold more than 8 MB of input (<code>SUTRA_STREAM_BUFFER_MB</code>), and one batch always goes on (back pressure). Memory and disk use stay the same for a 10 MB file and a 10 GB one. In a measurement, a 48 MB document streamed in 54 parts of 2,000 lines into a pgvector knowledge base with 32 workers peaked at about 140 MB of live heap instead of 300 MB, in the same time, and the engine was back at its starting memory after the run.</li>
 <li>The time limit of a streaming step counts from its last batch, so a long file is not cut off while it keeps sending batches.</li>
 <li>The run keeps a summary of each batch in <code>{steps.Read orders}</code> (number, count, file), not its rows: map the rows from <code>{input.rows}</code> in the step on the batch port.</li>
 <li>Each batch is a step of its own, and counts towards <em>Steps per run</em> (10,000 by default): for 10 million rows, use batches of 5,000 or more, or raise the limit.</li>
@@ -1807,6 +1808,16 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 [[img:mailbox-step|The Mailbox step searches for unread emails.]]
 <p class="h">Database connections</p>
 <p>All databases use the same kind of connection. Under Resources, add <em>Database (DB Ops)</em>, choose the type, fill in the server, and click <strong>Test connection</strong>. It tells you at once whether it worked.</p>
+<p class="h" id="paste-address">Paste connection string</p>
+<p>Many hosted databases, such as Prisma Postgres, Neon, Supabase or Aiven, show you one long address instead of single values. You do not have to take it apart yourself:</p>
+<ol>
+<li>In the portal of your database, open <em>Connect</em> and copy the address. It begins with <code>postgres://</code> or <code>mysql://</code>. If the portal hides the password, let it show the password first.</li>
+<li>In your database connection, paste it into <strong>Paste connection string</strong>. Host, port, database, user and SSL are filled in at once. You see dots, because the address holds your password.</li>
+<li>A window opens for the password. Check the suggested name, for example <code>DB_PASSWORD</code>, and choose <strong>Create and select</strong>. Your password is now an encrypted Secret property.</li>
+<li>Choose <strong>Test connection</strong>, then <strong>Save</strong>.</li>
+</ol>
+[[img:connection-paste|The address is pasted: the fields are filled in, and the password becomes a Secret property.]]
+<p>SutraFlow does not keep the pasted text. If the test gets no answer, look at <em>Encrypt connection (TLS)</em> first: many hosted servers do not answer without it.</p>
 <p>For a database on your own machine, simply type the values. For one on another server, put the host, the database and the user into project properties and choose the password from a Secret property. Test and production can then each have their own.</p>
 [[img:connection-postgres-local|PostgreSQL on this machine: 127.0.0.1, port 5432, database and user typed in.]]
 [[img:connection-postgres-remote|PostgreSQL in the cloud: host, port, database and user from Project properties, the password from a Secret property, TLS on.]]
@@ -2078,7 +2089,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <p>Sometimes the work takes longer than <em>Answer within</em>, or the agent waits for a person. The caller then gets a job id at once and asks for the answer later: with <code>GET /chat/&lt;name&gt;/jobs/&lt;id&gt;</code>, with the job argument of the MCP tool, with <code>tasks/get</code> in A2A, or with the message <code>status &lt;id&gt;</code> in the OpenAI API. The same agent can run on several servers. If they use one PostgreSQL database, they share the conversations.</p>
 <p class="h">Conversations and who is chatting</p>
 <ul>
-<li><strong>A conversation has a token.</strong> SutraFlow signs it and sends it with every answer. It is called <code>sessionId</code> in the chat API, <code>X-Session-Id</code> for OpenAI-compatible clients, <code>contextId</code> in A2A and <code>session</code> for the MCP tool. The caller sends it back to go on with the conversation, and the chat page and widget do this for you. Only the caller who began the conversation can use it, and only for the time in <em>Conversation lasts</em> on the agent channel, which is 24 hours unless you change it. If the token is missing, altered, somebody else's or too old, or if the client made one up, a new conversation begins. In your Sutra, the id of the conversation is <code>{trigger.sessionId}</code>. (Clients that made up their own session ids before 2.1.5 now have to send back the token they are given.)</li>
+<li><strong>A conversation has a token.</strong> SutraFlow signs it and sends it with every answer. It is called <code>sessionId</code> in the chat API, <code>X-Session-Id</code> for OpenAI-compatible clients, <code>contextId</code> in A2A and <code>session</code> for the MCP tool. The caller sends it back to go on with the conversation, and the chat page and widget do this for you. Only the caller who began the conversation can use it, and only for the time in <em>Conversation lasts</em> on the agent channel, which is 24 hours unless you change it. If the token is missing, altered, somebody else's or too old, or if the client made one up, a new conversation begins. In your Sutra, the id of the conversation is <code>{trigger.sessionId}</code>. (Clients that made up their own session ids in older versions now have to send back the token they are given.)</li>
 <li><strong>The chat page remembers what was said.</strong> The browser keeps the last 200 messages with the token, so they are still there after a reload. An answer that is still being worked on, perhaps because a person has to decide, appears when it is ready, even if the page was closed in between. <em>New conversation</em> at the top begins again and clears what the browser kept. A conversation that has expired, or whose token is no longer valid, also begins with an empty page. The server stores nothing extra for this. What the agent remembers is in its AI memory store.</li>
 <li><strong>You can know who is chatting.</strong> With a JWT policy, your Sutra gets the checked details of the person: <code>{trigger.caller.subject}</code>, <code>{trigger.caller.claims.name}</code>, <code>{trigger.caller.claims.role}</code> and <code>{trigger.caller.scopes}</code>. Use them to treat customers and support staff differently, and to show people only their own data.</li>
 <li><strong>The chat button can use the login of your website.</strong> Before the widget script, your page sets <code>window.SutraChat = { token: () =&gt; accessToken }</code>. This can be a value or a function that gets a fresh token. The chat sends it along as a bearer token, and asks for a new one when it has expired. The sample <em>Chat for customers and support</em> brings a PHP website that does this (<code>samples/sutra-sample-shop</code>). The <a href="#ch-dg-bp-chat">chat blueprint</a> in the Sutra Design Guide explains the idea behind it.</li>
@@ -2116,7 +2127,7 @@ ollama pull nomic-embed-text   # vectors (about 270 MB)</pre>
 <tr><td>Pinecone</td><td>A hosted service, nothing to run</td><td>Create an index whose dimension matches the vector model (see below), and enter its address and API key</td></tr>
 </tbody></table>
 <p class="h">Search index (pgvector)</p>
-<p>A knowledge base in PostgreSQL finds passages through a search index (HNSW), so it stays fast while it grows. A new table gets the index at once. A table from before 2.1.0, or one that already holds passages, needs an administrator to build it once: <em>Admin Console, Operate, Knowledge search</em>, <strong>Check</strong>, then <strong>Build search index</strong>. A <em>Remove knowledge</em> step with <em>build search index</em> does the same. It takes a few minutes for each million passages, and you can go on adding documents meanwhile.</p>
+<p>A knowledge base in PostgreSQL finds passages through a search index (HNSW), so it stays fast while it grows. A new table gets the index at once. A very old table, or one that already holds passages, needs an administrator to build it once: <em>Admin Console, Operate, Knowledge search</em>, <strong>Check</strong>, then <strong>Build search index</strong>. A <em>Remove knowledge</em> step with <em>build search index</em> does the same. It takes a few minutes for each million passages, and you can go on adding documents meanwhile.</p>
 <p>The index is worth it. Without it, every search looks at every passage. In a test of six hours with 457,000 passages, a search went from under 2 seconds to 27. You need pgvector 0.8 or later, and vectors of at most 2,000 numbers. Several knowledge bases can share one table, and each still gets all its results.</p>
 <p><strong>pgvector on Windows with Laragon:</strong> <em>Development machines</em> tells you where to download it and which three files to copy. Then run this in HeidiSQL or psql: <code>CREATE EXTENSION IF NOT EXISTS vector;</code></p>
 <p><strong>pgvector on Linux</strong> (Debian or Ubuntu with the PostgreSQL apt repository):</p>
@@ -2698,7 +2709,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <li>Deploy the Sutra first, then enter the address and the verify token in the Meta app: Meta checks the address at that moment. 403 means that the verify token is not the same, 404 that nothing is deployed at that path, 503 that a secret is missing on the connection.</li>
 <li>Use a separate Meta app, or at least a separate number, for the test server: a Meta app has one address.</li>
 </ol>
-<p><strong>Meta API version.</strong> Meta ends each version about two years after the next one comes out. SutraFlow [[version]] uses v27.0 and never changes it by itself on a running server. If Meta answers with another version than the one requested, <strong>Test connection</strong> tells you. Then upgrade SutraFlow, or set <em>API version</em> on the connection.</p>
+<p><strong>Meta API version.</strong> Meta ends each version about two years after the next one comes out. SutraFlow uses v27.0 and never changes it by itself on a running server. If Meta answers with another version than the one requested, <strong>Test connection</strong> tells you. Then upgrade SutraFlow, or set <em>API version</em> on the connection.</p>
 [[img:github-connection|The GitHub connection. The token and the webhook secret are picked from Secret properties; their values never show.]]
 <p class="h">sutra connect</p>
 <pre>sutra connect "Sample Google (Drive and YouTube)" --project Media --server https://prod-engine:4800 --token $TOKEN</pre>
@@ -2713,7 +2724,7 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>A Certificate property</td><td><code>{{gv.KAFKA_CA}}</code>: a project or engine property of type <strong>certificate</strong> holding the PEM text or a file path</td><td>Containers and test servers: paste the certificate once; every connection that names it follows a change.</td></tr>
 <tr><td>A Private key property</td><td><code>{{gv.KAFKA_KEY}}</code>: type <strong>private key</strong>, kept encrypted in the vault like a Secret, never shown again</td><td>Client keys when no key file can be placed on the server.</td></tr>
 </tbody></table>
-<p>You can use Windows and Linux paths. On Linux and macOS, a backslash also counts as a folder separator, so a deployment config written on Windows (<code>certs\\ca.pem</code>) works without changes. Only the account that runs SutraFlow should be able to read a key file. The passphrase of a key is always a Secret property. Connections from before 2.1.1 keep the PEM text that was pasted into them.</p>
+<p>You can use Windows and Linux paths. On Linux and macOS, a backslash also counts as a folder separator, so a deployment config written on Windows (<code>certs\\ca.pem</code>) works without changes. Only the account that runs SutraFlow should be able to read a key file. The passphrase of a key is always a Secret property. Older connections keep the PEM text that was pasted into them.</p>
 <p>Passwords and other secrets are always chosen from Secret properties. Their values are entered under Configuration, Project variables, and for engine properties by administrators in the Admin Console. They are never entered in the connection.</p>
 <p>Whether a connection needs a CA certificate at all, and why: <a href="sutraflow-user-guide.html#ca-certificate">Do I need a CA certificate?</a> in the user guide.</p>
 [[tip:Good practice|Use separate accounts for each environment, such as a test YouTube channel, a test factory and a test workspace.<br>Give each account only the scopes and roles that the Sutras use.<br>Use Test connection after every deployment, in the Admin Console or the Releases check.]]`,
@@ -3094,7 +3105,7 @@ sutra deploy shop-1.4.0.sutra --server https://prod:4800 --token $SUTRA_TOKEN</p
 <li><strong>Knowledge admin</strong> (Server permission) lists every knowledge base with its home project. You can share one as a server knowledge base, with every project or with chosen projects and areas. You can add managed sources that keep areas in step (Sync now, Re-index, History, Export as Sutra), offer the MCP search tool, and use Rebuild vectors. See <a href="#ch-knowledge-admin">Knowledge admin</a>.</li>
 <li><strong>Traceability</strong> (View permission) shows the runs of every project you may see, by outcome (done, failed, cancelled, open), over the last hour to 90 days. Open a project for its Sutras, deployed or not, with their ids, success rate, last run and last failure. Open a Sutra for its runs. <em>Find a run</em> accepts a run id or its first characters, the person who started it, or any value in the data it started with, such as an order number.
 <p>A run shows its ids (run, Sutra, project, each with Copy), who started it and with which data, its reply and its log. You see every step with its status, try, time, engine and error, and can open its full input and output. The runs it called, or was called by (Call Sutra), are one click away. <em>Download</em> saves the whole run as JSON.</p>
-<p><strong>Started by</strong> names a person, an API client, the system or another run. A person is named by the account, for Run in the designer or the Admin Console. An API client is named by the method of the security policy and the caller it found: the subject of the token, the name of the API key or the user, with the address and the gateway app. Where the route has no policy, it is <em>anonymous</em>. The system is a timer, listener, channel or alert. Runs from before 2.1.0 show only the kind of starter. How much data a step shows depends on the <em>Step data</em> tuning of the Sutra: all, only for failed runs, or none.</p></li>
+<p><strong>Started by</strong> names a person, an API client, the system or another run. A person is named by the account, for Run in the designer or the Admin Console. An API client is named by the method of the security policy and the caller it found: the subject of the token, the name of the API key or the user, with the address and the gateway app. Where the route has no policy, it is <em>anonymous</em>. The system is a timer, listener, channel or alert. Very old runs show only the kind of starter. How much data a step shows depends on the <em>Step data</em> tuning of the Sutra: all, only for failed runs, or none.</p></li>
 <li><strong>Approvals</strong>: what waits for a person and for whom (roles, accounts, progress, due time), with a button to open the <a href="#ch-approvals">Approval Center</a>, where the approvers decide.</li>
 <li><strong>Releases</strong> is how a production server receives Sutras. Choose a release zip or a <code>.sutra</code> package. You see its Sutras, the secrets that are present or missing on this server, where it was built, and its deployment config. If necessary, change the project or choose another config. Then choose <em>Deploy</em>. Below, you find the current package of every project with its history. <em>Roll back</em> returns to the one before, and <em>Deploy again</em> to any earlier one.</li>
 <li><strong>Engines</strong> shows the name of the cluster and every engine that shares the database, with its name, whether it is alive or silent, the leader, the running steps, the heartbeat, the Node memory and <em>May lead</em>.
@@ -3120,22 +3131,7 @@ sutra engines drain engine-2</pre>
 [[img:console-panel|The Console panel: what was done, its output, and the same action as commands to copy.]]
 <p class="h">Tuning</p>
 <p>Tuning changes how deployed Sutras run, while they run. Every engine applies a change within a heartbeat, without a restart. Values set by environment variables stay the defaults, and an empty field returns to them.</p>
-<table class="t s"><thead><tr><th>Engine tuning</th><th>What it does</th></tr></thead><tbody>
-<tr><td>Steps at once</td><td>Steps one engine runs at the same time. Set for all engines, or for one engine (a bigger machine, or 0 for a studio that should not run work).</td></tr>
-<tr><td>Steps per run limit</td><td>Stops runs that take more steps, such as loops that never end.</td></tr>
-<tr><td>Reply wait</td><td>How long REST, SOAP and MCP callers wait for a reply step. A REST service may set its own <em>Reply wait</em>, which is used instead.</td></tr>
-<tr><td>Keep finished runs, Keep audit entries</td><td>Days before housekeeping deletes them.</td></tr>
-<tr><td>Keep design runs</td><td>Days before housekeeping deletes finished design runs (tests, debugging, drafts); 7 by default, and 0 keeps them as long as finished runs.</td></tr>
-<tr><td>Trace sampling</td><td>Share of runs sent to the OpenTelemetry collector.</td></tr>
-</tbody></table>
-<table class="t s"><thead><tr><th>Sutra tuning</th><th>What it does</th></tr></thead><tbody>
-<tr><td>Runs at once</td><td>More runs wait as <em>queued</em> and start, oldest first, when one ends. Protects a slow partner system or a database.</td></tr>
-<tr><td>Priority</td><td>Steps of higher priority Sutras are taken from the shared work queue first.</td></tr>
-<tr><td>Run time limit</td><td>Runs still open after this many minutes are cancelled with an error.</td></tr>
-<tr><td>Retries, First retry after</td><td>For steps whose own settings have no retries.</td></tr>
-<tr><td>Step data in history</td><td><em>all</em>, <em>errors only</em> (step data is kept only for runs that did not finish well), or <em>none</em> (for personal or bulky data).</td></tr>
-<tr><td>Keep finished runs</td><td>Days for this Sutra, instead of the engine setting.</td></tr>
-</tbody></table>
+<p>All settings, in plain words and with advice on when to change them, are in <a href="#ch-engine-settings">Engine settings explained</a>.</p>
 [[img:console-tuning|Tuning of one deployed Sutra. Empty fields show what they mean when left empty.]]
 [[img:console-engines|Engines with their tuning for every engine, and Steps at once for one engine.]]
 <p>Sutra tuning applies to every run of the deployed Sutra. It does not matter whether a REST or SOAP request, a timer, a file, a mailbox, a queue, an MCP skill, a channel or the Run API starts it. Test and debug runs from the designer are not tuned. Runs started by Call Sutra always start. They count toward the limit, but never wait behind their own caller. The tuning stays when you deploy a new version. Tuned Sutras show <em>tuned</em> in Applications.</p>
@@ -3209,7 +3205,7 @@ sutra gateway stats --period 24h</pre>
 [[img:console-audit|The audit log: who did what, where and with what result, with filters and Export CSV.]]
 <p class="h">Server</p>
 <p><strong>Runtime</strong> allows script activities (Python, PowerShell, programs) and release activities. They are off until an administrator turns them on. It also shows the interpreters that were found.</p>
-<p><strong>AI command-line tools</strong> concerns AI providers that use the command-line tool of Claude, Gemini or Codex, and MCP client connections that start with a command. Both run a program on the server. They therefore run only when this switch is on, and only for the command lines listed. An entry is the name of a tool, such as <code>claude</code>, or a whole MCP command, such as <code>npx -y @modelcontextprotocol/server-filesystem</code>. Never list only <code>npx</code> or <code>node</code>, because this would allow anything. AI tools run in an empty folder and refuse flags that let them act without asking. They get only the system path, home, temporary folder, locale and the environment variables listed here. After the upgrade to 2.1.8, the switch is off on every server. Command lines found in existing connections appear under <em>Waiting for approval</em>, with the place where they were found. None runs until an administrator approves it.</p>
+<p><strong>AI command-line tools</strong> concerns AI providers that use the command-line tool of Claude, Gemini or Codex, and MCP client connections that start with a command. Both run a program on the server. They therefore run only when this switch is on, and only for the command lines listed. An entry is the name of a tool, such as <code>claude</code>, or a whole MCP command, such as <code>npx -y @modelcontextprotocol/server-filesystem</code>. Never list only <code>npx</code> or <code>node</code>, because this would allow anything. AI tools run in an empty folder and refuse flags that let them act without asking. They get only the system path, home, temporary folder, locale and the environment variables listed here. The switch is off on every new server, and after an upgrade from an older version without it. Command lines found in existing connections appear under <em>Waiting for approval</em>, with the place where they were found. None runs until an administrator approves it.</p>
 <p><strong>Environment variables for projects</strong> lists the environment variables of the server that projects may read with <code>\${env:NAME}</code>. Names that projects use but may not read are shown with <em>Allow</em>. Variables whose names start with <code>SUTRA_</code> belong to the server and are never given to projects.</p>
 <p><strong>Gateway &amp; TLS</strong> has the ports and the certificate of the gateway, your own or from Let's Encrypt. <strong>Database</strong> shows the database in use and moves it to PostgreSQL (<a href="#ch-move-postgres">Moving to PostgreSQL</a>).</p>
 [[img:console-runtime|Server, Runtime: what scripts and releases may do on this server.]]
@@ -3236,7 +3232,7 @@ sutra user list</pre>`,
 <p class="h">Reconnecting after a lost connection</p>
 <p>On PostgreSQL, the Database page also sets how an engine opens its database connection again after it was lost, for example through a database restart or a network problem. You can set <strong>Tries</strong> (1 to 5, default 1), <strong>Wait between tries</strong> (0 to 2,000 ms, default 500) and <strong>Time per try</strong> (0.5 to 10 s, default 3). The engine pauses while a statement waits for the connection. The page shows the longest pause that these values allow. Keep it to a few seconds.</p>
 <p>A statement that cannot reach the database fails at once, and the work around it tries again: steps by their retry settings, listeners at their next poll, and the cluster heartbeat at its next beat. At the start, an engine always tries 10 times with growing waits. The settings apply at once to the engine where you save them, and to the others after their next start.</p>
-<p><strong>Admin Console &rarr; Server &rarr; Database</strong> shows the database in use. Fill in host, port, database, user, password and SSL:</p>
+<p><strong>Admin Console &rarr; Server &rarr; Database</strong> shows the database in use. Fill in host, port, database, user, password and SSL, or paste the address of a hosted database into <strong>Paste connection string</strong>. Use its direct address, not the one of a connection pooler:</p>
 <table class="t"><thead><tr><th>SSL</th><th>Use for</th></tr></thead><tbody>
 <tr><td>off</td><td>PostgreSQL on this machine or a trusted private network</td></tr>
 <tr><td>require</td><td>Encrypted; the server's certificate is not checked. Servers with their own (self-signed) certificate</td></tr>
@@ -3589,13 +3585,13 @@ export const ADMIN_PARTS: [string, string[]][] = [
   ['Getting started', ['admin-role', 'plan']],
   ['Installing and upgrading', ['install', 'install-silent', 'samples-data', 'upgrade', 'install-dev']],
   ['Running SutraFlow', ['launcher', 'data', 'move-postgres', 'monitoring', 'trigger-retries']],
-  ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-health']],
+  ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-settings', 'engine-health']],
   ['Docker, Kubernetes and the application lifecycle', ['docker-basics', 'containers', 'lifecycle', 'add-application', 'cluster-console', 'docker-faq']],
   ['The Admin Console', ['console', 'knowledge-admin']],
   ['Security and connections', ['secrets', 'prod-connections']],
   ['Releases on servers', ['deploy-releases', 'redeploy-approval', 'config-files', 'ci-pipelines']],
   ['The admin API', API_CHAPTER_IDS],
-  ['Reference and troubleshooting', ['command-guide', 'commands', 'admin-trouble']],
+  ['Reference and troubleshooting', ['command-guide', 'command-glossary', 'commands', 'admin-trouble']],
 ];
 
 /** Each guide's chapters by its parts. Every chapter is in exactly one part of one guide; the build fails otherwise. */

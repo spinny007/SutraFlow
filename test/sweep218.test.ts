@@ -86,6 +86,7 @@ const REVIEWED: Record<string, string> = {
   'GET /api/events': 'each event checked against the run\'s project when sent',
   'GET /api/server': 'routes, listeners and timer errors filtered to the caller\'s projects without Server settings',
   'GET /api/access/permissions': 'the list of permissions',
+  'GET /api/console/listeners/waiting': 'counts only listeners of projects the caller may operate',
   'GET /api/console/overview': 'figures filtered by the caller\'s projects (console.ts)',
   'GET /api/console/apps': 'filtered by the caller\'s projects (console.ts)',
   'GET /api/console/tuning': 'engine values only',

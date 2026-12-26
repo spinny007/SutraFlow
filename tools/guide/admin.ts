@@ -424,7 +424,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p>Nobody needs to know which engine leads. There is no leader to choose or configure: engines elect one among themselves (<em>Never lead</em> keeps one out of it).</p>
 <p class="h">Keep PostgreSQL near the engines</p>
 <p>Every step is several database round trips, and the cluster's leader, queue and heartbeats run through the database. Put PostgreSQL in the same data centre or cloud region as the engines, with a round trip of about 2 ms or less (<code>SELECT 1</code> from an engine machine). A managed PostgreSQL in the engines' region is ideal.</p>
-<table class="t"><thead><tr><th>Measured 4 November 2026, image 2.1.6, two engines</th><th>Round trip</th><th>Result</th></tr></thead><tbody>
+<table class="t"><thead><tr><th>Measured with two engines</th><th>Round trip</th><th>Result</th></tr></thead><tbody>
 <tr><td>PostgreSQL 18.2 on the same machine</td><td>0.4 ms</td><td>Ready in 4 s; 120 simultaneous calls answered in 3.9 s, steps shared by both engines, each step once; leader killed: 8 of 8 slow calls answered, new leader in 5.6 s; <code>docker stop</code> drained and exited 0</td></tr>
 <tr><td>Hosted PostgreSQL 17.2 over the internet (through the provider's connection pooler)</td><td>75 ms</td><td>The cluster started, deployed once, elected one leader and showed no errors. But each call took 3 to 8 s instead of 0.15 s, and 120 calls at once were not answered within 60 s.</td></tr>
 </tbody></table>
@@ -581,7 +581,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <p class="h">Database</p>
 <ul>
 <li><strong>SQLite</strong> is a file in the data folder, named <code>sutra.db</code> unless you choose another name. There is nothing to install. SQLite has no user names or passwords. The permissions of the data folder protect the file, and the vault encrypts the secrets inside it with <code>data/master.key</code>.</li>
-<li><strong>PostgreSQL</strong> needs the host, port, database, user, password and the SSL mode. Choose <em>off</em> on this machine or a trusted network, <em>require</em> to encrypt, and <em>verify</em> to check the certificate as well, for hosted PostgreSQL. <em>Create it when missing</em> creates the database if the user is allowed to (CREATEDB).
+<li><strong>PostgreSQL</strong> needs the host, port, database, user, password and the SSL mode. If your provider shows one address (<code>postgres://...</code>), paste it into <strong>Paste connection string</strong>, which fills in all of them. Take the direct address and not the one of a connection pooler, because the engines wake each other and hold locks over this connection. Choose <em>off</em> on this machine or a trusted network, <em>require</em> to encrypt, and <em>verify</em> to check the certificate as well, for hosted PostgreSQL. <em>Create it when missing</em> creates the database if the user is allowed to (CREATEDB).
 <p><strong>pgvector</strong> is required by default. <strong>Test connection</strong> enables it if it is installed on the server, and otherwise explains how to install it. Choose <em>Continue without pgvector</em> only if you will not keep a knowledge base in PostgreSQL. You can go on only after the test has passed. The password is stored separately from the address, in <code>sutraflow.env</code> as <code>SUTRA_DB_PASSWORD</code>. Only the account of this server can read the file.</p></li>
 </ul>
 [[img:install-database|Database: PostgreSQL tested, with pgvector enabled in the new database.]]
@@ -741,8 +741,26 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <li>Work that is waiting is kept in the database, and the new version continues it when it starts. This includes approvals, timers, queued runs, steps that wait to retry, and runs that wait for a connection.</li>
 <li>During the upgrade, the gateway does not answer. Callers of REST, SOAP and MCP services get no reply for those minutes, and listeners pick up files and messages afterwards. Choose a quiet time. In a cluster, upgrade the folder of every engine before you start any of them, as described below.</li>
 </ul>
+<p class="h" id="upgrade-listeners">Listeners before and after an upgrade</p>
+<p>A listener is a trigger that waits for something outside: a mailbox, a queue, a folder or an online service. When many of them connect at the same moment, a mail server or broker can refuse some of them. From 2.2.4, SutraFlow therefore works as follows:</p>
+<ol>
+<li><strong>Before the upgrade</strong>, stop listeners only if it is needed. The upgrade itself stops the engine in an orderly way and keeps waiting work. Stop a Sutra first (<em>Admin Console &rarr; Applications &rarr; Stop</em>) if one of its steps takes longer than the time to finish at a stop, 30 seconds by default, and must not run twice, such as a payment or a large upload. Let its open runs finish. A Sutra that you stopped stays stopped after the upgrade, until you start it.</li>
+<li><strong>After the upgrade</strong>, all listeners are paused. Timers and services (REST, SOAP, MCP) work at once. Queued messages, emails and files wait at their source. Messages on a topic without a durable subscription, and WebSocket messages, are missed while a listener is paused.</li>
+<li><strong>Check the server</strong>, then open <em>Applications</em> or <em>Overview</em>. Start one kind of connection after another: <em>Email</em>, <em>Message brokers</em>, <em>Files</em>, <em>APIs and online services</em>, or press <em>Start all</em>. To begin with one important Sutra, press <em>Start</em> in its row.</li>
+</ol>
+<p>From a shell: <code>sutra listeners waiting</code> shows what waits, and <code>sutra listeners start broker</code> starts one kind (<code>email</code>, <code>broker</code>, <code>files</code>, <code>api</code>; without a kind, all). The command returns when they have been told to start. Add <code>--wait</code>, or <code>--wait 120</code> for a longer time, and it returns when they are connected; if one is not, it names it and ends with exit code 1. In a cluster, send it to the engine that leads. You need the Operate permission on the projects. The alert rule <em>Trigger paused</em> sends one alert as long as listeners wait.</p>
+<p>Listeners connect in groups, also after a normal restart and when they retry. The next one starts when one is connected, or after 5 seconds. A server that does not answer keeps trying after its 5 seconds, so for a while more connections than this number can be open: one dead server must not hold up all the others. Under <em>Engines &rarr; Tuning &rarr; Listeners</em> you choose the size, from 2 to 10:</p>
+<table class="t"><thead><tr><th>Setting</th><th>Default</th><th>For</th></tr></thead><tbody>
+<tr><td>After an upgrade</td><td>pause listeners</td><td><em>start listeners</em>: they start by themselves, in groups. Choose this for servers that a pipeline upgrades without a person</td></tr>
+<tr><td>Email at once</td><td>2</td><td>Mailboxes. Mail servers often allow few sign-ins at a time</td></tr>
+<tr><td>Message brokers at once</td><td>5</td><td>Queues and topics</td></tr>
+<tr><td>Files at once</td><td>10</td><td>Folders, SFTP and cloud files</td></tr>
+<tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
+</tbody></table>
+<p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
 <p class="h">Upgrading to 2.2.4: retries of triggers, the engine log, and archives</p>
 <ul>
+<li><strong>Listeners are paused after this upgrade</strong> until you start them, as described above. This is new, and it also applies to the upgrade to 2.2.4 itself. In a pipeline, add <code>sutra listeners start --wait</code> after the upgrade, or set <em>After an upgrade</em> to <em>start listeners</em> once.</li>
 <li>The upgrade adds one table, <code>trigger_holds</code>, and one column, <code>item</code> in the table <code>alerts</code>. You can upgrade to 2.2.4 directly from 2.1.0 or later. If you come from a version before 2.2.3, also read the parts below.</li>
 <li><strong>Triggers</strong> keep retrying as before until you choose <em>pause trigger</em>. The waits now begin at 5 seconds and grow to 60.</li>
 <li><strong>Alerts</strong>: the new rule <em>Trigger paused</em> is added once. <em>Listeners in error</em> now opens one alert for each trigger. Before, a second trigger in trouble was hidden behind the first. The JSON of a webhook has the new fields <code>type</code> and <code>trigger</code>; nothing was removed. <code>server.version</code> now holds the version, and the mode moved to <code>server.mode</code>.</li>
@@ -1030,6 +1048,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td>A password or address of a connection changes</td><td>Save the connection or the secret: only the listeners that use it start again, with the new value. No Restart is needed. Do it at a quiet time if the change could break the connection.</td></tr>
 <tr><td>One listener misbehaves (stuck, holding a lock)</td><td><em>Restart</em> that Sutra, not the engine: the others keep running.</td></tr>
 <tr><td>A whole application must stop (an incident, a data problem)</td><td>Tick the header box of its project, then <em>Stop</em>; or <code>--all</code> from a shell. Its APIs answer 404 while stopped: tell callers, or keep the REST Sutras running and stop only the listeners' Sutras.</td></tr>
+<tr><td>An upgrade of SutraFlow</td><td>Stop a Sutra first only if a long step must not run twice. After the upgrade, start the listeners by kind of connection: <a href="#upgrade-listeners">Listeners before and after an upgrade</a>.</td></tr>
 <tr><td>Work on an engine (patching, memory)</td><td><em>Drain and stop</em> on Engines: running steps finish first and the other engines take over. In a cluster the leader moves within 15 seconds and its listeners start there.</td></tr>
 <tr><td>Changes in a cluster</td><td>Make them from one place (the studio or one Admin Console), one at a time, and wait for the answer before the next.</td></tr>
 <tr><td>Before a release</td><td>Not needed: a package changes only the Sutras it changes, and their listeners stop and start once.</td></tr>
@@ -1073,7 +1092,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <li><strong>runtime</strong>: deployed work, started by its trigger, the Run API or a runtime caller.</li>
 </ul>
 <p>Runs started by hand also record the <strong>client</strong>: <em>studio</em>, <em>api</em> or <em>cli</em> (the <code>sutra</code> command sends <code>x-sutra-client: cli</code>). Automatic starts have none.</p>
-<p>One rule decides the stage, so all figures agree. The Overview and Applications of the Admin Console, the alerts, Traceability, the Operator view and the runs-at-once limit count runtime runs only. Traceability has a <em>Stage</em> filter (Runtime, Design, All) that is set to Runtime. Runs in the designer has the same filter and shows all. The upgrade to 2.1.7 fills in the stage of older runs from their source and version, in batches, on SQLite and PostgreSQL.</p>
+<p>One rule decides the stage, so all figures agree. The Overview and Applications of the Admin Console, the alerts, Traceability, the Operator view and the runs-at-once limit count runtime runs only. Traceability has a <em>Stage</em> filter (Runtime, Design, All) that is set to Runtime. Runs in the designer has the same filter and shows all. An upgrade fills in the stage of much older runs from their source and version, in batches, on SQLite and PostgreSQL.</p>
 <p class="h">Runs and housekeeping</p>
 <ul>
 <li>Finished <strong>design</strong> runs are deleted first, so that tests do not fill the database. They are kept for <code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code> (7). You can also set this with <em>Keep design runs</em> in the engine tuning or with <code>sutra engines tune --design-retention-days</code>. With 0, they are kept as long as runtime runs. Runtime runs are not affected.</li>
@@ -1082,6 +1101,49 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <li>Audit entries older than <code>SUTRA_AUDIT_RETENTION_DAYS</code> (365) are deleted in the same way. You can set the retention and clear entries under Admin Console, Audit log.</li>
 </ul>
 <p>Alerts that tell people when something goes wrong (failed runs, slow runs, gateway errors, engines down, work waiting, certificates ending, triggers paused) are set in the Admin Console: <a href="#ch-console">Alerts</a>. For automation, see <a href="#devops-alerts">Alerts for support and DevOps</a>.</p>`,
+  },
+  {
+    id: 'engine-settings', title: 'Engine settings explained',
+    html: `
+<p>An engine is the part of SutraFlow that does the work. Its settings decide how much it does at the same time, how long it remembers, and how it behaves when something goes wrong. A new server works well without any change. Come to this chapter when work waits too long, the machine is too busy, or the history grows too large.</p>
+<p class="h">Three kinds of settings, and where you find them</p>
+<table class="t"><thead><tr><th>Name</th><th>What it is for</th><th>Where to change it</th><th>When it counts</th></tr></thead><tbody>
+<tr><td><strong>Engine settings</strong> (tuning)</td><td>How the engines work. This chapter</td><td><em>Admin Console &rarr; Engines &rarr; Tuning</em>, or <code>sutra engines tune</code></td><td>Within a few seconds. Only <em>Node memory</em> needs a restart</td></tr>
+<tr><td><strong>Engine properties</strong></td><td>Your own values that every Sutra can read, such as <code>{{ev.REGION}}</code></td><td><em>Admin Console &rarr; Server &rarr; Engine properties</em></td><td>In the next step, or after the <em>Settings refresh</em> time</td></tr>
+<tr><td><strong>Server settings</strong></td><td>What must be known before the engine starts: ports, database, folders</td><td>The file <code>sutraflow.env</code>, or the variables of the container (<a href="#ch-launcher">The sutraflow command and server settings</a>)</td><td>After a restart</td></tr>
+</tbody></table>
+<p class="h">How to change an engine setting</p>
+<ol>
+<li>Open <em>Admin Console &rarr; Engines</em> and scroll to <em>Tuning</em>. The grey numbers are the values in use now.</li>
+<li>Type the new value and press <em>Save tuning</em>. You see the change once more, and the same change as a command.</li>
+<li>Watch the engine for a while under <em>Engines</em>. Change one setting at a time, so that you know what helped.</li>
+<li>To go back, empty the field and save. The default counts again.</li>
+</ol>
+<p>Some settings can differ for one engine, for example when one machine is bigger. Choose it under <em>One engine</em>, or add <code>--engine &lt;id&gt;</code> to the command.</p>
+<pre>sutra engines tune --workers 16 --retention-days 14
+sutra engines tune --engine engine-2 --workers 8
+sutra engines tune --start-email 3 --start-broker 8
+sutra engines tune --workers ""                      # back to the default</pre>
+[[settings:engine]]
+<p class="h">What happens to listeners when an engine starts</p>
+<table class="t"><thead><tr><th>Why it starts</th><th>What listeners do</th><th>What you do</th></tr></thead><tbody>
+<tr><td>An upgrade</td><td>They wait. One alert stays open as long as they do</td><td>Check the server, then start them by kind of connection (<a href="#upgrade-listeners">Listeners before and after an upgrade</a>)</td></tr>
+<tr><td>A restart, a crash, or a reboot of the machine</td><td>They start by themselves, in groups. A listener that cannot connect retries as its trigger is configured: <em>Retries</em>, <em>Retry interval</em> and <em>After last retry</em></td><td>Nothing. If the retries are used up, an alert tells you (<a href="#ch-trigger-retries">Lost connections</a>)</td></tr>
+<tr><td>Another engine of the cluster takes over</td><td>The same as after a restart</td><td>Nothing</td></tr>
+</tbody></table>
+<p>After a reboot, a mail server or broker on the same machine may need longer to start than SutraFlow. Give its triggers enough retries for this time, or keep <em>After last retry</em> at <em>keep retrying</em>. For the engine to start with the machine, set it up once with <code>sutraflow service</code>.</p>
+<p class="h">Settings for one Sutra</p>
+<p>Some Sutras need other values than the rest. Open <em>Applications</em>, choose the Sutra and its <em>Tuning</em> tab, or use <code>sutra sutras tune "Orders in" --project Shop --max-runs 5</code>.</p>
+[[settings:sutra]]
+<p class="h">Which setting helps?</p>
+<table class="t"><thead><tr><th>What you see</th><th>What to try first</th></tr></thead><tbody>
+<tr><td>Work waits in the queue, but the machine is not busy</td><td>Raise <em>Steps at once</em></td></tr>
+<tr><td>The machine is always busy, or the engine pauses for memory</td><td>Lower <em>Steps at once</em>, give the engine more <em>Node memory</em>, or add an engine</td></tr>
+<tr><td>Callers get 504</td><td>Look at the slow step first. Then raise <em>Reply wait</em></td></tr>
+<tr><td>The database grows</td><td>Fewer days in <em>Keep finished runs</em>, or less <em>Step data in history</em> for busy Sutras</td></tr>
+<tr><td>One Sutra slows down the others</td><td>Set <em>Runs at once</em> for it, or give the others a higher <em>Priority</em></td></tr>
+<tr><td>A mail server or broker refuses connections after a start</td><td>Lower <em>Email at once</em> or <em>Message brokers at once</em></td></tr>
+</tbody></table>`,
   },
   {
     id: 'engine-health', title: 'Engine health and back-pressure',
@@ -1191,6 +1253,14 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <li><strong>Resume from a pipeline</strong>: call <code>resume.path</code> with the token of a system account that has <em>Operate</em> on the project. Resume automatically only for causes that pass by themselves, such as <code>refused</code> and <code>timeout</code>. With a wrong password, repeated sign-ins can lock the account.</li>
 <li>Check the signature in <code>X-Sutra-Signature</code> before you act on a message.</li>
 </ul>
+<p><strong>A script as a start.</strong> The folder <code>deploy/alerts</code> of the release package has two example receivers: <code>alert-receiver.ps1</code> for Windows and <code>alert-receiver.sh</code> for Linux (with <em>socat</em>). They wait for the webhook on the same computer, check the signature, add one line for each alert to a file, and send it by email when a mail server is set. To try one:</p>
+<ol>
+<li>Store a secret for the signature. Open <em>Admin Console &rarr; Alert channels</em>, press <em>New channel</em>, and choose <em>webhook</em>, the address <code>http://localhost:9099/</code> and the secret as <em>Signing secret</em>.</li>
+<li>Set the same value in <code>ALERT_SECRET</code>, set <code>ALERT_FILE</code> to the path of the file, and start the script.</li>
+<li>Open the channel again and press <em>Send a test</em>. A line appears in the file.</li>
+<li>Under <em>Alert rules</em>, choose the channel in <em>Trigger paused</em>.</li>
+</ol>
+<p>Each script marks the place where your own action goes, for example opening a ticket. <code>README.md</code> in the same folder lists the settings and what to add for production. For plain email, no script is needed: a channel of the kind <em>email</em> does it.</p>
 <p class="h">When the engine database is away</p>
 <p>The alert rules and their channels are stored in the engine database, so they cannot report its loss. Set a second, independent address in <code>sutraflow.env</code> or in the container:</p>
 <table class="t"><thead><tr><th>Variable</th><th>Meaning</th></tr></thead><tbody>
@@ -1226,6 +1296,7 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <tr><td>"The database was not restored" after a failed upgrade</td><td>A process still held its tables (an engine on another machine). Stop every engine of the cluster and restore the dump from the backup by hand: <code>pg_restore --clean --if-exists -d &lt;database&gt; database.dump</code>.</td></tr>
 <tr><td>An engine does not start; the log ends with the Node.js version</td><td>That line only ends a crash: read the error in the engine log, <code>&lt;data&gt;/logs/sutraflow-&lt;name&gt;.log</code>, or in <code>&lt;name&gt;.out.log</code> when the process could not even begin. A Node memory size too large for the machine is one cause; lower it in <code>sutraflow.env</code> (<code>STUDIO_MEMORY_MB</code>, <code>ENGINE_MEMORY_MB</code>).</td></tr>
 <tr><td>An engine stopped, and nobody knows why</td><td>Read the end of the <a href="#engine-log">engine log</a>. It names the reason, or the next start notes that the process was killed.</td></tr>
+<tr><td>After an upgrade, no messages, emails or files are handled; Applications says <em>waits to be started</em></td><td>The listeners wait for you: press <em>Start all</em>, or start one kind after another (<a href="#upgrade-listeners">Listeners before and after an upgrade</a>).</td></tr>
 <tr><td>A Sutra receives nothing any more; Applications says <em>trigger paused</em></td><td>Its retries are used up. Correct the cause that is shown, and press <em>Resume</em> (<a href="#ch-trigger-retries">Lost connections</a>).</td></tr>
 <tr><td>Timers and listeners stopped in a cluster</td><td>No engine that may lead is alive. Admin Console, Engines shows the leader and <em>never leads</em>; allow another engine to lead, or start one that may.</td></tr>
 <tr><td>Secrets cannot be read after a move or a restore</td><td>The master key differs. Use the same <code>data/master.key</code> (or <code>SUTRA_MASTER_KEY</code>) as the server the data came from.</td></tr>
@@ -1367,6 +1438,13 @@ sutra alerts test ops-teams</pre>
 [[tip:Good practice|On the server, use <code>sutraflow cli</code>. From elsewhere, use a system account that has only the roles the job needs, with a token that expires.<br>Before the real run, use <code>--dry-run</code> (install, upgrade) and <code>sutra check</code> (releases).<br>Keep the commands of a change in its change record. They are the exact steps, and the way back.]]`,
   },
   {
+    id: 'command-glossary', title: 'Glossary of all commands',
+    html: `
+<p>Every command from A to Z, with one sentence about what it does. Commands that begin with <code>sutraflow</code> work on this machine. Commands that begin with <code>sutra</code> work with what is inside SutraFlow, here or on another server. On the server itself, write <code>sutraflow cli</code> in front, for example <code>sutraflow cli sutras list</code>.</p>
+<p>For examples by task, see <a href="#ch-command-guide">The command line by task</a>. All options are in the <a href="#ch-commands">Command reference</a>.</p>
+[[glossary]]`,
+  },
+  {
     id: 'knowledge-admin', title: 'Knowledge admin: server knowledge bases',
     html: `
 <p>A knowledge base (RAG) is designed in a project, with its store, its vector model and its passages. In <strong>Knowledge admin</strong> of the Admin Console (Server permission), you turn it into a <strong>server knowledge base</strong>. Other projects can then use it without a copy, parts of it can be kept in step with the original documents, and outside assistants can search it. The project where it was made is its <em>home project</em> and keeps full use of it.</p>
@@ -1402,9 +1480,9 @@ sutra alerts test ops-teams</pre>
 <p>A server knowledge base can be a search tool for Claude, ChatGPT, Copilot and other assistants, on an MCP server connection of its home project. Give the tool a name (<code>search_policies</code>), an area, and a description that tells the assistant when to use it. The MCP server must have a security policy. Everybody who passes it may search, but only in that area. The assistant gets the closest passages with their sources and writes the answer itself, so the server needs no AI model.</p>
 <p class="h">Using a server knowledge base</p>
 <p><strong>From a granted project.</strong> The knowledge base appears in the lists of the project as <em>Company knowledge (server knowledge from HR project: products)</em>. If the area was granted with May add and remove, <em>may change</em> follows. It is not copied, and it is not in the explorer of the project. Steps use it like their own:</p>
-<table><tr><th>Step</th><th>Granted to search</th><th>Granted May add and remove</th></tr>
+<table class="t"><thead><tr><th>Step</th><th>Granted to search</th><th>Granted May add and remove</th></tr></thead><tbody>
 <tr><td>[[knowledgeSearch]], [[knowledgeAsk]], an agent's knowledge tool</td><td>Finds passages in the granted areas only; a source filter outside them fails and lists the granted areas</td><td>The same</td></tr>
-<tr><td>[[knowledgeAdd]], [[knowledgeRemove]]</td><td>Fails: <em>may search the knowledge base but not change it</em></td><td>Works when the source is in the area (<code>products/P-101</code>); outside it fails and names the area</td></tr></table>
+<tr><td>[[knowledgeAdd]], [[knowledgeRemove]]</td><td>Fails: <em>may search the knowledge base but not change it</em></td><td>Works when the source is in the area (<code>products/P-101</code>); outside it fails and names the area</td></tr></tbody></table>
 <p>The search runs with the home project's connections (vector store, AI provider), so a granted project needs no connection of its own. How to build the steps is in the user guide, <a href="#ch-rag-build">Build RAG step by step</a>.</p>
 <p><strong>From an assistant (MCP).</strong> With the tool on an MCP server connection at <code>/mcp/knowledge</code> and a policy that asks for an API key in <code>X-API-Key</code>, the gateway answers at <code>https://&lt;gateway&gt;/mcp/knowledge</code>. Check it with curl:</p>
 <pre>curl -X POST https://sutra.example.com/mcp/knowledge -H "content-type: application/json" -H "accept: application/json, text/event-stream" -H "X-API-Key: %KB_KEY%" -d "{\\"jsonrpc\\":\\"2.0\\",\\"id\\":1,\\"method\\":\\"tools/list\\"}"
