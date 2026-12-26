@@ -40,7 +40,7 @@ export function resolveSetting(f: Field | undefined, value: unknown, scope: Reco
   // Checkbox defaults are semantic. Keep legacy non-Boolean aliases/fallbacks intact.
   if (value === undefined && f?.type === 'bool' && f.def !== undefined) value = f.def;
   if (f?.type === 'bool') return booleanSetting(DYNAMIC(value) ? resolve(value, scope) : value, f.label);
-  if (!f || f.tpl || (!['text', 'number', 'bool', 'list', 'select', 'kv'].includes(f.type) && !f.vars)) return value;
+  if (!f || f.tpl || f.perMessage || (!['text', 'number', 'bool', 'list', 'select', 'kv'].includes(f.type) && !f.vars)) return value;
   if (f.type === 'kv' && Array.isArray(value)) return value.map(row => row && typeof row === 'object'
     ? { ...row, v: DYNAMIC(row.v) ? resolve(row.v, scope) : row.v }
     : row);

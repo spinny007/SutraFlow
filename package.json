@@ -1,6 +1,6 @@
 {
   "name": "sutraflow",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "description": "SutraFlow: visual integration designer and engine (palettes, mapping, SOAP/WS-Security, REST, exposed secured APIs, TLS/Let's Encrypt).",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -54,6 +54,7 @@
     "kafkajs": "^2.2.4",
     "mailparser": "^3.15.9",
     "mongodb": "^7.10.1",
+    "mqtt": "^5.18.1",
     "mssql": "^12.8.9",
     "mysql2": "^3.27.0",
     "nodemailer": "^10.1.0",
@@ -84,6 +85,7 @@
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.1.2",
     "@xyflow/react": "^12.12.0",
+    "aedes": "^2.2.1",
     "concurrently": "^10.0.6",
     "echarts": "^6.1.0",
     "ftp-srv": "file:vendor/ftp-srv",

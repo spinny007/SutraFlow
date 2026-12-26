@@ -758,6 +758,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.2.6: MQTT and message filters</p>
+<ul>
+<li>There are no new tables, columns or settings. You can upgrade to 2.2.6 directly from 2.1.0 or later. If you come from a version before 2.2.5, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li><strong>Clusters</strong>: an engine that loses the lead now always stops its listeners. Since 2.1.11 they could start again when a deployment had changed at the same moment, so upgrade all engines.</li>
+<li><strong>MQTT</strong>: each installation that uses the same broker needs a <em>Client ID prefix</em> of its own on the connection. Open the way from the engines to the broker, usually port 1883, or 8883 with TLS.</li>
+<li><strong>Message selector</strong>: a selector on <code>type</code> or <code>priority</code> never matched anything, although the help named them. Write <code>JMSType</code> and <code>JMSPriority</code>.</li>
+<li><strong>ActiveMQ and AMQP 1.0</strong>: messages now carry the time of sending.</li>
+</ul>
 <p class="h">Upgrading to 2.2.5: the Duplicate key of queue triggers</p>
 <ul>
 <li>There are no new tables, columns or settings. You can upgrade to 2.2.5 directly from 2.1.0 or later. If you come from a version before 2.2.4, also read the parts below. Listeners are paused after the upgrade, as described above.</li>

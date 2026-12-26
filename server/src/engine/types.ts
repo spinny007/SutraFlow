@@ -117,6 +117,13 @@ export interface Field {
    * {{gv.X}} or {{ev.X}} of a Secret property stands for the stored secret's name, as in a secret field.
    */
   secretNames?: boolean;
+  /**
+   * A trigger setting that is read for each message or event (2.2.6). It keeps its text when the trigger starts;
+   * filled in there, {{body.orderId}} would be empty for every message.
+   */
+  perMessage?: boolean;
+  /** For type kv: each row has a type, text, number or boolean (2.2.6). */
+  typed?: boolean;
   /** Changing this field changes the step's output ports. */
   ports?: boolean;
   group?: string;

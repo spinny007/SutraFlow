@@ -140,9 +140,17 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.5',
+    id: 'whats-new', title: 'What is new in 2.2.6',
     html: `
-<p>This chapter lists what changed in 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.6</p>
+<ul>
+<li><strong>Devices and sensors.</strong> With the new MQTT palette, your Sutras listen to sensors, switch machines and show the state of an order on a display. See <a href="#ch-mqtt">MQTT: devices and sensors</a>.</li>
+<li><strong>Take only the messages you want.</strong> A <em>Message filter</em> for RabbitMQ, Kafka and MQTT starts a run only for the messages that match, and you decide what happens to the others. See <a href="#message-filter">Take only the messages you want</a>.</li>
+<li><strong>Keep related messages in order.</strong> The <em>Sequencing key</em> of [[busPublish]] holds the messages of one order together, and custom properties can be text, number or boolean. See <a href="#message-fields">The fields of a message</a>.</li>
+<li><strong>Ask and answer over a queue</strong>: a new section shows how an answer finds its question. See <a href="#request-answer">Ask a question and match the answer</a>.</li>
+<li><strong>New samples</strong>: <em>Request and answer over a queue</em> and <em>MQTT: cold room alarm and order display</em>.</li>
+</ul>
 <p class="h">New in 2.2.5</p>
 <ul>
 <li><strong>Repeated messages are recognised by your own key.</strong> Set a <em>Duplicate key</em> in [[busSubscribe]], for example the shop and the order number, and an order that is sent twice starts one run, even when the broker gave it two ids. A message that lacks these fields is never dropped: its message id counts instead.</li>
@@ -1629,10 +1637,47 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <p class="h">Configure the three Service Bus activities</p>
 <table class="t"><thead><tr><th>Activity</th><th>Important options</th><th>Result</th></tr></thead><tbody>
 <tr><td>[[busPublish]]</td><td>Select the broker connection and queue/topic; choose JSON, XML, text, map or base64 bytes; map the body. XML must be serialized text, not an object. Delivery mode, priority, TTL, message id, correlation id, reply-to, JMS type and custom properties are portable JMS-style metadata. RabbitMQ can name an exchange. Kafka additionally uses a key (same key preserves partition order) and acknowledgements <em>all</em>, <em>leader</em> or <em>none</em>.</td><td>Waits for broker acceptance and returns message id, destination, broker, connection and send time; Kafka also returns partition and offset.</td></tr>
-<tr><td>[[busSubscribe]]</td><td>Choose queue or topic and the same connection. Kafka needs a consumer group and can read from the beginning for a new group. RabbitMQ may create a durable queue. ActiveMQ can use a JMS selector. Select JSON/XML/text/map/bytes, acknowledgement mode, duplicate protection, missing-id action, failure action, retry ceiling and concurrency.</td><td>Starts one run per delivery with <code>body</code>, <code>headers</code>, <code>properties</code> and destination; non-binary wire text is also available as <code>bodyText</code>. Kafka supplies key, partition and offset.</td></tr>
+<tr><td>[[busSubscribe]]</td><td>Choose queue or topic and the same connection. Kafka needs a consumer group and can read from the beginning for a new group. RabbitMQ may create a durable queue. ActiveMQ can use a Message selector, RabbitMQ and Kafka a Message filter. Select JSON/XML/text/map/bytes, acknowledgement mode, duplicate protection, missing-id action, failure action, retry ceiling and concurrency.</td><td>Starts one run per delivery with <code>body</code>, <code>headers</code>, <code>properties</code> and destination; non-binary wire text is also available as <code>bodyText</code>. Kafka supplies key, partition and offset.</td></tr>
 <tr><td>[[busConfirm]]</td><td>Use only after a Queue / topic trigger set to <em>explicit</em>. <em>confirm</em> removes/commits; <em>requeue</em> asks for another delivery; <em>reject</em> does not return it to the source.</td><td>Shows in the design where the message is safe to remove. Put it on every successful path.</td></tr>
 </tbody></table>
 [[tip:Working samples|Add <em>Sample: Queue in and out</em> for a consume-transform-publish-confirm design, or <em>Sample: Agent fed by a queue</em> for a session-isolated AI worker. Each sample carries Kafka, RabbitMQ and ActiveMQ alternatives; choose one broker consistently on both message activities and fill its sample connection.]]
+<p class="h" id="message-fields">The fields of a message</p>
+<p>Besides its body, a message carries a few fields that help the receiver. You find them on the <strong>Input</strong> tab of [[busPublish]], and you can map a value to each of them. Leave a field empty when you do not need it.</p>
+<table class="t"><thead><tr><th>Field</th><th>What it is good for</th><th>When it is empty</th></tr></thead><tbody>
+<tr><td><strong>Message id</strong></td><td>The name of this one message. A receiver recognises it when it comes a second time.</td><td>SutraFlow makes a new one.</td></tr>
+<tr><td><strong>Correlation id</strong></td><td>Links messages that belong together. In an answer, it is the message id of the question.</td><td>Not sent.</td></tr>
+<tr><td><strong>Reply to</strong></td><td>The queue where you expect the answer.</td><td>Not sent.</td></tr>
+<tr><td><strong>Sequencing key</strong></td><td>Keeps messages with the same key in order, for example all messages about one order. On Kafka, this is the message key. ActiveMQ gives all messages of a key to the same consumer. RabbitMQ only passes the key on, so there you need one consumer, and <em>Messages in parallel</em> set to 1.</td><td>No fixed order.</td></tr>
+<tr><td><strong>Type</strong></td><td>The kind of message, such as <code>order</code>.</td><td>Not sent.</td></tr>
+<tr><td><strong>Custom properties</strong></td><td>Values of your own. Choose <em>Text</em>, <em>Number</em> or <em>Boolean</em> for each one. A receiver can only compare a number with a number, so choose <em>Number</em> for an amount. Kafka passes all of them on as text.</td><td>A number or boolean without a value is not sent.</td></tr>
+</tbody></table>
+<p>The form shows only what your broker knows. Kafka, for example, has no priority and no time to live.</p>
+<p>When a message arrives, [[busSubscribe]] gives you all these fields under <code>headers</code>, <code>properties</code> and <code>key</code>. Drag them from Sutra Data to wherever you need them.</p>
+<p class="h" id="request-answer">Ask a question and match the answer</p>
+<p>Imagine that you send a letter with your reference number and your address on it. The answer comes to that address and repeats your number, so you know at once what it is about. Messages work in the same way:</p>
+<ol>
+<li>In the Sutra that asks, set <em>Reply to</em> to the queue for the answers, for example <code>sample_stock.answers</code>. Put the number of the question in <em>Message id</em>, or leave it empty and take the one that the step gives back.</li>
+<li>In the Sutra that answers, map <code>{{trigger.headers.replyTo}}</code> to the queue name of [[busPublish]], and <code>{{trigger.headers.messageId}}</code> to <em>Correlation id</em>.</li>
+<li>In the Sutra that takes the answers, <code>{{trigger.headers.correlationId}}</code> tells you which question it was.</li>
+</ol>
+<p>Add the sample <em>Request and answer over a queue</em> to see all three Sutras at work. Deploy the two that listen first, and then test the one that asks.</p>
+<p class="h" id="message-filter">Take only the messages you want</p>
+<p>A trigger can leave out messages that are not meant for it. How this works depends on the broker:</p>
+<ul>
+<li><strong>ActiveMQ and AMQP 1.0</strong> have a <em>Message selector</em>. The broker itself picks the messages, and the others stay in the queue for somebody else. Write your own properties by their name, and the fields of the message by their JMS name: <code>region = 'south' AND JMSPriority &gt; 4</code>. The names are <code>JMSType</code>, <code>JMSPriority</code>, <code>JMSCorrelationID</code>, <code>JMSMessageID</code>, <code>JMSTimestamp</code> and <code>JMSDeliveryMode</code>. A selector cannot look into the body.</li>
+<li><strong>RabbitMQ and Kafka</strong> have a <em>Message filter</em>. SutraFlow looks at each message and starts a run only when it matches: <code>={properties.region} = 'south'</code> or <code>={body.amount} &gt; 100</code>. It can use headers, properties, the key and the body, and also project properties such as <code>{gv.LIMIT}</code>.</li>
+</ul>
+[[warn:On a RabbitMQ queue, decide what happens to the others|A message that does not match has already left the queue, so no other consumer will see it. Under <em>Messages that do not match</em>, choose <em>Reject (dead-letter)</em> to keep them in the dead-letter queue, or <em>Confirm and skip</em> to drop them. RabbitMQ deletes rejected messages when the queue has no dead-letter queue, so set one up first. When different Sutras need different messages, give each its own queue, or use a topic with a binding pattern such as <code>orders.eu.*</code>.]]
+<p>The project log tells you how many messages were left out.</p>
+<p class="h" id="shared-topics">Share the work of one topic</p>
+<p>Normally, everybody who listens to a topic gets every message. Sometimes you want the opposite: several receivers that share the messages, like two people at one counter. Each broker has its own way:</p>
+<table class="t"><thead><tr><th>Broker</th><th>How to share</th></tr></thead><tbody>
+<tr><td><strong>RabbitMQ</strong></td><td>Give the triggers the same <em>Durable subscription name</em>.</td></tr>
+<tr><td><strong>Kafka</strong></td><td>Give the triggers the same consumer group.</td></tr>
+<tr><td><strong>ActiveMQ Classic</strong></td><td>Use a virtual topic. Send to a topic whose name begins with <code>VirtualTopic.</code>, for example <code>VirtualTopic.orders</code>, and listen to the <em>queue</em> <code>Consumer.shop.VirtualTopic.orders</code>. All triggers on this queue share the messages.</td></tr>
+<tr><td><strong>MQTT</strong></td><td>Write <code>$share/shop/</code> before the topic, for example <code>$share/shop/orders/#</code>. All who use the same name share the messages.</td></tr>
+</tbody></table>
+<p>For one trigger in a cluster you need none of this. SutraFlow runs it on one engine, and all engines share the runs.</p>
 <p class="h">Choose when to acknowledge</p>
 <table class="t"><thead><tr><th>Mode</th><th>Use it when</th><th>Do not use it when</th><th>What SutraFlow does</th></tr></thead><tbody>
 <tr><td><strong>Client — after success</strong><br>(recommended default)</td><td>Every successful path may finish before the broker message is removed. Good for normal validation, transformation, database work and short integrations.</td><td>You must confirm after one particular irreversible step, or the run may wait a long time for a person or child process.</td><td>Acknowledges only when the whole run is done. A failed or cancelled run follows <em>When the Sutra fails</em>.</td></tr>
@@ -1642,7 +1687,7 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <p class="h">Failure, redelivery and duplicate protection</p>
 <ol>
 <li>Before a run starts for a message, SutraFlow records the message's identity in the engine database, with the run. Kafka always provides topic/partition/offset. RabbitMQ and AMQP 1.0 (ActiveMQ, Artemis) use the message id. Your own <em>Duplicate key</em>, such as <code>{{body.orderId}}</code> or <code>{{body.shop}}-{{body.order}}</code>, counts before these: use it when publishers send no message id (common with RabbitMQ), or when the same order may be sent twice under two ids. A message that lacks a field of the key is recognised by its message id. Without an id or a key, the broker can redeliver but SutraFlow cannot recognise the copy. <em>Messages without an id</em> chooses what happens to such a message: <em>process</em> (the default: it runs, without duplicate protection) or <em>reject (dead-letter)</em>, which sends it to the broker's dead-letter queue so publishers can be corrected. JMS brokers such as ActiveMQ always give a message id; in AMQP and RabbitMQ it is optional.</li>
-<li>To take only some messages from a destination, use a <em>Message selector</em> on ActiveMQ / AMQP 1.0 (a JMS selector such as <code>type = 'order' AND priority &gt; 4</code>, applied by the broker before delivery). RabbitMQ and Kafka have no selectors: on RabbitMQ choose <em>topic</em> and a binding pattern such as <code>orders.eu.*</code>; on Kafka use a topic per kind of message, or an [[if]] after the trigger.</li>
+<li>To take only some of the messages, see <a href="#message-filter">Take only the messages you want</a>.</li>
 <li>If a run fails, choose <em>requeue</em> to try it again, or <em>reject (dead-letter)</em> to stop returning it to the source. <em>Reject after this many deliveries</em> changes repeated requeues into a rejection at the configured count; zero means never reject because of the count. For RabbitMQ and ActiveMQ, configure the broker's dead-letter exchange/address as well—SutraFlow rejects the delivery but does not create that destination. Kafka has no reject/dead-letter operation: reject or reaching the ceiling commits the source offset. If the event must be retained, publish it to a retry or dead-letter Kafka topic before Confirm.</li>
 <li>If an acknowledgement is lost, or another engine receives the same message, SutraFlow finds that record. A completed run is acknowledged without a second run. A failed or cancelled run releases the reservation and may run again. While the first run is still active or waiting (an approval can take days), the copy never starts a second run:
 <ul><li><strong>RabbitMQ and ActiveMQ / AMQP 1.0</strong>: the copy is <em>held</em> unacknowledged and settled when that run ends: acknowledged when it finished, returned to the queue for a new run when it failed or was cancelled. Nothing is redelivered meanwhile, so the broker's delivery count does not climb (ActiveMQ's redelivery limit and RabbitMQ quorum queues' delivery limit would otherwise dead-letter it), and each held copy gets one more delivery slot (prefetch or credit), so other messages keep flowing. The trigger's status says a copy is held. If the engine stops or leadership moves, held copies go back to the broker and the new leader holds them again.</li>
@@ -1657,6 +1702,42 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 </ul>
 <p>How each broker was tested is in the architecture page, under <em>Messaging certification and benchmark record</em>.</p>
 [[tip:A good default|Use <strong>client</strong> acknowledgement, duplicate protection <strong>on</strong>, <strong>requeue</strong> on failure, a limit on deliveries and a dead-letter queue on the broker. Use <strong>explicit</strong> only when there is one clear point after which the message is safe. Use <strong>auto</strong> only when losing a message does not matter. For a long approval, save the request (in a database or memory table) and confirm the message then, instead of holding one message for hours.]]`,
+  },
+  {
+    id: 'mqtt', title: 'MQTT: devices and sensors',
+    html: `
+<p>MQTT is the language of small devices: temperature sensors, door contacts, displays and machines. A device sends a short message to a <strong>topic</strong>, for example <code>coldroom/north/temperature</code>, and everybody who listens to this topic receives it. In between stands a broker, such as Mosquitto, EMQX or HiveMQ.</p>
+<p>SutraFlow can do four things here: [[mqttTrigger]] starts a Sutra when a message arrives, [[mqttPublish]] sends one, [[mqttRead]] looks up a value in the middle of a Sutra, and [[mqttRequest]] asks a device and waits for its answer.</p>
+<p class="h">Set up the connection</p>
+<ol>
+<li>Open <strong>Resources</strong> and add an <strong>MQTT</strong> connection.</li>
+<li>Enter the address. It begins with <code>mqtt://</code> (usually port 1883), or with <code>mqtts://</code> for an encrypted connection (usually port 8883).</li>
+<li>If the broker wants a sign-in, enter the username, and put the password in a Secret property.</li>
+<li>Press <strong>Test connection</strong>. When the broker does not know version 5, choose <em>3.1.1</em> under <em>MQTT version</em>.</li>
+</ol>
+<p>Two SutraFlow servers on the same broker need a different <em>Client ID prefix</em> each. Otherwise they keep pushing each other off the line.</p>
+<p class="h">Choose the topics</p>
+<table class="t"><thead><tr><th>You write</th><th>You receive</th></tr></thead><tbody>
+<tr><td><code>coldroom/north/temperature</code></td><td>The temperature of this one room</td></tr>
+<tr><td><code>coldroom/+/temperature</code></td><td>The temperature of every room: <code>+</code> stands for one part</td></tr>
+<tr><td><code>coldroom/#</code></td><td>Everything about the cold rooms: <code>#</code> stands for all that follows</td></tr>
+</tbody></table>
+<p>The Sutra also gets the parts of the topic as a list. <code>{{trigger.levels.1}}</code> is the second part, here the name of the room.</p>
+<p class="h">Start only when it matters</p>
+<p>Sensors talk a lot. With the <em>Message filter</em>, only the interesting messages start a run, for example <code>={body.value} &gt; 8</code>. When you want to keep all values, set <em>Messages per run</em> to 100 or so: then one run stores a whole group at once.</p>
+<p class="h">The last value stays: retained messages</p>
+<p>A message can be marked as <em>Retained</em>. The broker then keeps it as the last value of its topic, and gives it to everyone who subscribes later. This is just right for a display: it shows the present state as soon as it is switched on. To remove the value again, choose the action <em>Clear the retained value</em>.</p>
+<p>The trigger skips retained values, because they are old news after a restart. Choose <em>Process</em> if you want them.</p>
+<p class="h">When a device cannot name the question</p>
+<p>A device with MQTT 3.1.1 always answers on the same topic and cannot say which question it means. If two runs ask it at the same moment, both take the first answer. For such a device, let only one run ask at a time: make a connection of its own for it, and set <em>Maximum concurrent activities</em> there to 1. The others then wait for their turn. Devices with MQTT 5 do not have this problem.</p>
+<p class="h">What happens when something is away?</p>
+<ul>
+<li><strong>Your Sutra is paused, or the engine restarts</strong>: the broker keeps the messages with QoS 1 and delivers them afterwards, for as long as <em>Session kept</em> on the connection says, and as long as the broker allows.</li>
+<li><strong>The broker is away</strong>: the trigger tries again by itself, as set on its Settings tab. See <a href="#trigger-retry">When the other side is away</a>.</li>
+<li><strong>The broker has forgotten you</strong>: the engine log says that messages may be missing.</li>
+</ul>
+<p>A message is confirmed as soon as its run is saved. It is not sent again when the Sutra fails later on, so give important steps an error line. The same message can arrive twice; a <em>Duplicate key</em> such as <code>{{body.device}}-{{body.sentAt}}</code> prevents a second run.</p>
+[[tip:Try it|Add the sample <em>MQTT: cold room alarm and order display</em>. It has two Sutras, one that listens and one that sends.]]`,
   },
   {
     id: 'websocket', title: 'WebSockets: live connections',
@@ -3575,7 +3656,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 export const PARTS: [string, string[]][] = [
   ['Getting started', ['overview', 'whats-new', 'start', 'tour', 'profile', 'projects']],
   ['Building Sutras', ['build', 'tabs', 'mapping', 'paths', 'contracts', 'schemas', 'variables', 'debug', 'deploy', 'documentation', 'git', 'engine-inside', 'design', 'reliability211']],
-  ['Palettes and connections', ['call', 'apps', 'mongodb-m0', 'memory', 'files', 'messaging', 'broker-connections', 'message-processing', 'websocket', 'dashboards', 'data-platforms', 'social', 'oauth-setup', 'code', 'python', 'connection-limits']],
+  ['Palettes and connections', ['call', 'apps', 'mongodb-m0', 'memory', 'files', 'messaging', 'broker-connections', 'message-processing', 'mqtt', 'websocket', 'dashboards', 'data-platforms', 'social', 'oauth-setup', 'code', 'python', 'connection-limits']],
   ['AI', ['ai-concepts', 'agents', 'rag-build', 'ai-samples']],
   ['MCP: AI assistants and SutraFlow', ['mcp-intro', 'mcp', 'mcp-studio']],
   ['APIs, security and approvals', ['gateway', 'api-contracts', 'expose', 'approvals']],

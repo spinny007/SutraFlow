@@ -39,6 +39,8 @@ export interface Field {
   legacy?: boolean;
   /** A private key: a Private key or Secret property, or a key file on the server (2.1.1). */
   keyFile?: boolean;
+  /** For type kv: each row has a type, text, number or boolean (2.2.6). */
+  typed?: boolean;
   ports?: boolean;
   group?: string;
   placeholder?: string;

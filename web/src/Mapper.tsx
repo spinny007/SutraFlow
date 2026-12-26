@@ -16,7 +16,7 @@
  * @end-sutra-file-overview */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { get, post } from './api';
-import { visible } from './Fields';
+import { PropertyType, visible } from './Fields';
 import { useCatalog } from './ui';
 import { renameMappingField, addMappingField } from './mapping-fields';
 import { mappingSources, mappingDisplayRef, mappingRunContext, mappingPreviewNeedsRun, refsIn } from './mapping-sources';
@@ -634,7 +634,7 @@ Group by ${r.groupBy}` : ''}`}>For-Each{r.where ? ' · where' : ''}{r.groupBy ? 
       rows.forEach((r, i) => out.push(row({ kind: 'kv', id: `kv:${f.k}:${i}`, fieldKey: f.k, index: i, label: r?.k, field: f },
         <input className="kvkey" value={r?.k ?? ''} placeholder="name" aria-label={`${f.label} name ${i + 1}`} onClick={e => e.stopPropagation()}
           onChange={e => setCfg(f.k, rows.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)))} />, 1,
-        <button className="tw" aria-label="Remove row" onClick={e => { e.stopPropagation(); setCfg(f.k, rows.filter((_, j) => j !== i)); }}>✕</button>)));
+        <><button className="tw" aria-label="Remove row" onClick={e => { e.stopPropagation(); setCfg(f.k, rows.filter((_, j) => j !== i)); }}>✕</button>{f.typed && <PropertyType label={`${f.label} type ${i + 1}`} value={r?.t} onChange={t => setCfg(f.k, rows.map((x, j) => (j === i ? { ...x, t } : x)))} />}</>)));
     } else if (f.tpl) out.push(row({ kind: 'field', id: `f:${f.k}`, fieldKey: f.k, label: f.label, field: f }, f.label, 0));
   }
   if (!out.length) return <p className="muted" style={{ padding: 8 }}>This activity has no mappable inputs. Its settings are in the General tab.</p>;

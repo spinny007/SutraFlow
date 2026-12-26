@@ -95,6 +95,8 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'localai', name: 'Local AI with Ollama', palettes: 'AI', desc: 'Classifies, summarises and rates a customer email with a local Ollama model, offline.', needs: 'Ollama running on this machine with at least one model' },
   { id: 'email', name: 'Email a report', palettes: 'Email, Custom code', desc: 'Builds an HTML report and emails it; a failure is logged.', needs: 'an Email (SMTP) connection' },
   { id: 'queue', name: 'Queue in and out', palettes: 'Service Bus', desc: 'Takes orders from Kafka, RabbitMQ or ActiveMQ, reshapes and publishes them, then explicitly confirms only after the outgoing broker accepted them.', needs: 'one configured Kafka, RabbitMQ or ActiveMQ connection' },
+  { id: 'requestanswer', name: 'Request and answer over a queue', palettes: 'Service Bus, Data and mapping', desc: 'One Sutra asks for the stock of an item, a second one answers to the queue named in the question, and a third one matches the answer to its question by the correlation id.', needs: 'one configured Kafka, RabbitMQ or ActiveMQ connection' },
+  { id: 'mqttshop', name: 'MQTT: cold room alarm and order display', palettes: 'MQTT, Flow control', desc: 'Warns when a cold room is too warm, and shows the status of an order on the display at the counter.', needs: 'an MQTT broker, such as Mosquitto' },
   { id: 'brokerrest', name: 'Broker REST APIs', palettes: 'HTTP, Service Bus', desc: 'Three HTTP-client examples: publish through Kafka REST, publish and fetch through RabbitMQ HTTP, and publish and fetch through ActiveMQ REST. These complement rather than replace native Queue / topic triggers.', needs: 'the broker REST/management endpoint enabled and an HTTP connection plus Basic-auth vault secret' },
   { id: 'soappublic', name: 'Call a public SOAP service', palettes: 'SOAP / Web services', desc: 'Loads the WSDL of a free public calculator service and calls its Add and Multiply operations; a fault and a network error each have their own output.', needs: 'internet access' },
   { id: 'soapmock', name: 'Mock SOAP service and its caller', palettes: 'Triggers, SOAP / Web services', desc: 'A mock weather SOAP service with a WSDL and canned replies (and a fault for an unknown city), and a Sutra that calls it with a raw envelope, as you would before the real service exists.', needs: 'the mock service deployed' },
@@ -1959,6 +1961,59 @@ export function addSamples(projectId: string, ids?: string[]) {
     ],
     edges: [E('t', 'p'), E('p', 'j'), E('j', 'a'), E('j', 'n'), E('n', 'w', 'error'), E('a', 'li', 'approved'), E('a', 'x', 'approved'), E('a', 'l', 'rejected'), ...onErrorEdges],
   });
+  const askAnswer = want('requestanswer') && save({
+    name: 'Sample: Ask for stock over a queue',
+    description: 'Sends a question to the queue sample_stock.questions and says where the answer belongs: Reply to names the queue sample_stock.answers, and the message id is the number of the question. The Sutra does not wait. The answer comes to "Stock answer arrives". Deploy that one and "Answer stock questions" first, then test this one. Choose the same broker in all three.',
+    nodes: [
+      D(N('s', 'start', 'Question', 60, 220, { payload: JSON.stringify({ question: 'Q-1001', item: 'tea' }, null, 2) }), 'The number must be different for each question.'),
+      D(N('p', 'busPublish', 'Ask', 340, 220, { broker: 'amqp1', amqpConn: '', rabbitConn: '', kafkaConn: '', destinationType: 'queue', destination: 'sample_stock.questions', exchange: '', messageType: 'JSON', body: '{"item":"{{input.item}}"}', deliveryMode: 'persistent', priority: 4, timeToLive: 0, messageId: '{{input.question}}', correlationId: '', replyTo: 'sample_stock.answers', sequenceKey: '', jmsType: 'StockQuestion', key: '{{input.item}}', acks: 'all', properties: [{ k: 'shop', v: 'pune' }] }), 'Message id is the number of the question, and Reply to the queue for the answer.'),
+      D(N('l', 'log', 'Log the question', 620, 220, { level: 'info', message: 'Asked {{input.messageId}}' }), 'The run is finished; the answer starts a run of its own.'),
+    ],
+    edges: [E('s', 'p'), E('p', 'l')],
+  });
+  const answerer = askAnswer && save({
+    name: 'Sample: Answer stock questions',
+    description: 'Takes each question from sample_stock.questions, looks up the stock, and sends the answer to the queue named in Reply to. The message id of the question becomes the correlation id of the answer, so the asker knows which question it belongs to. The question is confirmed after the answer was accepted by the broker.',
+    nodes: [
+      D(N('t', 'busSubscribe', 'Question', 60, 220, { broker: 'amqp1', amqpConn: '', rabbitConn: '', kafkaConn: '', destinationType: 'queue', destination: 'sample_stock.questions', selector: '', filter: '', notMatching: 'reject', durableName: '', groupId: 'sample_stock_questions', fromBeginning: false, declare: true, messageType: 'JSON', ackMode: 'client', deduplicate: 'on', duplicateKey: '', withoutId: 'process', onFailure: 'requeue', maxRedeliveries: 3, concurrency: 1, testMessage: JSON.stringify({ body: { item: 'tea' }, headers: { messageId: 'Q-1001', replyTo: 'sample_stock.answers', type: 'StockQuestion' }, properties: { shop: 'pune' } }, null, 2) }), 'A question that comes twice with the same message id is answered once.'),
+      D(N('j', 'jsonata', 'Look up the stock', 340, 220, { source: '{{trigger.body}}', expression: '(\n  $stock := { "tea": 40, "cup": 12, "pen": 0 };\n  $n := $lookup($stock, item);\n  { "item": item, "known": $exists($n), "inStock": $exists($n) ? $n : 0 }\n)' }), 'A small list here; in your own Sutra, a database or the shop.'),
+      D(N('p', 'busPublish', 'Answer', 620, 220, { broker: 'amqp1', amqpConn: '', rabbitConn: '', kafkaConn: '', destinationType: 'queue', destination: '{{trigger.headers.replyTo}}', exchange: '', messageType: 'JSON', body: '{{input}}', deliveryMode: 'persistent', priority: 4, timeToLive: 0, messageId: '', correlationId: '{{trigger.headers.messageId}}', replyTo: '', sequenceKey: '', jmsType: 'StockAnswer', key: '{{trigger.headers.messageId}}', acks: 'all', properties: [{ k: 'shop', v: '{{trigger.properties.shop}}' }, { k: 'inStock', v: '{{input.inStock}}', t: 'number' }] }), 'Correlation id = the message id of the question. The answer gets a message id of its own.'),
+    ],
+    edges: [E('t', 'j'), E('j', 'p')],
+  });
+  const answerIn = answerer && save({
+    name: 'Sample: Stock answer arrives',
+    description: 'Takes the answers from sample_stock.answers. The correlation id says which question each one belongs to. The property inStock is a number, so another receiver can take only some of the answers: with the Message selector inStock > 10 on ActiveMQ, or the Message filter ={properties.inStock} > 10 on RabbitMQ and Kafka.',
+    nodes: [
+      D(N('t', 'busSubscribe', 'Answer', 60, 220, { broker: 'amqp1', amqpConn: '', rabbitConn: '', kafkaConn: '', destinationType: 'queue', destination: 'sample_stock.answers', selector: '', filter: '', notMatching: 'reject', durableName: '', groupId: 'sample_stock_answers', fromBeginning: false, declare: true, messageType: 'JSON', ackMode: 'client', deduplicate: 'on', duplicateKey: '', withoutId: 'process', onFailure: 'requeue', maxRedeliveries: 3, concurrency: 1, testMessage: JSON.stringify({ body: { item: 'tea', known: true, inStock: 40 }, headers: { messageId: 'a-1', correlationId: 'Q-1001', type: 'StockAnswer' }, properties: { shop: 'pune', inStock: 40 } }, null, 2) }), 'Starts once for each answer.'),
+      D(N('l', 'log', 'Log the answer', 340, 220, { level: 'info', message: 'Question {{trigger.headers.correlationId}}: {{trigger.body.inStock}} x {{trigger.body.item}} in stock' }), 'With the correlation id you find the order or the customer that waits for this answer.'),
+    ],
+    edges: [E('t', 'l')],
+  });
+  const mqttConn = want('mqttshop') ? conn('mqtt', 'Sample MQTT', { url: 'mqtt://localhost:1883', version: '5', user: '', passwordSecret: '', clientPrefix: 'sutraflow-samples' }) : null;
+  if (mqttConn) ensureVar('COLD_ROOM_LIMIT', '8', 'Degrees Celsius. The sample Cold room alarm warns when a room is warmer than this.');
+  const coldRoom = mqttConn && save({
+    name: 'Sample: Cold room alarm',
+    description: 'Every cold room sends its temperature over MQTT, for example {"value": 9.5} to the topic coldroom/north/temperature. Only values above the property COLD_ROOM_LIMIT start a run: it writes a warning and sends an alarm to the display of that room, on coldroom/north/alarm. The alarm is retained, so a display that is switched on later shows it as well. A sensor that sends every minute warns every minute; put an email or a chat message in place of the log only with a pause in between.',
+    nodes: [
+      D(N('t', 'mqttTrigger', 'Temperature', 60, 220, { connection: mqttConn.id, topics: ['coldroom/+/temperature'], qos: '1', messageType: 'JSON', retained: 'skip', keep: true, filter: '={body.value} > {gv.COLD_ROOM_LIMIT}', deduplicate: 'off', duplicateKey: '', groupSize: 1, groupSeconds: 5, testMessage: JSON.stringify({ topic: 'coldroom/north/temperature', levels: ['coldroom', 'north', 'temperature'], body: { value: 9.5 } }, null, 2) }), 'The + stands for every room. The Message filter lets only values above the limit through.'),
+      D(N('l', 'log', 'Warn', 340, 220, { level: 'warn', message: 'Cold room {{trigger.levels.1}}: {{trigger.body.value}} degrees, limit {{gv.COLD_ROOM_LIMIT}}' }), 'The second part of the topic is the name of the room.'),
+      D(N('p', 'mqttPublish', 'Alarm on the display', 620, 220, { connection: mqttConn.id, action: 'publish', topic: 'coldroom/{{trigger.levels.1}}/alarm', messageType: 'JSON', body: '{"alarm":true,"value":{{trigger.body.value}}}', qos: '1', retain: true, expirySeconds: 0, contentType: '', responseTopic: '', correlationData: '', properties: [] }), 'Retained: the broker keeps it for displays that connect later.'),
+      ...onError(400, 'Cold room {{trigger.topic}}'),
+    ],
+    edges: [E('t', 'l'), E('l', 'p'), ...onErrorEdges],
+  });
+  const orderDisplay = mqttConn && save({
+    name: 'Sample: Order status to a display',
+    description: 'Sends the status of an order to the display at the counter, on the topic shop/orders/A-12/status. The broker keeps the last status of each order, so a display that starts later shows it at once. When the customer has collected the order, the kept value is cleared and the order disappears.',
+    nodes: [
+      D(N('s', 'start', 'Start', 60, 220, { payload: JSON.stringify({ order: 'A-12', status: 'ready' }, null, 2) }), 'Try the status "collected" as well.'),
+      D(N('i', 'if', 'Collected?', 320, 220, { left: '{{input.status}}', op: 'equals', right: 'collected' }), 'A collected order leaves the display.'),
+      D(N('c', 'mqttPublish', 'Take it off', 600, 120, { connection: mqttConn.id, action: 'clear', topic: 'shop/orders/{{trigger.order}}/status', qos: '1' }), 'Clears the value that the broker keeps.'),
+      D(N('p', 'mqttPublish', 'Show it', 600, 320, { connection: mqttConn.id, action: 'publish', topic: 'shop/orders/{{trigger.order}}/status', messageType: 'JSON', body: '{"order":"{{trigger.order}}","status":"{{trigger.status}}"}', qos: '1', retain: true, expirySeconds: 0, contentType: '', responseTopic: '', correlationData: '', properties: [] }), 'Retained is on.'),
+    ],
+    edges: [E('s', 'i'), E('i', 'c', 'true'), E('i', 'p', 'false')],
+  });
   const zipFiles = want('zipfiles') && save({
     name: 'Sample: Pack and unpack files',
     description: 'Writes two small files, packs them into a zip and goes on at once: the lane "started" works while the archive is made, and the lane "out" continues when it is ready. Then it unpacks the zip into another folder. Tick "Wait until finished" on Pack files when nothing else is to be done meanwhile.',
@@ -2152,7 +2207,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
-  return [...typedMappings, news, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
+  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
     toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
@@ -2173,7 +2228,7 @@ const FOLDERS: Record<string, string[]> = {
   'AI': ['localai', 'aimore'],
   'Email': ['email', 'emailin', 'mailreply'],
   'Apps': ['firebase', 'google', 'apps', 'skills'],
-  'Queues': ['queue', 'brokerrest'],
+  'Queues': ['queue', 'brokerrest', 'requestanswer', 'mqttshop'],
   'Operations': ['scripts', 'release'],
   'AI agents': ['dbknowledge', 'chatsupport', 'agentdesk', 'agentrag', 'agentqueue', 'agentteam', 'agentmcp', 'agentdocs'],
   'Azure and Databricks': ['adf', 'databricks'],
@@ -2198,7 +2253,7 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Operations': ['Scripts', 'Release pipeline'],
   'Samples/AI': ['Local AI with Ollama', 'AI translate extract route and reply'],
   'Samples/Email': ['Email a report', 'Email trigger orders by email', 'Answer order emails', 'Unread emails of the day'],
-  'Samples/Queues': ['Queue in and out', 'XML queue in and out', 'Kafka REST publish', 'Kafka REST subscribe', 'RabbitMQ HTTP publish and fetch', 'ActiveMQ REST publish and fetch'],
+  'Samples/Queues': ['Queue in and out', 'XML queue in and out', 'Ask for stock over a queue', 'Answer stock questions', 'Stock answer arrives', 'Cold room alarm', 'Order status to a display', 'Kafka REST publish', 'Kafka REST subscribe', 'RabbitMQ HTTP publish and fetch', 'ActiveMQ REST publish and fetch'],
   'Samples/SOAP': ['Call a SOAP service', 'Call a public SOAP service', 'Mock SOAP weather service', 'Call the mock SOAP service'],
   'Samples/SFTP and FTP': ['SFTP upload list read archive', 'SFTP file trigger', 'FTP upload list read archive', 'FTP file trigger'],
   'Samples/AI agents': ['Product catalogue install', 'Product knowledge feed', 'Product search API', 'Customer and support chat', 'AI tool order status', 'AI tool stock check', 'Order desk agent', 'Knowledge feed from web pages', 'Knowledge feed from SharePoint', 'Policy assistant', 'Agent fed by a queue', 'Supervisor agent', 'Agent with outside MCP tools', 'Add one document to knowledge', 'Document feed from a folder', 'Document questions API', 'AI tool search documents', 'Document assistant'],
@@ -2240,6 +2295,7 @@ const SAMPLE_CONNECTIONS: Record<string, (type: string) => { name: string; confi
   kafka: () => ({ name: 'Sample Kafka', config: { brokers: ['localhost:9092'], clientId: 'sutraflow-samples', ssl: false, sasl: 'none' } }),
   rabbitmq: () => ({ name: 'Sample RabbitMQ', config: { url: 'amqp://localhost:5672/', user: 'guest', passwordSecret: '', vhost: '/' } }),
   amqp1: () => ({ name: 'Sample ActiveMQ', config: { host: 'localhost', port: 5673, tls: false, user: 'admin', passwordSecret: '', containerId: 'sutraflow-samples', queuePrefix: '', topicPrefix: 'topic://' } }),
+  mqtt: () => ({ name: 'Sample MQTT', config: { url: 'mqtt://localhost:1883', version: '5', clientPrefix: 'sutraflow-samples' } }),
   firebase: () => ({ name: 'Sample Firebase', config: {} }),
   sftp: () => ({ name: 'Sample SFTP', config: { host: 'sftp.example.com', port: 22, user: 'sample' } }),
   ftp: () => ({ name: 'Sample FTP', config: { host: 'ftp.example.com', port: 21, user: 'sample' } }),

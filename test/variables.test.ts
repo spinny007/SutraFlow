@@ -20,6 +20,9 @@ import { resolveResourceConfig } from '../server/src/settings.js';
 
 test('every palette uses the common project-variable resolver for General settings', () => {
   const scope = { gv: { CHECK: 'project-value', BOOL: false }, ev: { CHECK: 'engine-value' } };
+  // Read for each message, with the message and the properties (2.2.6): filled in at the start, they were empty.
+  const perMessage = allActivities.flatMap(a => a.fields.filter(f => f.perMessage).map(f => `${a.type}.${f.k}`)).sort();
+  assert.deepEqual(perMessage, ['busSubscribe.duplicateKey', 'busSubscribe.filter', 'mqttTrigger.duplicateKey', 'mqttTrigger.filter']);
   for (const palette of PALETTES) {
     const activities = allActivities.filter(a => a.palette === palette.id);
     assert.ok(activities.length, `${palette.name} has activities`);
@@ -30,6 +33,7 @@ test('every palette uses the common project-variable resolver for General settin
         covered++;
         const value = field.type === 'list' ? ['{{gv.CHECK}}', '{{ev.CHECK}}'] : field.type === 'kv' ? [{ k: 'name', v: '{{gv.CHECK}}' }] : field.type === 'bool' ? '{{gv.BOOL}}' : '{{gv.CHECK}}';
         const got = resolveSetting(field, value, scope);
+        if (field.perMessage) { assert.equal(got, value, `${activity.type}.${field.k} keeps its text`); continue; }
         if (field.type === 'list') assert.deepEqual(got, ['project-value', 'engine-value'], `${activity.type}.${field.k}`);
         else if (field.type === 'kv') assert.deepEqual(got, [{ k: 'name', v: 'project-value' }], `${activity.type}.${field.k}`);
         else if (field.type === 'bool') assert.equal(got, false, `${activity.type}.${field.k}`);
@@ -42,7 +46,7 @@ test('every palette uses the common project-variable resolver for General settin
 });
 
 test('every process starter is identified consistently in the Designer palette', () => {
-  const expected = ['start', 'timer', 'restService', 'soapService', 'channelTrigger', 'wsService', 'wsClientTrigger', 'fileTrigger', 'feedTrigger', 'remoteTrigger', 'busSubscribe', 'emailTrigger', 'googleDriveTrigger', 'msFilesTrigger', 'twitchLiveTrigger', 'discordTrigger', 'telegramTrigger', 'whatsappTrigger', 'facebookTrigger', 'linkedinTrigger', 'xTrigger', 'wixTrigger', 'youtubeTrigger', 'githubTrigger', 'adfRunTrigger', 'agentChannel', 'mcpTool', 'dashboardPage'];
+  const expected = ['start', 'timer', 'restService', 'soapService', 'channelTrigger', 'wsService', 'wsClientTrigger', 'fileTrigger', 'feedTrigger', 'remoteTrigger', 'busSubscribe', 'mqttTrigger', 'emailTrigger', 'googleDriveTrigger', 'msFilesTrigger', 'twitchLiveTrigger', 'discordTrigger', 'telegramTrigger', 'whatsappTrigger', 'facebookTrigger', 'linkedinTrigger', 'xTrigger', 'wixTrigger', 'youtubeTrigger', 'githubTrigger', 'adfRunTrigger', 'agentChannel', 'mcpTool', 'dashboardPage'];
   assert.deepEqual(allActivities.filter(a => a.trigger).map(a => a.type).sort(), expected.sort());
   const designer = fs.readFileSync(new URL('../web/src/Designer.tsx', import.meta.url), 'utf8');
   assert.match(designer, /a\.trigger\s*&&\s*<span className="starter-mark"/, 'trigger activities carry the play marker even outside the Triggers group');

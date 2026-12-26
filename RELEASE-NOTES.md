@@ -1,35 +1,63 @@
-# SutraFlow 2.2.5 release notes
+# SutraFlow 2.2.6 release notes
 
 Prepared 2026-12-26. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.5-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.5-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.5-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.5-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.5.zip` | The website of the chat sample |
+| `sutraflow-2.2.6-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.6-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.6-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.6-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.6.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.5`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.6`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.5 makes the recognition of repeated messages reliable: the *Duplicate key* of the *Queue / topic trigger* works, comes before the message id, and never drops a message by mistake.
+2.2.6 connects devices and sensors over MQTT, and gives the messages of all brokers a filter, a sequencing key and properties with a type.
 
 ## In short
+
+- **MQTT**: a new palette with *MQTT trigger*, *Publish MQTT message*, *Read MQTT message* and *MQTT request*, and a connection for MQTT 5 and 3.1.1 with TLS, WebSocket and client certificates. Retained values, wildcards, shared topics, groups of messages, and a session that the broker keeps while an engine restarts.
+- **Message filter** for RabbitMQ, Kafka and MQTT: a formula over headers, properties, key and body. On a RabbitMQ queue you choose whether messages that do not match are rejected (dead-letter) or confirmed and skipped. ActiveMQ and AMQP 1.0 keep their *Message selector*.
+- **Message fields**: a *Sequencing key* for every broker, and custom properties as text, number or boolean. The form shows only the fields that the chosen broker supports.
+- **Request and answer**: message id, correlation id and reply to can be mapped on both sides; the guide and a sample show how.
+- **Samples**: *Request and answer over a queue* (three Sutras) and *MQTT: cold room alarm and order display* (two Sutras).
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.6 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables, columns or settings.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and 2.2.5: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.2.6
+
+| Seen | Cause | Now |
+|---|---|---|
+| Found in testing: triggers ran again after they had been stopped, when a deployment had changed a moment before. In a cluster, an engine that had lost the lead could go on reading beside the new one, and a paused engine could go on taking work. In all versions since 2.1.11 | A change of the listeners that was still waiting did not know of the stop, and started them again | Only a change made after the stop starts them |
+| A *Message selector* such as `type = 'order'` or `priority > 4` picked no message | The help named fields that the broker does not know | The help and the guide name `JMSType`, `JMSPriority` and the others |
+| A selector on a number, such as `amount > 100`, picked no message | Custom properties were always sent as text | A property can be a number or a boolean |
+| Messages to ActiveMQ and other AMQP 1.0 brokers had no time of sending | It was not sent | It is sent |
+| *Publish message* offered priority, time to live and delivery mode for Kafka, which has none of them | The form did not look at the broker | They are hidden |
+
+## 2.2.6 release gate
+
+- New tests: `mqtt226` (19, with a small broker), `message-fields226`, `listener-stop226`, and one for Kafka.
+- Full suite on the final code: 1037 results, 993 passed, 43 skipped, one failed: ten thousand MQTT messages with cut connections. The small broker of the test gave one number to two waiting messages, which MQTT forbids, and lost the second. SutraFlow had confirmed none of the lost messages. With the numbering corrected in the test, it passed 45 times out of 45.
+- The skipped tests need servers of their own. The broker tests ran separately on real servers: RabbitMQ 9 of 9, ActiveMQ 15 of 15, Kafka over the internet 11 of 11, the message fields and samples on RabbitMQ and ActiveMQ 14 of 14, and an MQTT broker over the internet with TLS, with versions 5 and 3.1.1. *MQTT request* ran only on the small broker. PostgreSQL, MySQL and MongoDB servers were last tested with 2.2.4 on the same day.
+
+## Previous release: 2.2.5
+
+2.2.5 makes the recognition of repeated messages reliable: the *Duplicate key* of the *Queue / topic trigger* works, comes before the message id, and never drops a message by mistake.
+
+### In short in 2.2.5
 
 - **Duplicate key**: read from each message, with several values, project properties or a formula, such as `{{body.shop}}-{{body.order}}`.
 - **Your key comes first.** When it is set, it counts before the message id of the broker: an order that is sent twice under two ids starts one run. Without a key, the message id counts, as before.
 - **An incomplete key is no key.** When a message lacks a field of the key, the message id counts. With neither, *Messages without an id* decides.
 - **Nothing is skipped silently.** The project log names each skipped message and the run that handled it, and says once when messages come with neither an id nor a key.
 
-## Install and upgrade
-
-Upgrade from 2.1.0 or later: unpack 2.2.5 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables, columns or settings.
-
-**Listeners are paused after the upgrade**, as with 2.2.4: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
-
-## Fixes in 2.2.5
+### Fixes in 2.2.5
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -39,13 +67,13 @@ Upgrade from 2.1.0 or later: unpack 2.2.5 in a folder of its own and run `bin/su
 | The sample *Agent fed by a queue* would have ignored a question asked twice in a conversation | Its Duplicate key was the text of the question | The message id counts |
 | Two tests of 2.2.4 failed now and then on other machines | They relied on timing, on line endings, or on a random password that happened to have a digit | They no longer depend on chance |
 
-## 2.2.5 release gate
+### 2.2.5 release gate
 
 - New test `duplicate-key225`, with deployed triggers: keys of several values, of one value, with a project property and with a formula; a key against the message id; messages that lack fields of the key; and the lines in the project log.
 - Full suite on the final code: 1004 results, 964 passed, none failed, 40 skipped.
 - The skipped tests need servers of their own. The broker tests ran separately on real servers: RabbitMQ 9 of 9, ActiveMQ 15 of 15, and Kafka over the internet 10 of 10. Two of the Kafka tests timed out on an unsteady line and passed when they were repeated. PostgreSQL, MySQL and MongoDB were last tested with 2.2.4 on the same day.
 
-## Previous release: 2.2.4
+## Earlier release: 2.2.4
 
 2.2.4 decides what happens when a connection stays away: a trigger retries as often as you say, then goes on or pauses and tells support why. The engine writes a log that explains why it stopped. New steps pack and unpack archives, read news feeds and send notifications to a phone.
 

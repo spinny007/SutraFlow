@@ -29,7 +29,7 @@ import { engineLog } from './engine-log.js';
 export interface StartGroup { id: string; name: string; setting: string; types: string[] }
 export const START_GROUPS: StartGroup[] = [
   { id: 'email', name: 'Email', setting: 'startEmail', types: ['emailTrigger'] },
-  { id: 'broker', name: 'Message brokers', setting: 'startBroker', types: ['busSubscribe'] },
+  { id: 'broker', name: 'Message brokers', setting: 'startBroker', types: ['busSubscribe', 'mqttTrigger'] },
   { id: 'files', name: 'Files', setting: 'startFiles', types: ['fileTrigger', 'remoteTrigger', 'googleDriveTrigger', 'msFilesTrigger'] },
   { id: 'api', name: 'APIs and online services', setting: 'startApi', types: [] },
 ];

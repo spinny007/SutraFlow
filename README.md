@@ -2,14 +2,14 @@
 
 **A visual integration designer and engine.** Drag activities onto a canvas, map data between steps, test and debug, and deploy *Sutras* (integration processes) that run as REST, SOAP and MCP services, on schedules, or on events: files, queues, mail, cloud drives, chat messages and more.
 
-![Version](https://img.shields.io/badge/version-2.2.5-2f6fd8)
+![Version](https://img.shields.io/badge/version-2.2.6-2f6fd8)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Commercial licence available](https://img.shields.io/badge/commercial%20licence-available-orange)](COMMERCIAL-LICENSE.md)
 ![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2022.13-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
 ![Database](https://img.shields.io/badge/database-SQLite%20%7C%20PostgreSQL-4169e1?logo=postgresql&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Docker-555)
-![Tests](https://img.shields.io/badge/tests-955-success)
+![Tests](https://img.shields.io/badge/tests-981-success)
 
 ![The SutraFlow designer: the sample chat agent with its eight skills, the palettes and the step inspector](docs/guide-images/designer-ai-chat.jpg)
 
@@ -35,7 +35,7 @@
 
 ## Features
 
-- **Visual designer**: 164 activities in 22 palettes, drag-and-drop data mapping with For-Each, Where, Group by and Sort by, more than 100 formula functions, JSONata, live previews, step-by-step debugging with breakpoints, undo and redo, folders, and a description on every step. A step sees only the steps before it on its path, checked in the designer and at run time; lines take colours where they meet, and *Path* and *Tidy* make large Sutras readable.
+- **Visual designer**: 168 activities in 23 palettes, drag-and-drop data mapping with For-Each, Where, Group by and Sort by, more than 100 formula functions, JSONata, live previews, step-by-step debugging with breakpoints, undo and redo, folders, and a description on every step. A step sees only the steps before it on its path, checked in the designer and at run time; lines take colours where they meet, and *Path* and *Tidy* make large Sutras readable.
 - **Durable engine**: every step is checkpointed in the database; approvals and long waits cost nothing while they wait; runs survive restarts and resume where they stopped; retries with backoff, error branches, an Error handler, loops, Merge, sub-Sutras whose input contract (JSON Schema or XSD) is stated once on their Manual start and checked for every caller, and resubmitting failed runs from the failed step. Every run is a *design* run (tests, drafts) or a *runtime* run, so figures, alerts and traces count real work only. Short request-reply Sutras can run **in memory** instead, saved once when they end, several times faster.
 - **Memory tables**: small reference data (rates, codes, routing, reusable values) in each engine's memory for lookups without a database round trip, loaded from a query or filled by Sutras, with a failsafe copy, indexed fields, hot reload from the Admin Console and limits within each engine's cache memory (25 % of its Node memory by default).
 - **Connection limits**: protect a system behind a connection with Maximum concurrent activities, counted across all engines for Sutra steps (including connections used behind the scenes, such as a knowledge base's database), listener polls and scheduled refreshes; waiting steps keep their place without using retries; per-server values from Project properties; watched in the Admin Console with graphs.
@@ -47,7 +47,7 @@
 - **Chat for signed-in people**: published agents hand out signed conversation tokens that expire (administrators clear expired conversations), read who is chatting from a website's own login (claims and scopes), and the chat button carries that login; sample *Chat for customers and support* comes with *Sutra Sample Shop*, a PHP website with its own login and eight chat skills (orders, tracking, returns, invoices, address, products, a person, help), downloadable as a zip and pointed at a local or remote SutraFlow (`samples/sutra-sample-shop`).
 - **Dashboards**: gateway-hosted dashboard pages (`/dash/<name>`) drawn with Apache ECharts served by SutraFlow itself: charts from database queries or any JSON, KPI cards, slicers and filters (bound SQL parameters or JSON filtering), grouping of raw rows, chart settings suggested by AI and checked against an allow-list, a refresh interval with a cache shared by viewers, a security policy per dashboard, PNG/SVG export and an embed script.
 - **Knowledge admin**: one knowledge base shared by many projects, by area (`products`, `hr`), to search or also to change; managed sources keep areas in step with folders, SFTP, SharePoint, Google Drive, web pages, a database or an API (only changed items get new vectors); an MCP search tool per knowledge base; one writer per area, enforced by the engine.
-- **Samples**: 78 working samples to learn from, added from *New Sutra, Samples* or by the installer; everything they store is named `sample_<objective>`, so the installer's *Samples* mode and `sutraflow samples list|add|remove` add them or remove them with their data. None is installed unless chosen.
+- **Samples**: 80 working samples to learn from, added from *New Sutra, Samples* or by the installer; everything they store is named `sample_<objective>`, so the installer's *Samples* mode and `sutraflow samples list|add|remove` add them or remove them with their data. None is installed unless chosen.
 - **Connectors**: HTTP, SOAP with WS-Security, files, SFTP and FTP, PostgreSQL, MySQL, SQL Server, Oracle and SQLite, MongoDB (documents, aggregation and bulk write), Kafka, RabbitMQ and ActiveMQ, email, Firebase, Google Drive, Sheets and Docs, SharePoint and OneDrive, Dropbox, YouTube, Twitch, Discord, Telegram, WhatsApp, Facebook Pages, LinkedIn, X, Wix, Azure Data Factory, Databricks, Python, PowerShell and shell scripts, and any OAuth REST API.
 - **Operations**: an Admin Console for deployed applications (start, stop, tuning, runs, approvals, engines, alerts, gateway traffic, connection limits, users and roles, system accounts, audit log, releases, the database), with graphs drawn by Apache ECharts; clusters of engines on PostgreSQL with a leader, failover and graceful drain, each engine with its own Node memory, set and restarted from the Admin Console; Prometheus metrics, OpenTelemetry traces and JSON logs; single sign-on for people with OpenID Connect or SAML 2.0, with roles from identity-provider groups.
 - **Installer and upgrader**: a page-by-page web installer (administrator, database with a connection test, ports checked free, Node memory, cluster engines) or a silent install from a JSON file; upgrades from 2.1.0 on with a backup, a before-and-after data comparison and an automatic way back, keeping, removing or refreshing the samples; a Samples mode that lists, adds and removes the samples and their `sample_` data; a release unpacked under a web root (Laragon `www`, `htdocs`, IIS) shows only a page saying how to install it, never its settings or keys.
@@ -129,6 +129,7 @@ The guide and the architecture page are built from the code (`npm run guide`, `n
 | MongoDB | List collections, Insert, Find, Update, Delete, Bulk write, Aggregate documents |
 | Memory tables | Get Memory Record, Set Memory, Query Memory Records, Delete Memory Records, Refresh Memory Table |
 | Service Bus | Publish message, Queue / topic trigger, Confirm message (Kafka, RabbitMQ, ActiveMQ / AMQP 1.0) |
+| MQTT | MQTT trigger, Publish MQTT message, Read MQTT message (versions 3.1.1 and 5) |
 | Email | Send email, Email trigger |
 | Firebase | Firestore, Realtime Database, Push notification (FCM) |
 | Apps and social | Connected API call, Google Sheets, Google Drive / Docs (and trigger), SharePoint / OneDrive (and trigger), Dropbox, YouTube (and trigger), Facebook Page (and trigger), WhatsApp (and trigger), Twitch (and live trigger), Discord (and trigger), Telegram (and trigger), LinkedIn (and trigger), X (and trigger), Wix (and trigger), GitHub (and trigger), WordPress, Joomla, Weather, Read feed, Feed trigger, Push notification (ntfy) |
