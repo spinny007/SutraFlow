@@ -114,13 +114,18 @@ test('servers that do not answer keep their place only for a while, and another 
 
 test('email: the first checks go in groups, later checks do not wait', async () => {
   const ids: string[] = [];
-  every = 1500; seen.takes = 100; // long enough that checks meet on a busy computer, too
-  flows.oneDeploymentChange(() => { for (let i = 0; i < 12; i++) ids.push(flow(`Mail ${i}`, 'emailTrigger')); });
-  await until('each has checked', () => seen.started >= 12);
-  assert.equal(seen.most, 2, 'the first checks');
-  await until('later ones', () => seen.started >= 24); assert.ok(seen.most > 2, 'later checks do not wait for a turn');
-  for (const id of ids) flows.undeploy(id);
-  await listeners.updateListeners(); await wait(150); reset(); every = 60; seen.takes = 20;
+  every = 1000; seen.takes = 100;
+  try {
+    flows.oneDeploymentChange(() => { for (let i = 0; i < 12; i++) ids.push(flow(`Mail ${i}`, 'emailTrigger')); });
+    await until('each has checked', () => seen.started >= 12);
+    assert.equal(seen.most, 2, 'the first checks');
+    // Later checks now take longer than all mailboxes need to come round again, so they meet unless they are held back.
+    seen.takes = 900;
+    await until('more than two later checks at the same moment', () => seen.most > 2);
+  } finally {
+    for (const id of ids) flows.undeploy(id);
+    await listeners.updateListeners(); await wait(1000); reset(); every = 60; seen.takes = 20;
+  }
 });
 
 test('after an upgrade the listeners wait: one alert, started by kind or alone; a restart changes nothing', async () => {

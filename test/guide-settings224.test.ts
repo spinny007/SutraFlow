@@ -38,7 +38,7 @@ test('every engine and Sutra setting is explained, with the option the command l
 });
 test('the README counts the samples and lists the palettes that there are', async () => {
   const { SAMPLES } = await import('../server/src/samples.js'), { allActivities } = await import('../server/src/palettes/index.js');
-  const text = fs.readFileSync('README.md', 'utf8'), palettes = new Set(allActivities.map((a: any) => a.palette)).size;
+  const text = fs.readFileSync('README.md', 'utf8').replaceAll('\r\n', '\n'), palettes = new Set(allActivities.map((a: any) => a.palette)).size;
   assert.match(text, new RegExp(`\\*\\*Samples\\*\\*: ${SAMPLES.length} working samples`));
   assert.match(text, new RegExp(`${allActivities.length} activities in ${palettes} palettes`));
   assert.equal(text.split('| Palette | Activities |')[1].split('\n\n')[0].split(/\r?\n/).filter(l => /^\| \w/.test(l)).length, palettes, 'a row for each palette');
