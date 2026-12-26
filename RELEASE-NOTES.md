@@ -47,7 +47,8 @@ Upgrade from 2.1.0 or later: unpack 2.2.7 in a folder of its own and run `bin/su
 - Full suite on the final code: 1067 results, 1024 passed, none failed, 43 skipped.
 - The skipped tests need servers of their own. The tests on real servers ran separately: RabbitMQ 9 of 9, ActiveMQ 15 of 15, the REST interfaces of the brokers 3 passed and 1 skipped, MQTT over TLS 6 of 6, MongoDB 10 of 10, remote PostgreSQL and MySQL 6 of 6, and public services 4 of 4.
 - Kafka over TLS, on a hosted broker: 10 of 11 in the first run. In the test *listener restart and partition concurrency*, a new trigger got no connection within 140 seconds. The same test passed when it was repeated on the same code.
-- WooCommerce was read on a real shop on this computer; changes were tested against a stand-in. New and extended workbooks were opened in Microsoft Excel without a repair.
+- WooCommerce was tested with a real shop on this computer: reading orders, products and customers, creating and changing a product, setting its stock, creating and completing an order, and adding a note for the team. The trigger reported the new order and its completion once each, on two servers. Coupons, customers, many changes in one call and the low stock event were tested against a stand-in.
+- New and extended workbooks were opened in Microsoft Excel without a repair.
 - Slack was tested in a real workspace: messages, threads, changes, reactions, files, direct messages, lists, error messages, and the protection against @channel in texts and blocks. The trigger answered three messages of a person once each, also after it was started again.
 - Google Calendar was tested with a real account: creating (also with a Meet link and for whole days), reading, listing, changing and deleting events, busy times, the list of calendars, and the trigger, which reported each event once, also after it was started again. Invitations to guests were not sent in this test.
 - The 24-hour soak is still to come.
