@@ -32,7 +32,7 @@ let srv: Awaited<ReturnType<typeof boot>>, projectId: string, cookie = '';
 before(async () => {
   srv = await boot({ listenAdmin: false, gateway: false });
   projectId = saveProject({ name: 'Fixes 2.1.7', config: { variables: [] } }).id;
-  const setup = await srv.admin.inject({ method: 'POST', url: '/api/auth/setup', payload: { username: 'fixes-admin', password: crypto.randomBytes(18).toString('base64url') }, headers: { 'x-sutra': '1' } });
+  const setup = await srv.admin.inject({ method: 'POST', url: '/api/auth/setup', payload: { username: 'fixes-admin', password: crypto.randomBytes(18).toString('base64url') + '-1' }, headers: { 'x-sutra': '1' } });
   cookie = String(setup.headers['set-cookie']).split(';')[0];
 });
 after(async () => { await srv.stop(); });

@@ -120,7 +120,7 @@ test('figures and traces leave out design runs; the Design / Runtime / All filte
   const sutra = traceProjects(everyone).find((p: any) => p.id === projectId)?.sutras.find((s: any) => s.id === f.id);
   assert.equal(sutra?.done, 1, 'the project figures count the runtime run only');
   // Runs in the designer: all by default, or one stage. The first administrator of this test database signs in.
-  const setup = await srv.admin.inject({ method: 'POST', url: '/api/auth/setup', payload: { username: 'stage-admin', password: crypto.randomBytes(18).toString('base64url') }, headers: { 'x-sutra': '1' } });
+  const setup = await srv.admin.inject({ method: 'POST', url: '/api/auth/setup', payload: { username: 'stage-admin', password: crypto.randomBytes(18).toString('base64url') + '-1' }, headers: { 'x-sutra': '1' } });
   const cookie = String(setup.headers['set-cookie']).split(';')[0];
   const call = (url: string) => srv.admin.inject({ method: 'GET', url, headers: { 'x-sutra': '1', cookie } }).then(r => { const b = r.json(); if (!Array.isArray(b)) throw new Error(`${r.statusCode} ${JSON.stringify(b)}`); return b; }).then((b: any[]) => b.filter((x: any) => x.flowId === f.id).map((x: any) => x.id).sort());
   assert.deepEqual(await call('/api/runs?limit=500'), [design, runtime].sort());
