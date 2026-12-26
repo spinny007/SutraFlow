@@ -758,6 +758,12 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.2.5: the Duplicate key of queue triggers</p>
+<ul>
+<li>There are no new tables, columns or settings. You can upgrade to 2.2.5 directly from 2.1.0 or later. If you come from a version before 2.2.4, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li><strong>Duplicate key</strong>: when it is set, it now counts before the message id of the broker. Keys of several values work; until 2.2.4, only the first message without an id was processed with such a key.</li>
+<li><strong>Project log</strong>: a message that is skipped as repeated is noted at the level info, with the run that handled it. Messages with neither an id nor a key are reported once as a warning.</li>
+</ul>
 <p class="h">Upgrading to 2.2.4: retries of triggers, the engine log, and archives</p>
 <ul>
 <li><strong>Listeners are paused after this upgrade</strong> until you start them, as described above. This is new, and it also applies to the upgrade to 2.2.4 itself. In a pipeline, add <code>sutra listeners start --wait</code> after the upgrade, or set <em>After an upgrade</em> to <em>start listeners</em> once.</li>

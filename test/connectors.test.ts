@@ -248,7 +248,9 @@ test('RabbitMQ and ActiveMQ: a copy delivered while its run waits is held, then 
 
 test('Duplicate key: messages without a broker message id are recognised by a chosen field', () => {
   const input = { body: { orderId: 'A-7' }, headers: { correlationId: 'c-9' } };
-  assert.equal(messageKey({}, input, 'rabbitmq:orders:m-1'), 'rabbitmq:orders:m-1', 'the broker id comes first');
+  assert.equal(messageKey({}, input, 'rabbitmq:orders:m-1'), 'rabbitmq:orders:m-1', 'without a key, the id of the broker');
+  assert.equal(messageKey({ duplicateKey: '{{body.orderId}}' }, input, 'rabbitmq:orders:m-1'), 'key:A-7', 'a key that is set comes first');
+  assert.equal(messageKey({ duplicateKey: '{{body.orderId}}-{{body.line}}' }, input, 'rabbitmq:orders:m-1'), 'rabbitmq:orders:m-1', 'an incomplete key is no key');
   assert.equal(messageKey({}, input, ''), '', 'no id and no key: not deduplicated');
   assert.equal(messageKey({ duplicateKey: '{{body.orderId}}' }, input, ''), 'key:A-7');
   assert.equal(messageKey({ duplicateKey: '{{headers.correlationId}}' }, input, ''), 'key:c-9');

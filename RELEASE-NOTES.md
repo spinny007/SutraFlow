@@ -1,22 +1,55 @@
-# SutraFlow 2.2.4 release notes
+# SutraFlow 2.2.5 release notes
 
-Prepared 2026-12-25. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-26. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.4-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.4-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.4-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.4-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.4.zip` | The website of the chat sample |
+| `sutraflow-2.2.5-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.5-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.5-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.5-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.5.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.4`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.5`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.4 decides what happens when a connection stays away: a trigger retries as often as you say, then goes on or pauses and tells support why. The engine writes a log that explains why it stopped. New steps pack and unpack archives, read news feeds and send notifications to a phone.
+2.2.5 makes the recognition of repeated messages reliable: the *Duplicate key* of the *Queue / topic trigger* works, comes before the message id, and never drops a message by mistake.
 
 ## In short
+
+- **Duplicate key**: read from each message, with several values, project properties or a formula, such as `{{body.shop}}-{{body.order}}`.
+- **Your key comes first.** When it is set, it counts before the message id of the broker: an order that is sent twice under two ids starts one run. Without a key, the message id counts, as before.
+- **An incomplete key is no key.** When a message lacks a field of the key, the message id counts. With neither, *Messages without an id* decides.
+- **Nothing is skipped silently.** The project log names each skipped message and the run that handled it, and says once when messages come with neither an id nor a key.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.5 in a folder of its own and run `bin/sutraflow upgrade` from there. There are no new tables, columns or settings.
+
+**Listeners are paused after the upgrade**, as with 2.2.4: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.2.5
+
+| Seen | Cause | Now |
+|---|---|---|
+| Of several messages without an id, only the first one started a run, although a *Duplicate key* told them apart. The others were confirmed and lost | The key was filled in when the trigger started, before there was a message: `{{body.shop}}-{{body.order}}` became `-` for all of them. A test run in the designer did not show it | The key is read from each message |
+| A repeated message started a second run in spite of its *Duplicate key*, or was rejected as a message without an id | The same: a key of one value was empty | It is recognised, and the key counts as an id |
+| Found in review: messages that lack a field of the key would all have had the same key | A missing field was read as empty text | Such a key is not used |
+| The sample *Agent fed by a queue* would have ignored a question asked twice in a conversation | Its Duplicate key was the text of the question | The message id counts |
+| Two tests of 2.2.4 failed now and then on other machines | They relied on timing, on line endings, or on a random password that happened to have a digit | They no longer depend on chance |
+
+## 2.2.5 release gate
+
+- New test `duplicate-key225`, with deployed triggers: keys of several values, of one value, with a project property and with a formula; a key against the message id; messages that lack fields of the key; and the lines in the project log.
+- Full suite on the final code: 1004 results, 964 passed, none failed, 40 skipped.
+- The skipped tests need servers of their own. The broker tests ran separately on real servers: RabbitMQ 9 of 9, ActiveMQ 15 of 15, and Kafka over the internet 10 of 10. Two of the Kafka tests timed out on an unsteady line and passed when they were repeated. PostgreSQL, MySQL and MongoDB were last tested with 2.2.4 on the same day.
+
+## Previous release: 2.2.4
+
+2.2.4 decides what happens when a connection stays away: a trigger retries as often as you say, then goes on or pauses and tells support why. The engine writes a log that explains why it stopped. New steps pack and unpack archives, read news feeds and send notifications to a phone.
+
+### In short in 2.2.4
 
 - **Triggers**: *Retries*, *Retry interval* and *After last retry* (keep retrying, or pause the trigger) on the Settings tab. A paused trigger is resumed in the Admin Console, on the command line or through the API. Only this trigger stops; everything else runs on.
 - **Alerts**: the new rule *Trigger paused* sends at once, one alert for each trigger, with the cause and the next action. The webhook has fixed fields for automation.
@@ -31,7 +64,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **OAuth connections**: the scopes follow the chosen service. The guide explains the separate app that LinkedIn wants for company pages.
 - **Samples**: *News feed to social posts*, and *Pack and unpack files*.
 
-## Install and upgrade
+### Upgrading to 2.2.4
 
 Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/sutraflow upgrade` from there. The upgrade adds the table `trigger_holds` and the column `item` in `alerts`.
 
@@ -41,7 +74,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/su
 - **Listeners in error** opens one alert for each trigger. In the JSON of a webhook, `server.version` now holds the version, and the mode is in `server.mode`; `type` and `trigger` are new.
 - **Log collectors**: read `logs/sutraflow-studio.log` and `logs/sutraflow-engine.log` instead of the `.out.log` files.
 
-## Fixes in 2.2.4
+### Fixes in 2.2.4
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -63,7 +96,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/su
 | In the administration guide, the contents list disappeared from the chapter *Knowledge admin* on | A table there closed the box of the page | The list stays beside every chapter, and the guide build checks it |
 | In the webhook of an alert, `version` held the mode of the server | A wrong value | The version, and the mode beside it |
 
-## 2.2.4 release gate
+### 2.2.4 release gate
 
 - New test `listener-start224`: 40 broker listeners never exceed their group size, also with refused connections and servers that do not answer; the pause after an upgrade, its alert and its start; and after a killed engine the listeners start by themselves with the retries of their trigger.
 - New test `connection-string224`: addresses of hosted services, odd passwords, harmful or incomplete text, and the message of servers that want SSL.
@@ -76,7 +109,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.4 in a folder of its own and run `bin/su
 - Not run: the Kafka REST service; and a separate PostgreSQL server that insists on SSL.
 - The new pages looked at in a browser: the settings of a trigger, a paused trigger in Applications, and the engine log. Type checks clean.
 
-## Previous release: 2.2.3
+## Earlier release: 2.2.3
 
 2.2.3 puts the waiting time of every connection in your hands, makes signing in to X and other services clearer, and lets you choose your LinkedIn page by name.
 
