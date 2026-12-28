@@ -2719,7 +2719,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>How much do we finish in a sprint?</td><td><em>Velocity</em>: planned and finished for each of the last sprints</td><td>Scrum masters, product owners</td></tr>
 <tr><td>Who has too much, and who has room?</td><td><em>Capacity and workload</em>: the work of each person against the capacity that you enter</td><td>Project managers</td></tr>
 <tr><td>When will the release be ready?</td><td><em>Completion forecast</em>: dates that hold with a chance of 50, 85 and 95 %</td><td>Product owners</td></tr>
-<tr><td>What should we talk about today?</td><td><em>Needs attention</em>: overdue, due soon, blocked, or in progress without any change for days</td><td>Everybody</td></tr></table>
+<tr><td>What should we talk about today?</td><td><em>Needs attention</em>: overdue, due soon, blocked, in progress without any change for days, or in progress without an assignee</td><td>Everybody</td></tr></table>
 <p>A few things help you to read them well:</p>
 <ul>
 <li>The forecast looks at how much your team finished in each of the past weeks and plays the coming weeks 5,000 times with these numbers. Promise the date with 85 %, not the one with 50 %, because that one is missed every second time. It cannot know about holidays or new wishes.</li>

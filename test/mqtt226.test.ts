@@ -178,7 +178,7 @@ test('duplicates: a key from the message gives one run; other messages go on', a
   const id = await deploy({ connection: connection(), topics: ['dup/#'], deduplicate: 'on', duplicateKey: '{{body.device}}-{{body.at}}' });
   for (const at of [1, 1, 2, 1]) await send('dup/a', { device: 'd1', at });
   await settled(id, 2); await wait(200);
-  assert.deepEqual(got(id).map(m => m.body.at), [1, 2]);
+  assert.deepEqual(got(id).map(m => m.body.at).sort(), [1, 2]);
   flows.undeploy(id);
 });
 
@@ -186,7 +186,8 @@ test('Message filter: only matching messages start a run, the others are confirm
   const id = await deploy({ connection: connection(), topics: ['filter/#'], filter: '={body.value} > 30' });
   for (const value of [10, 31, 20, 45]) await send('filter/a', { value });
   await settled(id, 2); await wait(200);
-  assert.deepEqual(got(id).map(m => m.body.value), [31, 45]);
+  // Two runs can begin in the same millisecond, so their order in the list says nothing.
+  assert.deepEqual(got(id).map(m => m.body.value).sort(), [31, 45]);
   flows.undeploy(id);
 });
 

@@ -78,6 +78,7 @@ These corrections were made on 28 December 2026, after the tag v2.2.8. They come
 | Seen | Cause | Now |
 |---|---|---|
 | The Jira report *Velocity* showed 190 % for finished against planned | A sprint whose start date was set back counted as finished work without any plan. On the earlier date, the sprint was still empty | Such a sprint is left out of this total, and a note names it |
+| *Issues by category*, by priority, had a row without a name | Issues without a priority were counted under an empty name | The row is called *None* |
 | *Velocity* could miss sprints, and a board could be missed, when Jira answered with fewer than 50 entries a page | The next page was asked for 50 entries further on, not after the last one received. Found by a test; not seen with a real site | The next page begins after the last entry |
 
 ## Previous release: 2.2.7

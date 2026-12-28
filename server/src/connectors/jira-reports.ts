@@ -116,7 +116,7 @@ const NOBODY = 'Nobody', NONE = 'None';
 
 const GROUPS: Record<string, { label: string; field: string; of(x: Issue): string[] }> = {
   issueType: { label: 'Issue type', field: '', of: x => [x.issueType] }, label: { label: 'Label', field: '', of: x => x.labels }, component: { label: 'Component', field: 'components', of: x => names(x.fields.components) },
-  priority: { label: 'Priority', field: '', of: x => [x.priority] }, status: { label: 'Status', field: '', of: x => [x.status] }, assignee: { label: 'Assignee', field: '', of: x => [x.assignee || NOBODY] }, version: { label: 'Fix version', field: 'fixVersions', of: x => names(x.fields.fixVersions) },
+  priority: { label: 'Priority', field: '', of: x => names(x.priority) }, status: { label: 'Status', field: '', of: x => [x.status] }, assignee: { label: 'Assignee', field: '', of: x => [x.assignee || NOBODY] }, version: { label: 'Fix version', field: 'fixVersions', of: x => names(x.fields.fixVersions) },
   parent: { label: 'Epic or parent', field: 'parent', of: x => (x.fields.parent ? [`${x.fields.parent.key} ${x.fields.parent.fields?.summary || ''}`.trim()] : []) }, project: { label: 'Project', field: 'project', of: x => names([x.fields.project]) }, reporter: { label: 'Reporter', field: 'reporter', of: x => names([x.fields.reporter]) }, field: { label: 'Another field', field: '', of: () => [] },
 };
 function names(v: unknown): string[] { return (Array.isArray(v) ? v : [v]).flatMap(x => { const n = isObj(x) ? (x as Json).name ?? (x as Json).displayName ?? (x as Json).value ?? '' : x ?? ''; return String(n).trim() ? [String(n).trim()] : []; }); }
