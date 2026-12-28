@@ -62,13 +62,23 @@ Upgrade from 2.1.0 or later: unpack 2.2.8 in a folder of its own and run `bin/su
 - The leader of four engines was killed under load, twice: another one led after 18 seconds, and all 900 runs were done.
 - Deployments during steady calls to another API: 95 of 100 calls within 7 ms on SQLite, and 13 to 52 ms on PostgreSQL. The goal of 10 ms is not met on PostgreSQL.
 - Slack was tested in a real workspace: messages at once, answers in threads, buttons and a slash command.
-- Jira Cloud was tested with a real site: issues, comments, status, files, searches, the trigger and the reports. The sprint reports were tested only against a stand-in, because the site has no sprints.
-- **Not tested with the real service**: Microsoft Teams, and the message of a WooCommerce shop. Both were tested against stand-ins.
+- Jira Cloud was tested with a real site: issues, comments, status, files, searches, the trigger and the reports. After the release, the sprint reports were tested there too, with three sprints made for the test: one normal, one with a start date in the past, and one running. The figures were right, except the total described under *After the release*.
+- The signed message of a WooCommerce shop was tested after the release with a real shop on this computer: a completed order started one run at once, and the later check did not start it again. The message was sent directly, not through the background tasks of WordPress. A new order was not tested this way.
+- **Not tested with the real service**: Microsoft Teams. It was tested against a stand-in.
 - On real servers, separately: RabbitMQ 9 of 9, ActiveMQ 15 of 15, the REST interfaces of the brokers 3 passed and 1 skipped, and remote PostgreSQL and MySQL 6 of 6.
 - MongoDB Atlas, separately: all 10 results passed on a real free cluster. The client ID and secret were tested only against a local stand-in, because Atlas needs a dedicated cluster for them. The service account and the API key of Atlas were tried, too: the database refuses both, so the connection says so at once.
 - The hosted Kafka broker could not be tested, because the name of its server no longer exists. The Kafka connector has not changed since 2.2.7.
 - Not tested: a connection pooler such as PgBouncer, and a cluster of several computers.
 - The 24-hour soak is still to come.
+
+### After the release
+
+These corrections were made on 28 December 2026, after the tag v2.2.8. They come with the next version.
+
+| Seen | Cause | Now |
+|---|---|---|
+| The Jira report *Velocity* showed 190 % for finished against planned | A sprint whose start date was set back counted as finished work without any plan. On the earlier date, the sprint was still empty | Such a sprint is left out of this total, and a note names it |
+| *Velocity* could miss sprints, and a board could be missed, when Jira answered with fewer than 50 entries a page | The next page was asked for 50 entries further on, not after the last one received. Found by a test; not seen with a real site | The next page begins after the last entry |
 
 ## Previous release: 2.2.7
 

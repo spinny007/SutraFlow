@@ -406,6 +406,7 @@ const BASE: Chapter[] = [
 <tr><td>A decision by button</td><td><strong>Must</strong>: name the people who may press it, and check in the Sutra whether the matter is still open. Two people can press at the same time.</td><td>[[slackTrigger]] <em>Who may press or use commands</em></td></tr>
 <tr><td>A button or an approval</td><td><strong>Should</strong>: a button in Slack for quick decisions with small consequences. For money, access and anything that an auditor may ask about, use [[approval]], which records who decided and why.</td><td>[[slack]]; [[approval]]</td></tr>
 <tr><td>At once or at intervals</td><td><strong>Should</strong>: at once when a person waits for the answer, and at intervals for everything else. Starting at once needs one Slack app for each server.</td><td>[[slackTrigger]] <em>How messages arrive</em></td></tr>
+<tr><td>Figures about sprints</td><td><strong>Should</strong>: fill the sprint before you start it, and leave the start date as it is. <em>Velocity</em> counts as planned only what was in the sprint on that day.</td><td>[[jiraReport]] <em>Velocity</em></td></tr>
 <tr><td>Figures about people</td><td><strong>Must not</strong>: rank people by the number of their issues. Use the workload to help somebody who has too much.</td><td>[[jiraReport]]</td></tr>
 <tr><td>Teams cards</td><td><strong>Should</strong>: an account of the organisation makes the workflow. It belongs to the person who made it, and it stops when their account ends.</td><td>[[teamsCard]]</td></tr>
 </tbody></table>

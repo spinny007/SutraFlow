@@ -1941,6 +1941,13 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li>Compare a team with its own past, not with another team: a story point means something else in each of them. And use the workload to help people who have too much, not to grade them.</li>
 </ul>
 <p>The sample <em>Jira: the week in figures, and the sprint each morning</em> sends three of these reports to Slack every Monday and keeps the figures in a workbook. On working days, it tells how the sprint stands.</p>
+<p class="h" id="jira-sprints">Sprints for the reports</p>
+<p><em>Sprint health</em> and <em>Velocity</em> need a board with sprints. If the report says <em>This board has no sprints</em>, a project administrator can switch them on. In a project that the team manages itself, open <em>Project settings</em> &rarr; <em>Features</em>, and switch on <em>Backlog</em>, <em>Sprints</em> and <em>Estimation</em>. Estimation adds the story points. Without points, the reports count issues.</p>
+<ul>
+<li>Fill the sprint first, and then start it. What is added more than a minute after the start date counts as added later, not as planned.</li>
+<li>Do not set the start date back when you start a sprint. On that earlier day the sprint was still empty, so <em>Velocity</em> shows nothing planned for it. The report tells you so and leaves this sprint out of <em>Finished against planned</em>.</li>
+<li><em>Velocity</em> needs at least one closed sprint. It becomes useful after three or more.</li>
+</ul>
 <p>With a token with scopes, the sprint reports also need <code>read:board-scope:jira-software</code>, <code>read:project:jira</code> and <code>read:sprint:jira-software</code>.</p>
 <p class="h" id="teams-setup">Microsoft Teams</p>
 <p>A Sutra can send cards to a channel or chat of Teams. The old connector addresses ended in May 2026; their place has been taken by <em>Workflows</em>:</p>
@@ -1969,6 +1976,11 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li>In <a href="#act-woocommerceTrigger">WooCommerce trigger</a>, set <em>How events arrive</em> to <em>Webhook and check</em>, enter a path such as <code>woocommerce</code>, and deploy the Sutra.</li>
 <li>In WordPress, open <em>WooCommerce</em> &rarr; <em>Settings</em> &rarr; <em>Advanced</em> &rarr; <em>Webhooks</em> and press <em>Add webhook</em>. Set the status to <em>Active</em> and the topic to <em>Order updated</em>, which also tells of new orders. The delivery URL is the address of your gateway with the path, and the secret is the same text as in step 1.</li>
 </ol>
+<p>If no message arrives, check these two things:</p>
+<ul>
+<li>WordPress calls only the ports 80, 443 and 8080. When your gateway uses another port, put a web server with https in front of it and enter that address. WordPress also refuses most addresses inside your own network.</li>
+<li>The shop sends its messages as background tasks. When they come late, look at <em>WooCommerce</em> &rarr; <em>Status</em> &rarr; <em>Scheduled Actions</em>. On a shop with few visitors, let the server call the scheduled tasks of WordPress every minute.</li>
+</ul>
 <p>Your server checks the signature of each message and then reads the order from the shop, so your Sutra always sees its present state. Every 15 minutes, the trigger also checks the shop as before and finds what a message missed. Whichever way an order comes in, it starts one run. Low stock is found only by this check, because the shop sends no message about it.</p>
 <p>To begin, add the sample <em>WooCommerce: orders and low stock, and stock from a file</em>. An older sample, <em>WooCommerce: new orders to the team</em>, does the first part with an HTTP request and a table. It is a good example when you want to see how such a connection is built by hand.</p>
 <p class="h" id="wix-setup">Wix</p>

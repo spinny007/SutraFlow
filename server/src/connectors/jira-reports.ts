@@ -90,7 +90,7 @@ interface Sprint { id: string; name: string; goal: string; state: string; start:
 async function boardOf(s: Scope): Promise<string> {
   const want = String(s.c.v('board') ?? '').trim(); if (/^\d+$/.test(want)) return want;
   const project = listOf(s.c.v('project') || s.w.resource.config.project), found: Json[] = [];
-  for (let at = 0; ;) { const b = await s.w.call('boards', 'GET', `/rest/agile/1.0/board?startAt=${at}&maxResults=50${want ? `&name=${encodeURIComponent(want)}` : ''}${project.length === 1 ? `&projectKeyOrId=${encodeURIComponent(project[0])}` : ''}`); found.push(...(b?.values || [])); at += 50; if (b?.isLast !== false || !b.values?.length) break; }
+  for (let at = 0; ;) { const b = await s.w.call('boards', 'GET', `/rest/agile/1.0/board?startAt=${at}&maxResults=50${want ? `&name=${encodeURIComponent(want)}` : ''}${project.length === 1 ? `&projectKeyOrId=${encodeURIComponent(project[0])}` : ''}`); found.push(...(b?.values || [])); if (b?.isLast !== false || !b.values?.length) break; at += b.values.length; }
   const exact = want ? found.filter(b => String(b.name).toLowerCase() === want.toLowerCase()) : found.filter(b => b.type !== 'kanban'), list = exact.length ? exact : found;
   if (list.length === 1) return String(list[0].id);
   throw new Error(list.length ? `Jira has ${many(list.length, 'board')} here: ${list.slice(0, 8).map(b => `${b.name} (${b.id})`).join(', ')}. Enter the name or the number of one under Board` : `Jira has no board ${want ? `"${want}"` : 'for this project'}, or the account may not see it`);
@@ -98,7 +98,7 @@ async function boardOf(s: Scope): Promise<string> {
 async function sprints(s: Scope, state: string): Promise<Sprint[]> {
   const board = await boardOf(s), out: Json[] = [];
   try {
-    for (let at = 0; ;) { const b = await s.w.call('sprints', 'GET', `/rest/agile/1.0/board/${board}/sprint?state=${state}&startAt=${at}&maxResults=50`); out.push(...(b?.values || [])); at += 50; if (b?.isLast !== false || !b.values?.length) break; }
+    for (let at = 0; ;) { const b = await s.w.call('sprints', 'GET', `/rest/agile/1.0/board/${board}/sprint?state=${state}&startAt=${at}&maxResults=50`); out.push(...(b?.values || [])); if (b?.isLast !== false || !b.values?.length) break; at += b.values.length; }
   } catch (e: any) { if (/does not support sprints/i.test(e.message)) throw new Error('This board has no sprints. Use Lead and cycle time or Completion forecast, which need none'); throw e; }
   const at = (v: unknown) => Date.parse(time(v)) || 0;
   return out.map(x => ({ id: String(x.id), name: String(x.name || x.id), goal: String(x.goal || ''), state: x.state, start: at(x.startDate), end: at(x.endDate), complete: at(x.completeDate) || at(x.endDate) })).sort((a, b) => (a.start || Infinity) - (b.start || Infinity) || Number(a.id) - Number(b.id));
@@ -200,10 +200,13 @@ const REPORTS: Record<string, { label: string; run(s: Scope): Promise<Result> }>
         const all = await s.load(`sprint = ${p.id}`), moves = await history(s, all, s.fields.sprint), planned = all.filter(x => inSprintAt(moves.get(x.id) || [], p.id, p.start + 60000, x.createdAt) && !(x.doneAt && x.doneAt < p.start)), done = all.filter(x => x.doneAt >= p.start && x.doneAt <= p.complete + 60000); points += size(all);
         rows.push({ sprint: p.name, from: date(p.start), to: date(p.complete), plannedIssues: planned.length, finishedIssues: done.length, plannedPoints: size(planned), finishedPoints: size(done), addedIssues: all.length - all.filter(x => inSprintAt(moves.get(x.id) || [], p.id, p.start + 60000, x.createdAt)).length });
       }
-      const by = points ? 'Points' : 'Issues', done = rows.map(r => r[`finished${by}`]), planned = rows.map(r => r[`planned${by}`]), word = by.toLowerCase();
+      const by = points ? 'Points' : 'Issues', done = rows.map(r => r[`finished${by}`]), word = by.toLowerCase();
       for (const r of rows) r.finishedPercent = percent(r[`finished${by}`], r[`planned${by}`]);
+      // A sprint with a start date in the past was empty on that day. It has no share, and would make the total too good.
+      const known = rows.filter(r => r[`planned${by}`] > 0), empty = rows.filter(r => !r[`planned${by}`] && r[`finished${by}`]);
+      if (empty.length) s.notes.push(`Nothing was planned on the start date of ${empty.map(r => r.sprint).join(', ')}. The date was probably set back when the sprint was started. Finished against planned leaves out ${empty.length === 1 ? 'this sprint' : 'these sprints'}.`);
       s.notes.push('Issues that were taken out of a sprint are no longer listed by Jira, so what was planned may have been more. Points are those of today.');
-      const f = { sprints: rows.length, measure: word, average: r1(sum(done) / done.length), lowest: Math.min(...done), highest: Math.max(...done), last: done.at(-1), finishedPercent: percent(sum(done), sum(planned)) };
+      const f = { sprints: rows.length, measure: word, average: r1(sum(done) / done.length), lowest: Math.min(...done), highest: Math.max(...done), last: done.at(-1), finishedPercent: percent(sum(known.map(r => r[`finished${by}`])), sum(known.map(r => r[`planned${by}`]))) };
       return { figures: f, rows, lines: [`On average ${f.average} ${word} a sprint, between ${f.lowest} and ${f.highest}`, `Finished against planned: ${orNone(f.finishedPercent, ' %')}`, ...rows.map(r => `${r.sprint}: ${r[`finished${by}`]} of ${r[`planned${by}`]} ${word}`)] };
     },
   },
