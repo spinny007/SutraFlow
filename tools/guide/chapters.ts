@@ -2799,7 +2799,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li>Sign in at <code>developer.paypal.com</code>, open <em>Apps &amp; Credentials</em> with <em>Sandbox</em> switched on, and make an app.</li>
 <li>Copy the client ID into a new connection of the kind <em>PayPal</em>, and the secret into a Secret property. Leave <em>Mode</em> on <em>Test</em>.</li>
 <li>For [[paypalTrigger]], add a webhook to the app with the address of your gateway and the path of the trigger. It must begin with https. PayPal then shows a <em>Webhook ID</em>; copy it into the connection.</li>
-<li>Pay with the buyer account that PayPal has made for you under <em>Sandbox</em> &rarr; <em>Accounts</em>.</li>
+<li>Pay with a <em>Personal</em> account from <em>Sandbox</em> &rarr; <em>Accounts</em>. The <em>Business</em> account is the shop and cannot pay itself. If your shop account is in India, make a buyer in another country, such as the United States, and use US dollars. Otherwise PayPal answers that the seller does not accept the currency.</li>
 </ol>
 <p>With Razorpay, a payment link is one step. With PayPal, there are two: the customer approves the order, and then your Sutra takes the money with <em>Take the money of an order</em>. If you forget the second step, you receive nothing.</p>
 [[img:payment-link|The sample Payment link for an order. It makes the return address first, sends the customer to Razorpay, and waits. Both outputs of the wait lead to the step that asks Razorpay whether the money has arrived.]]
@@ -2809,7 +2809,23 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li><strong>A limit for refunds.</strong> <em>Most to give back</em> stops a wrong number before it becomes expensive.</li>
 <li><strong>Ask the service, not the browser.</strong> A customer who comes back to your page has not proved a payment. Read the link or the order.</li>
 </ul>
-<p>To go live, make a second connection with the live keys on your production server, and give refunds a person who approves them. We tested both services with stand-ins that behave as their documents say, but not yet with a real account, so try your Sutra in test mode before you rely on it.</p>
+<p>To go live, make a second connection with the live keys on your production server, and give refunds a person who approves them. We tested payment links, payments and refunds with real test accounts of both services. The triggers were tested only with stand-ins that behave as the documents of the services say, so try those in test mode before you rely on them.</p>
+<p><strong>When the account does not hold enough for a refund</strong>, no money goes back. Both steps let you choose what happens then, under <em>Balance too low</em>:</p>
+<ul>
+<li><strong>End with an error.</strong> The run fails, or goes on through <em>error</em> when you have connected it. Choose this when a person should add money first.</li>
+<li><strong>Go on through balanceLow.</strong> The run continues, and your Sutra decides: tell the accounts team, wait a day, or ask for an approval.</li>
+</ul>
+[[img:refund-balance|A refund for a return. Balance too low is set to Go on through balanceLow, so the step has an output of that name. It leads to a message for the accounts team.]]
+[[img:refund-balance-result|The test run of the same Sutra. The account holds 388.02 rupees and the refund needs 499, so nothing was given back, and the run went on through balanceLow.]]
+<p id="paypal-balance"><strong>Reading the balance with PayPal</strong> needs one more switch. Razorpay needs nothing extra.</p>
+<ol>
+<li>Sign in at <code>developer.paypal.com</code> and open <em>Apps &amp; Credentials</em>. Choose <em>Sandbox</em> for tests or <em>Live</em> for real money.</li>
+<li>Click the name of your app and go to its list of features.</li>
+<li>Tick <em>Transaction Search</em> and save.</li>
+<li>Run a [[paypal]] step with <em>Read the balance</em>. If PayPal still refuses, wait. It keeps giving out the old access token for up to nine hours, and only a new one carries the new right. You do not have to change anything in SutraFlow.</li>
+</ol>
+<p>The sandbox app and the live app each have their own switch, so do this again before you go live.</p>
+<p>You can also look first. <em>Read the balance</em> gives you the amount, and a condition after it decides whether to give the money back now. Keep the choice under <em>Balance too low</em> as well, because another refund may use the money in between.</p>
 <p class="h" id="aws-setup">Amazon Web Services: S3 and Textract</p>
 <p>S3 keeps files, and Textract reads scanned papers. Both use the same connection. It needs an access key of a user that may do only what your Sutras do:</p>
 <ol>

@@ -512,10 +512,12 @@ const BASE: Chapter[] = [
 <table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
 <tr><td>The same payment twice</td><td><strong>Must</strong>: the reference comes from the business, such as the order or the return, and never from the clock or the run. Then a second run finds the first payment.</td><td><em>Reference</em> and <em>Refund reference</em> in [[razorpay]] and [[paypal]]</td></tr>
 <tr><td>A wrong amount</td><td><strong>Must</strong>: set <em>Most to give back</em>, take the amount from your own order and not from the message of a customer, and compare it with the payment through <em>Expected amount</em>.</td><td>[[razorpay]], [[paypal]]</td></tr>
+<tr><td>The account is too empty for a refund</td><td><strong>Must</strong>: decide it for each Sutra. Ravi lets a single return end with an error, because Meera should see it the same morning. The nightly run with forty returns goes on through <em>balanceLow</em>, notes the return for the next day, and finishes the others. The second try uses the same refund reference.</td><td><em>Balance too low</em> and <em>Read the balance</em> in [[razorpay]] and [[paypal]]</td></tr>
 <tr><td>Who decides</td><td><strong>Should</strong>: put an [[approval]] in front of refunds, at least above an amount.</td><td>[[approval]]</td></tr>
 <tr><td>When goods may leave</td><td><strong>Must</strong>: only after the service itself says that the money is there. The return of the browser is no proof.</td><td><em>Read a payment link</em>, <em>Take the money of an order</em></td></tr>
 <tr><td>Test and real money</td><td><strong>Must</strong>: two connections and two servers. Only production has the live keys. The result of each step shows the mode.</td><td>Connections</td></tr>
 </tbody></table>
+[[img:refund-balance|The refund of a return, as Ravi draws it for the nightly run. Each way out has its own step: the money is back, the account was too empty, or something else went wrong.]]
 <p class="h">Papers that a machine has read</p>
 <ul>
 <li>A machine reads well, but not always. Each result <strong>must</strong> have a way to a person, and the output <em>check</em> of [[textract]] is made for this.</li>

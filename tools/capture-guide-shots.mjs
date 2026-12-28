@@ -30,10 +30,11 @@ const ARGS = process.argv.slice(2);
 const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=api takes just the screenshots of Building an API from a contract; --only=raml the RAML
 // walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
-// --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2).
+// --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2);
+// --only=refund a refund that the account cannot pay (needs a server whose Razorpay is a stand-in with a low balance).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb or answers.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|refund)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers or refund.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -579,6 +580,29 @@ async function main() {
         await shot('scanned-invoice', { x: 256, y: 350, width: 792, height: 230 });
       } finally { await js(`await fetch('/api/runs/${made.run}/cancel', { method: 'POST', headers: { 'x-sutra': '1' } })`).catch(() => {}); await go('#designer'); await removeProject(made.project); }
     };
+    // A refund that the account cannot pay: the choice in the step, and a test run that goes on through balanceLow.
+    const refundShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea shop refunds' });
+        await call('PUT', '/api/projects/' + p.id, { ...p, config: { ...p.config, variables: [{ name: 'RAZORPAY_KEY_SECRET', type: 'secret', value: '' }] } });
+        await call('PUT', '/api/projects/' + p.id + '/variables/RAZORPAY_KEY_SECRET/secret', { secretValue: 'only-for-the-picture', create: true });
+        const c = await call('POST', '/api/resources', { project_id: p.id, kind: 'razorpay', name: 'Razorpay (test)', config: { keyId: 'rzp_test_picture', keySecret: '{{gv.RAZORPAY_KEY_SECRET}}' } });
+        const n = (id, type, name, x, y, config) => ({ id, type, name, x, y, config });
+        await call('POST', '/api/flows', { projectId: p.id, doc: { name: 'Refund for a return', nodes: [n('s', 'start', 'Return', 60, 200, { payload: JSON.stringify({ returnNo: 'R-2041', paymentId: 'pay_TEA2041ASHA', amount: '499.00' }, null, 2) }),
+          n('r', 'razorpay', 'Give the money back', 400, 200, { connection: c.id, op: 'refund', paymentId: '{{trigger.paymentId}}', currency: 'INR', expected: '', refundAmount: '{{trigger.amount}}', mostBack: '2000', refundReference: '{{trigger.returnNo}}', whenLow: 'output' }),
+          n('o', 'log', 'Money is back', 800, 30, { message: 'Return {{trigger.returnNo}}: money is back' }), n('l', 'log', 'Tell accounts', 800, 220, { level: 'warn', message: 'Return {{trigger.returnNo}}: {{input.error}}' }), n('e', 'log', 'Look at it', 800, 410, { level: 'error', message: 'Return {{trigger.returnNo}} failed' })],
+          edges: [{ id: 'e1', from: 's', port: 'out', to: 'r' }, { id: 'e2', from: 'r', port: 'out', to: 'o' }, { id: 'e3', from: 'r', port: 'balanceLow', to: 'l' }, { id: 'e4', from: 'r', port: 'error', to: 'e' }] } });
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      try {
+        await go('?refund#designer');
+        await js(`${H} if (!await openFlow('Refund for a return')) throw new Error('No Sutra'); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800); node('Give the money back').querySelector('.anode').click(); await wait(800); const l = [...document.querySelectorAll('.side label, .side .lbl')].find(x => x.textContent.startsWith('Balance too low')); l?.scrollIntoView({ block: 'center' }); await wait(500);`);
+        await shot('refund-balance');
+        await js(`${H} btn('▶ Test')?.click(); for (let i = 0; i < 120 && !/Test run: (done|failed)/.test(document.body.innerText); i++) await wait(500); if (!/Test run: done/.test(document.body.innerText)) throw new Error('The test run did not finish'); await wait(500); node('Give the money back').querySelector('.anode').click(); await wait(500); tab('Output').click(); await wait(1200);`);
+        await shot('refund-balance-result');
+      } finally { await go('#designer'); await removeProject(project); }
+    };
+    if (ONLY === 'refund') { await refundShots(); ws.close(); return; }
     if (ONLY === 'answers') { await answerShots(); ws.close(); return; }
     if (ONLY === 'mongodb') { await mongoShots(); ws.close(); return; }
     if (ONLY === 'sites') { await siteShots(); ws.close(); return; }

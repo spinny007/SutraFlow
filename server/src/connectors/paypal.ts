@@ -20,7 +20,7 @@ import { CALL_HELP, F, timeoutField, timeoutOf, when } from '../palettes/common.
 import { requireResource, type Resource } from '../resources.js';
 import { clientCredentialsToken, httpCall } from '../security/outbound.js';
 import { ServiceLimit } from '../rates.js';
-import { currencyOf, expectSame, type Json, keyFor, payHosts, refundCheck, referenceOf, refundFields, refundUnits, RESULT, text, toUnits } from './payments.js';
+import { balanceLow, currencyOf, expectSame, type Json, keyFor, payHosts, payPorts, refundCheck, referenceOf, refundFields, refundUnits, RESULT, text, toUnits, whileBusy } from './payments.js';
 import { storedSecret } from './whatsapp.js';
 
 /** PayPal (2.2.9): orders with a payment page, taking the money after the approval, refunds, and a trigger by signed webhook. */
@@ -54,7 +54,8 @@ export function paypalClient(r: Resource, secret: Secret, signal?: AbortSignal) 
         .catch((e: any) => { throw new Error(`${what}: ${e.message}${method === 'GET' ? '' : '. Whether PayPal has done it is not known. The step can be repeated: PayPal does the same request once'}`); });
       if (a.status < 300) return a.body;
       if (a.status === 401 && !fresh) continue;
-      const issue = String(a.body?.details?.[0]?.issue || a.body?.name || ''), said = String(a.body?.details?.[0]?.description || a.body?.message || '').slice(0, 300), full = `${what} failed (${a.status}): ${[issue, said].filter(Boolean).join(': ') || 'no reason given'}`;
+      const issue = String(a.body?.details?.[0]?.issue || a.body?.name || '');
+      const said = String(a.body?.details?.[0]?.description || a.body?.message || '').slice(0, 300), full = `${what} failed (${a.status}): ${[issue, said].filter(Boolean).join(': ') || 'no reason given'}`;
       if (a.status === 429) throw new ServiceLimit(full, Date.now() + Math.min(3600, Number(a.headers['retry-after']) || 60) * 1000);
       throw new PaypalError(full, a.status, issue);
     }
@@ -72,6 +73,9 @@ export const shapeOrder = (o: Json, mode: string) => {
 };
 export const shapeCapture = (p: Json, mode: string) => ({ service: 'paypal', mode, id: p.id, status: String(p.status || '').toLowerCase(), paid: isPaid(p.status), ...money(p.amount), reference: p.custom_id || p.invoice_id || '', orderId: orderOf(p), error: p.status_details?.reason || '', createdAt: p.create_time || '' });
 export const shapeRefund = (x: Json, mode: string) => ({ service: 'paypal', mode, id: x.id, status: String(x.status || '').toLowerCase(), ...money(x.amount), paymentId: String((x.links || []).find((l: Json) => l.rel === 'up')?.href || '').split('/').pop() || '', reference: x.custom_id || '', createdAt: x.create_time || '' });
+
+/** What PayPal says when the account cannot pay a refund. */
+const LOW = ['REFUND_FAILED_INSUFFICIENT_FUNDS', 'INSUFFICIENT_FUNDS'];
 
 const OPS: Record<string, (c: ExecCtx, w: Client) => Promise<{ port?: string; out: Json }>> = {
   link: async (c, w) => {
@@ -93,7 +97,8 @@ const OPS: Record<string, (c: ExecCtx, w: Client) => Promise<{ port?: string; ou
     return end(await read());
   },
   read: async (c, w) => { const p = shapeCapture(await w.call('GET', `/v2/payments/captures/${idOf(c, 'paymentId', 'Payment ID')}`), w.mode); return { port: p.paid ? 'out' : 'notPaid', out: p }; },
-  refund: async (c, w) => {
+  // The same refund is under way in another run.
+  refund: (c, w) => whileBusy(e => e instanceof PaypalError && e.issue === 'PREVIOUS_REQUEST_IN_PROGRESS', async () => {
     const pid = idOf(c, 'paymentId', 'Payment ID'), ref = referenceOf(c, 'refundReference', 'Refund reference', 127), p = await w.call('GET', `/v2/payments/captures/${pid}`), cur = p.amount.currency_code as string, d = digitsOf(cur), all = unitsOf(p.amount); expectSame(c, cur, all, d);
     if (!['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(p.status)) throw new Error(`The payment is ${String(p.status).toLowerCase()}, so there is nothing to give back`);
     const oid = orderOf(p), order = oid ? await w.call('GET', `/v2/checkout/orders/${oid}`).catch(e => { if (e instanceof PaypalError && e.status === 404) return null; throw e; }) : null;
@@ -101,13 +106,24 @@ const OPS: Record<string, (c: ExecCtx, w: Client) => Promise<{ port?: string; ou
     const before = ((order?.purchase_units?.[0]?.payments?.refunds || []) as Json[]).filter(x => shapeRefund(x, '').paymentId === pid), good = before.filter(x => !['FAILED', 'CANCELLED'].includes(x.status)), done = good.find(x => x.custom_id === ref), given = text(c, 'refundAmount');
     if (done) { if (given && toUnits(given, cur, 'Amount to give back', d) !== unitsOf(done.amount)) throw new Error(`The refund ${ref} was made already, for ${done.amount.value} ${cur}. Use another reference for another refund`); return { out: { ...shapeRefund(done, w.mode), existed: true } }; }
     const left = p.status === 'REFUNDED' ? 0 : order ? all - good.reduce((s, x) => s + unitsOf(x.amount), 0) : p.status === 'COMPLETED' ? all : null, n = refundUnits(c, cur, left, d), note = text(c, 'note');
-    const x = await w.call('POST', `/v2/payments/captures/${pid}/refund`, JSON.stringify({ amount: { currency_code: cur, value: value(n, cur) }, custom_id: ref, ...(note ? { note_to_payer: note.slice(0, 255) } : {}) }), { 'paypal-request-id': keyFor('refund', pid, ref, before.length - good.length) });
+    let x: Json;
+    try { x = await w.call('POST', `/v2/payments/captures/${pid}/refund`, JSON.stringify({ amount: { currency_code: cur, value: value(n, cur) }, custom_id: ref, ...(note ? { note_to_payer: note.slice(0, 255) } : {}) }), { 'paypal-request-id': keyFor('refund', pid, ref, before.length - good.length) }); }
+    catch (e) {
+      if (!(e instanceof PaypalError) || !LOW.includes(e.issue)) throw e;
+      return balanceLow(c, `The PayPal account does not hold enough for a refund of ${value(n, cur)} ${cur}. Nothing was given back. Add money to the account, then repeat the step`, { service: 'paypal', mode: w.mode, paid: true, paymentId: pid, reference: ref, amount: Number(value(n, cur)), currency: cur, balance: null });
+    }
     if (['FAILED', 'CANCELLED'].includes(x.status)) throw new Error(`PayPal could not give the money back (${x.id})`);
     // The same request ID gives the first answer again, whatever is asked now.
     if (x.amount && unitsOf(x.amount) !== n) throw new Error(`The refund ${ref} was made already, for ${x.amount.value} ${cur}. Use another reference for another refund`);
     return { out: { ...shapeRefund(x, w.mode), paymentId: pid, existed: false } };
-  },
+  }),
   readRefund: async (c, w) => ({ out: shapeRefund(await w.call('GET', `/v2/payments/refunds/${idOf(c, 'refundId', 'Refund ID')}`), w.mode) }),
+  balance: async (c, w) => {
+    const cur = currencyOf(c.v('currency') || 'USD');
+    const b = await w.call('GET', '/v1/reporting/balances?currency_code=ALL').catch(e => { throw e instanceof PaypalError && e.status === 403 ? new Error('PayPal does not let this app read the balance. In the PayPal developer dashboard, switch on Transaction Search for the app. PayPal keeps giving out the old access token for up to nine hours, so it may start to work only then') : e; });
+    const all = ((b.balances || []) as Json[]).map(x => ({ currency: x.currency || x.total_balance?.currency_code || '', available: Number(x.available_balance?.value ?? x.total_balance?.value) || 0, withheld: Number(x.withheld_balance?.value) || 0 })), mine = all.find(x => x.currency === cur);
+    return { out: { service: 'paypal', mode: w.mode, balance: mine?.available ?? 0, withheld: mine?.withheld ?? 0, currency: cur, balances: all, asOf: b.last_refresh_time || b.as_of_time || '' } };
+  },
 };
 const conn = F('connection', 'PayPal connection', 'resource', '', { resourceKind: 'paypal' });
 export const PAYPAL_EVENTS: Record<string, { kind: string; on: string }> = {
@@ -116,13 +132,13 @@ export const PAYPAL_EVENTS: Record<string, { kind: string; on: string }> = {
 const TEST = { event: 'approved', service: 'paypal', mode: 'test', id: '5O190127TN364715T', status: 'approved', orderStatus: 'approved', paid: false, amount: 19.99, currency: 'USD', url: '', reference: 'A-1001', description: 'Order A-1001', paymentId: '', email: 'asha@example.com', createdAt: '2026-12-28T10:00:00Z' };
 export const paypalActivities: Activity[] = [
   {
-    type: 'paypal', palette: 'payments', name: 'PayPal', glyph: 'P', ports: ['out', 'notPaid'],
+    type: 'paypal', palette: 'payments', name: 'PayPal', glyph: 'P', ...payPorts,
     desc: 'Makes a payment page, takes the money after the customer has approved, reads payments, and gives money back, through PayPal. A repeated step never makes a second payment or refund.',
     fields: [
       conn,
-      F('op', 'Operation', 'select', 'link', { options: ['link', 'readLink', 'take', 'read', 'refund', 'readRefund'], optionLabels: { link: 'Make a payment page', readLink: 'Read an order', take: 'Take the money of an order', read: 'Read a payment', refund: 'Give money back', readRefund: 'Read a refund' }, help: 'With PayPal the customer first approves the order, and Take the money of an order then receives the payment. Reading and taking go on through notPaid when the money has not been received.' }),
+      F('op', 'Operation', 'select', 'link', { options: ['link', 'readLink', 'take', 'read', 'refund', 'readRefund', 'balance'], optionLabels: { link: 'Make a payment page', readLink: 'Read an order', take: 'Take the money of an order', read: 'Read a payment', refund: 'Give money back', readRefund: 'Read a refund', balance: 'Read the balance' }, help: 'With PayPal the customer first approves the order, and Take the money of an order then receives the payment. Reading and taking go on through notPaid when the money has not been received.' }),
       F('amount', 'Amount', 'text', '', { tpl: true, ...when('op', 'link'), help: 'As people write it, for example 19.99.' }),
-      F('currency', 'Currency', 'text', 'USD', { tpl: true, ...when('op', 'link', 'take', 'refund'), help: 'Three letters. A payment in another currency is refused.' }),
+      F('currency', 'Currency', 'text', 'USD', { tpl: true, ...when('op', 'link', 'take', 'refund', 'balance'), help: 'Three letters. A payment in another currency is refused. PayPal does not take INR.' }),
       F('reference', 'Reference', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Your order or invoice number. PayPal takes the money for one reference only once.' }),
       F('description', 'Description', 'text', '', { tpl: true, ...when('op', 'link'), help: 'The customer sees it. At most 127 characters.' }), F('brand', 'Shop name on the page', 'text', '', { tpl: true, ...when('op', 'link') }),
       F('returnUrl', 'Return address', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Where the customer goes after the approval, such as the url of a Callback address step. It does not prove the approval: Take the money of an order asks PayPal.' }), F('cancelUrl', 'Address after cancelling', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Empty = the return address.' }),
@@ -130,7 +146,7 @@ export const paypalActivities: Activity[] = [
       F('expected', 'Expected amount', 'text', '', { tpl: true, ...when('op', 'take', 'refund'), help: 'Optional: the whole amount of the payment. If it differs, nothing is done.' }),
       ...refundFields('refund'), F('note', 'Note for the customer', 'text', '', { tpl: true, ...when('op', 'refund') }), F('refundId', 'Refund ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readRefund') }),
     ],
-    outputHint: { ...RESULT, orderStatus: '', url: '', reference: '', description: '', paymentId: '', orderId: '', email: '', error: '', existed: false, createdAt: '' },
+    outputHint: { ...RESULT, orderStatus: '', url: '', reference: '', description: '', paymentId: '', orderId: '', email: '', error: '', existed: false, balance: 0, withheld: 0, balances: [{ currency: '', available: 0, withheld: 0 }], asOf: '', createdAt: '' },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the PayPal connection']), ...((cfg.op || 'link') === 'link' ? ['amount', 'reference'].filter(k => !String(cfg[k] ?? '').trim()).map(k => `${k === 'amount' ? 'Amount' : 'Reference'} is not set`) : []), ...refundCheck(cfg)],
     execute: async c => {
       const w = paypalClient(requireResource(c.raw('connection'), 'paypal', 'PayPal connection'), (n, what) => c.secret(n, what), c.signal), op = String(c.raw('op') || 'link');
