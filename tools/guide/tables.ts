@@ -89,6 +89,7 @@ export const TABLE_TEXT: Record<string, string> = {
   connection_waits: 'Steps waiting for a limited connection: the connection, the reason shown in the Admin Console, since when, and how many times it was checked (the pause between checks grows to 5 s). Removed when the step runs or leaves the queue.',
   connection_usage: 'Samples of each limited connection (in use, waiting, limit) taken by the leader every 30 s for the Admin Console graphs; kept 7 days.',
   start_keys: 'Keys that keep a run from starting twice (duplicate key): the key, its run, a fingerprint of the request, and until when it counts. Written together with the run. Removed when the time is over, when a failed run is deleted, or when a person releases the key.',
+  callbacks: 'One-time addresses of the step Callback address: the run they belong to, a hash of the secret token (never the token itself), how they may be answered, until when, the answer, and how many came too late. A row stays with its run and is removed with it.',
   rate_use: 'Requests given out to the engines in one minute, per connection (Requests per minute) and per caller of an API security policy (stored as a hash). Each engine takes shares and counts them in memory. Rows of past minutes are removed.',
   rate_waits: 'Connections whose service asked to wait (too many calls): until when, and what it said. Every engine reads it with its heartbeat. Removed when the time is over or the connection is saved.',
   ws_connections: 'Open WebSocket connections of every engine: id, engine, service path, Sutra, caller. Lets a step on one engine reach a connection held by another.',
@@ -98,7 +99,7 @@ export const TABLE_TEXT: Record<string, string> = {
 /** The tables by what they are for, in the order the guide shows them. */
 export const TABLE_GROUPS: [string, string[]][] = [
   ['Projects and Sutras', ['projects', 'flows', 'flow_versions', 'deployments', 'resources', 'schemas', 'schema_files', 'schema_versions', 'folders', 'counters', 'mem_rows', 'mem_meta']],
-  ['Runs and the work queue', ['runs', 'tasks', 'start_keys', 'connection_permits', 'connection_waits', 'connection_usage', 'rate_use', 'rate_waits', 'run_outputs', 'payloads', 'approval_votes']],
+  ['Runs and the work queue', ['runs', 'tasks', 'start_keys', 'callbacks', 'connection_permits', 'connection_waits', 'connection_usage', 'rate_use', 'rate_waits', 'run_outputs', 'payloads', 'approval_votes']],
   ['Releases and the cluster', ['package_deployments', 'property_added', 'engines', 'engine_settings', 'leases', 'file_listener_state', 'file_listener_files', 'trigger_state', 'trigger_holds', 'bus_messages']],
   ['People, access and audit', ['users', 'roles', 'grants', 'api_tokens', 'sso_states', 'audit']],
   ['Vault and server settings', ['secrets', 'settings']],

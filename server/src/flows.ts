@@ -140,6 +140,11 @@ export function validateDoc(doc: FlowDoc, projectId?: string) {
   warnings.push(...topicLoops(doc));
   if (!triggers.length) errors.push('The Sutra has no trigger step');
   if (triggers.length > 1) errors.push(`A Sutra must have exactly one starter activity; found ${triggers.length}: ${triggers.map(n => n.name).join(', ')}. Use separate Sutras and Call Sutra to share processing.`);
+  // A wait that ends without an answer (2.2.9): without a connection the run would just stop there.
+  for (const n of doc.nodes.filter(x => x.type === 'callbackWait' && !x.settings?.disabled)) {
+    if (!doc.edges.some(e => e.from === n.id && e.port === 'expired')) warnings.push(`${n.name}: nothing is connected to its expired output; when no answer comes in time, the run ends there without a word`);
+    if (!doc.nodes.some(x => x.type === 'callbackAddress')) errors.push(`${n.name}: this Sutra has no Callback address step, so there is nothing to wait for`);
+  }
   for (const e of doc.edges) {
     const from = doc.nodes.find(n => n.id === e.from)!;
     if (!engine.portsOf(from).includes(e.port)) warnings.push(`${from.name} has no output "${e.port}"; that connection never fires${engine.activity(from.type)?.portHints?.[e.port] ? `. ${engine.activity(from.type)!.portHints![e.port]}` : ''}`);
@@ -460,8 +465,8 @@ const routeKeys = (n: any, projectId: string): string[] => n.type === 'restServi
   : n.type === 'soapService' ? [`SOAP ${normPath(n.config.path)}`]
   : signedKeys(n, projectId);
 /** Triggers that a service calls with signed messages. */
-export const SIGNED_TRIGGERS = new Set(['githubTrigger', 'facebookTrigger', 'whatsappTrigger', 'woocommerceTrigger']);
-export const receivesSigned = (n: { type: string; config: Record<string, any> }) => n.type === 'whatsappTrigger' || (n.type === 'woocommerceTrigger' ? n.config.arrive === 'webhook' : n.config.receive === 'signed messages');
+export const SIGNED_TRIGGERS = new Set(['githubTrigger', 'facebookTrigger', 'whatsappTrigger', 'woocommerceTrigger', 'razorpayTrigger', 'paypalTrigger']);
+export const receivesSigned = (n: { type: string; config: Record<string, any> }) => ['whatsappTrigger', 'razorpayTrigger', 'paypalTrigger'].includes(n.type) || (n.type === 'woocommerceTrigger' ? n.config.arrive === 'webhook' : n.config.receive === 'signed messages');
 function signedKeys(n: any, projectId: string): string[] {
   if (!SIGNED_TRIGGERS.has(n.type)) return [];
   // How and Path may be variables, so they are filled in first.
@@ -469,7 +474,7 @@ function signedKeys(n: any, projectId: string): string[] {
   let r = n;
   try { r = { ...n, config: resolveSettings(fields, n.config, scope) }; } catch { /* the deployment check names the variable */ }
   if (!receivesSigned(r)) return [];
-  return n.type === 'githubTrigger' || n.type === 'woocommerceTrigger' ? [`POST ${normPath(r.config.path)}`] : [`ANY ${normPath(r.config.path)}`];
+  return !['whatsappTrigger', 'facebookTrigger'].includes(n.type) ? [`POST ${normPath(r.config.path)}`] : [`ANY ${normPath(r.config.path)}`];
 }
 export const normPath = (p: unknown) => '/' + String(p || '').trim().replace(/^\/+|\/+$/g, '').replace(/:[^/]+/g, ':p');
 

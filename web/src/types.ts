@@ -171,6 +171,7 @@ export interface RunDetail {
   reply: any;
   tasks: RunTask[];
   projectId?: string;
+  callbacks?: { id: string; step: string; state: 'open' | 'answered' | 'expired' | 'ended'; waiting: boolean; expiresAt: string; answeredAt: string | null; late: number; endedBy: string | null }[];
   startKey?: { key: string; held: boolean; until: string | null } | null;
   debug?: { stepping: boolean; breakpoints: string[] } | null;
 }

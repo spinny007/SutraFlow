@@ -160,6 +160,10 @@ export interface StepResult {
   wait?: { kind: 'approval'; message: string; assignee?: string; /** Ask a person: the comment is the answer (ports answered / declined). */ question?: boolean; [k: string]: unknown };
   /** Durable timer: run this step again (phase "resume") after this epoch ms. */
   deferUntil?: number;
+  /** With deferUntil (2.2.9): what the step needs to know when it runs again, such as the id of a job it has begun. */
+  keep?: unknown;
+  /** With deferUntil (2.2.9): the callback address this step waits for. An answer that came meanwhile ends the wait at once. */
+  callback?: string;
   /** Stops the whole run: other branches are cancelled and the run ends with this status. */
   stop?: { status: 'done' | 'failed'; message?: string };
   /** The process's result, returned to a calling process (Return activity). */
@@ -191,6 +195,8 @@ export interface ExecCtx {
   phase?: string | null;
   /** After a call with resume: how the called Sutra ended. */
   resumed?: { status: string; result?: any; error?: string; name: string };
+  /** What the step kept when it began to wait (StepResult.keep). */
+  kept?: unknown;
   attempt: number;
   signal: AbortSignal;
   log(level: 'info' | 'warn' | 'error', msg: string): void;

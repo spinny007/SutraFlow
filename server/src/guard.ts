@@ -30,7 +30,7 @@ import { audit } from './audit.js';
  *    all           needs the grant on all projects
  *  quiet           reads with POST (previews, checks): not written to the audit log
  */
-type On = 'project' | 'flow' | 'run' | 'resource' | 'schema' | 'task' | 'bodyProject' | 'queryProject' | 'package' | 'all';
+type On = 'project' | 'flow' | 'run' | 'resource' | 'schema' | 'task' | 'callback' | 'bodyProject' | 'queryProject' | 'package' | 'all';
 interface Rule { perm: string | null; on?: On; quiet?: boolean }
 
 const R = (perm: string | null, on?: On, quiet?: boolean): Rule => ({ perm, on, quiet });
@@ -218,6 +218,9 @@ export const RULES: Record<string, Rule> = {
   'POST /api/approvals/:id': R(null),
   'GET /api/approvals/history': R(null),
   'POST /api/approvals/:id/reassign': R('operate', 'task'),
+  'GET /api/callbacks': R(null),
+  'POST /api/callbacks/:id/extend': R('operate', 'callback'),
+  'POST /api/callbacks/:id/end': R('operate', 'callback'),
   'GET /api/events': R(null),
 
   'GET /api/resources': R('view', 'queryProject'),
@@ -356,7 +359,7 @@ export const RULES: Record<string, Rule> = {
 // approvals, secrets, engines, access, audit); no designer API.
 // 2.1.6: config files are applied to engines too (sutra config export | check | apply).
 export const ENGINE_API: RegExp[] = [/^\/api\/packages\//, /^\/api\/config\/(export|check|apply)$/, /^\/api\/projects\/?$/, /^\/api\/projects\/[^/]+\/(packages|rollback)$/, /^\/api\/engine\//, /^\/api\/runs/, /^\/api\/secrets/, /^\/api\/meta$/,
-  /^\/api\/access\//, /^\/api\/audit/, /^\/api\/auth\//, /^\/api\/console\//, /^\/api\/gateway\//, /^\/api\/alerts/, /^\/api\/approvals/, /^\/api\/flows\/[^/]+\/(versions|deploy)$/, /^\/api\/oauth\//, /^\/api\/scripts\/python$/, /^\/api\/server\/database/, /^\/api\/resources(\?|$)/];
+  /^\/api\/access\//, /^\/api\/audit/, /^\/api\/auth\//, /^\/api\/console\//, /^\/api\/gateway\//, /^\/api\/alerts/, /^\/api\/approvals/, /^\/api\/callbacks/, /^\/api\/flows\/[^/]+\/(versions|deploy)$/, /^\/api\/oauth\//, /^\/api\/scripts\/python$/, /^\/api\/server\/database/, /^\/api\/resources(\?|$)/];
 
 export const OPEN_ROUTES = new Set(['GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/logout', 'GET /api/oauth/callback', 'GET /api/auth/sso/start', 'GET /api/auth/sso/callback', 'POST /api/auth/sso/callback']);
 
@@ -377,6 +380,7 @@ export function requestProject(rule: Rule, req: any): string | undefined {
     case 'resource': return projectOf('resources', p.id);
     case 'schema': return projectOf('schemas', p.id);
     case 'task': return q.get<any>('select r.project_id from tasks t join runs r on r.id = t.run_id where t.id = ?', Number(p.id))?.project_id;
+    case 'callback': return projectOf('callbacks', p.id);
     case 'bodyProject': return given(b.projectId) ?? given(b.project_id);
     case 'queryProject': return qs.projectId || undefined;
     case 'package': {
@@ -430,7 +434,7 @@ export function check(rule: Rule, caller: Caller, req: any): string | null {
 
 // Fields copied into the audit log. Passwords, secret values, tokens and package contents never are.
 const SAFE = ['branch', 'message', 'url', 'side', 'path', 'create', 'push', 'provider', 'host', 'label', 'login', 'name', 'version', 'note', 'approved', 'comment', 'enabled', 'disabled', 'keepOthers', 'ids', 'project', 'projectId', 'project_id', 'kind',
-  'username', 'displayName', 'email', 'grants', 'perms', 'mode', 'allowed', 'sutrasMayChange', 'to', 'retentionDays', 'action', 'mustChange', 'expiresDays', 'domains', 'httpPort', 'httpsPort'];
+  'username', 'displayName', 'email', 'grants', 'perms', 'mode', 'allowed', 'sutrasMayChange', 'to', 'retentionDays', 'action', 'mustChange', 'expiresDays', 'domains', 'httpPort', 'httpsPort', 'hours'];
 
 /**
  * What a request is about, read before it runs (so a deleted Sutra still has its name): the project
@@ -449,6 +453,9 @@ export function auditSubject(req: any) {
     if (r) { sutraId = r.flow_id || ''; sutraName = r.flow_name || ''; projectId ||= r.project_id || ''; }
   } else if (id && /^\/api\/approvals\/:id/.test(pattern)) {
     const r = q.get<any>('select r.flow_id, r.flow_name, r.project_id from tasks t join runs r on r.id = t.run_id where t.id = ?', id);
+    if (r) { sutraId = r.flow_id || ''; sutraName = r.flow_name || ''; projectId ||= r.project_id || ''; }
+  } else if (id && /^\/api\/callbacks\/:id/.test(pattern)) {
+    const r = q.get<any>('select r.flow_id, r.flow_name, r.project_id from callbacks c join runs r on r.id = c.run_id where c.id = ?', id);
     if (r) { sutraId = r.flow_id || ''; sutraName = r.flow_name || ''; projectId ||= r.project_id || ''; }
   } else if (pattern === '/api/flows' && b.doc?.name) sutraName = String(b.doc.name);
   else if (id && /^\/api\/resources\/:id/.test(pattern)) projectId ||= q.get<any>('select project_id from resources where id = ?', id)?.project_id || '';

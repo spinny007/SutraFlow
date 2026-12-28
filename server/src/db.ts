@@ -191,6 +191,9 @@ create index if not exists connection_usage_resource on connection_usage(resourc
 create table if not exists replay_guard(k text primary key, expires_at integer not null);
 create table if not exists start_keys(scope text not null, k text not null, run_id text not null, hash text, engine text, at integer not null, expires_at integer not null, primary key(scope, k));
 create index if not exists start_keys_run on start_keys(run_id);
+create table if not exists callbacks(id text primary key, token_hash text not null unique, run_id text not null, node_id text not null, wait_node text, project_id text, name text not null, created_at bigint not null, expires_at bigint not null, state text not null, answered_at bigint, answer text, options text not null, late integer not null default 0, ended_by text);
+create index if not exists callbacks_run on callbacks(run_id);
+create index if not exists callbacks_state on callbacks(state, expires_at);
 create table if not exists rate_use(k text not null, win integer not null, n integer not null, primary key(k, win));
 create table if not exists rate_waits(id text primary key, until_at bigint not null, reason text not null, at bigint not null);
 create table if not exists sso_states(state text primary key, protocol text not null, request_id text not null, redirect_uri text not null, return_to text not null, expires_at integer not null);

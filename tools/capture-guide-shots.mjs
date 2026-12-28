@@ -32,8 +32,8 @@ const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
 // --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites or mongodb.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb or answers.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -547,6 +547,39 @@ async function main() {
         await shot('mongodb-bulk-result');
       } finally { await removeProject(project); await go('#designer'); }
     };
+    // Answers from outside and payments (2.2.9): a throwaway project whose run waits for a person, its page, the list of waits, and two samples.
+    const answerShots = async () => {
+      const made = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea shop' });
+        await call('POST', '/api/projects/' + p.id + '/samples', { ids: ['paylink', 'askbylink', 'invoicescan'] });
+        const n = (id, type, name, x, config) => ({ id, type, name, x, y: 200, config });
+        const f = await call('POST', '/api/flows', { projectId: p.id, doc: { name: 'Ask the tea garden', nodes: [n('s', 'start', 'Start', 60, {}), n('a', 'callbackAddress', 'Callback address', 340, { from: 'person', title: 'Can you deliver on Friday?', message: 'Asha\\'s Tea Shop orders 20 kg of Assam tea.\\nPlease tell us whether it can arrive on Friday.', choices: ['Yes, on Friday', 'No'], comment: true, waitFor: 2, waitUnit: 'days' }), n('w', 'callbackWait', 'Wait for callback', 620, {}), n('e', 'log', 'Note the answer', 900, { message: 'Answered' })],
+          edges: [{ id: 'e1', from: 's', port: 'out', to: 'a' }, { id: 'e2', from: 'a', port: 'out', to: 'w' }, { id: 'e3', from: 'w', port: 'answered', to: 'e' }, { id: 'e4', from: 'w', port: 'expired', to: 'e' }] } });
+        await call('POST', '/api/flows/' + f.id + '/deploy', {});
+        const run = await call('POST', '/api/flows/' + f.id + '/run', { input: {}, wait: false }); const id = run.runId || run.id;
+        let url = ''; for (let i = 0; i < 60 && !url; i++) { await new Promise(r => setTimeout(r, 250)); url = (JSON.stringify(await (await fetch('/api/runs/' + id)).json()).match(/http:[^"\\\\]+callback[^"\\\\]+/) || [''])[0]; }
+        if (!url) throw new Error('No address: ' + JSON.stringify(run));
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return { project: p.id, url, run: id };`);
+      try {
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 760, height: 560, deviceScaleFactor: 1, mobile: false });
+        await cdp('Page.navigate', { url: made.url.replace(/localhost/, '127.0.0.1') }); await sleep(1500);
+        await shot('callback-page');
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 760, deviceScaleFactor: 1, mobile: false });
+        await cdp('Page.navigate', { url: `${BASE}/admin#approvals` }); await sleep(2500);
+        await shot('callback-waiting');
+        await cdp('Page.navigate', { url: `${BASE}/admin#apis` }); await sleep(2500);
+        await js(`${H} [...document.querySelectorAll('h2')].find(x => x.textContent === 'Gateway options').scrollIntoView({ block: 'start' }); await wait(500);`);
+        await shot('gateway-options');
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 880, deviceScaleFactor: 1, mobile: false });
+        await go('?answers#designer');
+        await js(`${H} if (!await openFlow('Sample: Payment link for an order')) throw new Error('No sample'); document.querySelector('.react-flow__pane')?.click(); await wait(600); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(1000);`);
+        await shot('payment-link', { x: 256, y: 376, width: 792, height: 170 });
+        await js(`${H} if (!await openFlow('Sample: Scanned invoices to a table')) throw new Error('No sample'); document.querySelector('.react-flow__pane')?.click(); await wait(600); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(1000);`);
+        await shot('scanned-invoice', { x: 256, y: 350, width: 792, height: 230 });
+      } finally { await js(`await fetch('/api/runs/${made.run}/cancel', { method: 'POST', headers: { 'x-sutra': '1' } })`).catch(() => {}); await go('#designer'); await removeProject(made.project); }
+    };
+    if (ONLY === 'answers') { await answerShots(); ws.close(); return; }
     if (ONLY === 'mongodb') { await mongoShots(); ws.close(); return; }
     if (ONLY === 'sites') { await siteShots(); ws.close(); return; }
     if (ONLY === 'social') { await socialShots(); ws.close(); return; }
@@ -558,6 +591,7 @@ async function main() {
     await socialShots();
     await siteShots();
     await mongoShots();
+    await answerShots();
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);

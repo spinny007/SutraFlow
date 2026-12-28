@@ -165,16 +165,16 @@ export function setSutraTuning(flowId: string, values: Record<string, unknown>) 
   if (v.execution === 'in memory') {
     const row = q.get<any>('select v.doc from deployments d join flow_versions v on v.flow_id = d.flow_id and v.version = d.version where d.flow_id = ?', flowId);
     const waiting = row ? waitingSteps(JSON.parse(row.doc)) : [];
-    if (waiting.length) throw new Error(`Execution in memory: ${waiting.join(', ')} ${waiting.length === 1 ? 'waits' : 'wait'} (for a person or a called Sutra), and runs in memory cannot wait. Keep this Sutra durable.`);
+    if (waiting.length) throw new Error(`Execution in memory: ${waiting.join(', ')} ${waiting.length === 1 ? 'waits' : 'wait'} (for a person, an answer or a called Sutra), and runs in memory cannot wait. Keep this Sutra durable.`);
   }
   q.run('update deployments set tuning = ? where flow_id = ?', Object.keys(v).length ? JSON.stringify(v) : null, flowId);
   changed();
   return v;
 }
 
-/** Steps that wait for a person or for a called Sutra: a Sutra with any of them cannot run in memory. */
+/** Steps that wait for a person, for a callback or for a called Sutra: a Sutra with any of them cannot run in memory. */
 export function waitingSteps(doc: { nodes: { type: string; name: string; config?: Record<string, any> }[] }) {
-  return doc.nodes.filter(n => ['approval', 'askPerson', 'agentHandoff'].includes(n.type) || (n.type === 'callProcess' && n.config?.wait !== false)).map(n => n.name);
+  return doc.nodes.filter(n => ['approval', 'askPerson', 'agentHandoff', 'callbackAddress', 'callbackWait'].includes(n.type) || (n.type === 'callProcess' && n.config?.wait !== false)).map(n => n.name);
 }
 
 /** Tuned Sutras (for the run-time limit, retention and queue checks). */

@@ -438,7 +438,7 @@ function Proxies() {
 
 export function Apis() {
   const toast = useToast();
-  const d = useLoad<{ routes: any[]; published?: { title: string; basePath: string; flow: string; version: number; format: string; contract: string; openapi: string; console: string; policy: string | null }[]; options: { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks?: boolean }; gateway: { httpPort: number; httpsPort: number } }>('/api/gateway/apis');
+  const d = useLoad<{ routes: any[]; published?: { title: string; basePath: string; flow: string; version: number; format: string; contract: string; openapi: string; console: string; policy: string | null }[]; options: { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks?: boolean; callbackMaxDays?: number; publicUrl?: string }; gateway: { httpPort: number; httpsPort: number } }>('/api/gateway/apis');
   const [confirm, setConfirm] = useState<Action | null>(null);
   const opts = d.data?.options;
   const set = (o: Partial<NonNullable<typeof opts>>, label: string) => setConfirm({ label, method: 'PUT', url: '/api/gateway/options', body: o });
@@ -498,6 +498,18 @@ export function Apis() {
               {[3, 7, 14, 30, 90, 365].map(n => <option key={n} value={n}>{n} days</option>)}
             </select>
           </div>
+          <div className="c-inline">
+            <label htmlFor="go-wait" className="muted xs">Longest wait for a callback</label>
+            <select id="go-wait" className="inp" value={String(opts.callbackMaxDays ?? 30)} onChange={e => set({ callbackMaxDays: Number(e.target.value) }, `Longest wait for a callback: ${e.target.value} days`)}>
+              {[...new Set([1, 3, 7, 14, 30, 90, 180, 365, opts.callbackMaxDays ?? 30])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}
+            </select>
+          </div>
+          <form className="c-inline" onSubmit={e => { e.preventDefault(); const v = String(new FormData(e.currentTarget).get('publicUrl') || '').trim(); set({ publicUrl: v }, v ? `Public address: ${v}` : 'Remove the public address'); }}>
+            <label htmlFor="go-public" className="muted xs">Public address</label>
+            <input id="go-public" name="publicUrl" className="inp" style={{ minWidth: 280 }} defaultValue={opts.publicUrl || ''} placeholder="https://hooks.example.com" />
+            <button className="btn small">Save</button>
+            <span className="muted xs">Where the outside world reaches the gateway. Callback addresses start with it.</span>
+          </form>
         </section>
       )}
       {confirm && <Confirm title={confirm.label} action="Save" cmd={confirm} text="Applies on every engine within a few seconds."

@@ -1,22 +1,70 @@
-# SutraFlow 2.2.8 release notes
+# SutraFlow 2.2.9 release notes
 
 Prepared 2026-12-28. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.8-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.8-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.8-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.8-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.8.zip` | The website of the chat sample |
+| `sutraflow-2.2.9-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.9-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.9-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.9-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.9.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.8`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.9`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.8 lets Slack messages and shop orders start a Sutra at once, connects Jira Cloud and Microsoft Teams, keeps a repeated request from starting a second run, and makes the engine about two and a half times as fast on PostgreSQL.
+2.2.9 lets a Sutra wait for an answer from another system or from a person outside, takes payments through Razorpay and PayPal, keeps files in Amazon S3, reads scanned papers with Amazon Textract, and checks doubtful links with urlscan.io.
 
 ## In short
+
+- **Wait for a callback**: *Callback address* makes a secret address for this run, and *Wait for callback* pauses the run until the answer is there. The answer may come from another system, from a browser that comes back, or from a person who presses a button on a small page. Every wait has an end, and administrators set the longest one (30 days as delivered). A wait survives a restart.
+- **Razorpay and PayPal**: payment links, reading and taking payments, and refunds. The same reference never makes a second payment or a second refund. Triggers start a Sutra when money arrives, after the message was checked and the payment was read from the service.
+- **Amazon S3**: list, read, write, copy, move and delete files, make links that end, and start a Sutra for each new file. Other storage that speaks the language of S3 works through its own address.
+- **Amazon Textract**: text, forms, tables, answers to questions, invoices and identity documents from scans and pictures. Doubtful results leave through an output of their own.
+- **urlscan.io**: opens a web address in a browser elsewhere and tells whether it looks malicious. Scans are private as delivered.
+- **Jira**: the step reads comments, attached files and the fields of your company, saves files, links issues and books time. The trigger can start for each new comment.
+- **Samples**: *Payment link for an order*, *Ask a person by link*, *Answer a Jira comment*, *Scanned invoices to a table*, *Daily report in S3*, *Check a link from an email*.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.9 in a folder of its own and run `bin/sutraflow upgrade` from there. The first engine that starts makes the new table `callbacks`.
+
+**In a cluster, upgrade all engines** before you deploy a Sutra that uses the new steps.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+**Callbacks need a public address** when the answers come from outside your network. Enter it in the Admin Console under *Gateway, APIs*, in the *Gateway options*.
+
+## Fixes in 2.2.9
+
+| Seen | Cause | Now |
+|---|---|---|
+| Since 2.2.8, *Pack files* and *Unpack archive* with a password, and the release steps with an *Admin token*, failed with "not behind a Secret property", although a Secret property was chosen | A new check looked at the value after the property had been filled in, and saw a plain text | The check looks at what the designer has chosen. A test runs a step with such a field |
+| The Jira report *Velocity* showed 190 % for finished against planned | A sprint whose start date was set back counted as finished work without any plan. On the earlier date, the sprint was still empty | Such a sprint is left out of this total, and a note names it |
+| *Issues by category*, by priority, had a row without a name | Issues without a priority were counted under an empty name | The row is called *None* |
+| *Velocity* could miss sprints, and a board could be missed, when Jira answered with fewer than 50 entries a page | The next page was asked for 50 entries further on, not after the last one received. Found by a test; not seen with a real site | The next page begins after the last entry |
+
+## 2.2.9 release gate
+
+- New tests: `callback229` (14), `callback-restart229` (2), `jiramore229` (4), `aws229` (9), `payments229` (6) and `samples229` (3), and one in `files-feeds224`.
+- Full suite on the final code, with PostgreSQL and MySQL: 1185 results, 1168 passed, none failed, 17 skipped. In a first round, eight checks failed: the new samples were missing from the list that files samples into folders, three new tests used a query that only SQLite knows, and lists, counts and version numbers had to name what is new. All were corrected.
+- The new tests ran on SQLite and on PostgreSQL.
+- Callbacks: the engine was killed while two runs waited. Two other engines took over on the same database. Of four answers at the same moment, exactly one counted, and the wait whose time ended meanwhile went on through *expired*. This was tested on SQLite and on PostgreSQL.
+- The page for a person, the list of waits, *Give more time* and the gateway options were checked in a real browser.
+- The signature of AWS requests was checked against the examples that Amazon publishes.
+- Jira Cloud was tested with a real site: comments, files, own fields, links, booked time and the trigger for comments.
+- **Not tested with the real service**: Amazon S3, Amazon Textract, Razorpay, PayPal, urlscan.io and Microsoft Teams. They were tested against stand-ins that behave as the documents of the services say.
+- The brokers (RabbitMQ, ActiveMQ, Kafka, MQTT) and MongoDB Atlas were not tested again on real servers. Their connectors have not changed since 2.2.8.
+- Not tested: a connection pooler such as PgBouncer, and a cluster of several computers.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.2.8
+
+2.2.8 lets Slack messages and shop orders start a Sutra at once, connects Jira Cloud and Microsoft Teams, keeps a repeated request from starting a second run, and makes the engine about two and a half times as fast on PostgreSQL.
+
+### In short in 2.2.8
 
 - **Slack at once**: *How messages arrive: At once* needs no public address. Answers in threads, buttons such as *Approve*, and slash commands start a Sutra, too.
 - **WooCommerce at once**: the shop sends a signed message for each order. The check at intervals goes on and finds what a message missed; both together start one run.
@@ -31,7 +79,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Deployments** disturb other applications less: only what changed is read.
 - **Samples**: *Appointment booking with Slack and Google Calendar*, *WooCommerce: order at once, packed from Slack*, *Error to Jira*, *Jira: the week in figures, and the sprint each morning*, *MongoDB: shop stock in one request*.
 
-## Install and upgrade
+### Install and upgrade 2.2.8
 
 Upgrade from 2.1.0 or later: unpack 2.2.8 in a folder of its own and run `bin/sutraflow upgrade` from there. The first engine that starts makes the new tables `start_keys`, `rate_use`, `rate_waits`, `engine_settings` and `property_added`, and the column `db_connections` in `engines`.
 
@@ -39,7 +87,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.8 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.2.8
+### Fixes in 2.2.8
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -54,7 +102,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.8 in a folder of its own and run `bin/su
 | Two equal *Create* calls with the same `Idempotency-Key` at the same moment both ran | The key was saved only after the answer | The key is claimed together with the start of the run |
 | A Sutra that called a Sutra in memory with *Wait for the result* could wait for ever | The end of a run in memory did not wake a run in the database | It does |
 
-## 2.2.8 release gate
+### 2.2.8 release gate
 
 - New tests: `startkeys228` (10), `jirateams228` (8), `rates228` (7), `settingsmemory228` (7), `slack228` (6), `jirareports228` (6), `connections228` (3), `mongotoken228` (5), `deploybusy228` (3), `samples228` (2), `connfull228` (1), two in `cluster`, and one each in `performance` and `woocommerce227`.
 - Full suite on the final code, with PostgreSQL and MySQL: 1146 results, 1129 passed, none failed, 17 skipped. In a first round, two older tests failed, because they change a published version directly in the database, which the engine now keeps in memory. The tests were corrected, and nothing in the product does this.
@@ -71,17 +119,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.8 in a folder of its own and run `bin/su
 - Not tested: a connection pooler such as PgBouncer, and a cluster of several computers.
 - The 24-hour soak is still to come.
 
-### After the release
-
-These corrections were made on 28 December 2026, after the tag v2.2.8. They come with the next version.
-
-| Seen | Cause | Now |
-|---|---|---|
-| The Jira report *Velocity* showed 190 % for finished against planned | A sprint whose start date was set back counted as finished work without any plan. On the earlier date, the sprint was still empty | Such a sprint is left out of this total, and a note names it |
-| *Issues by category*, by priority, had a row without a name | Issues without a priority were counted under an empty name | The row is called *None* |
-| *Velocity* could miss sprints, and a board could be missed, when Jira answered with fewer than 50 entries a page | The next page was asked for 50 entries further on, not after the last one received. Found by a test; not seen with a real site | The next page begins after the last entry |
-
-## Previous release: 2.2.7
+## Earlier release: 2.2.7
 
 2.2.7 connects WooCommerce shops, Excel files, Slack and Google Calendar, and lets a designer decide what happens to a step when the engine stops in the middle of it.
 

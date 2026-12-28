@@ -82,6 +82,7 @@ const REVIEWED: Record<string, string> = {
   'GET /api/runs': 'filtered to the projects the caller can see',
   'GET /api/approvals': 'items the caller may decide or watch (approvals.ts)',
   'POST /api/approvals/:id': 'who may decide is checked per item (approvals.ts)',
+  'GET /api/callbacks': 'waits of the projects the caller may view, never the address (callbacks.ts)',
   'GET /api/approvals/history': 'items the caller may see (approvals.ts)',
   'GET /api/events': 'each event checked against the run\'s project when sent',
   'GET /api/server': 'routes, listeners and timer errors filtered to the caller\'s projects without Server settings',

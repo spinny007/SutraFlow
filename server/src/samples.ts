@@ -139,6 +139,12 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'slackteam', name: 'Slack: appointments and order questions', palettes: 'Apps and social, Flow control', desc: 'Reminds the team in Slack before an appointment of a Google calendar begins; a second Sutra answers !status A-1001 in the thread of the question.', needs: 'a Slack app with a bot token; a Google client ID and secret for the reminders' },
   { id: 'jirareports', name: 'Jira: the week in figures, and the sprint each morning', palettes: 'Apps and social, Files, Triggers', desc: 'Every Monday, the team gets the figures of its Jira project in Slack, with the open issues of each label and what needs attention; a workbook keeps the figures week by week. On working days, a second Sutra tells how the sprint stands.', needs: 'a Jira Cloud site with an API token; a Slack app with a bot token' },
   { id: 'booking', name: 'Appointment booking with Slack and Google Calendar', palettes: 'HTTP / REST, Apps and social, Databases, Email', desc: 'A customer asks for an appointment through your API. The team presses Confirm or Decline in Slack; the event goes into the Google calendar, and the customer gets an email.', needs: 'a Google OAuth app with the Calendar API; a Slack app with a bot token and an app-level token; an SMTP mailbox' },
+  { id: 'paylink', name: 'Payment link for an order', palettes: 'Payments, Flow control', desc: 'Makes a payment link with Razorpay, sends it by email, waits for the customer, and asks whether the money has arrived. Two more Sutras do the same with PayPal.', needs: 'test keys of Razorpay or PayPal; a mail server; for PayPal a gateway with https that PayPal can reach' },
+  { id: 'askbylink', name: 'Ask a person by link', palettes: 'Flow control, Email', desc: 'Somebody outside the company gets an email with a link, confirms or declines on a small page, and the Sutra goes on. After two days without an answer it goes on, too.', needs: 'a mail server; a gateway that the person can reach' },
+  { id: 'jiracomment', name: 'Answer a Jira comment', palettes: 'Apps and social', desc: 'A comment such as !order A-1001 in Jira gets the status of the order as an answer.', needs: 'a Jira Cloud site (the free plan is enough) with an API token' },
+  { id: 'invoicescan', name: 'Scanned invoices to a table', palettes: 'Amazon Web Services, Databases', desc: 'Reads each new invoice in an S3 bucket with Amazon Textract, keeps its number, date, sender and total in a table, and asks a person when a value is doubtful.', needs: 'an AWS access key with rights for S3 and Textract, which charges for each page; a Telegram bot token' },
+  { id: 's3report', name: 'Daily report in S3', palettes: 'Amazon Web Services, Email', desc: 'Writes a CSV file into an S3 bucket every evening and sends a link to it that works for one day.', needs: 'an AWS access key with rights for one S3 bucket; a mail server' },
+  { id: 'linkcheck', name: 'Check a link from an email', palettes: 'Apps and social, Email', desc: 'Takes the link out of a doubtful email and has it opened by urlscan.io instead of by a person. The team is warned when the address is malicious.', needs: 'an API key of urlscan.io (the free plan is enough); a mailbox; a Telegram bot token' },
   { id: 'orderatonce', name: 'WooCommerce: order at once, packed from Slack', palettes: 'Apps and social', desc: 'The shop tells of a new order at once, and it appears in Slack with a button. Whoever has packed it presses the button, and the order is completed in the shop.', needs: 'a key of the shop with Read/Write; a gateway that the shop can reach; a Slack app with a bot token and an app-level token' },
   { id: 'jiraerror', name: 'Error to Jira', palettes: 'Apps and social, Flow control', desc: 'An error of any Sutra becomes one Jira issue; while it is open, further errors of the same kind are added as comments, and the team hears of it in Slack only once.', needs: 'a Jira Cloud site (the free plan is enough) with an API token; a Slack app with a bot token' },
   { id: 'wooorders', name: 'WooCommerce: new orders to the team', palettes: 'HTTP / REST, Databases, Apps and social', desc: 'New orders of a WooCommerce shop are kept in a table and announced once in the team\'s Telegram chat.', needs: 'a key of the shop that may read orders; a Telegram bot token' },
@@ -2443,13 +2449,137 @@ export function addSamples(projectId: string, ids?: string[]) {
       clientCertPem: '{{gv.ACTIVEMQ_CLIENT_CERT_PEM}}', clientKeySecret: secretProperty('ACTIVEMQ_CLIENT_KEY_SECRET', 'Private key of the ActiveMQ client certificate (stored secret)'),
     });
   }
+  // ---------- 2.2.9: callbacks, payments, AWS and urlscan.io ----------
+  const outMail = () => conn('smtp', 'Sample mail server', { host: 'smtp.example.com', port: 587, security: 'STARTTLS', user: '', passwordSecret: secretProperty('MAIL_PASSWORD', 'Password (Gmail: an app password) of the Sample mail server connection. Set its value here.'), from: '', verifyTls: true });
+  const mail = (to: string, subject: string, text: string) => ({ connection: '', from: '', to, cc: '', bcc: '', replyTo: '', subject, text, html: '', attachments: '' });
+  const payRz = want('paylink') ? conn('razorpay', 'Sample Razorpay (test)', { keyId: '', keySecret: secretProperty('RAZORPAY_KEY_SECRET', 'Key secret of a Razorpay test key (rzp_test_...), for the Sample Razorpay (test) connection. Set its value here.'), webhookSecret: '' }) : null;
+  const payPp = payRz && conn('paypal', 'Sample PayPal (test)', { mode: 'test', clientId: '', clientSecret: secretProperty('PAYPAL_CLIENT_SECRET', 'Client secret of a PayPal sandbox app, for the Sample PayPal (test) connection. Set its value here.'), webhookId: '' });
+  const payMail = payRz && outMail(), payOrder = JSON.stringify({ orderId: `A-${Date.now().toString().slice(-6)}`, name: 'Asha Rao', email: 'asha@example.com', amount: '499.00', currency: 'INR' }, null, 2);
+  const payLink = payRz && payMail && save({
+    name: 'Sample: Payment link for an order',
+    description: 'Makes a Razorpay payment link for an order, sends it by email, and waits up to 24 hours until the customer comes back from the payment page. Then it asks Razorpay whether the money has arrived, and it asks once more when the time is over. Enter a test key on Sample Razorpay (test) and its secret in RAZORPAY_KEY_SECRET, set the Sample mail server and MAIL_PASSWORD, and use your own email address in the start. In test mode, no real money moves. Set the public address of the gateway in the gateway options, or enter it on the step Return address.',
+    nodes: [
+      D(N('s', 'start', 'Order', 60, 240, { payload: payOrder }), 'Your shop or another Sutra calls with the order. The amount is written as people write it.'),
+      D(N('a', 'callbackAddress', 'Return address', 320, 240, { from: 'link', waitFor: 24, waitUnit: 'hours', schema: '', base: '' }), 'A secret address for this run only. The browser of the customer comes back to it after the payment.'),
+      D(N('p', 'razorpay', 'Payment link', 580, 240, { connection: payRz.id, op: 'link', amount: '{{trigger.amount}}', currency: '{{trigger.currency}}', reference: '{{trigger.orderId}}', description: 'Order {{trigger.orderId}}', name: '{{trigger.name}}', email: '{{trigger.email}}', phone: '', send: 'no', remind: false, validHours: 24, returnUrl: '{{input.url}}' }), 'The order number is the reference. If this step runs again for the same order, it finds the same link and does not make a second one.'),
+      D(N('m', 'emailSend', 'Send the link', 840, 240, { ...mail('{{trigger.email}}', 'Your order {{trigger.orderId}}', 'Dear {{trigger.name}},\n\nplease pay {{input.amount}} {{input.currency}} for your order {{trigger.orderId}} here:\n{{input.url}}\n\nThe link works for 24 hours.'), connection: payMail.id }), 'The customer pays on the page of Razorpay. Card data never comes to this server.'),
+      D(N('w', 'callbackWait', 'Wait for the customer', 1100, 240, { callback: '{{steps.Return address.id}}', schema: '' }), 'The wait is saved and costs nothing. Both outputs lead to the same question, because a customer may pay and then close the browser.'),
+      D(N('r', 'razorpay', 'Has it been paid', 1360, 240, { connection: payRz.id, op: 'readLink', linkId: '{{steps.Payment link.id}}' }), 'Coming back does not prove a payment. Only Razorpay knows.'),
+      D(N('y', 'log', 'Paid', 1640, 160, { level: 'info', message: 'Order {{trigger.orderId}}: {{input.amountPaid}} {{input.currency}} received, payment {{input.paymentId}}' }), 'Put your next step here, such as packing the order.'),
+      D(N('n', 'log', 'Not paid', 1640, 320, { level: 'warn', message: 'Order {{trigger.orderId}} is not paid; the link is {{input.status}}' }), 'A friendly reminder fits here. For payments that arrive later, use the Razorpay trigger.'),
+      ...onError(480, 'Payment link {{trigger.orderId}}'),
+    ],
+    edges: [E('s', 'a'), E('a', 'p'), E('p', 'm'), E('m', 'w'), E('w', 'r', 'answered'), E('w', 'r', 'expired'), E('r', 'y'), E('r', 'n', 'notPaid'), ...onErrorEdges],
+  });
+  const payPage = payLink && payPp && payMail && save({
+    name: 'Sample: PayPal payment page',
+    description: 'The same idea with PayPal: makes an order in the sandbox of PayPal and sends the customer the address of the payment page. When the customer has approved it, "Sample: PayPal takes the money" receives the payment. Enter the client ID on Sample PayPal (test), its secret in PAYPAL_CLIENT_SECRET, and set the Sample mail server.',
+    nodes: [
+      D(N('s', 'start', 'Order', 60, 200, { payload: payOrder.replace('499.00', '19.99').replace('INR', 'USD') }), 'PayPal does not take Indian rupees from every account, so this example uses dollars.'),
+      D(N('p', 'paypal', 'Payment page', 340, 200, { connection: payPp.id, op: 'link', amount: '{{trigger.amount}}', currency: '{{trigger.currency}}', reference: '{{trigger.orderId}}', description: 'Order {{trigger.orderId}}', brand: '', returnUrl: '', cancelUrl: '' }), 'PayPal takes the money for one reference only once.'),
+      D(N('m', 'emailSend', 'Send the address', 620, 200, { ...mail('{{trigger.email}}', 'Your order {{trigger.orderId}}', 'Dear {{trigger.name}},\n\nplease pay {{input.amount}} {{input.currency}} for your order {{trigger.orderId}} here:\n{{input.url}}'), connection: payMail.id }), 'A payment page of PayPal is open for a few hours only, so a shop usually leads the customer there at once.'),
+      ...onError(400, 'PayPal page {{trigger.orderId}}'),
+    ],
+    edges: [E('s', 'p'), E('p', 'm'), ...onErrorEdges],
+  });
+  const payTake = payPage && payPp && save({
+    name: 'Sample: PayPal takes the money',
+    description: 'Starts when a customer has approved an order on the page of PayPal, and then takes the money. Without this step PayPal pays nothing. In the PayPal developer dashboard, add a webhook to your sandbox app with the address of your gateway followed by /samples/paypal and the event Checkout order approved, and copy its ID to Sample PayPal (test). Then deploy.',
+    nodes: [
+      D(N('t', 'paypalTrigger', 'Approved order', 60, 200, { connection: payPp.id, path: 'samples/paypal', onApproved: true, onPaid: false, onFailed: false, onRefund: false }), 'PayPal confirms that the message is genuine, and the order is read again before this run starts.'),
+      D(N('p', 'paypal', 'Take the money', 340, 200, { connection: payPp.id, op: 'take', orderId: '{{trigger.id}}', currency: 'USD', expected: '' }), 'Taking the same order twice gives the same payment. Enter the amount from your own order table under Expected amount.'),
+      D(N('y', 'log', 'Paid', 640, 120, { level: 'info', message: 'Order {{input.reference}}: {{input.amount}} {{input.currency}} received, payment {{input.paymentId}}' }), 'Put your next step here, such as packing the order.'),
+      D(N('n', 'log', 'Not paid', 640, 280, { level: 'warn', message: 'Order {{input.reference}} is not paid: {{input.status}}' }), 'For example, the bank of the customer refused. The customer may try again with the same address.'),
+      ...onError(420, 'PayPal order {{trigger.reference}}'),
+    ],
+    edges: [E('t', 'p', 'approved'), E('p', 'y'), E('p', 'n', 'notPaid'), ...onErrorEdges],
+  });
+  const askMail = want('askbylink') ? outMail() : null;
+  const askByLink = askMail && save({
+    name: 'Sample: Ask a person by link',
+    description: 'Sends somebody outside the company an email with a link, and waits up to two days for the answer. The link opens a small page with the buttons Confirm and Decline and a box for a comment. No account is needed. Set the Sample mail server and MAIL_PASSWORD, use your own email address in the start, and set the public address of the gateway in the gateway options.',
+    nodes: [
+      D(N('s', 'start', 'Delivery', 60, 240, { payload: JSON.stringify({ orderId: 'P-2001', supplier: 'Assam Tea Garden', email: 'supplier@example.com', goods: '20 kg Assam tea', day: 'Friday' }, null, 2) }), 'What the supplier should confirm.'),
+      D(N('a', 'callbackAddress', 'Question', 340, 240, { from: 'person', title: 'Delivery {{trigger.orderId}}', message: 'Can you deliver {{trigger.goods}} on {{trigger.day}}?', choices: ['Confirm', 'Decline'], comment: true, waitFor: 2, waitUnit: 'days', base: '' }), 'Opening the link alone is no answer, because mail programs open links by themselves. A button must be pressed, and only the first answer counts.'),
+      D(N('m', 'emailSend', 'Send the question', 620, 240, { ...mail('{{trigger.email}}', 'Delivery {{trigger.orderId}}', 'Dear {{trigger.supplier}},\n\ncan you deliver {{trigger.goods}} on {{trigger.day}}? Please answer here:\n{{input.url}}\n\nThank you.'), connection: askMail.id }), 'Whoever has the link can answer, so it goes only to the person asked.'),
+      D(N('w', 'callbackWait', 'Wait for the answer', 900, 240, { callback: '{{steps.Question.id}}', schema: '' }), 'The run waits as saved state, also over a restart of the server.'),
+      D(N('i', 'if', 'Confirmed', 1180, 160, { left: '{{input.answer.choice}}', op: 'equals', right: 'Confirm' }), 'The name of the button is the answer.'),
+      D(N('y', 'log', 'Delivery is coming', 1460, 80, { level: 'info', message: '{{trigger.supplier}} delivers {{trigger.orderId}} on {{trigger.day}}. {{steps.Wait for the answer.answer.comment}}' }), 'Put your next step here, such as an entry in the calendar.'),
+      D(N('n', 'log', 'Declined', 1460, 240, { level: 'warn', message: '{{trigger.supplier}} cannot deliver {{trigger.orderId}}. {{steps.Wait for the answer.answer.comment}}' }), 'Ask the next supplier here.'),
+      D(N('x', 'log', 'No answer', 1180, 380, { level: 'warn', message: 'No answer from {{trigger.supplier}} about {{trigger.orderId}} in two days: please telephone' }), 'No answer is a result, too. Always connect this output.'),
+      ...onError(540, 'Question {{trigger.orderId}}'),
+    ],
+    edges: [E('s', 'a'), E('a', 'm'), E('m', 'w'), E('w', 'i', 'answered'), E('w', 'x', 'expired'), E('i', 'y', 'true'), E('i', 'n', 'false'), ...onErrorEdges],
+  });
+  const comJira = want('jiracomment') ? conn('jira', 'Sample Jira', { url: 'https://your-team.atlassian.net', email: '', tokenSecret: secretProperty('JIRA_API_TOKEN', 'API token of the Atlassian account, for the Sample Jira connection. Set its value here.'), scoped: false, project: 'SHOP' }) : null;
+  const jiraComment = comJira && save({
+    name: 'Sample: Answer a Jira comment',
+    description: 'Somebody writes !order A-1001 as a comment in Jira, and a minute later the status of this order stands below it. Set the address, the email address and the project of the Sample Jira connection and JIRA_API_TOKEN, then deploy. The two orders in this Sutra are examples; put your own lookup in their place.',
+    nodes: [
+      D(N('t', 'jiraTrigger', 'New comment', 60, 220, { connection: comJira.id, project: '', filter: '', onIssue: false, onStatus: false, onChanged: false, onComment: true, ignoreOwn: false, pollSeconds: 60 }), 'Each comment starts one run. The answer does not begin with !order, so the Sutra never answers itself.'),
+      D(N('j', 'jsonata', 'Find the order', 340, 220, { source: '{{trigger}}', expression: '(\n  $id := $uppercase($match(comment.text, /^\\s*!order\\s+([A-Za-z0-9-]{1,20})/i)[0].groups[0]);\n  $orders := { "A-1001": "packed, leaves today", "A-1002": "waiting for the payment" };\n  { "asked": $boolean($id), "orderId": $id, "status": $boolean($id) and $lookup($orders, $id) ? $lookup($orders, $id) : "not known" }\n)' }), 'Takes the number out of the comment and looks it up. Ask your database here.'),
+      D(N('i', 'if', 'A question for us', 620, 220, { left: '{{input.asked}}', op: 'equals', right: 'true' }), 'All other comments are left alone.'),
+      D(N('c', 'jira', 'Answer', 900, 140, { connection: comJira.id, op: 'add comment', issue: '{{trigger.key}}', comment: 'Order {{input.orderId}}: {{input.status}}' }), 'Everybody who can read the issue can read this answer, so leave out addresses and phone numbers.'),
+      D(N('l', 'log', 'Not for us', 900, 300, { level: 'info', message: 'A comment on {{trigger.key}} without a question' }), 'Nothing to do.'),
+      ...onError(440, 'Comment on {{trigger.key}}'),
+    ],
+    edges: [E('t', 'j', 'comment'), E('j', 'i'), E('i', 'c', 'true'), E('i', 'l', 'false'), ...onErrorEdges],
+  });
+  const awsConn = () => conn('aws', 'Sample AWS', { region: 'ap-south-1', accessKeyId: '', secretKeySecret: secretProperty('AWS_SECRET_ACCESS_KEY', 'Secret access key of an AWS user made for SutraFlow, for the Sample AWS connection. Set its value here.'), bucket: '' });
+  const scanAws = want('invoicescan') ? awsConn() : null, scanBot = scanAws && teamBot(), scanDb = scanAws && sampleDb();
+  const invoiceScan = scanAws && scanBot && scanDb && save({
+    name: 'Sample: Scanned invoices to a table',
+    description: 'Watches the folder inbox/ of an S3 bucket. Amazon Textract reads each new invoice, and its number, date, sender and total go into a table. When a value is doubtful, the team hears of it in Telegram, and a person looks at the invoice. The file then moves to done/ or check/. Set the region, the access key and the bucket of Sample AWS, AWS_SECRET_ACCESS_KEY, and the Sample Telegram bot. AWS charges for each page read; the user guide names the rights that the key needs.',
+    nodes: [
+      D(N('t', 's3Trigger', 'New invoice', 60, 240, { connection: scanAws.id, bucket: '', folder: 'inbox/', pattern: '*.pdf, *.png, *.jpg', recursive: true, pollSeconds: 60 }), 'Asks S3 every minute. A moved file no longer lies in inbox/, so it does not start again.'),
+      D(N('r', 'textract', 'Read the invoice', 340, 240, { connection: scanAws.id, what: 'invoices and receipts', source: 's3', bucket: '{{trigger.bucket}}', key: '{{trigger.key}}', maxPages: 10, least: 85, waitMinutes: 60 }), 'A PDF is read in the background while the run waits as saved state. More than 10 pages are refused before anything is paid.'),
+      D(N('c', 'dbUpdate', 'Prepare the table', 620, 140, { connection: scanDb.id, sql: 'CREATE TABLE IF NOT EXISTS sample_scanned_invoices (file TEXT PRIMARY KEY, number TEXT, day TEXT, sender TEXT, total TEXT, lowest REAL)', params: [] }), 'Made on the first run and left as it is later.'),
+      D(N('k', 'dbUpdate', 'Keep the invoice', 900, 140, { connection: scanDb.id, sql: 'INSERT INTO sample_scanned_invoices (file, number, day, sender, total, lowest) VALUES (:file, :number, :day, :sender, :total, :lowest)\nON CONFLICT (file) DO UPDATE SET number = excluded.number, day = excluded.day, sender = excluded.sender, total = excluded.total, lowest = excluded.lowest', params: [{ k: 'file', v: '{{trigger.key}}' }, ...[['number', 'INVOICE_RECEIPT_ID'], ['day', 'INVOICE_RECEIPT_DATE'], ['sender', 'VENDOR_NAME'], ['total', 'TOTAL']].map(([k, v]) => ({ k, v: `{{steps.Read the invoice.values.${v}}}` })), { k: 'lowest', v: '{{steps.Read the invoice.lowest}}' }] }), 'The name of the file is the key, so a repeated run adds no second row. Compare the total with your order before anybody pays.'),
+      D(N('d', 's3', 'Move to done', 1180, 140, { connection: scanAws.id, op: 'move', bucket: '{{trigger.bucket}}', key: '{{trigger.key}}', toBucket: '', toKey: 'done/{{trigger.name}}', onlyNew: false }), 'What is finished leaves the inbox.'),
+      D(N('m', 'telegram', 'Ask a person', 620, 340, { connection: scanBot.id, op: 'send message', chatId: '', text: 'Please check the invoice {{trigger.name}}: {{input.values.VENDOR_NAME}}, {{input.values.TOTAL}}. The lowest certainty is {{input.lowest}} %.', format: 'plain', replyTo: '', preview: false, silent: false }), 'A machine that is not sure should say so.'),
+      D(N('e', 's3', 'Move to check', 900, 340, { connection: scanAws.id, op: 'move', bucket: '{{trigger.bucket}}', key: '{{trigger.key}}', toBucket: '', toKey: 'check/{{trigger.name}}', onlyNew: false }), 'Here the person finds it.'),
+      ...onError(500, 'Invoice {{trigger.name}}'),
+    ],
+    edges: [E('t', 'r'), E('r', 'c'), E('c', 'k'), E('k', 'd'), E('r', 'm', 'check'), E('m', 'e'), ...onErrorEdges],
+  });
+  const repAws = want('s3report') ? awsConn() : null, repMail = repAws && outMail();
+  const s3Report = repAws && repMail && save({
+    name: 'Sample: Daily report in S3',
+    description: 'Every evening, writes the orders of the day as a CSV file into an S3 bucket and sends an email with a link to it. The link works for one day and needs no AWS account. Set the region, the access key and the bucket of Sample AWS, AWS_SECRET_ACCESS_KEY, the Sample mail server and MAIL_PASSWORD, and enter the receiver on the step Send the link.',
+    nodes: [
+      D(N('t', 'timer', 'Every evening', 60, 200, { mode: 'cron', cron: '0 0 19 * * *', timezone: 'Asia/Kolkata', payload: '{}' }), 'A test run starts at once.'),
+      D(N('o', 'jsonata', 'Orders of the day', 320, 200, { source: '{{trigger}}', expression: '{ "rows": [\n  { "orderId": "A-1001", "customer": "Asha", "amount": 499 },\n  { "orderId": "A-1002", "customer": "Ravi", "amount": 1250 }\n] }' }), 'Two examples. Put a query of your own database here.'),
+      D(N('w', 's3Write', 'Write the file', 580, 200, { connection: repAws.id, bucket: '', key: "=concat('reports/orders-', current-timestamp('YYYYMMDD'), '.csv')", format: 'CSV from rows', rows: '{{input.rows}}', columns: 'orderId, customer, amount', contentType: '', onlyNew: false }), 'The date is part of the name. A second run on the same day replaces the file.'),
+      D(N('l', 's3', 'Make a link', 840, 200, { connection: repAws.id, op: 'link', bucket: '{{input.bucket}}', key: '{{input.key}}', linkFor: 'download', minutes: 1440, saveAs: '' }), 'Whoever has the link can open the file until it ends, so keep the time short.'),
+      D(N('m', 'emailSend', 'Send the link', 1100, 200, { ...mail('you@example.com', 'Orders of the day', 'The report is ready:\n{{input.url}}\n\nThe link works for one day.'), connection: repMail.id }), 'The file itself stays out of the mailboxes.'),
+      ...onError(400, 'Daily report'),
+    ],
+    edges: [E('t', 'o'), E('o', 'w'), E('w', 'l'), E('l', 'm'), ...onErrorEdges],
+  });
+  const linkIn = want('linkcheck') ? conn('imap', 'Sample mailbox', { host: 'imap.example.com', port: 993, tls: true, user: '', passwordSecret: secretProperty('MAIL_PASSWORD', 'Password (Gmail: an app password) of the Sample mailbox and Sample mail server connections.'), verifyTls: true }) : null;
+  const linkScan = linkIn && conn('urlscan', 'Sample urlscan.io', { apiKey: secretProperty('URLSCAN_API_KEY', 'API key of urlscan.io, for the Sample urlscan.io connection. Set its value here.') }), linkBot = linkIn && teamBot();
+  const linkCheck = linkIn && linkScan && linkBot && save({
+    name: 'Sample: Check a link from an email',
+    description: 'The team forwards doubtful emails to a mailbox of its own. This Sutra takes the first link out of each one and has it opened by urlscan.io, so nobody has to click it. When the address is judged malicious, the team is warned in Telegram. Set the Sample mailbox, MAIL_PASSWORD, URLSCAN_API_KEY and the Sample Telegram bot, then deploy.',
+    nodes: [
+      D(N('t', 'emailTrigger', 'Doubtful email', 60, 220, { connection: linkIn.id, mailbox: 'INBOX', filterFrom: '', filterSubject: '', pollSeconds: 60, after: 'mark read', moveTo: '', create: false, attachments: 'no', testEmail: JSON.stringify({ messageId: '<c3003@example.com>', from: 'Meera <meera@example.com>', to: 'check@example.com', subject: 'Fwd: Your parcel is waiting', text: 'Please pay the fee here: https://example.com/parcel?id=77 or it goes back.', references: [], automatic: false, attachments: [] }, null, 2) }), 'Use a mailbox only for this. A link in normal mail may be a private one, and opening it could use it up.'),
+      D(N('j', 'jsonata', 'Find the link', 340, 220, { source: '{{trigger}}', expression: '{ "link": $match(text, /https?:\\/\\/[^\\s<>"\'\\)]+/i)[0].match & "" }' }), 'Only the first link. For all of them, return a list and set a loop on the next step.'),
+      D(N('i', 'if', 'There is a link', 600, 220, { left: '{{input.link}}', op: 'is not empty', right: '' }), 'An email without a link needs no scan.'),
+      D(N('u', 'urlscan', 'Open it elsewhere', 860, 140, { connection: linkScan.id, op: 'scan', url: '{{input.link}}', visibility: 'private', country: '', tags: '', wait: true, waitMinutes: 5 }), 'Private: nobody else sees the address. The run waits as saved state, usually less than a minute.'),
+      D(N('w', 'telegram', 'Warn the team', 1140, 60, { connection: linkBot.id, op: 'send message', chatId: '', text: 'Do not open the link in "{{trigger.subject}}". It leads to {{input.domain}} and is judged malicious.', format: 'plain', replyTo: '', preview: false, silent: false }), 'The link itself is left out, so nobody presses it by mistake.'),
+      D(N('g', 'log', 'Nothing found', 1140, 220, { level: 'info', message: 'Nothing bad is known about {{input.domain}}: {{input.report}}' }), 'No finding is not a promise. A new trap is often not known for some hours.'),
+      D(N('n', 'log', 'No link', 860, 340, { level: 'info', message: 'No link in "{{trigger.subject}}"' }), 'Nothing to do.'),
+      ...onError(480, 'Link check'),
+    ],
+    edges: [E('t', 'j'), E('j', 'i'), E('i', 'u', 'true'), E('i', 'n', 'false'), E('u', 'w', 'malicious'), E('u', 'g'), ...onErrorEdges],
+  });
   for (const m of made) setFlowFolder(m.id, folderOf(m.sample));
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
   return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
-    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
+    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, payLink, payPage, payTake, askByLink, jiraComment, invoiceScan, s3Report, linkCheck, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
     .map(f => ({ id: f.id, name: f.name, folder: folderOf(made.find(m => m.id === f.id)?.sample || '') }));
 }
@@ -2457,7 +2587,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 /** Where each sample's Sutras go: Samples/<topic>. */
 const FOLDERS: Record<string, string[]> = {
   'Data and mapping': ['mappingtyped', 'validation', 'functions', 'foreach', 'loops', 'xml', 'transform', 'textformats'],
-  'Flow control': ['subsutra', 'trycatch', 'routing', 'conditions', 'counter', 'channels', 'tracing'],
+  'Flow control': ['subsutra', 'trycatch', 'routing', 'conditions', 'counter', 'channels', 'tracing', 'askbylink'],
   'REST and microservices': ['apicontracts', 'quoteapi', 'rest', 'microservices'],
   'Dashboards': ['dashboard', 'dashboarddb', 'dashboardjson'],
   'SOAP': ['soapcall', 'soappublic', 'soapmock'],
@@ -2474,7 +2604,9 @@ const FOLDERS: Record<string, string[]> = {
   'Azure and Databricks': ['adf', 'databricks'],
   'Python': ['python'],
   'Social media': ['youtube', 'ytcomment', 'twitch', 'discord', 'telegram', 'tgapproval', 'whatsapp', 'fbcomment', 'licomment', 'xmention', 'socialpost', 'newsposts'],
-  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'jirareports', 'booking', 'wooorders', 'wooshop', 'orderatonce', 'wixorders'],
+  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'jirareports', 'booking', 'wooorders', 'wooshop', 'orderatonce', 'wixorders', 'jiracomment', 'linkcheck'],
+  'Payments': ['paylink'],
+  'Amazon Web Services': ['invoicescan', 's3report'],
 };
 const folderOf = (sample: string) => { const t = Object.entries(FOLDERS).find(([, ids]) => ids.includes(sample)); return t ? `Samples/${t[0]}` : 'Samples'; };
 for (const s of SAMPLES) s.folder = folderOf(s.id);
@@ -2483,8 +2615,8 @@ for (const s of SAMPLES) s.folder = folderOf(s.id);
 export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
   'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
-  'Samples/Flow control': ['Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
-  'Samples/Websites and services': ['GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
+  'Samples/Flow control': ['Ask a person by link', 'Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
+  'Samples/Websites and services': ['Answer a Jira comment', 'Check a link from an email', 'GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
   'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Quote API calling an outside rates service', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
   'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Order into Excel', 'Order report in Excel', 'Pack and unpack files'],
@@ -2500,6 +2632,8 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Azure and Databricks': ['ADF run pipeline and wait', 'ADF alert on failed runs', 'Databricks notebook with parameters', 'Databricks SQL and code block'],
   'Samples/Python': ['Python script with parameters', 'Python script file'],
   'Samples/Social media': ['Publish Drive videos to YouTube', 'YouTube weekly analytics to Google Sheets', 'Twitch going live announcement', 'Discord order status bot', 'Telegram order status bot', 'Telegram team alerts', 'Telegram approval', 'WhatsApp order status', 'Facebook comment alert', 'LinkedIn page comments', 'X mention helper', 'Post an article on LinkedIn and X', 'New WordPress articles to social media', 'New Joomla articles to social media', 'YouTube comment helper', 'News feed to social posts'],
+  'Samples/Payments': ['Payment link for an order', 'PayPal payment page', 'PayPal takes the money'],
+  'Samples/Amazon Web Services': ['Scanned invoices to a table', 'Daily report in S3'],
 };
 /** Letters and digits only, without "Sample:" and a " 2" suffix, so renamed punctuation still matches. */
 const sampleKey = (name: string) => name.replace(/^Sample:\s*/i, '').replace(/\s+\d+$/, '').toLowerCase().replace(/[^a-z0-9]/g, '');

@@ -211,8 +211,8 @@ const info = (e: Entry, base: string, host: string) => ({
   extension: path.posix.extname(e.path).slice(1), size: e.size, modifiedAt: e.modifiedAt, server: host,
 });
 const infoShape: SNode[] = ['name', 'path', 'relativePath', 'folder', 'extension', 'modifiedAt', 'server'].map(n => ({ name: n, type: n === 'modifiedAt' ? 'date' : 'string' } as SNode)).concat([{ name: 'size', type: 'integer' }]);
-const readCfg = (c: { raw(k: string): any }) => ({ strictValidation: c.raw('strictValidation'), schema: c.raw('schema'), format: c.raw('format') || 'text', encoding: c.raw('encoding'), delimiter: c.raw('delimiter'), header: c.raw('header'), skipRows: c.raw('skipRows'), trimValues: c.raw('trimValues'), decimal: c.raw('decimal') });
-const schemaOf = (c: { schemaTree(k: string): SNode | null }) => { try { return c.schemaTree('schema'); } catch { return null; } };
+export const readCfg = (c: { raw(k: string): any }) => ({ strictValidation: c.raw('strictValidation'), schema: c.raw('schema'), format: c.raw('format') || 'text', encoding: c.raw('encoding'), delimiter: c.raw('delimiter'), header: c.raw('header'), skipRows: c.raw('skipRows'), trimValues: c.raw('trimValues'), decimal: c.raw('decimal') });
+export const schemaOf = (c: { schemaTree(k: string): SNode | null }) => { try { return c.schemaTree('schema'); } catch { return null; } };
 const shape = (h: SchemaHelpers, cfg: Record<string, any>, extra: SNode[] = []): SNode => ({ name: 'out', type: 'object', children: [...extra, ...infoShape, ...contentShape(cfg, h.schema(cfg.schema))] });
 
 /** Files of a folder (and sub-folders up to 5 levels), matching a pattern. */

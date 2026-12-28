@@ -182,9 +182,19 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.8',
+    id: 'whats-new', title: 'What is new in 2.2.9',
     html: `
-<p>This chapter lists what changed in 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.9</p>
+<ul>
+<li><strong>Waiting for an answer from outside.</strong> [[callbackAddress]] makes a secret address, and [[callbackWait]] waits until another system or a person has answered there. There is always a time limit. See <a href="#wait-outside">When somebody outside has to answer</a>.</li>
+<li><strong>Payments.</strong> [[razorpay]] and [[paypal]] make payment links, ask whether an order is paid, and give money back. [[razorpayTrigger]] and [[paypalTrigger]] start a Sutra when a payment arrives. See <a href="#payments-setup">Razorpay and PayPal</a>.</li>
+<li><strong>Files in Amazon S3.</strong> Your Sutras can read, write, move and share them, and start when a new one arrives. See <a href="#aws-setup">Amazon Web Services</a>.</li>
+<li><strong>Scanned papers.</strong> [[textract]] reads invoices, forms and tables from pictures and scans, and tells you when it is not sure.</li>
+<li><strong>Doubtful links.</strong> [[urlscan]] opens a web address in a browser elsewhere, so nobody has to click it. See <a href="#urlscan-setup">urlscan.io</a>.</li>
+<li><strong>More of Jira.</strong> [[jira]] now reads comments, attached files and the fields of your company, links issues and books time. [[jiraTrigger]] can start for each new comment.</li>
+<li><strong>New samples</strong>: <em>Payment link for an order</em>, <em>Ask a person by link</em>, <em>Answer a Jira comment</em>, <em>Scanned invoices to a table</em>, <em>Daily report in S3</em>, and <em>Check a link from an email</em>.</li>
+</ul>
 <p class="h">New in 2.2.8</p>
 <ul>
 <li><strong>Slack at once.</strong> Your Sutra starts in the moment when somebody writes, also in a thread. Messages can have buttons such as <em>Approve</em>, and your team can use slash commands. See <a href="#slack-at-once">Messages at once, buttons and slash commands</a>.</li>
@@ -2497,6 +2507,11 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>WordPress and Joomla</td><td>[[wordpress]], [[joomla]]</td><td></td></tr>
 <tr><td>Google Calendar</td><td>[[googleCalendar]]</td><td>[[googleCalendarTrigger]]</td></tr>
 <tr><td>WooCommerce</td><td>[[woocommerce]]</td><td>[[woocommerceTrigger]]</td></tr>
+<tr><td>Razorpay</td><td>[[razorpay]]</td><td>[[razorpayTrigger]]</td></tr>
+<tr><td>PayPal</td><td>[[paypal]]</td><td>[[paypalTrigger]]</td></tr>
+<tr><td>Amazon S3</td><td>[[s3]], [[s3Read]], [[s3Write]]</td><td>[[s3Trigger]]</td></tr>
+<tr><td>Amazon Textract</td><td>[[textract]]</td><td></td></tr>
+<tr><td>urlscan.io</td><td>[[urlscan]]</td><td></td></tr>
 <tr><td>Wix</td><td>[[wix]]</td><td>[[wixTrigger]]</td></tr>
 <tr><td>News feeds (RSS, Atom, JSON)</td><td>[[feedRead]]</td><td>[[feedTrigger]]</td></tr>
 <tr><td>Push notifications (ntfy)</td><td>[[ntfy]]</td><td></td></tr>
@@ -2770,6 +2785,70 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 </ul>
 <p>Your server checks the signature of each message and then reads the order from the shop, so your Sutra always sees its present state. Every 15 minutes, the trigger also checks the shop as before and finds what a message missed. Whichever way an order comes in, it starts one run. Low stock is found only by this check, because the shop sends no message about it.</p>
 <p>To begin, add the sample <em>WooCommerce: orders and low stock, and stock from a file</em>. An older sample, <em>WooCommerce: new orders to the team</em>, does the first part with an HTTP request and a table. It is a good example when you want to see how such a connection is built by hand.</p>
+<p class="h" id="payments-setup">Razorpay and PayPal</p>
+<p>Both services have a test mode in which no real money moves. Begin there, and stay there until every way through your Sutra has been tried: paid, not paid, and given back. The customer always pays on the page of the service, so no card number ever comes to your server.</p>
+<p><strong>Razorpay</strong></p>
+<ol>
+<li>Sign in to the Razorpay Dashboard and switch to <em>Test Mode</em>.</li>
+<li>Open <em>Account &amp; Settings</em> &rarr; <em>API Keys</em> and make a key. The key ID begins with <code>rzp_test_</code>. The secret is shown only once, so put it into a Secret property at once, such as <code>RAZORPAY_KEY_SECRET</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>Razorpay</em>. Enter the key ID and pick the secret. <strong>Test connection</strong> tells you whether the key is for tests or for real money.</li>
+<li>For [[razorpayTrigger]], make up a long random text, put it into another Secret property, and pick it as <em>Webhook secret</em>. Then add a webhook in the Dashboard with the address of your gateway, the path of the trigger, the same text, and the events that you ticked in the step.</li>
+</ol>
+<p><strong>PayPal</strong></p>
+<ol>
+<li>Sign in at <code>developer.paypal.com</code>, open <em>Apps &amp; Credentials</em> with <em>Sandbox</em> switched on, and make an app.</li>
+<li>Copy the client ID into a new connection of the kind <em>PayPal</em>, and the secret into a Secret property. Leave <em>Mode</em> on <em>Test</em>.</li>
+<li>For [[paypalTrigger]], add a webhook to the app with the address of your gateway and the path of the trigger. It must begin with https. PayPal then shows a <em>Webhook ID</em>; copy it into the connection.</li>
+<li>Pay with the buyer account that PayPal has made for you under <em>Sandbox</em> &rarr; <em>Accounts</em>.</li>
+</ol>
+<p>With Razorpay, a payment link is one step. With PayPal, there are two: the customer approves the order, and then your Sutra takes the money with <em>Take the money of an order</em>. If you forget the second step, you receive nothing.</p>
+[[img:payment-link|The sample Payment link for an order. It makes the return address first, sends the customer to Razorpay, and waits. Both outputs of the wait lead to the step that asks Razorpay whether the money has arrived.]]
+<p>Three rules keep the money safe, and you will meet them as fields of the step:</p>
+<ul>
+<li><strong>A reference for each payment and each refund.</strong> If a step runs again, the same reference finds the first one and does not make a second.</li>
+<li><strong>A limit for refunds.</strong> <em>Most to give back</em> stops a wrong number before it becomes expensive.</li>
+<li><strong>Ask the service, not the browser.</strong> A customer who comes back to your page has not proved a payment. Read the link or the order.</li>
+</ul>
+<p>To go live, make a second connection with the live keys on your production server, and give refunds a person who approves them. We tested both services with stand-ins that behave as their documents say, but not yet with a real account, so try your Sutra in test mode before you rely on it.</p>
+<p class="h" id="aws-setup">Amazon Web Services: S3 and Textract</p>
+<p>S3 keeps files, and Textract reads scanned papers. Both use the same connection. It needs an access key of a user that may do only what your Sutras do:</p>
+<ol>
+<li>Sign in to the AWS console, open <em>S3</em> and make a bucket. Remember its region, such as <code>ap-south-1</code> for Mumbai. Leave <em>Block all public access</em> switched on, because SutraFlow needs no public files.</li>
+<li>Open <em>IAM</em> &rarr; <em>Policies</em> &rarr; <em>Create policy</em> &rarr; <em>JSON</em>, and paste the rights below with the name of your own bucket. Leave the last part away when you do not use Textract.</li>
+<li>Open <em>IAM</em> &rarr; <em>Users</em>, make a user such as <code>sutraflow</code> without access to the console, and give it this policy.</li>
+<li>On the page of the user, open <em>Security credentials</em> and make an access key for an application outside AWS. The secret is shown only once, so put it into a Secret property at once, such as <code>AWS_SECRET_ACCESS_KEY</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>AWS</em>. Enter the region, the access key ID and the bucket, and pick the secret. <strong>Test connection</strong> says whether the files of the bucket can be listed.</li>
+</ol>
+<pre>{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::your-bucket" },
+    { "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+      "Resource": "arn:aws:s3:::your-bucket/*" },
+    { "Effect": "Allow",
+      "Action": ["textract:DetectDocumentText", "textract:AnalyzeDocument", "textract:AnalyzeExpense",
+        "textract:AnalyzeID", "textract:StartDocumentTextDetection", "textract:GetDocumentTextDetection",
+        "textract:StartDocumentAnalysis", "textract:GetDocumentAnalysis",
+        "textract:StartExpenseAnalysis", "textract:GetExpenseAnalysis"],
+      "Resource": "*" }
+  ]
+}</pre>
+<p>Never use the key of the main account. Somebody who finds it owns everything you have at AWS.</p>
+<p>Textract is not offered in every region, and it can read only from a bucket in its own region. It charges for each page, and forms cost much more than plain text. In the AWS console, open <em>Billing</em> &rarr; <em>Budgets</em> and set an amount at which AWS writes to you.</p>
+<p>Other services speak the language of S3 as well, for example on your own server. Enter their address under <em>S3 address</em>. Textract works only at AWS.</p>
+[[img:scanned-invoice|The sample Scanned invoices to a table. Each new file in the bucket is read. What the machine is sure of goes into the table, and everything else goes to a person.]]
+<p>To begin, add the samples <em>Daily report in S3</em> and <em>Scanned invoices to a table</em>.</p>
+<p class="h" id="urlscan-setup">urlscan.io</p>
+<p>A customer forwards an email: "Is this really from you?" Nobody should click the link to find out. urlscan.io opens it in a browser of its own and tells you what it saw.</p>
+<ol>
+<li>Make an account at <code>urlscan.io</code>. The free plan is enough to begin.</li>
+<li>Open <em>Settings &amp; API</em>, make an API key, and put it into a Secret property, such as <code>URLSCAN_API_KEY</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>urlscan.io</em> and pick the secret. <strong>Test connection</strong> shows how many private scans are left today.</li>
+</ol>
+<p>Scans can be public, unlisted or private. SutraFlow chooses private, because an address often holds a name or a token, and a public scan shows it to everybody. The terms of the free plan are for use inside your own organisation; read them before you build a service for others on it.</p>
+<p>To begin, add the sample <em>Check a link from an email</em>.</p>
 <p class="h" id="wix-setup">Wix</p>
 <p>A Wix site needs two things from you: a key, and the ID of the site. Both take a few minutes.</p>
 <ol>
@@ -3091,6 +3170,10 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>Jira Cloud</td><td>API token of an account made for SutraFlow; it ends after a year at the latest</td><td>In the projects used: see, create and edit issues, change their status, comment, attach files</td><td><code>your-team.atlassian.net</code>, and <code>api.atlassian.com</code> for a token with scopes, port 443</td></tr>
 <tr><td>Microsoft Teams</td><td>Address of a workflow, one for each channel</td><td>It can only post into this channel</td><td>The host of the address, port 443</td></tr>
 <tr><td>WooCommerce</td><td>Consumer key and secret of a shop user made for SutraFlow</td><td>Read, or Read/Write only when Sutras change something</td><td>The shop, https, port 443</td></tr>
+<tr><td>Razorpay</td><td>Key secret, and the webhook secret for the trigger. Test and live have different keys</td><td>A key of its own for this server</td><td><code>api.razorpay.com</code>, port 443. Razorpay must reach the gateway for the trigger</td></tr>
+<tr><td>PayPal</td><td>Client secret of an app; test and live have different ones. The connection also holds the Webhook ID</td><td>An app of its own for this server</td><td><code>api-m.paypal.com</code>, or <code>api-m.sandbox.paypal.com</code> in test mode, port 443. PayPal must reach the gateway with https for the trigger</td></tr>
+<tr><td>Amazon S3 and Textract</td><td>Secret access key of a user made for SutraFlow</td><td>Only the one bucket, and only the readings used (<a href="#aws-setup">the policy</a>)</td><td><code>s3.&lt;region&gt;.amazonaws.com</code> and names below it, <code>textract.&lt;region&gt;.amazonaws.com</code>, and <code>sts.&lt;region&gt;.amazonaws.com</code>, port 443</td></tr>
+<tr><td>urlscan.io</td><td>API key</td><td>The key has all rights of its account, so make an account for SutraFlow</td><td><code>urlscan.io</code>, port 443</td></tr>
 <tr><td>Wix</td><td>API key of the account that owns the site</td><td>Only the one site, and only the parts the Sutras use</td><td><code>www.wixapis.com</code> and <code>upload.wixmp.com</code> (images), port 443</td></tr>
 <tr><td>Telegram</td><td>Bot token</td><td>A bot of its own for each server: one bot has one listener</td><td><code>api.telegram.org</code>, port 443</td></tr>
 <tr><td>Weather</td><td>None for Open-Meteo without a key; else the API key</td><td></td><td><code>api.open-meteo.com</code> and <code>geocoding-api.open-meteo.com</code>, or <code>api.openweathermap.org</code></td></tr>
@@ -3492,7 +3575,19 @@ sutra deploy shop-1.4.0.sutra --server https://prod:4800 --token $SUTRA_TOKEN</p
 </tbody></table>
 <p>What if nobody is there? Administrators who are not approvers can decide <em>on behalf of the approvers</em>, and it is recorded that way. Operators can hand an approval to other roles or accounts, or give it a new due time (<code>POST /api/approvals/:id/reassign</code>). Every decision is in the run, in the history and in the audit log.</p>
 [[tip:Who decides, not who can see|Approver roles need no permissions to decide what names them. Give the role View on the project only if its members should also see the other waiting items and the history of the project.]]
-<p>The Admin Console's <em>Approvals</em> page lists what waits and for whom, and opens the Approval Center.</p>`,
+<p>The Admin Console's <em>Approvals</em> page lists what waits and for whom, and opens the Approval Center.</p>
+<p class="h" id="wait-outside">When somebody outside has to answer</p>
+<p>The Approval Center is for people with an account. But what about the supplier who should confirm a delivery, or a system that works for an hour and then reports? For them, your Sutra makes an address that works once:</p>
+<ol>
+<li>[[callbackAddress]] makes the address and passes it on. Say who will answer: another system, a browser that comes back, or a person.</li>
+<li>The next step sends the address, for example by email or in the request to the other system.</li>
+<li>[[callbackWait]] pauses the run. When the answer arrives, it goes on through <em>answered</em>. When nobody answers in time, it goes on through <em>expired</em>.</li>
+</ol>
+<p>A person sees a small page with your question and your buttons. Opening the page does nothing yet, because many mail programs open links by themselves to check them. Only a button counts, and only the first answer is taken.</p>
+[[img:callback-page|What the supplier sees after opening the link: the question of the Sutra, a box for a comment, and the buttons.]]
+<p>A waiting run costs nothing, and it survives a restart. Still, no run waits for ever. You set the time in the step, 24 hours if you change nothing, and the administrator sets the longest time that is allowed on the server, 30 days as delivered.</p>
+<p>The other side has to reach your gateway. The administrator enters its public address in the Admin Console under <em>Gateway &rarr; APIs</em>, in the <em>Gateway options</em>. Without it, the address in the email leads to the server's own name, which works only inside your network.</p>
+<p>To see it work, add the sample <em>Ask a person by link</em> and send the question to yourself.</p>`,
   },
   {
     id: 'console', title: 'The Admin Console',

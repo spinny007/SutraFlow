@@ -488,14 +488,42 @@ const BASE: Chapter[] = [
 <tr><td>Guaranteed delivery</td><td>A message must not be lost</td><td>Durable Sutras, persistent broker messages, acknowledgement after success</td></tr>
 <tr><td>Idempotent receiver</td><td>The same message may arrive twice</td><td>[[busSubscribe]] <em>Deduplicate</em> with a duplicate key; <em>Protection against double starts</em> in [[restService]] and [[soapService]]; the <em>Duplicate key</em> of [[callProcess]]; a unique business key in the database</td></tr>
 <tr><td>Dead-letter channel</td><td>A message that cannot be processed</td><td><em>On failure: reject (dead-letter)</em> after <em>Maximum redeliveries</em>; a Sutra that watches the dead-letter queue</td></tr>
-<tr><td>Human task</td><td>A person must decide</td><td>[[approval]], [[askPerson]]</td></tr>
+<tr><td>Human task</td><td>A person must decide</td><td>[[approval]], [[askPerson]]; for people without an account [[callbackAddress]] and [[callbackWait]]</td></tr>
+<tr><td>Asynchronous request and reply</td><td>Another system needs minutes or days for its answer</td><td>[[callbackAddress]], a call that carries the address, then [[callbackWait]]</td></tr>
 <tr><td>Wire tap</td><td>See traffic without changing it</td><td>[[log]] with business keys, or a copy to a channel</td></tr>
 </tbody></table>
 <p class="h">Orchestration or choreography</p>
 <p>There are two ways to run a process with many parts, and an orchestra and a dance floor show the difference.</p>
 <p>In <strong>orchestration</strong>, one parent Sutra is the conductor. It calls the others in order and knows the whole piece. You can follow it easily, and when it stops you see where.</p>
 <p>In <strong>choreography</strong>, there is no conductor. Each Sutra listens for events, does its part and announces what it did. The parts are free of each other, but the process as a whole is written down nowhere.</p>
-<p>You <strong>should</strong> orchestrate a process that has a clear owner and order, such as an order on its way from payment to shipping. Use events to tell other parts of the business what happened (<code>order.shipped</code>), so that they do not depend on how you work inside.</p>`,
+<p>You <strong>should</strong> orchestrate a process that has a clear owner and order, such as an order on its way from payment to shipping. Use events to tell other parts of the business what happened (<code>order.shipped</code>), so that they do not depend on how you work inside.</p>
+<p class="h">Waiting for the outside world</p>
+<p>Asha orders twenty kilos of Assam tea and asks the garden whether it can come on Friday. The garden may answer in five minutes, on Thursday evening, or never. A process that waits for others has to be ready for all three.</p>
+<table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
+<tr><td>How long to wait</td><td><strong>Must</strong>: choose a time that fits the matter. A payment page needs hours, a supplier needs days. Never take the longest time only because it is allowed.</td><td>[[callbackAddress]] <em>Wait at most</em></td></tr>
+<tr><td>No answer</td><td><strong>Must</strong>: connect <em>expired</em>, and decide what happens then: ask again, ask somebody else, or give up and say so.</td><td>[[callbackWait]]</td></tr>
+<tr><td>The answer was lost</td><td><strong>Should</strong>: when the other system can be asked, ask it once after <em>expired</em>. Its message may have been lost on the way.</td><td>Sample <em>Payment link for an order</em></td></tr>
+<tr><td>Can the answer be trusted</td><td><strong>Must</strong>: treat an answer as a hint when money or goods depend on it, and read the true state from the service. Between two systems, let the answers be signed.</td><td>[[callbackAddress]] <em>Signed answers only</em></td></tr>
+<tr><td>Who has the address</td><td><strong>Must</strong>: send it to one receiver only, and keep it out of logs, chats and tickets. Whoever has it can answer.</td><td>[[callbackAddress]]</td></tr>
+<tr><td>Which kind of wait</td><td><strong>Should</strong>: [[approval]] for colleagues, a callback for everybody outside, a trigger when many answers come over weeks and no single run should wait for them.</td><td>[[approval]], [[callbackWait]], [[razorpayTrigger]]</td></tr>
+</tbody></table>
+<p class="h">Processes that move money</p>
+<p>Meera wants refunds to work by themselves. Ravi asks what happens when the network breaks after the money was sent and before the answer came back. It is the right question, and these rules are the answer.</p>
+<table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
+<tr><td>The same payment twice</td><td><strong>Must</strong>: the reference comes from the business, such as the order or the return, and never from the clock or the run. Then a second run finds the first payment.</td><td><em>Reference</em> and <em>Refund reference</em> in [[razorpay]] and [[paypal]]</td></tr>
+<tr><td>A wrong amount</td><td><strong>Must</strong>: set <em>Most to give back</em>, take the amount from your own order and not from the message of a customer, and compare it with the payment through <em>Expected amount</em>.</td><td>[[razorpay]], [[paypal]]</td></tr>
+<tr><td>Who decides</td><td><strong>Should</strong>: put an [[approval]] in front of refunds, at least above an amount.</td><td>[[approval]]</td></tr>
+<tr><td>When goods may leave</td><td><strong>Must</strong>: only after the service itself says that the money is there. The return of the browser is no proof.</td><td><em>Read a payment link</em>, <em>Take the money of an order</em></td></tr>
+<tr><td>Test and real money</td><td><strong>Must</strong>: two connections and two servers. Only production has the live keys. The result of each step shows the mode.</td><td>Connections</td></tr>
+</tbody></table>
+<p class="h">Papers that a machine has read</p>
+<ul>
+<li>A machine reads well, but not always. Each result <strong>must</strong> have a way to a person, and the output <em>check</em> of [[textract]] is made for this.</li>
+<li>Certainty is not truth. The machine can be very sure of a number that is wrong on the paper. Totals <strong>must</strong> be compared with the order before anybody pays.</li>
+<li>Try the cheap way first. A PDF that already holds its text needs no reading by picture; [[docText]] does it for nothing.</li>
+<li>Set <em>Most pages</em> as low as your papers allow, and a budget at AWS. One wrong folder can hold ten thousand pages.</li>
+<li>Papers of customers <strong>must not</strong> leave your server before somebody who knows the rules for personal data has agreed.</li>
+</ul>`,
   },
   {
     id: 'dg-messaging', title: 'Messaging design',

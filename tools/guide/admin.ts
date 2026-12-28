@@ -758,6 +758,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.2.9: answers from outside, payments and AWS</p>
+<ul>
+<li>You can upgrade to 2.2.9 directly from 2.1.0 or later. The first engine that starts adds the table <code>callbacks</code>. No work is needed from you. If you come from a version before 2.2.8, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li><strong>Clusters: upgrade all engines</strong> before a Sutra with a callback, a payment or an AWS step is deployed. An older engine does not know these steps.</li>
+<li><strong>Public address</strong>: if Sutras wait for answers from outside, enter the address under which the gateway is reached from the internet. See <a href="#callbacks-admin">Answers from outside</a>.</li>
+<li><strong>Incoming connections</strong>: Razorpay and PayPal send their messages to the gateway, and PayPal accepts only https. Open only the gateway port to the internet, never the port of the Admin Console.</li>
+<li><strong>Outgoing connections</strong>: the engines need HTTPS to <code>*.amazonaws.com</code>, <code>api.razorpay.com</code>, <code>api-m.paypal.com</code> (in test mode <code>api-m.sandbox.paypal.com</code>) and <code>urlscan.io</code>, when these are used.</li>
+</ul>
 <p class="h">Upgrading to 2.2.8: shared limits, more connections and new addresses</p>
 <ul>
 <li>You can upgrade to 2.2.8 directly from 2.1.0 or later. The first engine that starts adds the new tables and one column. No work is needed from you. If you come from a version before 2.2.7, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
@@ -1202,6 +1210,21 @@ sutra connect "My service" --project "Shop" --server https://prod.example.com --
 <li><code>SUTRA_LOG_FORMAT=json</code> writes one JSON object per line on standard output: time, level, engine, project, Sutra, run, step, message. Each project's own log file stays as configured.</li>
 <li>Each engine writes its log to <code>&lt;data&gt;/logs/sutraflow-studio.log</code> or <code>sutraflow-engine.log</code>. See <a href="#engine-log">The engine log</a>. The log of the installer is <code>installer.log</code>.</li>
 </ul>
+<p class="h" id="callbacks-admin">Answers from outside: callbacks</p>
+<p>A Sutra can make an address at which another system or a person answers once, and wait for the answer (user guide: <a href="sutraflow-user-guide.html#wait-outside">When somebody outside has to answer</a>). The administrator decides three things about it:</p>
+<table class="t"><thead><tr><th>Setting</th><th>Meaning</th><th>As delivered</th></tr></thead><tbody>
+<tr><td><em>Public address</em> of the gateway (Gateway &rarr; APIs, <em>Gateway options</em>)</td><td>The beginning of every callback address, such as <code>https://hooks.example.com</code>. A step can name another one.</td><td>Empty: the server's own name and gateway port, which works only inside your network</td></tr>
+<tr><td><em>Longest wait for a callback</em> (the same place)</td><td>No step can wait longer. A step that asks for more is cut to this limit.</td><td>30 days</td></tr>
+<tr><td>Who may change a wait</td><td>Whoever may operate the project can give a run more time or end its wait.</td><td>The roles of the project</td></tr>
+</tbody></table>
+[[img:gateway-options|The Gateway options under Gateway, APIs, with the longest wait and the public address.]]
+[[img:callback-waiting|Approvals: a run that waits for a callback, until when, and the buttons to give more time or to end the wait.]]
+<ul>
+<li>What waits is listed under <em>Approvals</em>, in the section <em>Waiting for a callback</em>. The list never shows the address, because whoever has the address can answer.</li>
+<li>The database holds only a hash of the secret part. If an address is lost, it cannot be looked up. End the wait and start the Sutra again.</li>
+<li>All callbacks go to <code>/callback/</code> on the gateway. A reverse proxy has to let this path through, and its log should not record the rest of the address. The request log of SutraFlow leaves it out.</li>
+<li>A callback needs no account and no key, since the address itself is the key. If answers come only from known systems, use the firewall of the gateway or signed answers.</li>
+</ul>
 <p class="h">Design runs and runtime runs</p>
 <p>Every run records its <strong>stage</strong>:</p>
 <ul>
@@ -1213,7 +1236,7 @@ sutra connect "My service" --project "Shop" --server https://prod.example.com --
 <p class="h">Runs and housekeeping</p>
 <ul>
 <li>Finished <strong>design</strong> runs are deleted first, so that tests do not fill the database. They are kept for <code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code> (7). You can also set this with <em>Keep design runs</em> in the engine tuning or with <code>sutra engines tune --design-retention-days</code>. With 0, they are kept as long as runtime runs. Runtime runs are not affected.</li>
-<li>Finished runs (done, failed, cancelled) are kept for <code>SUTRA_RUN_RETENTION_DAYS</code> (30). With 0, everything is kept. Each Sutra can have its own value in its tuning. About once a minute, the leader deletes older runs with their steps. Waiting runs, such as approvals and timers, are never deleted. <em>Delete old runs now</em> under Admin Console, Engines does it at once.</li>
+<li>Finished runs (done, failed, cancelled) are kept for <code>SUTRA_RUN_RETENTION_DAYS</code> (30). With 0, everything is kept. Each Sutra can have its own value in its tuning. About once a minute, the leader deletes older runs with their steps. Waiting runs, such as approvals, timers and callbacks, are never deleted. <em>Delete old runs now</em> under Admin Console, Engines does it at once.</li>
 <li><strong>Run again from the failed step</strong> is in the Admin Console under Traceability and under Applications, Runs, and on the command line as <code>sutra runs resubmit &lt;id&gt;</code>. The failed step runs again with the same input. Everything the earlier steps produced is kept.</li>
 <li>Audit entries older than <code>SUTRA_AUDIT_RETENTION_DAYS</code> (365) are deleted in the same way. You can set the retention and clear entries under Admin Console, Audit log.</li>
 </ul>

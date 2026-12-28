@@ -122,6 +122,9 @@ export function Runs() {
             </div>
             <p className="muted" style={{ fontSize: 12 }}>Run {open.id} · {open.source} · {open.version ? `version ${open.version}` : 'draft'} · {fmtTime(open.startedAt)} · {since(open.startedAt, open.finishedAt)}</p>
             {open.startKey && <p className="muted" style={{ fontSize: 12 }}>Duplicate key <code>{open.startKey.key}</code> · {open.startKey.held ? <>held until {fmtTime(open.startKey.until!)} <button className="btn small" title="The next start with this key makes a new run" onClick={() => { if (confirm('Release this key? The next start with it makes a new run.')) del(`/api/runs/${open.id}/start-key`).then(() => openRun(open.id)).catch((e: any) => alert(e.message)); }}>Release key</button></> : 'released'}</p>}
+            {open.callbacks?.map(c => (
+              <p key={c.id} className="muted" style={{ fontSize: 12 }}>{c.step}: {c.state === 'open' ? <>{c.waiting ? 'waiting for an answer' : 'open'} until {fmtTime(c.expiresAt)}</> : c.state === 'answered' ? <>answered {fmtTime(c.answeredAt!)}</> : c.state === 'ended' ? <>ended by {c.endedBy}</> : <>no answer until {fmtTime(c.expiresAt)}</>}{c.late ? ` · ${c.late} ${c.late === 1 ? 'answer' : 'answers'} too late` : ''}</p>
+            ))}
             {open.error && <div className="errbox">{open.error}</div>}
             <table className="t">
               <thead><tr><th>#</th><th>Step</th><th>Status</th><th>Output</th><th>ms</th><th>Engine</th></tr></thead>

@@ -15,14 +15,7 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 - [ ] **Build the real Docker image.** The Docker configuration and compiled-server smoke test pass, but the release machine has no compatible Linux Docker daemon. Build and start the image on both the single-server and cluster Compose paths. Since then the image was built and smoke-tested in studio and engine mode for 2.1.7, and the release workflow builds and checks it on every tag. Left: the single-server and cluster Compose stacks with restart, drain and persisted data (Implementation playbook, section 10).
 
   The Recalling-a-request decision stands: this stops a second run, not a second call to an outside system, so the help says to pass a key to that system as well. Tests: a repeat while the first run is going and after it ended, the two scopes, expiry, a failed run freed, a cluster with two engines receiving the same key at once.
-- [ ] **Wait for callback step and messages to a running run.** Raised 5 November 2026. Approval, Wait and Ask person exist; no step lets any outside system answer a run. To do:
-  - a *Wait for callback* step makes a token with a timeout and a one-time callback address, gives them to later steps (to send to the outside system or a page), and waits in the database until the token is completed with a value, or times out (an error port);
-  - the callback can be called server to server, or from a web page with a token that only completes this one wait (browser calls allowed for it alone);
-  - typed pause and resume: a schema for what the step sends out while waiting (shown to the outside system or page) and a schema for the value it accepts back, checked when it arrives (a wrong value is refused with its problems and the step keeps waiting); later steps map from the accepted value's fields;
-  - the tokens are listed in the run and in the Admin Console (waiting, completed, timed out);
-  - messages to a running run: a named input a Sutra can wait for, or react to while it runs, for example to stop an AI answer partway through.
-
-  Tests: completed before and after a restart, a timeout, a wrong token refused, a value failing its schema, a second completion refused, a message stopping an AI step.
+- [ ] **Messages to a running run.** Raised 5 November 2026 with *Wait for callback*, which is done (see Done). To do: a named input a Sutra can wait for, or react to while it runs, for example to stop an AI answer partway through. Test: a message stopping an AI step.
 - [ ] **First-class tenant mapping.** Add an optional tenant/customer identifier to gateway applications and configurable trusted JWT/OIDC claims. Keep this distinct from Microsoft Entra's connection tenant setting. Together with conversation ownership and job authorisation (Implementation playbook, section 1).
 - [ ] **Concurrency limits per customer, and shared named limits.** Raised 5 November 2026. Builds on the connection limits of 2.1.0 and comes before Tenant quotas. To do:
   - a run started with a customer key (a field of the trigger, a header, or a claim once tenant mapping exists) gets its own pool of slots for that Sutra, with a total for all customers;
@@ -168,7 +161,8 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 ### Also planned: workflows, operations and connectors
 
 - [ ] **Delayed delivery of a message.** Raised 26 December 2026, from the review for 2.2.6. ActiveMQ ignored a delay without an error, because its scheduler is off by default; RabbitMQ needs a plugin. Offer it only for brokers on which it was tested.
-- [ ] **Jira: read more of an issue.** Raised 28 December 2026. Comments, attached files (list and download) and fields of your own by their name; link two issues; book time. Today the step writes comments, files and fields, but does not read them. Tests: against the stand-in and a real site.
+- [ ] **Web page step with our own browser.** Raised 28 December 2026. Read, collect, picture and PDF; no way into the own network unless allowed.
+- [ ] **Mailchimp: trigger and contacts.** Raised 28 December 2026. Signed webhook and a check at intervals.
 - [ ] **24-hour soak.** Raised with audit SF-05; the review and the tests are done (see Done). Left: a run of `tools/soak.mjs` for 24 hours on the released code, with a database of its own.
 - [ ] **Larger clusters.** **First step done in 2.2.8 (28 December 2026):** 1 to 12 engines measured, connections shown with an alert rule, three causes of slowness removed; tests in `connections228` and `connfull228`. The leader was not the limit. Left: a connection pooler, several machines, and the second step. Raised 27 December 2026. First step, planned for 2.2.8: measure 1 to 12 engines, show the database connections the cluster needs, and check a connection pooler. Second step, for 2.2.9: share the triggers among several engines instead of running all of them on the leader.
 - [ ] **Called Sutras and versions.** Raised 5 November 2026. Check what Call Sutra does today when the deployed version changes during a parent run, then make it explicit: a child started with *Wait for the result* runs the version deployed when the parent started (locked with the parent), a fire-and-forget child runs the current deployed version, and the run shows which version each child ran. Replay a past run with its original input on the version it ran or on the latest one (a choice, shown in the new run). Tests: a deploy during a parent run, both choices of replay.
@@ -246,6 +240,17 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 
 Shipped items, ticked and kept for the record. What changed for users is in `RELEASE-NOTES.md`.
 
+- [x] **AWS: connection, S3 and Textract.** **Done in 2.2.9 (December 2026):** tests in `aws229`, against a stand-in and the published signature examples of Amazon. Not yet tested with a real account. Raised 28 December 2026. Own request signature, files and a trigger for S3, reading scanned documents.
+- [x] **urlscan.io.** **Done in 2.2.9 (December 2026):** tests in `payments229`, against a stand-in. Not yet tested with a real account. Raised 28 December 2026. Check a suspicious address, private by default.
+- [x] **Jira: read more of an issue.** **Done in 2.2.9 (December 2026):** tests in `jiramore229`, and tested with a real site. Raised 28 December 2026. Comments, attached files (list and download) and fields of your own by their name; link two issues; book time. Today the step writes comments, files and fields, but does not read them. Tests: against the stand-in and a real site.
+- [x] **Razorpay and PayPal.** **Done in 2.2.9 (December 2026):** tests in `payments229`, against stand-ins. Not yet tested with real test accounts. Raised 28 December 2026. Payment links, payments and refunds, and a trigger with signed messages.
+- [x] **Wait for callback step.** **Done in 2.2.9 (December 2026):** tests in `callback229`; the schema is for the answer. Raised 5 November 2026. Approval, Wait and Ask person exist; no step lets any outside system answer a run. To do:
+  - a *Wait for callback* step makes a token with a timeout and a one-time callback address, gives them to later steps (to send to the outside system or a page), and waits in the database until the token is completed with a value, or times out (an error port);
+  - the callback can be called server to server, or from a web page with a token that only completes this one wait (browser calls allowed for it alone);
+  - typed pause and resume: a schema for what the step sends out while waiting (shown to the outside system or page) and a schema for the value it accepts back, checked when it arrives (a wrong value is refused with its problems and the step keeps waiting); later steps map from the accepted value's fields;
+  - the tokens are listed in the run and in the Admin Console (waiting, completed, timed out);
+
+  Tests: completed before and after a restart, a timeout, a wrong token refused, a value failing its schema, a second completion refused.
 - [x] **Rates shared by all engines.** **Done in 2.2.8 (28 December 2026):** tests in `rates228`. Raised 27 December 2026. The limit per minute of an API security policy counts for each engine on its own today; it is to count for the cluster. Connections get *Requests per minute* for all engines together, and a wait that a service asks for is respected by every engine. Planned for 2.2.8 (plan-2.2.8.md, local).
 - [x] **Jira Cloud and Teams.** **Done in 2.2.8 (28 December 2026):** tests in `jirateams228`. Jira was tested with a real site; Teams only against a stand-in. Raised 27 December 2026. Jira: issues, comments, status and a trigger; the free plan is enough for tests. Teams: send a card through a Workflows address, without a test on a real account. Planned for 2.2.8.
 - [x] **Ready figures from Jira.** **Done in 2.2.8 (28 December 2026):** tests in `jirareports228`. The sprint reports were also tested with real sprints. Raised 28 December 2026. One step that only reads, with nine reports: overview, issues by category, bugs, lead and cycle time, sprint health, velocity, capacity, a completion forecast and what needs attention. Built for 2.2.8, not released yet.
@@ -401,7 +406,7 @@ Follows the tiers of Should have (reordered on 11 November 2026).
 
 1. Remote PostgreSQL soak and production Docker validation (section 10).
 2. Duplicate protection at every entry point (Run API, gateway, Call Sutra).
-3. Wait for callback and messages to a running run.
+3. Messages to a running run.
 4. Conversation ownership, tenant mapping and job authorisation (section 1), then limits per customer and tenant quotas (section 9, step 4).
 5. Separate gateway and worker deployments (section 9, step 1).
 6. Large-payload storage (section 9, step 2).

@@ -296,13 +296,17 @@ export function forwardedClient(raw: { socket: { remoteAddress?: string }; heade
 // ---------- settings, request log, statistics ----------
 
 /** allowMocks (2.1.10): API contracts may be served as mock services (never on production). */
-export interface GatewayOptions { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks: boolean }
-export const getGatewayOptions = (): GatewayOptions => ({ logRequests: true, logDays: 14, publishOpenApi: false, allowMocks: false, ...getSetting<Partial<GatewayOptions>>('gateway.options', {}) });
+export interface GatewayOptions { logRequests: boolean; logDays: number; publishOpenApi: boolean; allowMocks: boolean; /** Longest wait of a callback address (2.2.9). */ callbackMaxDays: number; /** Where the outside world reaches the gateway; empty: this server's own address. */ publicUrl: string }
+export const getGatewayOptions = (): GatewayOptions => ({ logRequests: true, logDays: 14, publishOpenApi: false, allowMocks: false, callbackMaxDays: 30, publicUrl: '', ...getSetting<Partial<GatewayOptions>>('gateway.options', {}) });
 export function setGatewayOptions(o: Partial<GatewayOptions>) {
   const cur = getGatewayOptions();
   const days = o.logDays === undefined ? cur.logDays : Number(o.logDays);
   if (!Number.isInteger(days) || days < 0 || days > 3650) throw new Error('Keep the request log: 0 to 3650 days');
-  setSetting('gateway.options', { logRequests: o.logRequests ?? cur.logRequests, logDays: days, publishOpenApi: o.publishOpenApi ?? cur.publishOpenApi, allowMocks: o.allowMocks ?? cur.allowMocks });
+  const longest = o.callbackMaxDays === undefined ? cur.callbackMaxDays : Number(o.callbackMaxDays);
+  if (!Number.isInteger(longest) || longest < 1 || longest > 365) throw new Error('Longest wait for a callback: 1 to 365 days');
+  const publicUrl = String(o.publicUrl ?? cur.publicUrl).trim().replace(/\/+$/, '');
+  if (publicUrl) { let u: URL | undefined; try { u = new URL(publicUrl); } catch { /* reported below */ } if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.search || u.hash) throw new Error('Public address: a full address such as https://hooks.example.com'); }
+  setSetting('gateway.options', { logRequests: o.logRequests ?? cur.logRequests, logDays: days, publishOpenApi: o.publishOpenApi ?? cur.publishOpenApi, allowMocks: o.allowMocks ?? cur.allowMocks, callbackMaxDays: longest, publicUrl });
   return getGatewayOptions();
 }
 

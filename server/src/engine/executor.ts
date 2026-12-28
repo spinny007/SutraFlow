@@ -22,7 +22,7 @@ import { restrictedReason } from '../git/restricted.js';
 import { now } from '../db.js';
 import { resolve, resolveDeep } from '../template.js';
 import { getSecret, maskSecrets, missingSecretError } from '../secrets.js';
-import { effectiveVariables, engineVariableValues, engineSecretValues } from '../projects.js';
+import { effectiveVariables, engineVariableValues, engineSecretValues, secretVariableReferences } from '../projects.js';
 import { projectLog, wantsStepData, runOrigin } from '../logger.js';
 import { schemaTree, getSchema } from '../schemas.js';
 import { adhocTree, evaluateMapping, type MappingValue } from '../mapping.js';
@@ -166,8 +166,13 @@ export class Executor {
         // Calls the step makes to its limited connections are counted at the client (connection-limits.ts).
         const once = () => inProject({ projectId: run.row.project_id, flowId: run.row.flow_id }, () => runStepCalls({ db: asyncDatabase(), owner: config.engineId, holder: `Step ${node.name} of ${run.doc.name}`, project: run.row.project_id || '', signal: controller.signal, limits: task.connections || [], rates: task.rates }, async () => withAiExecution({ timeoutMs: Number(settings.timeoutMs) > 0 ? Number(settings.timeoutMs) : undefined, log: message => logs.push({ t: now(), level: 'info', msg: message, step: node.name }) }, () => activity.execute({
           node, runId: task.run_id, input, scope, phase: task.phase, attempt: task.attempt, signal: controller.signal,
-          resumed,
-          raw: key => resolveSetting(activity.fields.find(field => field.k === key), node.config?.[key], scope),
+          resumed, kept: task.phase === 'resume' && task.wait ? JSON.parse(task.wait).kept : undefined,
+          raw: key => {
+            const field = activity.fields.find(x => x.k === key), value = node.config?.[key];
+            // A Secret property of a step (2.2.9), as in a connection: the name of the stored secret, never its value.
+            if (field?.type === 'secret' && typeof value === 'string' && value.includes('{{')) return resolve(value, secretVariableReferences(run.row.project_id));
+            return resolveSetting(field, value, scope);
+          },
           v: key => resolve(node.config?.[key], scope),
           resolve: value => resolve(value, scope), resolveDeep: value => resolveDeep(value, scope),
           log: (level, message) => logs.push({ t: now(), level, msg: message, step: node.name }),

@@ -476,7 +476,7 @@ export class Engine {
     }
     const turn: Turn = { queued: 0 };
     const call = res.call;
-    if (this.parent && (res.wait || res.call?.wait)) {
+    if (this.parent && (res.wait || res.callback || res.call?.wait)) {
       return this.fail(t, doc, node, new Error(`${node.name} waits (${res.call ? 'for a called Sutra' : 'for a decision, a message or a time'}). A Sutra that runs in memory cannot wait: set its Execution tuning to durable.`), { ms: extra.ms });
     }
     let over: RunState | undefined;
@@ -500,7 +500,7 @@ export class Engine {
         }
         if (res.deferUntil) {
           finished = false;
-          await this.fenced(tx, t, `status = 'pending', phase = 'resume', not_before = ?`, res.deferUntil);
+          await this.fenced(tx, t, `status = 'pending', phase = 'resume', not_before = ?, wait = ?`, res.deferUntil, res.keep === undefined ? null : JSON.stringify({ kind: 'timer', kept: res.keep }));
           await tx.commitWith('update runs set state = ? where id = ?', storedJson(st), t.run_id);
           return;
         }
@@ -554,6 +554,8 @@ export class Engine {
       });
       runStatus = '';
     }
+    // The answer may have arrived between the step's look and the statement that saved its wait (2.2.9).
+    if (res.callback) await this.a.run(`update tasks set not_before = 0 where id = ? and status = 'pending' and exists (select 1 from callbacks where id = ? and state <> 'open')`, t.id, res.callback);
     if (replyToSend) this.sendReply(t.run_id, replyToSend);
     if (callError) return this.fail(t, doc, node, new Error(callError), { ms: extra.ms });
     if (finished) this.observeStep(t, node, extra.ms, 'done', trace);

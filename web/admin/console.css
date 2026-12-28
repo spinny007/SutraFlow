@@ -126,6 +126,8 @@ button.c-tile:not(:disabled):hover { border-color: var(--edge); }
 .c-subform { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); max-width: 620px; }
 .c-shown { border: 1px solid var(--ok); border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; background: color-mix(in srgb, var(--ok) 8%, var(--card)); }
 .c-shown .c-inline { margin-top: 6px; }
+.c-inline + .c-inline { margin-top: 8px; }
+.c-empty + .c-section { margin-top: 24px; }
 .c-newtoken { margin: 8px 0 12px; }
 .c-perms { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 4px; margin: 0 0 12px; }
 .c-perms legend { font-size: 12px; font-weight: 600; padding: 0 4px; }
