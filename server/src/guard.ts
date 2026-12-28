@@ -211,6 +211,7 @@ export const RULES: Record<string, Rule> = {
   'GET /api/runs/:id': R('view', 'run'),
   'POST /api/runs/:id/resubmit': R('operate', 'run'),
   'POST /api/runs/:id/cancel': R('operate', 'run'),
+  'DELETE /api/runs/:id/start-key': R('operate', 'run'),
   'POST /api/runs/:id/debug': R('design', 'run'),
   'GET /api/approvals': R(null),
   // Who may decide is checked per item (approvals.ts): roles and accounts the step names.
@@ -272,6 +273,8 @@ export const RULES: Record<string, Rule> = {
   'GET /api/console/listeners/waiting': R(null),
   'POST /api/console/listeners/start': R('operate', 'queryProject'),
   'GET /api/console/engine-log': R('engines'),
+  'GET /api/console/settings-memory': R('engines'),
+  'POST /api/console/settings-memory/refresh': R('engines'),
   'POST /api/console/sutras/bulk': R('operate', 'bodyProject'),
   'GET /api/console/tuning': R(null),
   'PUT /api/console/tuning/engine': R('engines'),

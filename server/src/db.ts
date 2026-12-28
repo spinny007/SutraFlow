@@ -189,6 +189,10 @@ create table if not exists connection_waits(task_id bigint primary key, resource
 create table if not exists connection_usage(at bigint not null, resource_id text not null, active integer not null, waiting integer not null, limit_n integer not null default 0, primary key(at, resource_id));
 create index if not exists connection_usage_resource on connection_usage(resource_id, at);
 create table if not exists replay_guard(k text primary key, expires_at integer not null);
+create table if not exists start_keys(scope text not null, k text not null, run_id text not null, hash text, engine text, at integer not null, expires_at integer not null, primary key(scope, k));
+create index if not exists start_keys_run on start_keys(run_id);
+create table if not exists rate_use(k text not null, win integer not null, n integer not null, primary key(k, win));
+create table if not exists rate_waits(id text primary key, until_at bigint not null, reason text not null, at bigint not null);
 create table if not exists sso_states(state text primary key, protocol text not null, request_id text not null, redirect_uri text not null, return_to text not null, expires_at integer not null);
 create table if not exists approval_votes(task_id integer not null, username text not null, approved integer not null, comment text, at text not null, on_behalf integer not null default 0, primary key(task_id, username));
 create table if not exists ws_connections(id text primary key, engine_id text not null, path text not null, flow_id text, subject text, opened_at integer not null);
@@ -235,6 +239,15 @@ create table if not exists package_deployments(
 create table if not exists engines(
   id text primary key, host text, pid integer, mode text, version text, started_at text not null,
   heartbeat_at integer not null, workers integer, active integer not null default 0, draining integer not null default 0);
+-- Which properties each engine has in memory and since when, without values (2.2.8, settings-memory.ts): a row per
+-- engine and project ('' = Engine properties). Apart from engines, which many places read in full every few seconds.
+create table if not exists engine_settings(
+  engine_id text not null, project_id text not null default '', saved text not null, read_at bigint not null, data text not null,
+  primary key(engine_id, project_id));
+-- When each property was first saved, and the application and version whose deployment brought it (2.2.8).
+create table if not exists property_added(
+  project_id text not null default '', name text not null, added_at text not null, application text not null default '', version text not null default '',
+  primary key(project_id, name));
 create table if not exists leases(name text primary key, holder text not null, expires_at integer not null);
 create table if not exists acme_challenges(token text primary key, key_authorization text not null, engine_id text not null, expires_at integer not null);
 create table if not exists users(
@@ -406,6 +419,8 @@ function migrate(d = getDb()) {
   // 2.1.7: the stage of a run (design or runtime) and the client that started it (studio, api, cli).
   add('runs', 'stage', 'stage text');
   add('runs', 'client', 'client text');
+  // 2.2.8: the key a run was started with (start-keys.ts).
+  add('runs', 'start_key', 'start_key text');
   d.exec('create index if not exists runs_stage on runs(stage, started_at)');
   fillRunStages(d);
   add('tasks', 'released', 'released integer not null default 0');
@@ -429,6 +444,8 @@ function migrate(d = getDb()) {
   // 2.1.9: health colours and back-pressure (health.ts).
   add('engines', 'health', 'health text');
   add('engines', 'paused', 'paused integer not null default 0');
+  // The most connections each engine opens to this database (2.2.8, db-connections.ts).
+  add('engines', 'db_connections', 'db_connections integer');
   add('users', 'kind', "kind text not null default 'user'");
   add('users', 'display_name', 'display_name text');
   add('users', 'email', 'email text');
@@ -452,18 +469,9 @@ function migrate(d = getDb()) {
   d.exec('create index if not exists tasks_run_status on tasks(run_id, status)');
   d.exec('create index if not exists tasks_claim on tasks(status, priority desc, id, not_before)');
   d.exec('create index if not exists tasks_status on tasks(id, status)');
-  // A committed pending task wakes every PostgreSQL engine. This is only a latency hint: schedulers
-  // still poll the durable tasks table, so disconnects and lost notifications cannot lose work.
-  if (d.kind === 'postgres' && /^postgres(ql)?:/.test(config.dbUrl)) {
-    const hasWake = d.get("select 1 as x from pg_trigger where tgname = 'sutraflow_tasks_wake' and not tgisinternal", []);
-    if (!hasWake) d.exec(`
-      create function sutraflow_notify_queue() returns trigger language plpgsql as $$
-      begin
-        if new.status = 'pending' then perform pg_notify('sutraflow_queue', ''); end if;
-        return new;
-      end $$;
-      create trigger sutraflow_tasks_wake after insert or update of status, not_before on tasks
-      for each row execute function sutraflow_notify_queue()`);
+  // Until 2.2.7 a trigger notified the engines inside each commit; now each engine sends the hint itself (queue-notify.ts).
+  if (d.kind === 'postgres' && d.get("select 1 as x from pg_trigger where tgname = 'sutraflow_tasks_wake' and tgrelid = 'tasks'::regclass", [])) {
+    d.exec('drop trigger if exists sutraflow_tasks_wake on tasks; drop function if exists sutraflow_notify_queue()');
   }
   // Everything created before projects existed goes into a default project.
   const hasOrphans = d.get('select 1 as x from flows where project_id is null union select 1 as x from resources where project_id is null limit 1', []);

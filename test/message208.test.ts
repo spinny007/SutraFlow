@@ -77,6 +77,8 @@ test('multiple starters are rejected by designer validation and direct engine ca
  const legacy=saveFlow(undefined,{name:'Legacy multi-starter',nodes:[rest],edges:[]});deploy(legacy.id);
  const broker=node('busSubscribe','Broker',{broker:'amqp1',destination:'must-not-subscribe'});
  q.run('update flow_versions set doc = ? where flow_id = ?',JSON.stringify({name:'Legacy multi-starter',nodes:[rest,broker],edges:[]}),legacy.id);
+ // A published version never changes, so the engine keeps it in memory: a deployment of its own makes it read this one.
+ q.run('update deployments set deployed_at = ? where flow_id = ?','2020-01-01T00:00:00.000Z',legacy.id);
  rebuildRoutes();await rebuildListeners();
  assert.ok(!listRoutes().some(r=>r.flowId===legacy.id),'no legacy route is registered');
  assert.match(listenerStatus.get(`${legacy.id}:${broker.id}`)?.message||'',/starter/);

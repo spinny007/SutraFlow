@@ -32,7 +32,7 @@ async function google(connection: string, o: Call) {
   const { path, ...rest } = o;
   try { return await apiCall(connection, { ...rest, url: `${CAL}/${path}` }); } catch (e: any) {
     const status = Number(/failed \((\d+)\)/.exec(e.message)?.[1]), m = String(e.message);
-    if (status === 429 || (status === 403 && /rate ?limit|usage ?limit|quota/i.test(m))) throw new ServiceLimit(`${m}. Google allows no more calls for now`, Date.now() + 60000);
+    if (status === 429 || (status === 403 && /rate ?limit|usage ?limit|quota/i.test(m))) throw new ServiceLimit(`${m}. Google allows no more calls for now`, Date.now() + 60000, false);
     const why = status === 403 && /scope|insufficient/i.test(m) ? 'Add the scope https://www.googleapis.com/auth/calendar.events to the connection and connect the account again' : status === 403 && /has not been used|disabled/i.test(m) ? 'Turn on the Google Calendar API in the Google Cloud project of the client ID' : status === 404 ? 'There is no such calendar or event, or the account may not see it' : '';
     throw Object.assign(new Error(why ? `${m}. ${why}` : m), { status });
   }

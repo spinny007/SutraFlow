@@ -1,22 +1,80 @@
-# SutraFlow 2.2.7 release notes
+# SutraFlow 2.2.8 release notes
 
-Prepared 2026-12-26. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-28. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.7-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.7-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.7-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.7-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.7.zip` | The website of the chat sample |
+| `sutraflow-2.2.8-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.8-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.8-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.8-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.8.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.7`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.8`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.7 connects WooCommerce shops, Excel files, Slack and Google Calendar, and lets a designer decide what happens to a step when the engine stops in the middle of it.
+2.2.8 lets Slack messages and shop orders start a Sutra at once, connects Jira Cloud and Microsoft Teams, keeps a repeated request from starting a second run, and makes the engine about two and a half times as fast on PostgreSQL.
 
 ## In short
+
+- **Slack at once**: *How messages arrive: At once* needs no public address. Answers in threads, buttons such as *Approve*, and slash commands start a Sutra, too.
+- **WooCommerce at once**: the shop sends a signed message for each order. The check at intervals goes on and finds what a message missed; both together start one run.
+- **Jira Cloud**: a connection, a step for issues, comments, status, files and searches, a trigger, and *Jira report* with nine ready reports for Scrum masters, project managers and product owners.
+- **Microsoft Teams**: a step that sends a card to a channel.
+- **Protection against double starts** for REST and SOAP services, *Call Sutra* and the Run API, also for equal calls at the same moment on different engines.
+- **Requests per minute** for every connection that calls a service, for all engines together. When a service asks to wait, every engine waits.
+- **Speed**: on PostgreSQL, one engine does about 650 small steps a second (2.2.7: 265 on the same day and computer), and four do about 1,300 (525).
+- **Settings in memory**: properties are read once and again only after a change. The Engines page shows what each engine has in memory, since when, how much each project takes, and which properties are new; `sutra engines settings` shows the same. Values are never shown.
+- **MongoDB with a client ID and secret**: a connection can sign in through Microsoft Entra ID, Okta or a similar service. Atlas needs a dedicated cluster (M10 or larger) for it. The service account of Atlas is not meant for this and does not work.
+- **Database connections**: the Engines page shows how many the engines need, how many PostgreSQL allows, and how many more engines have room, with an alert rule.
+- **Deployments** disturb other applications less: only what changed is read.
+- **Samples**: *Appointment booking with Slack and Google Calendar*, *WooCommerce: order at once, packed from Slack*, *Error to Jira*, *Jira: the week in figures, and the sprint each morning*, *MongoDB: shop stock in one request*.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.8 in a folder of its own and run `bin/sutraflow upgrade` from there. The first engine that starts makes the new tables `start_keys`, `rate_use`, `rate_waits`, `engine_settings` and `property_added`, and the column `db_connections` in `engines`.
+
+**In a cluster, the limit per minute of an API security policy becomes stricter**: it now counts for all engines together. With three engines, 2.2.7 let through three times the number. Raise the number before the upgrade if your callers rely on that.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.2.8
+
+| Seen | Cause | Now |
+|---|---|---|
+| A MongoDB step waited without end when the server stopped answering during a request, although the connection has an *Operation timeout* | The MongoDB driver ignores the option that SutraFlow gave it | The limit is kept on the connection itself; a read is tried once more by the driver. The message says that no answer came, or that all pooled connections were in use |
+| Since 2.0.10, the engine did about half as many steps a second as 1.7.6 | Every step read the Engine properties from the database several times | They are read once and kept in memory until something changes |
+| Since 1.9.0, more engines on PostgreSQL brought less than they should | A database trigger woke the other engines from inside each transaction. PostgreSQL lets only one such transaction finish at a time, on the whole server | The engine sends the hint itself, apart from its transactions, at most every 25 ms |
+| Many runs of one Sutra waited for each other when they ended | Each took the lock of the Sutra to look for queued runs, also without a limit for *Runs at once* | The lock is taken only when there is a limit and a run waits |
+| Steps failed at once when PostgreSQL had no free connection | The pool gave the error of a refused connection to the step | The engine goes on with the connections it has and tries again after a minute |
+| An engine that got no connection at its start stopped with a message that was hard to understand | The message of the driver was shown | It says in plain words that PostgreSQL allows no more connections, and what to do |
+| Found in review: two changes of settings at the same moment could count as one, and an engine kept the old value | The change counter was read and written in two steps | It is raised in one step |
+| In a cluster, callers could make more calls a minute than an API policy allows | Each engine counted for itself | The limit counts for all engines together |
+| Two equal *Create* calls with the same `Idempotency-Key` at the same moment both ran | The key was saved only after the answer | The key is claimed together with the start of the run |
+| A Sutra that called a Sutra in memory with *Wait for the result* could wait for ever | The end of a run in memory did not wake a run in the database | It does |
+
+## 2.2.8 release gate
+
+- New tests: `startkeys228` (10), `jirateams228` (8), `rates228` (7), `settingsmemory228` (7), `slack228` (6), `jirareports228` (6), `connections228` (3), `mongotoken228` (5), `deploybusy228` (3), `samples228` (2), `connfull228` (1), two in `cluster`, and one each in `performance` and `woocommerce227`.
+- Full suite on the final code, with PostgreSQL and MySQL: 1146 results, 1129 passed, none failed, 17 skipped. In a first round, two older tests failed, because they change a published version directly in the database, which the engine now keeps in memory. The tests were corrected, and nothing in the product does this.
+- Load test on one computer with 8 cores and PostgreSQL on it: 1, 2, 4, 8 and 12 engines did 657, 1,073, 1,285, 1,217 and 1,091 small steps a second. No run failed and no step ran twice. 2.2.7 on the same day: about 265 with one engine and 525 with four.
+- The leader of four engines was killed under load, twice: another one led after 18 seconds, and all 900 runs were done.
+- Deployments during steady calls to another API: 95 of 100 calls within 7 ms on SQLite, and 13 to 52 ms on PostgreSQL. The goal of 10 ms is not met on PostgreSQL.
+- Slack was tested in a real workspace: messages at once, answers in threads, buttons and a slash command.
+- Jira Cloud was tested with a real site: issues, comments, status, files, searches, the trigger and the reports. The sprint reports were tested only against a stand-in, because the site has no sprints.
+- **Not tested with the real service**: Microsoft Teams, and the message of a WooCommerce shop. Both were tested against stand-ins.
+- On real servers, separately: RabbitMQ 9 of 9, ActiveMQ 15 of 15, the REST interfaces of the brokers 3 passed and 1 skipped, and remote PostgreSQL and MySQL 6 of 6.
+- MongoDB Atlas, separately: all 10 results passed on a real free cluster. The client ID and secret were tested only against a local stand-in, because Atlas needs a dedicated cluster for them. The service account and the API key of Atlas were tried, too: the database refuses both, so the connection says so at once.
+- The hosted Kafka broker could not be tested, because the name of its server no longer exists. The Kafka connector has not changed since 2.2.7.
+- Not tested: a connection pooler such as PgBouncer, and a cluster of several computers.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.2.7
+
+2.2.7 connects WooCommerce shops, Excel files, Slack and Google Calendar, and lets a designer decide what happens to a step when the engine stops in the middle of it.
+
+### In short in 2.2.7
 
 - **WooCommerce**: a connection, a trigger for orders, their status, customers, products and low stock, and an activity for orders, products, stock, prices, customers and coupons, also for up to 100 changes in one call. Refunds stay in the shop.
 - **Excel**: *Read Excel file* and *Write Excel file* for .xlsx, without Excel on the server and without a new library. New rows take over the formats of the rows above.
@@ -25,13 +83,13 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **If the engine stops during this step**: a new setting of every step. *Run again* is how it was, and *Fail* is for work that must not be done twice.
 - **Samples**: *WooCommerce: orders and low stock, and stock from a file*, *Excel: order list and report*, *Slack: appointments and order questions* (two Sutras each).
 
-## Install and upgrade
+### Install and upgrade 2.2.7
 
 Upgrade from 2.1.0 or later: unpack 2.2.7 in a folder of its own and run `bin/sutraflow upgrade` from there. The first engine that starts adds one column to the table `tasks`.
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.2.7
+### Fixes in 2.2.7
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -41,7 +99,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.7 in a folder of its own and run `bin/su
 | The sample *Cold room alarm* sent an alarm for every value above the limit | It did not remember the last state | One alarm when the limit is passed, and one message when the room is cold again |
 | An update of the MQTT library could have changed how messages are confirmed | SutraFlow uses an internal method of the library, and any 5.x version was allowed | Exactly one tested version is used |
 
-## 2.2.7 release gate
+### 2.2.7 release gate
 
 - New tests: `woocommerce227` (8), `recovery227` (3, with an engine process that is killed in the middle of its work), `excel227` (6), `slackcal227` (8), and one for the Excel samples.
 - Full suite on the final code: 1067 results, 1024 passed, none failed, 43 skipped.
@@ -53,7 +111,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.7 in a folder of its own and run `bin/su
 - Google Calendar was tested with a real account: creating (also with a Meet link and for whole days), reading, listing, changing and deleting events, busy times, the list of calendars, and the trigger, which reported each event once, also after it was started again. Invitations to guests were not sent in this test.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.2.6
+## Earlier release: 2.2.6
 
 2.2.6 connects devices and sensors over MQTT, and gives the messages of all brokers a filter, a sequencing key and properties with a type.
 

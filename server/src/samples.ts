@@ -28,7 +28,7 @@ import { getProject, saveProject, projectFilesDir } from './projects.js';
 import { writeSampleDocuments } from './sampledocs.js';
 import { attachSampleSchemas } from './sample-schemas.js';
 import { typedMappingSamples } from './sample-mapping.js';
-import { mongoSamples } from './sample-mongodb.js';
+import { mongoBulkSample, mongoSamples } from './sample-mongodb.js';
 import { validationSamples } from './sample-validation.js';
 import { apiContractSamples, employeeClientSamples } from './sample-apicontracts.js';
 import { quoteSamples } from './sample-quote.js';
@@ -60,6 +60,7 @@ export const spreadColumns = <T extends { nodes: FlowNode[] }>(doc: T): T =>
 /** The samples offered in "New Sutra"; needs = what must be set up before the sample can run; folder = where its Sutras go. */
 export const SAMPLES: { id: string; name: string; desc: string; palettes: string; needs?: string; folder?: string; /** A file that goes with the sample, such as the website of the chat sample (2.1.5). */ download?: { label: string; href: string } }[] = [
   { id: 'mongodb', name: 'MongoDB document lifecycle (M0-tested baseline)', palettes: 'MongoDB', desc: 'Insert, list collections, find, array-filter/update, aggregate and delete a run-scoped document, with a strict starter contract and activity descriptions.', needs: 'A MongoDB connection with separate credentials or encrypted complete URI, and permitted server network access.' },
+  { id: 'mongobulk', name: 'MongoDB: shop stock in one request', palettes: 'MongoDB', desc: 'Bulk write with all six kinds of change: products are added, changed, replaced and deleted in one request, then read and cleaned up.', needs: 'A MongoDB connection (a free Atlas cluster is enough): the address in the Secret property MONGODB_URI, and permitted server network access.' },
   { id: 'mappingtyped', name: 'Typed JSON and XML mapping', palettes: 'Data & mapping', desc: 'Shared typed JSON target and a manual XML root, required attribute, namespace and repeating elements; both rendered to text. No external connection required.' },
   { id: 'validation', name: 'JSON/XML schema validation and strict file reads', palettes: 'Data & mapping, Files, HTTP, Triggers', desc: 'Valid and intentionally invalid contracts, typed mapping, Parse/Render, Validate fields, strict JSON/XML file reads, REST/HTTP and SOAP services. Every activity explains its validation outcome.', needs: 'Writable project VALIDATION_FOLDER for file samples; deploy the REST service before the HTTP client. Services are local demonstrations without authentication.' },
   { id: 'functions', name: 'Functions', palettes: 'Data & mapping, General', desc: 'Every function of the formula language on one order: a Map data step per group (text, conversion, encoding, variables, utility, dates, numbers, logic, sequences, lists), each followed by a Log of its results.' },
@@ -136,6 +137,10 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'weather', name: 'Weather alert', palettes: 'Apps and social, Flow control', desc: 'Every morning, reads the forecast for a town and warns when rain is likely. Works at once with the free Open-Meteo service.', needs: 'internet access; for commercial use, an OpenWeather or paid Open-Meteo key' },
   { id: 'articles', name: 'Article with an image to WordPress and Joomla', palettes: 'Apps and social, Data and mapping', desc: 'One article with its picture becomes a draft on a WordPress site and on a Joomla site at the same time.', needs: 'a WordPress application password; a Joomla API token' },
   { id: 'slackteam', name: 'Slack: appointments and order questions', palettes: 'Apps and social, Flow control', desc: 'Reminds the team in Slack before an appointment of a Google calendar begins; a second Sutra answers !status A-1001 in the thread of the question.', needs: 'a Slack app with a bot token; a Google client ID and secret for the reminders' },
+  { id: 'jirareports', name: 'Jira: the week in figures, and the sprint each morning', palettes: 'Apps and social, Files, Triggers', desc: 'Every Monday, the team gets the figures of its Jira project in Slack, with the open issues of each label and what needs attention; a workbook keeps the figures week by week. On working days, a second Sutra tells how the sprint stands.', needs: 'a Jira Cloud site with an API token; a Slack app with a bot token' },
+  { id: 'booking', name: 'Appointment booking with Slack and Google Calendar', palettes: 'HTTP / REST, Apps and social, Databases, Email', desc: 'A customer asks for an appointment through your API. The team presses Confirm or Decline in Slack; the event goes into the Google calendar, and the customer gets an email.', needs: 'a Google OAuth app with the Calendar API; a Slack app with a bot token and an app-level token; an SMTP mailbox' },
+  { id: 'orderatonce', name: 'WooCommerce: order at once, packed from Slack', palettes: 'Apps and social', desc: 'The shop tells of a new order at once, and it appears in Slack with a button. Whoever has packed it presses the button, and the order is completed in the shop.', needs: 'a key of the shop with Read/Write; a gateway that the shop can reach; a Slack app with a bot token and an app-level token' },
+  { id: 'jiraerror', name: 'Error to Jira', palettes: 'Apps and social, Flow control', desc: 'An error of any Sutra becomes one Jira issue; while it is open, further errors of the same kind are added as comments, and the team hears of it in Slack only once.', needs: 'a Jira Cloud site (the free plan is enough) with an API token; a Slack app with a bot token' },
   { id: 'wooorders', name: 'WooCommerce: new orders to the team', palettes: 'HTTP / REST, Databases, Apps and social', desc: 'New orders of a WooCommerce shop are kept in a table and announced once in the team\'s Telegram chat.', needs: 'a key of the shop that may read orders; a Telegram bot token' },
   { id: 'wooshop', name: 'WooCommerce: orders and low stock, and stock from a file', palettes: 'Apps and social, Files', desc: 'Tells the team in Telegram about each new order and about goods that run low; a second Sutra sets the stock of the shop from a CSV file.', needs: 'a key of the shop (Read for the first Sutra, Read/Write for the second); a Telegram bot token' },
   { id: 'wixorders', name: 'Wix: new order to the team', palettes: 'Apps and social, Databases', desc: 'A new order of a Wix shop is kept in a table and announced in the team\'s Telegram chat.', needs: 'a Wix site with a store and an API key; a Telegram bot token' },
@@ -172,16 +177,17 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Folders the samples write to are project properties in the project's files folder, named sample_<objective>
   // like all sample data, so the installer can find and remove them (2.1.5).
   const wanted = (id: string) => !ids?.length || ids.includes(id);
-  if (['csv', 'folder', 'timer', 'filetrigger', 'zipfiles', 'excel'].some(wanted)) ensureVar('SAMPLE_CSV_FOLDER', '${files}/sample_csv', 'Folder of the CSV file samples (sales.csv, archive/, clean/). ${files} is the project files folder.');
+  if (['csv', 'folder', 'timer', 'filetrigger', 'zipfiles', 'excel', 'jirareports'].some(wanted)) ensureVar('SAMPLE_CSV_FOLDER', '${files}/sample_csv', 'Folder of the CSV file samples (sales.csv, archive/, clean/). ${files} is the project files folder.');
   if (wanted('filetrigger')) ensureVar('SAMPLE_INBOX_FOLDER', '${files}/sample_inbox', 'Drop folder of Sample: File trigger CSV drop folder. ${files} is the project files folder.');
   if (wanted('skills')) ensureVar('SAMPLE_OUTBOX_FOLDER', '${files}/sample_outbox', 'Folder the skill Write CSV file writes to. ${files} is the project files folder.');
   const typedMappings = want('mappingtyped') ? typedMappingSamples().map(save) : [];
-  const wantMongo = want('mongodb');
-  if (wantMongo) {
+  const wantMongo = want('mongodb'), wantBulk = want('mongobulk');
+  if (wantMongo || wantBulk) {
     const p = getProject(projectId)!;
     if (!p.config.variables.some(v => v.name === 'MONGODB_URI')) saveProject({ id: p.id, name: p.name, config: { variables: [...p.config.variables, { name: 'MONGODB_URI', type: 'secret', value: 'MONGODB_URI', description: 'Encrypted complete MongoDB URI. Enter its value in this Secret property, then select it on the sample connection.' }] } });
   }
-  const mongoFlows = wantMongo ? mongoSamples(conn('mongodb', 'Sample MongoDB M0', { authMode: 'URI secret', uriSecret: '{{gv.MONGODB_URI}}', database: 'sample_sutraflow', maxPoolSize: 5, timeoutMs: 15000 }).id).map(save) : [];
+  const mongoConn = wantMongo || wantBulk ? conn('mongodb', 'Sample MongoDB M0', { authMode: 'URI secret', uriSecret: '{{gv.MONGODB_URI}}', database: 'sample_sutraflow', maxPoolSize: 5, timeoutMs: 15000 }).id : '';
+  const mongoFlows = [...(wantMongo ? mongoSamples(mongoConn) : []), ...(wantBulk ? [mongoBulkSample(mongoConn)] : [])].map(save);
   typedMappings.push(...mongoFlows);
   const validationFlows = want('validation') ? validationSamples(projectId, gw).map(save) : [];
   const apiContractFlows = want('apicontracts') ? apiContractSamples(projectId).map(save) : [];
@@ -2198,6 +2204,154 @@ export function addSamples(projectId: string, ids?: string[]) {
     ],
     edges: [E('t', 'j', 'command'), E('j', 'm'), ...onErrorEdges],
   });
+  const repJira = want('jirareports') ? conn('jira', 'Sample Jira', { url: 'https://your-team.atlassian.net', email: '', tokenSecret: secretProperty('JIRA_API_TOKEN', 'API token of the Atlassian account, for the Sample Jira connection. Set its value here.'), scoped: false, project: 'SHOP' }) : null;
+  const repSlack = repJira && conn('slack', 'Sample Slack', { mode: 'bot', botTokenSecret: secretProperty('SLACK_BOT_TOKEN', 'Bot User OAuth Token (xoxb-...) of your Slack app, for the Sample Slack connection. Set its value here.'), channel: '#orders' });
+  const repWeek = repJira && repSlack && save({
+    name: 'Sample: Jira week in figures',
+    description: 'Every Monday at 08:00, reads the project of the Sample Jira connection and sends three short reports to Slack: the overview, the issues of each label, and what needs attention. The figures are also added as a row to jira-weeks.xlsx, so a trend can be seen after some weeks. Set the address, the email address and the project of Sample Jira, JIRA_API_TOKEN, SLACK_BOT_TOKEN and the channel of Sample Slack, then run it or deploy it. Nothing is changed in Jira.',
+    nodes: [
+      D(N('t', 'timer', 'Monday morning', 60, 220, { mode: 'cron', cron: '0 0 8 * * 1', timezone: 'Asia/Kolkata', payload: '{}' }), 'A test run starts at once.'),
+      D(N('o', 'jiraReport', 'Overview', 320, 220, { connection: repJira.id, report: 'overview', project: '', filter: '', weeks: 1, bugTypes: 'Bug', level: 'work', pointsField: '', max: 5000 }), 'The past week, compared with the week before.'),
+      D(N('l', 'jiraReport', 'By label', 580, 220, { connection: repJira.id, report: 'category', groupBy: 'label', project: '', filter: '', weeks: 1, bugTypes: 'Bug', level: 'work', pointsField: '', max: 5000 }), 'Choose another Category to count by component, priority or a field of your own.'),
+      D(N('a', 'jiraReport', 'Needs attention', 840, 220, { connection: repJira.id, report: 'attention', quietDays: 14, dueDays: 7, project: '', filter: '', bugTypes: 'Bug', level: 'work', pointsField: '', max: 5000 }), 'Overdue, due this week, blocked, or in progress without a change for two weeks.'),
+      D(N('x', 'excelWrite', 'Keep the figures', 1100, 220, { op: 'add', folder: '{{gv.SAMPLE_CSV_FOLDER}}', path: 'jira-weeks.xlsx', rows: '{ "date": {{steps.Overview.asOf | json}}, "open": {{steps.Overview.figures.open}}, "created": {{steps.Overview.figures.created}}, "finished": {{steps.Overview.figures.finished}}, "openBugs": {{steps.Overview.figures.openBugs}}, "overdue": {{steps.Overview.figures.overdue}} }', sheet: '', columns: 'date, open, created, finished, openBugs, overdue', header: true, more: '', overwrite: true, create: true, cells: '', maxMb: 20 }, { retries: 3, retryDelayMs: 5000 }), 'One row a week. Mark the columns in Excel to draw a chart from them.'),
+      D(N('m', 'slack', 'Tell the team', 1360, 220, { connection: repSlack.id, op: 'send message', channel: '', text: '{{steps.Overview.text}}\n\n{{steps.By label.text}}\n\n{{steps.Needs attention.text}}', format: 'plain', everyone: false }), 'Each report brings a text that can be sent as it is. The single figures are there as well.'),
+      ...onError(640, 'Jira week in figures'),
+    ],
+    edges: [E('t', 'o'), E('o', 'l'), E('l', 'a'), E('a', 'x'), E('x', 'm'), ...onErrorEdges],
+  });
+  const repSprint = repWeek && repJira && repSlack && save({
+    name: 'Sample: Jira sprint each morning',
+    description: 'On working days at 09:15, before the team meets, tells in Slack how the running sprint stands: finished work against the time gone by, what was added since the start, and what is blocked. Uses the connections of "Sample: Jira week in figures". When the project has several boards, enter one under Board.',
+    nodes: [
+      D(N('t', 'timer', 'Working days', 60, 200, { mode: 'cron', cron: '0 15 9 * * 1-5', timezone: 'Asia/Kolkata', payload: '{}' }), 'Fifteen minutes before the meeting is a good time.'),
+      D(N('s', 'jiraReport', 'Sprint', 340, 200, { connection: repJira.id, report: 'sprint', board: '', project: '', filter: '', bugTypes: 'Bug', level: 'work', pointsField: '', max: 5000 }), 'Counts story points when the team uses them, and issues when it does not.'),
+      D(N('m', 'slack', 'Tell the team', 640, 120, { connection: repSlack.id, op: 'send message', channel: '', text: '{{input.text}}', format: 'plain', everyone: false }), 'The rows of the report name each unfinished issue, if you want to send more.'),
+      D(N('n', 'log', 'No report', 640, 300, { level: 'warn', message: 'No sprint report: {{input.error.message}}' }), 'Between two sprints there is nothing to tell, and nobody needs a message about it.'),
+      ...onError(440, 'Jira sprint each morning'),
+    ],
+    edges: [E('t', 's'), E('s', 'm'), E('s', 'n', 'error'), ...onErrorEdges],
+  });
+  /** Slack with everything that starts at once: buttons need the app-level token as well. */
+  const slackNow = () => conn('slack', 'Sample Slack (at once)', { mode: 'bot', botTokenSecret: secretProperty('SLACK_BOT_TOKEN', 'Bot User OAuth Token (xoxb-...) of your Slack app, for the Sample Slack connections. Set its value here.'), appTokenSecret: secretProperty('SLACK_APP_TOKEN', 'App-level token (xapp-...) of your Slack app with the scope connections:write, for the Sample Slack (at once) connection. Set its value here.'), channel: '#orders' });
+  const bookSlack = want('booking') ? slackNow() : null, bookDb = bookSlack && sampleDb();
+  const bookCal = bookSlack && conn('oauthApp', 'Sample Google (Appointments)', { provider: 'google', scopes: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly' });
+  const bookMail = bookSlack && conn('smtp', 'Sample mail server', { host: 'smtp.example.com', port: 587, security: 'STARTTLS', user: '', passwordSecret: secretProperty('MAIL_PASSWORD', 'Password (Gmail: an app password) of the Sample mail server connection. Set its value here.'), from: '', verifyTls: true });
+  const bookPolicy = bookSlack && conn('inboundPolicy', 'Sample appointment visitors', { auth: 'none', requireHttps: false, rateLimitPerMinute: 30 });
+  const bookAsk = bookSlack && bookDb && bookCal && bookPolicy && save({
+    name: 'Sample: Appointment request',
+    description: 'POST /samples/appointments with name, email and start asks for an appointment of one hour. When the hour is free, the team gets the request in Slack with the buttons Confirm and Decline, and the caller gets a number to ask with. Connect the Google account on Sample Google (Appointments), set SLACK_BOT_TOKEN, SLACK_APP_TOKEN and the channel of Sample Slack (at once), then deploy all three Sutras of this sample. Anybody may call it, up to 30 times a minute for all callers together, so choose a security policy of your own before you put it on the internet.',
+    nodes: [
+      D(N('t', 'restService', 'Request', 60, 240, { method: 'POST', path: '/samples/appointments', policy: bookPolicy.id, maxBodyKb: 8, bodySchema: '', dupFrom: 'header', dupKeepDays: 7, testRequest: JSON.stringify({ method: 'POST', params: {}, query: {}, headers: {}, body: { name: 'Asha Rao', email: 'asha@example.com', start: `${new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)}T15:00:00+05:30` } }, null, 2) }), 'A caller that sends an Idempotency-Key may repeat the call after a broken connection and gets the first answer again.'),
+      D(N('j', 'jsonata', 'Check the request', 320, 240, { source: '{{trigger}}', expression: '(\n  $n := $trim($string(body.name)); $m := $trim($string(body.email)); $s := $string(body.start);\n  $good := $contains($s, /^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?(Z|[+-]\\d\\d:\\d\\d)$/);\n  $at := $good ? $toMillis($s) : 0;\n  {\n    "name": $n, "email": $m, "start": $s, "from": $at, "to": $at + 3600000, "end": $fromMillis($at + 3600000),\n    "problem": $n = "" or $length($n) > 80 ? "name is missing or longer than 80 characters"\n      : $not($contains($m, /^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$/)) ? "email is not an email address"\n      : $not($good) ? "start must look like 2027-01-08T15:00:00+05:30"\n      : $at < $millis() ? "start is in the past" : ""\n  }\n)' }), 'Everything that comes from outside is checked before anything is done with it. The two times as numbers make it easy to compare hours.'),
+      D(N('i', 'if', 'Request is good', 580, 240, { left: '{{input.problem}}', op: 'is empty', right: '' }), 'A wrong request gets an answer that says what to change.'),
+      D(N('b', 'httpResponse', 'Reply 400', 840, 420, { status: '400', contentType: 'application/json', bodySource: 'template', body: '{ "error": {{steps.Check the request.problem | json}} }', headers: [] }), 'Nothing was kept, and nobody was asked.'),
+      D(N('f', 'googleCalendar', 'Look into the calendar', 840, 180, { connection: bookCal.id, op: 'free', calendars: 'primary', from: '{{steps.Check the request.start}}', to: '{{steps.Check the request.end}}' }), 'Tells only when you are busy, not with what.'),
+      D(N('fi', 'if', 'Calendar is free', 1100, 180, { left: '{{input.count}}', op: 'equals', right: '0' }), 'An hour that overlaps another appointment is not offered.'),
+      D(N('c', 'dbUpdate', 'Prepare the table', 1360, 120, { connection: bookDb.id, sql: 'CREATE TABLE IF NOT EXISTS sample_appointments (id TEXT PRIMARY KEY, name TEXT, email TEXT, start_text TEXT, start_ms BIGINT, end_ms BIGINT, state TEXT, decided_by TEXT, decided_run TEXT)', params: [] }), 'Made by the first request and left as it is later.'),
+      D(N('k', 'dbUpdate', 'Hold the hour', 1620, 120, { connection: bookDb.id, sql: "INSERT INTO sample_appointments (id, name, email, start_text, start_ms, end_ms, state)\nSELECT :id, :name, :email, :start, :from, :to, 'waiting'\nWHERE NOT EXISTS (SELECT 1 FROM sample_appointments WHERE state <> 'declined' AND id <> :id AND start_ms < :to AND end_ms > :from)\nON CONFLICT (id) DO UPDATE SET name = excluded.name", params: [{ k: 'id', v: '{{run.id}}' }, ...['name', 'email', 'start', 'from', 'to'].map(k => ({ k, v: `{{steps.Check the request.${k}}}` }))] }), 'Looks and writes in one statement, so two customers cannot get the same hour, even when they ask at the same moment.'),
+      D(N('ki', 'if', 'Hour is ours', 1880, 120, { left: '{{input.rowCount}}', op: 'greater than', right: '0' }), 'No row was written when somebody else holds this hour.'),
+      D(N('x', 'httpResponse', 'Reply 409', 1880, 340, { status: '409', contentType: 'application/json', bodySource: 'template', body: '{ "error": "This hour is taken. Please choose another one." }', headers: [] }), 'The caller may ask for another hour at once.'),
+      D(N('m', 'slack', 'Ask the team', 2140, 120, { connection: bookSlack.id, op: 'send message', channel: '', text: '{{steps.Check the request.name}} would like to come for a tasting\n{{steps.Check the request.start}}, one hour', format: 'plain', everyone: false, buttons: [{ k: 'Confirm', v: '{{run.id}}' }, { k: 'Decline', v: '{{run.id}}' }], buttonStyle: 'approve' }), 'The buttons carry the number of the request. A press starts "Sample: Appointment decision".'),
+      D(N('r', 'httpResponse', 'Reply 202', 2400, 60, { status: '202', contentType: 'application/json', bodySource: 'template', body: '{ "id": "{{run.id}}", "state": "waiting", "ask": "/samples/appointments/{{run.id}}" }', headers: [] }), '202 means: taken, but not decided yet.'),
+      D(N('u', 'dbUpdate', 'Let the hour go', 2400, 240, { connection: bookDb.id, sql: 'DELETE FROM sample_appointments WHERE id = :id', params: [{ k: 'id', v: '{{run.id}}' }] }), 'Slack did not take the message, so nobody would decide. The hour must not stay blocked.'),
+      D(N('e', 'httpResponse', 'Reply 503', 2660, 240, { status: '503', contentType: 'application/json', bodySource: 'template', body: '{ "error": "We cannot take requests at the moment. Please try again later." }', headers: [] }), 'The reason stands in Runs. A stranger does not need to know it.'),
+      ...onError(560, 'Appointment request'),
+    ],
+    edges: [E('t', 'j'), E('j', 'i'), E('i', 'f', 'true'), E('i', 'b', 'false'), E('f', 'fi'), E('fi', 'c', 'true'), E('fi', 'x', 'false'), E('c', 'k'), E('k', 'ki'), E('ki', 'm', 'true'), E('ki', 'x', 'false'), E('m', 'r'), E('m', 'u', 'error'), E('u', 'e'), ...onErrorEdges],
+  });
+  const bookDecide = bookAsk && bookSlack && bookDb && bookCal && bookMail && save({
+    name: 'Sample: Appointment decision',
+    description: 'Starts when somebody presses Confirm or Decline under a request of "Sample: Appointment request". Confirm puts the event into the calendar. The message in Slack then says who decided, and the customer gets an email. Set the address, the user and MAIL_PASSWORD of Sample mail server as well, then deploy.',
+    nodes: [
+      D(N('t', 'slackTrigger', 'Button', 60, 240, { connection: bookSlack.id, channel: '', arrive: 'socket', buttonIds: 'confirm, decline', slashNames: '', people: '', prefix: '!', bots: false, names: true, testEvent: JSON.stringify({ kind: 'button', button: 'confirm', value: 'the number of a request', user: 'Meera', userId: 'U0123456789', channel: 'C0123456789', ts: '1798279200.000100', text: '', responseUrl: '' }, null, 2) }), 'Everybody in the channel may decide. Enter Slack ids under Who may press or use commands to change that.'),
+      D(N('u', 'dbUpdate', 'Take the decision', 320, 240, { connection: bookDb.id, sql: "UPDATE sample_appointments SET state = CASE WHEN :button = 'confirm' THEN 'confirmed' ELSE 'declined' END, decided_by = :by, decided_run = :run\nWHERE id = :id AND (state = 'waiting' OR decided_run = :run)", params: [{ k: 'button', v: '{{trigger.button}}' }, { k: 'by', v: '{{trigger.user}}' }, { k: 'run', v: '{{run.id}}' }, { k: 'id', v: '{{trigger.value}}' }] }), 'Only the first press finds the request waiting, also when two people press at the same moment.'),
+      D(N('i', 'if', 'First to decide', 580, 240, { left: '{{input.rowCount}}', op: 'greater than', right: '0' }), 'No row was changed when the request was decided before.'),
+      D(N('late', 'slack', 'Say it was decided', 840, 420, { connection: bookSlack.id, op: 'answer button', answerUrl: '', answerAs: 'person', text: 'Somebody was faster: this request is decided already.', format: 'plain', everyone: false }), 'Only the person who pressed sees this line.'),
+      D(N('q', 'dbQuery', 'Read the request', 840, 200, { connection: bookDb.id, sql: 'SELECT name, email, start_text, state FROM sample_appointments WHERE id = :id', params: [{ k: 'id', v: '{{trigger.value}}' }] }), 'The button carries only the number. The rest comes from our own table.'),
+      D(N('ci', 'if', 'Confirmed', 1100, 200, { left: '{{input.rows.0.state}}', op: 'equals', right: 'confirmed' }), 'Two ways from here.'),
+      D(N('g', 'googleCalendar', 'Enter the event', 1360, 100, { connection: bookCal.id, op: 'create', calendarId: 'primary', title: 'Tasting: {{steps.Read the request.rows.0.name}}', start: '{{steps.Read the request.rows.0.start_text}}', end: '', minutes: 60, timeZone: '', description: 'Confirmed by {{trigger.user}} in Slack', guests: '', meet: false, notify: 'none' }), 'If the engine stops here and goes on later, the step finds its own event and makes no second one.'),
+      D(N('y', 'slack', 'Show it is confirmed', 1620, 60, { connection: bookSlack.id, op: 'answer button', answerUrl: '', answerAs: 'replace', text: 'Confirmed by {{trigger.user}}: {{steps.Read the request.rows.0.name}}, {{steps.Read the request.rows.0.start_text}}', format: 'plain', everyone: false }), 'Takes the place of the message, so the buttons go away.'),
+      D(N('ym', 'emailSend', 'Write: it is confirmed', 1880, 60, { connection: bookMail.id, from: '', to: '{{steps.Read the request.rows.0.email}}', cc: '', bcc: '', replyTo: '', subject: 'Your tasting is confirmed', text: 'Hello {{steps.Read the request.rows.0.name}},\n\nwe look forward to seeing you: {{steps.Read the request.rows.0.start_text}}, for one hour.\n\nYour tea shop', html: '', attachments: '' }), 'The answer the customer is waiting for.'),
+      D(N('w', 'dbUpdate', 'Wait for a decision again', 1620, 220, { connection: bookDb.id, sql: "UPDATE sample_appointments SET state = 'waiting', decided_by = NULL, decided_run = NULL WHERE id = :id", params: [{ k: 'id', v: '{{trigger.value}}' }] }), 'The calendar did not take the event, so nothing is confirmed.'),
+      D(N('ws', 'slack', 'Say what went wrong', 1880, 220, { connection: bookSlack.id, op: 'answer button', answerUrl: '', answerAs: 'person', text: 'The calendar did not take the event: {{steps.Enter the event.error.message}}\nThe request is still waiting. Press the button again later.', format: 'plain', everyone: false }), 'The buttons are still there.'),
+      D(N('n', 'slack', 'Show it is declined', 1360, 360, { connection: bookSlack.id, op: 'answer button', answerUrl: '', answerAs: 'replace', text: 'Declined by {{trigger.user}}: {{steps.Read the request.rows.0.name}}, {{steps.Read the request.rows.0.start_text}}', format: 'plain', everyone: false }), 'The hour is free again for others.'),
+      D(N('nm', 'emailSend', 'Write: please choose again', 1620, 360, { connection: bookMail.id, from: '', to: '{{steps.Read the request.rows.0.email}}', cc: '', bcc: '', replyTo: '', subject: 'Your tasting: please choose another time', text: 'Hello {{steps.Read the request.rows.0.name}},\n\nwe are sorry, but {{steps.Read the request.rows.0.start_text}} does not work for us. Please ask for another time.\n\nYour tea shop', html: '', attachments: '' }), 'A no deserves an answer too.'),
+      ...onError(540, 'Appointment {{trigger.value}}'),
+    ],
+    edges: [E('t', 'u', 'button'), E('u', 'i'), E('i', 'q', 'true'), E('i', 'late', 'false'), E('q', 'ci'), E('ci', 'g', 'true'), E('ci', 'n', 'false'), E('g', 'y'), E('y', 'ym'), E('g', 'w', 'error'), E('w', 'ws'), E('n', 'nm'), ...onErrorEdges],
+  });
+  const bookState = bookDecide && bookDb && bookPolicy && save({
+    name: 'Sample: Appointment status',
+    description: 'GET /samples/appointments/:id tells the caller of "Sample: Appointment request" whether the appointment is waiting, confirmed or declined.',
+    nodes: [
+      D(N('t', 'restService', 'Question', 60, 200, { method: 'GET', path: '/samples/appointments/:id', policy: bookPolicy.id, maxBodyKb: 8, bodySchema: '', testRequest: JSON.stringify({ method: 'GET', params: { id: 'the number of a request' }, query: {}, headers: {}, body: null }, null, 2) }), 'The number is long and random, so nobody can guess the request of another customer.'),
+      D(N('q', 'dbQuery', 'Find the request', 340, 200, { connection: bookDb.id, sql: 'SELECT start_text, state FROM sample_appointments WHERE id = :id', params: [{ k: 'id', v: '{{input.params.id}}' }] }), 'Name and email address are not read, because the answer does not need them.'),
+      D(N('r', 'httpResponse', 'Reply 200', 640, 120, { status: '200', contentType: 'application/json', bodySource: 'template', body: '{ "start": {{input.rows.0.start_text | json}}, "state": {{input.rows.0.state | json}} }', headers: [] }), 'waiting, confirmed or declined.'),
+      D(N('n', 'httpResponse', 'Reply 404', 640, 300, { status: '404', contentType: 'application/json', bodySource: 'template', body: '{ "error": "There is no such request." }', headers: [] }), 'The number is wrong.'),
+      ...onError(440, 'Appointment status'),
+    ],
+    edges: [E('t', 'q'), E('q', 'r'), E('q', 'n', 'empty'), ...onErrorEdges],
+  });
+  const nowSlack = want('orderatonce') ? slackNow() : null;
+  const nowShop = nowSlack && conn('woocommerce', 'Sample WooCommerce (at once)', { url: 'https://shop.example.com', key: '', secret: secretProperty('WOOCOMMERCE_KEY_SECRET', 'Consumer secret (cs_...) of a WooCommerce key, for the Sample WooCommerce connections. Set its value here.'), webhookSecret: secretProperty('WOOCOMMERCE_WEBHOOK_SECRET', 'A long random text of your own, entered as well as the Secret of the webhook in WooCommerce. Set its value here.') });
+  const nowOrder = nowSlack && nowShop && save({
+    name: 'Sample: Shop order at once',
+    description: 'A WooCommerce shop tells this server about a paid order within a second or two, and the team sees it in Slack with the button Packed. Set the address and the key of Sample WooCommerce (at once), WOOCOMMERCE_KEY_SECRET, WOOCOMMERCE_WEBHOOK_SECRET, SLACK_BOT_TOKEN, SLACK_APP_TOKEN and the channel of Sample Slack (at once), then deploy. In WooCommerce, add a webhook with the topic Order updated, the address of your gateway followed by /samples/shop-orders, and the same secret.',
+    nodes: [
+      D(N('t', 'woocommerceTrigger', 'Shop', 60, 220, { connection: nowShop.id, arrive: 'webhook', path: 'samples/shop-orders', checkMinutes: 15, onOrder: true, orderStatuses: 'processing', onStatus: false, changedStatuses: 'completed', onCustomer: false, onProduct: false, onStock: false }), 'The shop tells at once. Every 15 minutes the trigger also looks for orders that a lost message left out. Whichever finds an order first starts the run, and it starts only once.'),
+      D(N('j', 'jsonata', 'Short form', 340, 220, { source: '{{trigger}}', expression: '{\n  "number": number, "customer": customer, "total": total & " " & currency,\n  "items": $join([items.(quantity & " x " & name)], "\\n")\n}' }), 'What the person who packs wants to know. The address stays in the shop.'),
+      D(N('m', 'slack', 'Tell the team', 620, 220, { connection: nowSlack.id, op: 'send message', channel: '', text: 'Order {{input.number}} from {{input.customer}}, {{input.total}}\n{{input.items}}', format: 'plain', everyone: false, buttons: [{ k: 'Packed', v: '{{trigger.id}}' }], buttonStyle: 'approve' }), 'The button carries the id of the order. A press starts "Sample: Order packed".'),
+      D(N('l', 'log', 'Log the order', 900, 220, { level: 'info', message: 'Order {{trigger.number}} is in the channel' }), 'Your next step goes here, such as the invoice.'),
+      ...onError(420, 'Order {{trigger.number}}'),
+    ],
+    edges: [E('t', 'j', 'order'), E('j', 'm'), E('m', 'l'), ...onErrorEdges],
+  });
+  const nowPacked = nowOrder && nowSlack && nowShop && save({
+    name: 'Sample: Order packed',
+    description: 'Starts when somebody presses Packed under an order of "Sample: Shop order at once". The order is completed in the shop, which usually sends the customer an email, and the message in Slack says who packed it. Uses the same connections, so deploy it as well.',
+    nodes: [
+      D(N('t', 'slackTrigger', 'Button', 60, 240, { connection: nowSlack.id, channel: '', arrive: 'socket', buttonIds: 'packed', slashNames: '', people: '', prefix: '!', bots: false, names: true, testEvent: JSON.stringify({ kind: 'button', button: 'packed', value: '1042', user: 'Meera', userId: 'U0123456789', channel: 'C0123456789', ts: '1798279200.000100', text: '', responseUrl: '' }, null, 2) }), 'Listens only to its own button. The other buttons of the app belong to other Sutras.'),
+      D(N('g', 'woocommerce', 'Look at the order', 340, 240, { connection: nowShop.id, op: 'get order', id: '{{trigger.value}}' }), 'The message in Slack may be hours old, so the present state is read from the shop.'),
+      D(N('i', 'if', 'Still to be packed', 620, 240, { left: '{{input.status}}', op: 'equals', right: 'processing' }), 'A cancelled order must not leave the shop, and a completed one needs nothing more.'),
+      D(N('u', 'woocommerce', 'Complete the order', 900, 160, { connection: nowShop.id, op: 'update order', id: '{{trigger.value}}', status: 'completed', fields: '' }), 'The customer usually gets the email of the shop now.'),
+      D(N('y', 'slack', 'Show it is packed', 1180, 160, { connection: nowSlack.id, op: 'answer button', answerUrl: '', answerAs: 'replace', text: 'Order {{input.number}} was packed by {{trigger.user}}', format: 'plain', everyone: false }), 'Takes the place of the message, so the button goes away.'),
+      D(N('n', 'woocommerce', 'Note in the shop', 1460, 160, { connection: nowShop.id, op: 'add note', id: '{{trigger.value}}', note: 'Packed by {{trigger.user}} (Slack)', noteFor: 'team' }), 'Only the team sees this note.'),
+      D(N('no', 'slack', 'Say how it stands', 900, 340, { connection: nowSlack.id, op: 'answer button', answerUrl: '', answerAs: 'person', text: 'Order {{steps.Look at the order.number}} is {{steps.Look at the order.status}} in the shop. Nothing was changed.', format: 'plain', everyone: false }), 'Only the person who pressed sees this line.'),
+      D(N('x', 'slack', 'Say what went wrong', 1180, 440, { connection: nowSlack.id, op: 'answer button', answerUrl: '', answerAs: 'person', text: 'The shop did not answer as expected: {{input.error.message}}\nThe button is still there. Press it again later.', format: 'plain', everyone: false }), 'Without this line, a press would seem to do nothing.'),
+      ...onError(580, 'Packed {{trigger.value}}'),
+    ],
+    edges: [E('t', 'g', 'button'), E('g', 'i'), E('i', 'u', 'true'), E('i', 'no', 'false'), E('u', 'y'), E('y', 'n'), E('g', 'x', 'error'), E('u', 'x', 'error'), ...onErrorEdges],
+  });
+  const jiraC = want('jiraerror') ? conn('jira', 'Sample Jira', { url: 'https://your-team.atlassian.net', email: '', tokenSecret: secretProperty('JIRA_API_TOKEN', 'API token of the Atlassian account that writes the issues, for the Sample Jira connection. Set its value here.'), scoped: false, project: 'SHOP' }) : null;
+  const jiraSlack = jiraC && conn('slack', 'Sample Slack', { mode: 'bot', botTokenSecret: secretProperty('SLACK_BOT_TOKEN', 'Bot User OAuth Token (xoxb-...) of your Slack app, for the Sample Slack connection. Set its value here.'), channel: '#orders' });
+  const jiraReport = jiraC && jiraSlack && save({
+    name: 'Sample: Report an error to Jira',
+    description: 'Any Sutra may call this one from its Error handler. The first error of a step becomes a Jira issue, and the team hears of it in Slack. While the issue is open, the same error adds only a comment. Set the address, the email address and the project of the Sample Jira connection, JIRA_API_TOKEN, SLACK_BOT_TOKEN and the channel of the Sample Slack connection, then deploy.',
+    nodes: [
+      D(N('s', 'start', 'Error', 60, 200, { payload: JSON.stringify({ sutra: 'Save an order', step: 'Save the order', message: 'The database does not answer', run: 'a test', about: 'Order A-1001' }, null, 2) }), 'What the calling Sutra tells: which Sutra and step, the message, and what it was about.'),
+      D(N('j', 'jira', 'One issue for this error', 340, 200, { connection: jiraC.id, op: 'create issue', project: '', issueType: 'Task', summary: '{{input.sutra}}: {{input.step}} failed', description: '{{input.about}}\n\n```\n{{input.message}}\n```\n\nRun: {{input.run}}', onlyOneFor: '{{input.sutra}} / {{input.step}}', whenOpen: 'comment', againText: 'It happened again. {{input.about}}\n\n```\n{{input.message}}\n```\n\nRun: {{input.run}}', labels: 'sutraflow' }), 'The Sutra and the step together name the problem. The message is left out of that name, because it often holds a time or an order number.'),
+      D(N('i', 'if', 'A new issue', 640, 200, { left: '{{input.created}}', op: 'equals', right: 'true' }), 'The team hears of a problem once, not a hundred times in a bad night.'),
+      D(N('m', 'slack', 'Tell the team', 920, 120, { connection: jiraSlack.id, op: 'send message', channel: '', text: '{{input.key}}: {{input.summary}}\n{{input.url}}', format: 'plain', everyone: false }), 'With Microsoft Teams, put the step Teams: send a card here.'),
+      D(N('l', 'log', 'Known already', 920, 300, { level: 'info', message: '{{input.key}} is still open; a comment was added' }), 'Nothing more to do.'),
+      ...onError(420, 'Report to Jira'),
+    ],
+    edges: [E('s', 'j'), E('j', 'i'), E('i', 'm', 'true'), E('i', 'l', 'false'), ...onErrorEdges],
+  });
+  const jiraOrder = jiraReport && save({
+    name: 'Sample: Order with errors to Jira',
+    description: 'Shows how a Sutra reports its errors: the Error handler catches whatever fails and calls "Sample: Report an error to Jira". The step Save the order always fails here, so you can see it work. Run it twice, and Jira has one issue with one comment.',
+    nodes: [
+      D(N('s', 'start', 'Order', 60, 140, { payload: JSON.stringify({ orderId: 'A-1001', customer: 'Asha' }, null, 2) }), 'An order comes in.'),
+      D(N('t', 'throw', 'Save the order', 340, 140, { message: 'The database does not answer (order {{input.orderId}})' }), 'Stands for a step of yours that fails. Put the real one here.'),
+      D(N('eh', 'catch', 'Error handler', 60, 340), 'Starts when any step of this Sutra fails.'),
+      D(N('c', 'callProcess', 'Report the error', 340, 340, { process: jiraReport.id, use: 'deployed (draft while testing)', wait: true, source: 'mapping', input: '{{input}}', inputSchema: '', inputMapping: { rules: {
+        sutra: { expr: '{sutra.name}' }, step: { expr: '{input.error.step}' }, message: { expr: '{input.error.message}' }, run: { expr: '{run.id}' }, about: { expr: "concat('Order ', {trigger.orderId})" },
+      } }, resultSchema: '' }), 'Copy this step and the Error handler into your own Sutras.'),
+      D(N('ee', 'end', 'Mark as failed', 640, 340, { stop: 'Sutra: error', result: '{{input}}', message: 'Order {{trigger.orderId}} was not saved: {{steps.Error handler.error.message}}' }), 'The run still counts as failed.'),
+    ],
+    edges: [E('s', 't'), E('eh', 'c'), E('c', 'ee')],
+  });
   const wixC = want('wixorders') ? conn('wix', 'Sample Wix', { keySecret: secretProperty('WIX_API_KEY', 'API key of the account that owns the Wix site, for the Sample Wix connection. Set its value here.'), siteId: '', author: '' }) : null;
   const wixBot = wixC && teamBot(), wixDb = wixC && sampleDb();
   const wixOrders = wixC && wixBot && wixDb && save({
@@ -2295,7 +2449,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
   return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
-    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
+    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
     .map(f => ({ id: f.id, name: f.name, folder: folderOf(made.find(m => m.id === f.id)?.sample || '') }));
 }
@@ -2310,17 +2464,17 @@ const FOLDERS: Record<string, string[]> = {
   'Files': ['csv', 'folder', 'filetrigger', 'timer', 'excel', 'zipfiles'],
   'SFTP and FTP': ['sftp', 'ftp'],
   'SQL': ['database', 'dbmore', 'sqlinstall'],
-  'MongoDB': ['mongodb'],
+  'MongoDB': ['mongodb', 'mongobulk'],
   'AI': ['localai', 'aimore'],
   'Email': ['email', 'emailin', 'mailreply'],
   'Apps': ['firebase', 'google', 'apps', 'skills'],
   'Queues': ['queue', 'brokerrest', 'requestanswer', 'mqttshop'],
-  'Operations': ['scripts', 'release'],
+  'Operations': ['scripts', 'release', 'jiraerror'],
   'AI agents': ['dbknowledge', 'chatsupport', 'agentdesk', 'agentrag', 'agentqueue', 'agentteam', 'agentmcp', 'agentdocs'],
   'Azure and Databricks': ['adf', 'databricks'],
   'Python': ['python'],
   'Social media': ['youtube', 'ytcomment', 'twitch', 'discord', 'telegram', 'tgapproval', 'whatsapp', 'fbcomment', 'licomment', 'xmention', 'socialpost', 'newsposts'],
-  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'wooorders', 'wooshop', 'wixorders'],
+  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'jirareports', 'booking', 'wooorders', 'wooshop', 'orderatonce', 'wixorders'],
 };
 const folderOf = (sample: string) => { const t = Object.entries(FOLDERS).find(([, ids]) => ids.includes(sample)); return t ? `Samples/${t[0]}` : 'Samples'; };
 for (const s of SAMPLES) s.folder = folderOf(s.id);
@@ -2330,13 +2484,13 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
   'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
-  'Samples/Websites and services': ['GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Wix order to the team'],
+  'Samples/Websites and services': ['GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
   'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Quote API calling an outside rates service', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
   'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Order into Excel', 'Order report in Excel', 'Pack and unpack files'],
   'Samples/SQL': ['Database (SQLite)', 'SQL update', 'Stored procedure', 'SQL install script', 'Procedure as a microservice'],
-  'Samples/MongoDB': ['MongoDB M0 document lifecycle'],
-  'Samples/Operations': ['Scripts', 'Release pipeline'],
+  'Samples/MongoDB': ['MongoDB M0 document lifecycle', 'MongoDB shop stock in one request'],
+  'Samples/Operations': ['Scripts', 'Release pipeline', 'Report an error to Jira', 'Order with errors to Jira'],
   'Samples/AI': ['Local AI with Ollama', 'AI translate extract route and reply'],
   'Samples/Email': ['Email a report', 'Email trigger orders by email', 'Answer order emails', 'Unread emails of the day'],
   'Samples/Queues': ['Queue in and out', 'XML queue in and out', 'Ask for stock over a queue', 'Answer stock questions', 'Stock answer arrives', 'Cold room alarm', 'Order status to a display', 'Kafka REST publish', 'Kafka REST subscribe', 'RabbitMQ HTTP publish and fetch', 'ActiveMQ REST publish and fetch'],

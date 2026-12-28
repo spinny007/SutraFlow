@@ -417,7 +417,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <p class="h">When an engine, the leader or the studio stops</p>
 <table class="t"><thead><tr><th>What stops</th><th>What happens</th><th>What you do</th></tr></thead><tbody>
 <tr><td>Any engine</td><td>Its running steps are finished by the others; callers reach the others through the load balancer; the Admin Console shows it as not alive</td><td>Nothing; start it again when you can. Kubernetes restarts it by itself.</td></tr>
-<tr><td>The leader</td><td>Its lease runs out within 15 seconds and another engine becomes leader; timers and listeners start there. APIs never pause.</td><td>Nothing. <em>Engines</em> shows the new leader; <code>sutra status</code> and <code>/metrics</code> (<code>sutra_engine_leader</code>) say the same.</td></tr>
+<tr><td>The leader</td><td>Its lease runs out after 15 seconds, and another engine becomes leader within about 20 seconds; timers and listeners start there. APIs never pause.</td><td>Nothing. <em>Engines</em> shows the new leader; <code>sutra status</code> and <code>/metrics</code> (<code>sutra_engine_leader</code>) say the same.</td></tr>
 <tr><td>The studio</td><td>Designers cannot design. Deployed Sutras keep running on the engines; their Admin Consoles keep working.</td><td>Start it again; on Kubernetes it restarts by itself.</td></tr>
 <tr><td>The database</td><td>Engines keep running what they can, retry, and report not ready</td><td>Restore the database; engines recover by themselves</td></tr>
 </tbody></table>
@@ -443,7 +443,7 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td>How many engines?</td><td>Two at least, for failover. Then by load: the prod overlay's autoscaler adds engines between 2 and 10 at 70% CPU (it needs the Kubernetes metrics server). See <a href="#ch-sizing">Sizing</a>.</td></tr>
 <tr><td>Does adding engines always add throughput?</td><td>For API calls and steps, yes, until PostgreSQL is the limit. Timers and folder or mailbox listeners run on the leader only; the steps they start are shared.</td></tr>
 <tr><td>Do we need the studio in UAT or production?</td><td>No. Engines serve the Admin Console, the APIs and the automation API. A studio in UAT is handy for looking at Sutras; production usually has engines only.</td></tr>
-<tr><td>Which Admin Console do we use, and what if the leader goes down?</td><td>Any engine's: they all show the whole cluster. The leader is not special for the Admin Console; if it stops, another engine leads within 15 seconds (<a href="#ch-cluster-console">One Admin Console</a>).</td></tr>
+<tr><td>Which Admin Console do we use, and what if the leader goes down?</td><td>Any engine's: they all show the whole cluster. The leader is not special for the Admin Console; if it stops, another engine leads within about 20 seconds (<a href="#ch-cluster-console">One Admin Console</a>).</td></tr>
 <tr><td>How do we deploy without a browser?</td><td><code>sutra config apply</code>, <code>sutra check</code>, <code>sutra deploy --approve</code>, from a terminal, a pipeline or <code>docker exec</code> (<a href="#ch-lifecycle">From development to production</a>).</td></tr>
 <tr><td>What config do we export, and from where?</td><td>Per project, from the development studio: <code>sutra config export --project "Orders"</code>. Once per server set-up, add <code>--server-settings</code>. People are never exported; secrets come out as <code>\${env:...}</code> placeholders.</td></tr>
 <tr><td>Will a deployment overwrite what an administrator set by hand?</td><td>No. Config apply and deploy create only what is missing and list the rest in a checklist. Replacing Sutras needs a person's approval.</td></tr>
@@ -528,7 +528,7 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <p>SutraFlow is one Node.js program. It needs Node.js 22.13 or later (24 recommended) and nothing else: its own data starts in SQLite, built into Node. Everything else is a choice.</p>
 <p class="h">Which set-up</p>
 <table class="t"><thead><tr><th>Set-up</th><th>Database</th><th>Good for</th></tr></thead><tbody>
-<tr><td>One studio</td><td>SQLite in the data folder</td><td>A developer machine, a proof of concept, a small server: about 420 small steps a second, nothing to install</td></tr>
+<tr><td>One studio</td><td>SQLite in the data folder</td><td>A developer machine, a proof of concept, a small server: about 480 small steps a second, nothing to install</td></tr>
 <tr><td>A studio and an engine beside it</td><td>SQLite or PostgreSQL</td><td>More work on one machine, and one keeps serving while the other restarts</td></tr>
 <tr><td>A cluster: engines on several machines</td><td>PostgreSQL (14 or later, with pgvector for knowledge bases)</td><td>Failover, more throughput, production apart from design</td></tr>
 <tr><td>Docker</td><td>PostgreSQL in the cluster file</td><td>Containers and Kubernetes; one engine per container</td></tr>
@@ -758,6 +758,16 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.2.8: shared limits, more connections and new addresses</p>
+<ul>
+<li>You can upgrade to 2.2.8 directly from 2.1.0 or later. The first engine that starts adds the new tables and one column. No work is needed from you. If you come from a version before 2.2.7, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li><strong>Clusters: the limit per minute of an API policy is stricter.</strong> It now counts for all engines together. Until 2.2.7, each engine counted for itself, so three engines let through three times the number. If your callers rely on that, raise the number before you upgrade.</li>
+<li><strong>Clusters: upgrade all engines.</strong> Keys against double starts and <em>Requests per minute</em> hold only if every engine knows them.</li>
+<li><strong>PostgreSQL connections</strong>: plan for <em>engines &times; (pool + 2)</em>. The card <em>Database connections</em> on the Engines page shows whether there is room.</li>
+<li><strong>Settings refresh</strong>: do not set it to 0 to make changes count at once. They do that anyway, and 0 makes the engine much slower.</li>
+<li><strong>Slack</strong>: only for starting at once, the app needs the new manifest and an app-level token. Two servers need two Slack apps. The engines connect to <code>*.slack.com</code> with HTTPS and secure WebSocket.</li>
+<li><strong>Outgoing connections</strong>: the engines need HTTPS to your site <code>*.atlassian.net</code> and, for tokens with scopes, to <code>api.atlassian.com</code>. For Teams, they need the host in the address of the workflow.</li>
+</ul>
 <p class="h">Upgrading to 2.2.7: a new column, and steps that must not run twice</p>
 <ul>
 <li>You can upgrade to 2.2.7 directly from 2.1.0 or later. The table <code>tasks</code> gets the column <code>interrupted</code>. The first engine that starts adds it, and no work is needed from you. If you come from a version before 2.2.6, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
@@ -1016,8 +1026,8 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_VISITOR_DAYS</code></td><td>30</td><td>How long a chat visitor's signed identity lasts (agent channels without a policy); renewed while the visitor keeps coming back.</td></tr>
 <tr><td><code>SUTRA_STREAM_BUFFER_MB</code></td><td>8</td><td>A streaming step, which reads a big file in batches, waits while the steps it has handed work to hold more input than this. This prevents many workers from holding many big batches at once. One batch can always continue. Raise the value for more batches in parallel, and lower it to save memory.</td></tr>
 <tr><td><code>SUTRA_POLL_MS</code></td><td>by machine</td><td>How often an idle engine looks for due steps (200 to 500 ms)</td></tr>
-<tr><td><code>SUTRA_SETTINGS_REFRESH_MS</code></td><td>by machine</td><td>How long an engine keeps Project and Engine properties; 0 reads them again for every step</td></tr>
-<tr><td><code>SUTRA_PG_POOL</code></td><td>half of <code>SUTRA_WORKERS</code> (4 to 20)</td><td>Connections of an engine's PostgreSQL pool; keep engines &times; (pool + 1) under <code>max_connections</code></td></tr>
+<tr><td><code>SUTRA_SETTINGS_REFRESH_MS</code></td><td>by machine</td><td>How often an engine looks whether another engine changed properties, secrets or connections; it reads them again only after a change. 0 reads them for every step, which is much slower</td></tr>
+<tr><td><code>SUTRA_PG_POOL</code></td><td>half of <code>SUTRA_WORKERS</code> (4 to 20)</td><td>Connections of an engine's PostgreSQL pool; keep engines &times; (pool + 2) under <code>max_connections</code></td></tr>
 <tr><td><code>SUTRA_PG_NOTIFY</code></td><td>1</td><td><code>0</code>: no LISTEN/NOTIFY wake hint (polling only)</td></tr>
 <tr><td><code>SUTRA_DEPLOY_DIR</code></td><td>(none)</td><td>Folder of packages deployed at start</td></tr>
 <tr><td><code>SUTRA_PUBLIC_URL</code></td><td>(none)</td><td>The studio address as people reach it behind a proxy (single sign-on)</td></tr>
@@ -1063,6 +1073,12 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <p><strong>One change at a time.</strong> A deployment, an undeployment, a package, a rollback, and a stop, start or restart in the Admin Console each wait for the change before them. They answer when their listeners (mailboxes, queues, folders, chat) have stopped or started, after 15 seconds at most. A package reaches the listeners as one change, after all its Sutras are in.</p>
 <p><strong>Only what changed.</strong> Undeploying a Sutra stops only its own listeners and releases what they held. The listeners of a Sutra start again only if something they use has changed: a new version, its settings or project properties, a connection it uses (or a connection behind that one), or a stored secret. If you save one connection or one secret, only the listeners that use it restart. All others keep running.</p>
 <p><strong>In the Admin Console</strong> (Applications), <em>Restart</em> stops and starts the listeners of that Sutra only, with the current connections. <em>Stop</em> and <em>Start</em> answer when the listeners have stopped or started. Changes made on another engine of the cluster, including a Restart, reach the leader within a heartbeat and follow the same rules. Every listener starts again only on a new leader, or on an engine that resumes after back-pressure.</p>
+<p class="h">Deploying while other applications work</p>
+<p>You can deploy during working hours. The engine reads only the Sutras that changed, and it pauses between them so that calls to other projects are answered meanwhile. We measured calls to one API while another project was deployed, opened and rolled back. On SQLite, 95 of 100 calls took no longer than 7 ms. On PostgreSQL, it was 13 to 52 ms, depending on the kind of change. No call failed.</p>
+<p class="h" id="release-key">When a repeated request must run again</p>
+<p>A Sutra can be protected against double starts. A request with a key that was used before then gets the answer of the first run, and nothing runs (<em>User Guide: When the same request comes twice</em>). A failed run frees its key by itself.</p>
+<p>Sometimes a run finished without an error, and the work must be done again all the same, for example because the other system lost it. Open the run under <em>Runs</em>. It shows its key and until when the key counts. Press <strong>Release key</strong>, and ask the caller to send the request again. You need the Operate permission on the project. A script can call <code>DELETE /api/runs/&lt;run id&gt;/start-key</code>.</p>
+<p>Keys are kept in the table <code>start_keys</code> and removed when their time is over, 30 days by default.</p>
 <p class="h">Pausing Sutras in production</p>
 <p>On the <em>Applications</em> page, tick the Sutras and choose <em>Stop</em>, <em>Start</em> or <em>Restart</em>. The box in the header ticks every Sutra of the project shown. The confirmation lists the Sutras, and they change together. A Sutra that is already in that state is left alone, and Restart does not start stopped Sutras. From a shell, use <code>sutra sutras stop "Read orders" "Read returns" --project Orders</code>, or <code>sutra sutras stop --project Orders --all</code> for every deployed Sutra of the project. You need the Operate permission on the project.</p>
 <table class="t"><thead><tr><th>When</th><th>Good practice</th></tr></thead><tbody>
@@ -1071,7 +1087,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td>One listener misbehaves (stuck, holding a lock)</td><td><em>Restart</em> that Sutra, not the engine: the others keep running.</td></tr>
 <tr><td>A whole application must stop (an incident, a data problem)</td><td>Tick the header box of its project, then <em>Stop</em>; or <code>--all</code> from a shell. Its APIs answer 404 while stopped: tell callers, or keep the REST Sutras running and stop only the listeners' Sutras.</td></tr>
 <tr><td>An upgrade of SutraFlow</td><td>Stop a Sutra first only if a long step must not run twice. After the upgrade, start the listeners by kind of connection: <a href="#upgrade-listeners">Listeners before and after an upgrade</a>.</td></tr>
-<tr><td>Work on an engine (patching, memory)</td><td><em>Drain and stop</em> on Engines: running steps finish first and the other engines take over. In a cluster the leader moves within 15 seconds and its listeners start there.</td></tr>
+<tr><td>Work on an engine (patching, memory)</td><td><em>Drain and stop</em> on Engines: running steps finish first and the other engines take over. In a cluster the leader moves within about 20 seconds and its listeners start there.</td></tr>
 <tr><td>Changes in a cluster</td><td>Make them from one place (the studio or one Admin Console), one at a time, and wait for the answer before the next.</td></tr>
 <tr><td>Before a release</td><td>Not needed: a package changes only the Sutras it changes, and their listeners stop and start once.</td></tr>
 </tbody></table>
@@ -1210,7 +1226,7 @@ sutra connect "My service" --project "Shop" --server https://prod.example.com --
 <p class="h">Three kinds of settings, and where you find them</p>
 <table class="t"><thead><tr><th>Name</th><th>What it is for</th><th>Where to change it</th><th>When it counts</th></tr></thead><tbody>
 <tr><td><strong>Engine settings</strong> (tuning)</td><td>How the engines work. This chapter</td><td><em>Admin Console &rarr; Engines &rarr; Tuning</em>, or <code>sutra engines tune</code></td><td>Within a few seconds. Only <em>Node memory</em> needs a restart</td></tr>
-<tr><td><strong>Engine properties</strong></td><td>Your own values that every Sutra can read, such as <code>{{ev.REGION}}</code></td><td><em>Admin Console &rarr; Server &rarr; Engine properties</em></td><td>In the next step, or after the <em>Settings refresh</em> time</td></tr>
+<tr><td><strong>Engine properties</strong></td><td>Your own values that every Sutra can read, such as <code>{{ev.REGION}}</code></td><td><em>Admin Console &rarr; Server &rarr; Engine properties</em></td><td>In the next step; other engines notice it within the <em>Settings refresh</em> time</td></tr>
 <tr><td><strong>Server settings</strong></td><td>What must be known before the engine starts: ports, database, folders</td><td>The file <code>sutraflow.env</code>, or the variables of the container (<a href="#ch-launcher">The sutraflow command and server settings</a>)</td><td>After a restart</td></tr>
 </tbody></table>
 <p class="h">How to change an engine setting</p>
@@ -1244,7 +1260,23 @@ sutra engines tune --workers ""                      # back to the default</pre>
 <tr><td>The database grows</td><td>Fewer days in <em>Keep finished runs</em>, or less <em>Step data in history</em> for busy Sutras</td></tr>
 <tr><td>One Sutra slows down the others</td><td>Set <em>Runs at once</em> for it, or give the others a higher <em>Priority</em></td></tr>
 <tr><td>A mail server or broker refuses connections after a start</td><td>Lower <em>Email at once</em> or <em>Message brokers at once</em></td></tr>
-</tbody></table>`,
+</tbody></table>
+<p class="h">Settings in memory</p>
+<p>An engine reads the properties of a project once, when the project first needs them, and keeps them in memory. It reads them again after a change in the Admin Console, a deployment, a changed secret, or a restart. A running step therefore never waits for the database to learn a setting, and there is no settings file to protect or to repair.</p>
+<p><em>Admin Console &gt; Engines &gt; Settings in memory</em> shows, for each engine:</p>
+<ul>
+<li>each project with the application and version that was deployed last, and when the engine read its properties;</li>
+<li>each property with its type and the time since when the engine has used the present value;</li>
+<li>when a property was added, and with which application and version. A property is marked <em>New</em> for seven days. Deploying the same version again does not mark anything as new. Properties that you had before the upgrade to 2.2.8 have no date;</li>
+<li>an estimate of the memory that the project takes: its properties, its memory tables and its deployed Sutras. Running steps are not included;</li>
+<li><em>Newer version saved</em>, if an engine has not yet read the last change.</li>
+</ul>
+<p>The page shows names and times only. It never shows a value, or the name of a stored secret.</p>
+<p>You need <strong>Read again</strong> only if somebody changed the database past SutraFlow, for example with an SQL tool. It makes every engine read the properties of the project again. On the command line:</p>
+<pre>sutra engines settings
+sutra engines settings vm-west-01-engine --project Shop
+sutra engines settings --project Shop --refresh</pre>
+<p>To install the version of an application again, or to go back to an earlier one, use <em>Releases</em>. SutraFlow keeps the whole package of each deployment there.</p>`,
   },
   {
     id: 'engine-health', title: 'Engine health and back-pressure',

@@ -1,0 +1,123 @@
+{
+  "label": "AMD Ryzen 7 7435HS, 16 threads, 24 GB",
+  "at": "2026-12-28T03:46:05.153Z",
+  "database": "PostgreSQL",
+  "node": "v24.21.0",
+  "settings": {
+    "SUTRA_PG_POOL": "5"
+  },
+  "scenarios": [
+    {
+      "engines": 1,
+      "kb": 0.1,
+      "exec": "durable",
+      "kill": false,
+      "spread": true,
+      "dbLatencyMs": null,
+      "dbRttMs": 0.5,
+      "runs": 600,
+      "steps": 10,
+      "workers": 16,
+      "cpus": null,
+      "mem": 300,
+      "seconds": 28.8,
+      "startSeconds": 28.8,
+      "runsPerSec": 20.8,
+      "stepsPerSec": 228.9,
+      "failed": 0,
+      "repeated": 0,
+      "byEngine": {
+        "load-0": 6600
+      },
+      "cpuByEngine": {
+        "load-0": 0.86
+      },
+      "leader": "load-0",
+      "takeoverMs": null,
+      "startErrors": 0,
+      "startsLost": 0,
+      "stepMs": {
+        "p50": 12,
+        "p95": 27,
+        "p99": 191
+      },
+      "queueMs": {
+        "p50": 395,
+        "p95": 1025,
+        "p99": 1464
+      },
+      "runMs": {
+        "p50": 5841,
+        "p95": 6577,
+        "p99": 6904
+      },
+      "engineCpuCores": 0.86,
+      "engineMaxMemMb": 267,
+      "db": {
+        "maxConns": 9,
+        "maxLockWaits": 3,
+        "avgLockWaits": 0.4,
+        "maxTxSeconds": 0.128,
+        "avgTps": 1027
+      },
+      "dbMb": 25.2
+    },
+    {
+      "engines": 2,
+      "kb": 0.1,
+      "exec": "durable",
+      "kill": false,
+      "spread": true,
+      "dbLatencyMs": null,
+      "dbRttMs": 0.3,
+      "runs": 600,
+      "steps": 10,
+      "workers": 16,
+      "cpus": null,
+      "mem": 300,
+      "seconds": 16.4,
+      "startSeconds": 16.4,
+      "runsPerSec": 36.6,
+      "stepsPerSec": 402.6,
+      "failed": 0,
+      "repeated": 0,
+      "byEngine": {
+        "load-1": 3329,
+        "load-0": 3271
+      },
+      "cpuByEngine": {
+        "load-0": 0.81,
+        "load-1": 0.84
+      },
+      "leader": "load-0",
+      "takeoverMs": null,
+      "startErrors": 0,
+      "startsLost": 0,
+      "stepMs": {
+        "p50": 15,
+        "p95": 28,
+        "p99": 46
+      },
+      "queueMs": {
+        "p50": 200,
+        "p95": 339,
+        "p99": 556
+      },
+      "runMs": {
+        "p50": 2991,
+        "p95": 3503,
+        "p99": 3653
+      },
+      "engineCpuCores": 1.66,
+      "engineMaxMemMb": 284,
+      "db": {
+        "maxConns": 15,
+        "maxLockWaits": 5,
+        "avgLockWaits": 1,
+        "maxTxSeconds": 0.098,
+        "avgTps": 1737
+      },
+      "dbMb": 26.5
+    }
+  ]
+}

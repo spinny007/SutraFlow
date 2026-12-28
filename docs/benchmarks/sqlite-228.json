@@ -1,0 +1,109 @@
+{
+  "label": "AMD Ryzen 7 7435HS, 16 threads, 24 GB",
+  "at": "2026-12-28T05:00:32.443Z",
+  "database": "SQLite",
+  "node": "v24.21.0",
+  "settings": {
+    "SUTRA_PG_POOL": "5"
+  },
+  "scenarios": [
+    {
+      "engines": 1,
+      "kb": 0.1,
+      "exec": "durable",
+      "kill": false,
+      "spread": true,
+      "dbLatencyMs": null,
+      "dbRttMs": null,
+      "runs": 1500,
+      "steps": 10,
+      "workers": 16,
+      "cpus": null,
+      "mem": null,
+      "seconds": 34.6,
+      "startSeconds": 34.6,
+      "runsPerSec": 43.3,
+      "stepsPerSec": 476.5,
+      "failed": 0,
+      "repeated": 0,
+      "byEngine": {
+        "load-0": 16500
+      },
+      "cpuByEngine": {
+        "load-0": 0.9
+      },
+      "leader": "load-0",
+      "takeoverMs": null,
+      "startErrors": 0,
+      "startsLost": 0,
+      "stepMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 1
+      },
+      "queueMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 17
+      },
+      "runMs": {
+        "p50": 16,
+        "p95": 38,
+        "p99": 42
+      },
+      "engineCpuCores": 0.9,
+      "engineMaxMemMb": 456,
+      "db": null,
+      "dbMb": 23.5
+    },
+    {
+      "engines": 1,
+      "kb": 0.1,
+      "exec": "memory",
+      "kill": false,
+      "spread": true,
+      "dbLatencyMs": null,
+      "dbRttMs": null,
+      "runs": 3000,
+      "steps": 10,
+      "workers": 16,
+      "cpus": null,
+      "mem": null,
+      "seconds": 48.8,
+      "startSeconds": 48.8,
+      "runsPerSec": 61.5,
+      "stepsPerSec": 676.2,
+      "failed": 0,
+      "repeated": 0,
+      "byEngine": {
+        "load-0": 33000
+      },
+      "cpuByEngine": {
+        "load-0": 0.96
+      },
+      "leader": "load-0",
+      "takeoverMs": null,
+      "startErrors": 0,
+      "startsLost": 0,
+      "stepMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 1
+      },
+      "queueMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 1
+      },
+      "runMs": {
+        "p50": 10,
+        "p95": 14,
+        "p99": 17
+      },
+      "engineCpuCores": 0.96,
+      "engineMaxMemMb": 430,
+      "db": null,
+      "dbMb": 46.3
+    }
+  ]
+}

@@ -70,7 +70,7 @@ export function xClient(id: string, o: { signal?: AbortSignal } = {}) {
     const plain = plainly(status, body, headers), full = `X ${what} failed (${status}): ${plain}${plain && said ? '. X says: ' : ''}${said}`;
     if (status === 429) {
       const reset = Number(headers['x-rate-limit-reset']) * 1000 - ahead, after = Number(headers['retry-after']) * 1000;
-      return new ServiceLimit(full, Math.min(Date.now() + 86400000, reset > Date.now() ? reset : Date.now() + (after > 0 ? after : 900000)));
+      return new ServiceLimit(full, Math.min(Date.now() + 86400000, reset > Date.now() ? reset : Date.now() + (after > 0 ? after : 900000)), false);
     }
     return new XError(full, status);
   };
@@ -80,7 +80,7 @@ export function xClient(id: string, o: { signal?: AbortSignal } = {}) {
     let a: HttpResult;
     try {
       // A POST whose answer is lost is not repeated: the post may already be out.
-      a = await httpCall({
+      a = await httpCall({ ownLimits: true,
         method: x.method || 'GET', url: u.toString(), timeoutMs: callTimeout(r), signal: o.signal, retryConnect: true, parse: 'auto',
         headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...(x.json === undefined ? {} : { 'content-type': 'application/json' }), ...(x.headers || {}) },
         body: x.json === undefined ? undefined : JSON.stringify(x.json),

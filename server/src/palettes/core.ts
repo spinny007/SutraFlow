@@ -20,7 +20,7 @@ import { getPath, setPath, toNumber } from '../template.js';
 import { xmlParser } from '../security/outbound.js';
 import { inferTree, jsonTree, type SNode } from '../schemas.js';
 import { adhocTree, type MappingValue } from '../mapping.js';
-import { F, when, isObj, listOf, parseJsonText, needList, OPS, compare, shown, checkText } from './common.js';
+import { F, when, duplicateFields, isObj, listOf, parseJsonText, needList, OPS, compare, shown, checkText } from './common.js';
 import { truthy } from '../expr.js';
 import { checkMappedValue } from '../mapping-check.js';
 import { validateStructured } from '../schema-validation.js';
@@ -93,6 +93,7 @@ const triggers: Activity[] = [
       F('policy', 'API security policy', 'resource', '', { resourceKind: 'inboundPolicy', help: 'Empty = no authentication (not advised outside testing).' }),
       F('maxBodyKb', 'Max body size (KB)', 'number', 1024),
       F('replyTimeoutMs', 'Reply wait (ms)', 'number', '', { help: 'How long callers wait for a reply step before they get 504. Empty: the Reply wait in Admin > Tuning (60000 by default). Make it longer than the outside calls made before the reply, retries included; the design check warns when it is not.' }),
+      ...duplicateFields({ k: 'serves', in: ['operation'] }),
       F('requiredScopes', 'Required scopes', 'text', '', { help: 'Space separated, such as orders:write. The caller\'s token or gateway app must hold every one (in addition to the policy\'s and the operation\'s).' }),
       F('bodySchema', 'Request body schema', 'schema', '', { help: 'Optional. Shape of the JSON or XML body callers send: a JSON Schema, a JSON sample or an XSD element.', ...when('serves', 'operation') }),
       F('validateBody', 'Validate requests', 'select', 'off', { options: ['off', 'reject invalid'], help: 'reject invalid: a body that does not match the schema is refused before a run starts (REST: 400 with the errors; SOAP: a Client fault).', ...when('serves', 'operation') }),
@@ -171,6 +172,7 @@ const triggers: Activity[] = [
       F('operations', 'Operations (comma separated)', 'text', 'GetOrder, CreateOrder', { ports: true }),
       F('soapVersion', 'SOAP version', 'select', '1.1', { options: ['1.1', '1.2'] }),
       F('policy', 'API security policy', 'resource', '', { resourceKind: 'inboundPolicy', help: 'Use WS-Security UsernameToken for SOAP callers, or mutual TLS / Basic.' }),
+      ...duplicateFields(),
       F('operationScopes', 'Scopes per operation', 'kv', [], { help: 'Operation = space separated scopes the caller\'s token or gateway app must hold for it, such as CancelOrder = orders:cancel.' }),
       F('bodySchema', 'Request schema (XSD)', 'schema', '', { help: 'Optional. An XSD with one element per operation, named like it (GetOrder); the content of the operation element is checked against it.' }),
       F('validateBody', 'Validate requests', 'select', 'off', { options: ['off', 'reject invalid'], help: 'reject invalid: a body that does not match the schema is refused before a run starts (REST: 400 with the errors; SOAP: a Client fault).' }),

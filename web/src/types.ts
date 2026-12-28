@@ -66,7 +66,7 @@ export interface ActivityMeta {
   passThrough?: boolean;
   fields: Field[];
   outputHint: any;
-  ports: string[] | { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string } };
+  ports: string[] | { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string }; on?: string[] };
 }
 
 export interface Meta {
@@ -171,6 +171,7 @@ export interface RunDetail {
   reply: any;
   tasks: RunTask[];
   projectId?: string;
+  startKey?: { key: string; held: boolean; until: string | null } | null;
   debug?: { stepping: boolean; breakpoints: string[] } | null;
 }
 
@@ -190,7 +191,7 @@ export function portsOf(meta: ActivityMeta | undefined, cfg: Record<string, any>
   else {
     const w = meta.ports.onlyWhen;
     const on = !w || w.values.includes(String(cfg[w.field] ?? w.missing ?? ''));
-    const list = on ? listOf(cfg[meta.ports.field]) : [];
+    const list = on ? meta.ports.on ?? listOf(cfg[meta.ports.field]) : [];
     ps = list.length ? [...list, ...meta.ports.extra] : meta.ports.fallback;
   }
   return meta.noErrorPort || meta.trigger ? ps : [...ps, 'error'];

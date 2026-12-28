@@ -1038,6 +1038,22 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
     }
     case 'engines lead': { if (!arg) throw new Usage('Give the engine name'); const yes = !a.no; const r = await call('PUT', `/api/console/engines/${encodeURIComponent(arg)}/lead`, { mayLead: yes }); out(`${arg} ${r.mayLead ? 'may lead' : 'never leads'}`); return 0; }
     case 'engines cluster-name': { const r = await call('PUT', '/api/console/cluster/name', { name: arg || '' }); out(r.name ? `The cluster is named ${r.name}` : 'The cluster has no name'); return 0; }
+    case 'engines settings': {
+      let v: any = await call('GET', '/api/console/settings-memory');
+      const only = str(a, 'project')?.toLowerCase(), one = only && v.engines.flatMap((e: any) => e.scopes).find((s: any) => s.name.toLowerCase() === only);
+      if (only && !one) throw new Usage(`No engine has properties of a project named ${str(a, 'project')} in memory`);
+      if (a.refresh) v = await call('POST', '/api/console/settings-memory/refresh', one ? { project: one.project } : {});
+      const kb = (n: number) => (n >= 1024 ? `${(n / 1024).toFixed(1)} MB` : `${n} KB`);
+      for (const e of v.engines.filter((x: any) => !arg || x.id === arg)) {
+        out(`Engine ${e.id}${e.known ? '' : ': does not report its settings (an older version)'}`);
+        for (const s of e.scopes.filter((x: any) => !one || x.project === one.project)) {
+          out(`  ${s.name}: ${kb(s.memory.total)} (properties ${kb(s.memory.properties)}, memory tables ${kb(s.memory.tables)}, Sutras ${kb(s.memory.sutras)})${s.application ? `, ${s.application.name} ${s.application.version}` : ''}${s.current ? '' : ', a newer version is saved and is read at the next use'}`);
+          for (const i of s.items) out(`    ${i.name}${i.kind === 'string' ? '' : ` (${i.kind})`}  since ${new Date(i.since).toLocaleString()}${i.added ? `, added ${new Date(i.added).toLocaleString()}${i.with ? ` with ${i.with}` : ''}` : ''}`);
+          if (s.more) out(`    ${s.more} more properties are not listed`);
+        }
+      }
+      return 0;
+    }
     case 'engines log': { const r: any = await call('GET', `/api/console/engine-log?lines=${Number(str(a, 'lines')) || 100}`); out(r.lines.join('\n') || `No lines yet${r.file ? ` in ${r.file}` : ''}`); return 0; }
     case 'engines restart': { if (!arg) throw new Usage('Give the engine name'); await call('POST', `/api/console/engines/${encodeURIComponent(arg)}/restart`); out(`${arg} restarts on its next heartbeat: running steps finish first`); return 0; }
     case 'engines drain': { if (!arg) throw new Usage('Give the engine name'); await call('POST', `/api/console/engines/${encodeURIComponent(arg)}/drain`); out(`${arg} drains and stops on its next heartbeat`); return 0; }
@@ -1055,6 +1071,7 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
         ...Object.entries(h.cluster).filter(([, v]: [string, any]) => v.level === 'red' || v.level === 'amber').map(([k, v]: [string, any]) => `${kpiOf(k).name} ${fmtK(k, v.value)} (${h.words[v.level].toLowerCase()})`),
       ];
       out(`Cluster: ${h.words[h.level]}${why.length ? `. ${why.join(', ')}` : ''}`);
+      if (h.databaseConnections) { const d = h.databaseConnections; out(`Database connections: the engines can need ${d.needed} (${d.open} open now), others use ${d.others}, allowed ${d.allowed}; room for ${d.roomFor} more engine${d.roomFor === 1 ? '' : 's'}`); }
       out('');
       table([['ENGINE', 'STATUS', 'WHY', 'TAKES WORK', ...cols.map(k => kpiOf(k).name.toUpperCase())],
         ...h.engines.map((e: any) => [name(e.id), h.words[e.level], e.worst.kpi ? `${kpiOf(e.worst.kpi).name} ${fmtK(e.worst.kpi, e.worst.value)}` : '', e.paused ? `no: ${e.pausedReason}` : 'yes', ...cols.map(k => fmtK(k, e.kpis[k]?.value))])]);

@@ -228,7 +228,7 @@ registerListener('youtubeTrigger', c => {
   const get = async (signal: AbortSignal, p: string, query: Record<string, string>) => {
     try { return await apiCall(cfg.connection, { method: 'GET', url: `${Y}/${p}`, query, signal }); } catch (e: any) {
       // The daily allowance is used up: checking on would only fail until it starts again.
-      if (/quota/i.test(e.message)) throw new ServiceLimit(`${e.message}. The daily allowance of the Google project is used up; the next check is in an hour`, Date.now() + 3600000);
+      if (/quota/i.test(e.message)) throw new ServiceLimit(`${e.message}. The daily allowance of the Google project is used up; the next check is in an hour`, Date.now() + 3600000, false);
       throw e;
     }
   };

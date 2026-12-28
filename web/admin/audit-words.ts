@@ -39,6 +39,7 @@ const ACTIONS: Record<string, string> = {
   'POST /api/engine/drain': 'Stopped an engine', 'POST /api/engine/housekeeping': 'Deleted old runs',
   'PUT /api/audit/policy': 'Changed the audit retention', 'Audit cleared': 'Cleared the audit log',
   'POST /api/projects/:id/log/clear': 'Cleared a project log', 'POST /api/projects/:id/runs/clear-tests': 'Cleared test runs',
+  'POST /api/console/settings-memory/refresh': 'Had the engines read the properties again',
   'PUT /api/console/health/levels': 'Changed the engine status levels', 'PUT /api/console/health/levels/:id': 'Changed an engine\'s status levels',
 };
 const VERB: Record<string, string> = { stop: 'Stopped', start: 'Started', restart: 'Restarted' };

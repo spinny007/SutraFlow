@@ -169,6 +169,8 @@ export interface StepResult {
     doc: FlowDoc; flowId?: string; version?: number; projectId?: string | null; input: any; wait: boolean; name: string;
     /** Start at this trigger of the called Sutra (default: its first trigger). */
     triggerNodeId?: string;
+    /** Protection against double starts (2.2.8): with a key that was used before, the first run is joined. */
+    startKey?: import('./start-keys.js').StartKey;
     /** When the called Sutra ends, run this step again (phase "resume") with ctx.resumed, instead of finishing it with the result. */
     resume?: boolean;
   };
@@ -255,7 +257,9 @@ export interface Activity {
    * plus `extra`, else `fallback`; with `onlyWhen`, the list is used only while that field has one of
    * `values` (`missing` stands for a field not set). Without it, the designer probes the first `ports` field.
    */
-  portsMeta?: { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string } };
+  /** For outputs that only some settings give: what to set, for the design check. */
+  portHints?: Record<string, string>;
+  portsMeta?: { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string }; /** The outputs while onlyWhen holds, when no field lists them. */ on?: string[] };
   /** Output is the input unchanged (If, Switch, Log, Wait...): its shape is the incoming shape. */
   passThrough?: boolean;
   /** Problems this step would meet on this server (a program, file or package missing), shown in the designer and on Deploy before anything runs. */

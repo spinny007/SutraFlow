@@ -28,7 +28,9 @@ export interface Kpi { k: string; name: string; unit: string; scope: 'engine' | 
 export interface KpiValue { value: number | null; level: Level }
 export interface Levels { kpis: Kpi[]; server: Record<string, { amber: number; red: number }>; engines: Record<string, Record<string, { amber: number; red: number }>>; effective: Record<string, { amber: number; red: number }> }
 export interface EngineHealthRow { id: string; level: Level; worst: { kpi: string | null; value: number | null }; kpis: Record<string, KpiValue>; paused: boolean; pausedSince: number | null; pausedReason: string }
-export interface HealthData { at: number; level: Level; words: Record<Level, string>; engines: EngineHealthRow[]; counts: Record<Level, number>; cluster: Record<string, KpiValue>; warnings: string[]; levels: Levels }
+export interface HealthData { at: number; level: Level; words: Record<Level, string>; engines: EngineHealthRow[]; counts: Record<Level, number>; cluster: Record<string, KpiValue>; warnings: string[]; levels: Levels; databaseConnections?: DbConnections | null }
+/** Connections to PostgreSQL (2.2.8): what the engines can need, and what is allowed. */
+export interface DbConnections { allowed: number; limitedBy: 'server' | 'database' | 'account'; needed: number; engines: { id: string; most: number }[]; open: number; others: number; nextNeeds: number; roomFor: number; level: Level }
 
 export const WORDS: Record<Level, string> = { green: 'Good', amber: 'Strained', red: 'Critical', none: 'No data' };
 /** The State kind (and tile class) of a colour. */

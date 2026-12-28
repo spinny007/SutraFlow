@@ -19,7 +19,7 @@ import path from 'node:path';
 import type { Activity, ExecCtx } from '../engine/types.js';
 import { F, when } from './common.js';
 import { listProjects, getProject, releasesAllowed } from '../projects.js';
-import { buildPackage, checkPackage, deployPackage, planDeploy, readPackage, rollbackPackage } from '../packages.js';
+import { buildPackage, checkPackagePaced, deployPackagePaced, planDeployPaced, readPackage, rollbackPackagePaced } from '../packages.js';
 import { config } from '../config.js';
 import { isInsideReal } from '../fs-confine.js';
 
@@ -132,7 +132,7 @@ export const releaseActivities: Activity[] = [
       guard();
       const pkg = packageOf(c);
       const project = String(c.v('project') || '').trim() || undefined;
-      const r = c.raw('target') === 'remote server' ? await remote(c, 'POST', '/api/packages/check', { package: pkg, project }) : { ...checkPackage(pkg, { project }), plan: planDeploy(pkg, { project }) };
+      const r = c.raw('target') === 'remote server' ? await remote(c, 'POST', '/api/packages/check', { package: pkg, project }) : { ...await checkPackagePaced(pkg, { project }), plan: await planDeployPaced(pkg, { project }) };
       return { port: r.ok ? 'ok' : 'problems', out: { ...r, package: pkg } };
     },
   },
@@ -156,7 +156,7 @@ export const releaseActivities: Activity[] = [
       const keepOthers = !!c.raw('keepOthers');
       const r = c.raw('target') === 'remote server'
         ? await remote(c, 'POST', '/api/packages/deploy', { package: pkg, project, ops, keepOthers, approve: String(c.v('approve') || '').trim() || undefined })
-        : deployPackage(pkg, { project, ops, keepOthers, by: `Sutra ${c.scope.sutra?.name ?? ''}`.trim(), approve: String(c.v('approve') || '').trim() || undefined });
+        : await deployPackagePaced(pkg, { project, ops, keepOthers, by: `Sutra ${c.scope.sutra?.name ?? ''}`.trim(), approve: String(c.v('approve') || '').trim() || undefined });
       c.log('info', `Deployed ${r.package.name} ${r.package.version} to ${r.project.name}${r.unchanged ? ' (nothing changed)' : ''}`);
       return { out: r };
     },
@@ -178,7 +178,7 @@ export const releaseActivities: Activity[] = [
       }
       const p = listProjects().find(x => x.name.toLowerCase() === proj.toLowerCase());
       if (!p) throw new Error(`No project named "${proj}"`);
-      return { out: rollbackPackage(p.id, { to, by: 'Sutra' }) };
+      return { out: await rollbackPackagePaced(p.id, { to, by: 'Sutra' }) };
     },
   },
 ];

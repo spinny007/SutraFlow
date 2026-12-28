@@ -17,7 +17,7 @@
 import { deployedFlows } from './flows.js';
 import { engine } from './engine/engine.js';
 import { resolveSettings } from './settings.js';
-import { effectiveVariables, engineVariableValues } from './projects.js';
+import { variablesOnce } from './projects.js';
 
 /**
  * Internal channels: Send to channel starts every deployed Sutra of the same project whose Channel
@@ -29,13 +29,14 @@ const norm = (c: unknown) => String(c ?? '').trim().toLowerCase();
 export async function publishChannel(projectId: string | null | undefined, channel: string, message: unknown): Promise<string[]> {
   const out: string[] = [];
   const want = norm(channel);
+  const vars = variablesOnce();
   for (const d of deployedFlows()) {
     if ((d.projectId || '') !== (projectId || '')) continue;
     if (d.doc.nodes.filter(n => engine.activity(n.type)?.trigger).length !== 1) continue;
     for (const n of d.doc.nodes) {
       if (n.type !== 'channelTrigger') continue;
       const act = engine.activity(n.type);
-      const cfg = act ? resolveSettings(act.fields, n.config, { gv: effectiveVariables(d.projectId).values, ev: engineVariableValues() }) : n.config;
+      const cfg = act ? resolveSettings(act.fields, n.config, vars(d.projectId)) : n.config;
       if (norm(cfg.channel) !== want) continue;
       out.push(await engine.startRun({ startedBy: { kind: 'system', id: `channel: ${n.name}` }, doc: d.doc, flowId: d.flowId, projectId: d.projectId, version: d.version, triggerNodeId: n.id, input: structuredClone(message ?? null), source: 'channelTrigger' }));
     }

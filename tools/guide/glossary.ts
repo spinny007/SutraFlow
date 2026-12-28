@@ -56,6 +56,7 @@ export const GLOSSARY: [string, string][] = [
   ['sutra engines machine', 'Shows the processor and memory of the machine, and the settings that suit it.'],
   ['sutra engines name', 'Gives an engine a name for people.'],
   ['sutra engines restart', 'Restarts an engine, for example after a change of its memory.'],
+  ['sutra engines settings', 'Shows which properties each engine has in memory, since when, and what each project takes there. Values are never shown. <code>--project</code> shows one project, and <code>--refresh</code> has the engines read the properties again.'],
   ['sutra engines tune', 'Changes the engine settings while everything runs.'],
   ['sutra gateway app', 'Adds, blocks, allows or deletes an app that calls your APIs.'],
   ['sutra gateway apps', 'Lists these apps.'],

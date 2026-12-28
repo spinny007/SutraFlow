@@ -104,8 +104,12 @@ test('PostgreSQL NOTIFY wakes an idle engine while durable polling remains the f
   const { default: pg } = await import('pg');
   const external = new pg.Client({ connectionString: u.toString() });
   await external.connect();
-  const at = Date.now();
+  // The hint is sent by an engine, no longer by a trigger inside each commit (2.2.8).
   await external.query('update tasks set not_before = not_before where run_id = $1 and status = \'pending\'', [runId]);
+  await sleep(300);
+  assert.equal(q.get('select status from runs where id = ?', runId).status, 'running', 'a change of the table alone sends nothing');
+  const at = Date.now();
+  await external.query('notify sutraflow_queue');
   assert.equal(await engine.waitFor(runId, 3000), 'done');
   assert.ok(Date.now() - at < 3000, 'completed before the 10-second poll');
   await external.end();

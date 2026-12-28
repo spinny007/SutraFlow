@@ -29,7 +29,15 @@ export interface Chapter { id: string; title: string; html: string; part?: strin
 
 const MONGO_CHAPTER: Chapter = {
     id: 'mongodb-m0', title: 'MongoDB on Atlas M0', html: `
-<p>The <strong>MongoDB</strong> palette reads and writes documents in a MongoDB database: [[mongoListCollections]], [[mongoInsert]], [[mongoFind]], [[mongoUpdate]], [[mongoDelete]] and [[mongoAggregate]]. It has been tested on MongoDB Atlas, including the free M0 tier. It covers documents only: change streams, transactions, bulk writes and GridFS files are not part of it.</p>
+<p>The <strong>MongoDB</strong> palette reads and writes documents in a MongoDB database: [[mongoListCollections]], [[mongoInsert]], [[mongoFind]], [[mongoUpdate]], [[mongoDelete]], [[mongoBulkWrite]] and [[mongoAggregate]]. It has been tested on MongoDB Atlas, including the free M0 tier. It covers documents only: change streams, transactions and GridFS files are not part of it.</p>
+<h3>How the connection works</h3>
+<p>You set up the connection once and choose it in every MongoDB step. At the first step, SutraFlow signs in and opens a few connections to the database. Later steps use them again, so they do not sign in each time. The connection is always encrypted (TLS), and the server's certificate is always checked.</p>
+<table class="t"><thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead><tbody>
+<tr><td>Maximum pooled connections</td><td>How many connections one engine keeps open. When all of them are busy, the next step waits.</td><td>5</td></tr>
+<tr><td>Operation timeout</td><td>How long a step waits for an answer or for a free connection. After that, the step fails with a clear message. The database driver tries a read once more by itself.</td><td>15 seconds</td></tr>
+<tr><td>Server selection timeout</td><td>How long to look for a server that answers, when a connection is opened.</td><td>15 seconds</td></tr>
+</tbody></table>
+<p>When you change the connection or a password, the next step signs in again with the new values.</p>
 <h3>Configure the connection</h3>
 <ol>
 <li><strong>Keep the password in a Secret property.</strong> Under Configuration &rarr; Project variables, add a property of type <strong>Secret</strong>, select <strong>Enter new value</strong>, type the value and select <strong>Save</strong>. The value is encrypted at once and shown masked from then on; nobody can read it back, not even with the eye button.</li>
@@ -38,14 +46,27 @@ const MONGO_CHAPTER: Chapter = {
 <li><em>URI secret</em>: the whole address with the user name and password, such as <code>mongodb+srv://user:password@cluster0.example.mongodb.net</code>, kept in one Secret property such as <code>MONGODB_URI</code>.</li>
 <li><em>User name and password</em>: the host, the user name and a Secret property for the password. Leave <em>Advanced server URI</em> empty, and keep <em>SRV</em> on for Atlas. The authentication database is usually <code>admin</code>; the database your data is in is set separately.</li>
 <li><em>X.509</em>: a client certificate and its private key (with a Secret property for its passphrase, if it has one) and, if needed, the CA that signed the server certificate. The certificate must already be mapped to a database user in MongoDB.</li>
+<li><em>Client ID and secret</em>: for companies whose programs sign in through Microsoft Entra ID, Okta or a similar service. Enter the host, the <em>Token URL</em> of that service, the <em>Client ID</em>, a Secret property with the <em>Client secret</em> and, for Entra ID, the <em>Scope</em>. SutraFlow fetches a token and a new one when it ends. On Atlas, an administrator first sets up <em>Workload Identity Federation</em>, which needs a dedicated cluster (M10 or larger), so it does not work on the free M0 cluster.</li>
 </ul>
+<p><strong>The client ID and secret of an Atlas service account do not work here.</strong> Atlas made them for managing Atlas, such as creating clusters and users. They cannot read or write your data; use a database user for that.</p>
 The password and URI lists show only Secret properties of the project and of the engine. <strong>+ Secret project variable</strong> makes a new one without leaving the connection. The connection saves the reference, such as <code>{{gv.MONGODB_URI}}</code>, never the password itself.</li>
 <li><strong>Save, then Test connection.</strong> The test signs in and pings the server; it changes no data. Keep TLS verification on. In Atlas, the database user and the network access list (your server's address) must already be set up.</li>
 </ol>
+[[img:mongodb-password|Signing in with a user name and password: the host without a scheme, the user name, and the password in a Secret property.]]
+[[img:mongodb-client|Signing in with a client ID and secret: the token URL of the sign-in service, the client ID, the secret in a Secret property, and the scope.]]
 [[img:connection-mongodb|MongoDB Atlas after Test connection: URI secret mode, the whole mongodb+srv:// address held in one Secret property, TLS on, database amaron. The test changes no data.]]
 <p class="h">When the test cannot find the server</p>
 <p>A <code>mongodb+srv://</code> address needs DNS look-ups that some networks block. If the test fails before signing in, either copy the standard <code>mongodb://</code> address (the list of hosts) from Atlas and use that, or ask an administrator to set <code>SUTRA_DNS_SERVERS</code> (for example <code>1.1.1.1</code>, or your organisation's DNS servers) in the environment file and restart SutraFlow. That setting changes only the look-ups SutraFlow makes, not the server's own DNS. Never switch TLS off to work around it.</p>
 <h3>The activities</h3>
+<table class="t"><thead><tr><th>Activity</th><th>What it can do</th><th>What it returns</th></tr></thead><tbody>
+<tr><td>[[mongoListCollections]]</td><td>List the collections that the user may see, with a filter</td><td>Names, types and count</td></tr>
+<tr><td>[[mongoInsert]]</td><td>Add one document or up to 1,000</td><td>The number and the ids</td></tr>
+<tr><td>[[mongoFind]]</td><td><em>find</em> many, <em>findOne</em>, <em>count</em>, <em>distinct</em> values</td><td>Documents, a count or values</td></tr>
+<tr><td>[[mongoUpdate]]</td><td><em>updateOne</em>, <em>updateMany</em>, <em>replaceOne</em>, <em>findOneAndUpdate</em>; add the document when it is missing (upsert)</td><td>How many matched and changed, or the document</td></tr>
+<tr><td>[[mongoDelete]]</td><td>Delete one document or all that match</td><td>The number deleted</td></tr>
+<tr><td>[[mongoBulkWrite]]</td><td>Up to 1,000 changes in one request: <em>insertOne</em>, <em>updateOne</em>, <em>updateMany</em>, <em>replaceOne</em>, <em>deleteOne</em>, <em>deleteMany</em></td><td>A number for each kind of change</td></tr>
+<tr><td>[[mongoAggregate]]</td><td>Filter, reshape, group and total documents with a pipeline</td><td>Documents and count</td></tr>
+</tbody></table>
 <ul>
 <li><strong>Collection</strong>: each activity names its collection in General, or takes it from the data in Input (<em>Collection from input</em>). A collection name that is given but not valid stops the step; it never falls back to another collection. [[mongoListCollections]] lists the collections the user may see.</li>
 <li><strong>Insert</strong> adds one document or a list of up to 1,000.</li>
@@ -56,6 +77,19 @@ The password and URI lists show only Secret properties of the project and of the
 </ul>
 <p>An update or delete of <em>many</em> documents with an empty filter would change the whole collection, so it runs only when you tick the setting that allows it.</p>
 <p><strong>Numbers and dates</strong> come back in MongoDB's Extended JSON, so no detail is lost: a number can arrive as <code>{"$numberInt":"25"}</code> and an id as <code>{"$oid":"..."}</code>. Map them to plain values in a [[mapper]] step when the next system needs them plain.</p>
+<h3 id="mongodb-bulk">Many changes in one request: Bulk write</h3>
+<p>A delivery arrives, two prices change and a product leaves the shop. You could use a step for each change. [[mongoBulkWrite]] sends them all in one request instead, which is much quicker. <em>Operations</em> is a list, and each entry is one change:</p>
+<pre>[ {"insertOne": {"document": {"_id": "cup", "name": "Paper cups", "stock": 100}}},
+  {"updateOne": {"filter": {"_id": "tea"}, "update": {"$inc": {"stock": 40}}}},
+  {"updateOne": {"filter": {"_id": "honey"}, "update": {"$set": {"stock": 8}}, "upsert": true}},
+  {"deleteOne": {"filter": {"_id": "mug"}}} ]</pre>
+<ul>
+<li>With <em>Ordered</em> on, the changes are done one after another, and the first one that fails stops the rest. Turn it off when the changes do not depend on each other: then all of them are tried.</li>
+<li>When a change fails, the step fails and tells you how many changes were already written. They stay written, because a bulk write is not a transaction.</li>
+<li>When the list comes from other data, build it in a [[mapper]] step or with a formula.</li>
+</ul>
+[[img:mongodb-bulk|The sample MongoDB shop stock in one request: the step Changes of the day with seven changes, of all six kinds, in one list.]]
+[[img:mongodb-bulk-result|The result after a test: a number for each kind of change.]]
 <h3>Aggregate: pipelines</h3>
 <p>[[mongoAggregate]] filters, reshapes, groups and totals documents inside the database, like <code>SELECT ... GROUP BY</code> in SQL. It reads the collection chosen in the step; the data from the step before only supplies values for the pipeline.</p>
 <p>A <strong>pipeline</strong> is a JSON list of stages that run in order: <code>$match</code> filters, <code>$project</code> picks or computes fields, <code>$group</code> combines documents, <code>$sort</code> orders them and <code>$limit</code> caps the number of rows. An empty list <code>[]</code> returns the whole collection, up to the result limit. This one counts and totals processed orders by status:</p>
@@ -72,8 +106,8 @@ The password and URI lists show only Secret properties of the project and of the
 <p>The Input tab shows the fields a step returns when it knows them: from a schema you chose for the step, or from the test run you selected. Find and Aggregate show <code>documents</code> and <code>count</code>, Count shows <code>count</code>, Distinct shows <code>values</code> and <code>count</code>, and Find one and update shows <code>document</code> and <code>hasDocument</code>. Without a schema or a test run, the fields inside the documents are not known yet: run a test, or choose a schema. A formula that uses run values shows no preview until you select a test run.</p>
 <h3>Checking documents against a schema</h3>
 <p>With <em>Strict validation</em> on, the step checks its documents against a JSON schema of the project: Insert checks each document before writing, Find and Aggregate check each document they return, Update checks the change and Delete checks the filter. The check stops the step before anything is written, but a step that already wrote some documents and then failed does not undo them. An update such as <code>$set</code> is only the change, not the whole stored document, so checking it does not prove the stored document matches. Validation rules you set in MongoDB itself always apply as well.</p>
-<h3>Run the sample</h3>
-<p>Add the sample <strong>MongoDB Atlas M0 document lifecycle</strong> and fill in its <code>MONGODB_URI</code> Secret project variable. Each run inserts one document marked with its run id, finds it, counts it, updates it, totals it with a pipeline, and finally deletes it. <strong>The last step removes the document on purpose, so the collection is empty after a successful run.</strong> To see the document in Atlas, copy the Sutra, remove its Delete step, run it, and delete that document yourself afterwards. Clearing test data in the studio does not undo what the run wrote to the database. The sample holds no passwords or data.</p>
+<h3>Run the samples</h3>
+<p>The sample <strong>MongoDB: shop stock in one request</strong> shows the bulk write above. It adds products, changes them, reads the stock and cleans up after itself. The second sample shows the other activities: add <strong>MongoDB document lifecycle</strong> and fill in its <code>MONGODB_URI</code> Secret project variable. Each run inserts one document marked with its run id, finds it, counts it, updates it, totals it with a pipeline, and finally deletes it. <strong>The last step removes the document on purpose, so the collection is empty after a successful run.</strong> To see the document in Atlas, copy the Sutra, remove its Delete step, run it, and delete that document yourself afterwards. Clearing test data in the studio does not undo what the run wrote to the database. The sample holds no passwords or data.</p>
 <h3>Strict schemas on triggers and called Sutras</h3>
 <p><em>Strict schema validation</em> on a Manual start is off by default: the schema then only describes the data. When it is on, the test payload or the input is checked before a run starts. REST, SOAP and WebSocket triggers set to <em>reject invalid</em> check test and debug input the same way. Call Sutra can check what it sends and, when it waits, what comes back.</p>
 <p>See Atlas's <a href="https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/">free tier limits</a> and the <a href="https://www.mongodb.com/docs/drivers/node/current/">Node.js driver documentation</a>.</p>`,
@@ -140,9 +174,21 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.7',
+    id: 'whats-new', title: 'What is new in 2.2.8',
     html: `
-<p>This chapter lists what changed in 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.8</p>
+<ul>
+<li><strong>Slack at once.</strong> Your Sutra starts in the moment when somebody writes, also in a thread. Messages can have buttons such as <em>Approve</em>, and your team can use slash commands. See <a href="#slack-at-once">Messages at once, buttons and slash commands</a>.</li>
+<li><strong>Shop orders at once.</strong> [[woocommerceTrigger]] can take the message that the shop sends for each order, and still checks at intervals so that none is missed.</li>
+<li><strong>Jira.</strong> [[jira]] writes and finds issues, [[jiraTrigger]] starts a Sutra when one changes, and [[jiraReport]] brings nine ready reports for planning, from open bugs to a forecast. See <a href="#jira-setup">Jira Cloud</a> and <a href="#jira-reports">Figures from Jira</a>.</li>
+<li><strong>Microsoft Teams.</strong> [[teamsCard]] sends a card to a channel. See <a href="#teams-setup">how to set it up</a>.</li>
+<li><strong>No double starts.</strong> A key such as the order number keeps a repeated request from starting a second run. See <a href="#double-starts">When the same request comes twice</a>.</li>
+<li><strong>Requests per minute.</strong> Tell a connection how many calls the service allows, and all engines together stay below it. See <a href="#requests-per-minute">Requests per minute</a>.</li>
+<li><strong>MongoDB.</strong> A connection can sign in with a client ID and secret of Microsoft Entra ID, Okta or a similar service, and a new sample shows many changes in one request. See <a href="#ch-mongodb-m0">MongoDB</a>.</li>
+<li><strong>Faster.</strong> On PostgreSQL, small steps run about two and a half times as fast as before. See <a href="#ch-sizing">Sizing and performance</a>.</li>
+<li><strong>New samples</strong>: <em>Appointment booking with Slack and Google Calendar</em>, <em>WooCommerce: order at once, packed from Slack</em>, <em>Error to Jira</em>, <em>Jira: the week in figures, and the sprint each morning</em>, and <em>MongoDB: shop stock in one request</em>.</li>
+</ul>
 <p class="h">New in 2.2.7</p>
 <ul>
 <li><strong>Your WooCommerce shop.</strong> [[woocommerceTrigger]] starts a Sutra for a new order or for goods that run low, and [[woocommerce]] sets prices and stock, completes orders and creates coupons. See <a href="#woocommerce-setup">how to connect your shop</a>.</li>
@@ -938,6 +984,23 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>If the other system cannot do this, open the Settings of the step and set <em>If the engine stops during this step</em> to <strong>Fail</strong>. The step is then not repeated, also when it has retries. Connect its error output to somebody who looks in the other system and decides.</li>
 </ul>
 <p>An engine that stops in the normal way, for an upgrade for example, first gives running steps time to finish. Only a step that takes longer than this is treated as described here.</p>
+<p class="h" id="double-starts">When the same request comes twice</p>
+<p>A customer presses <em>Order</em>, nothing seems to happen, and they press again. A phone loses its connection and sends the request once more. Your Sutra would now run twice, and the customer would get two parcels. A <strong>key</strong> prevents this. It is something that stays the same when the request is repeated, such as the order number.</p>
+<table class="t"><thead><tr><th>Where the run starts</th><th>What you set</th><th>What a repeated call gets</th></tr></thead><tbody>
+<tr><td>[[restService]] (one operation) and [[soapService]]</td><td><em>Protection against double starts</em>: the header <code>Idempotency-Key</code> that the caller sends, or a <em>Value from the request</em> such as <code>{{input.body.orderId}}</code></td><td>The answer of the first run, with the header <code>Idempotent-Replayed: true</code></td></tr>
+<tr><td>[[callProcess]]</td><td><em>Duplicate key</em>, for example <code>{{trigger.body.orderId}}</code>. With <em>Key counts for</em> you choose whether the key counts for all callers or for this run only</td><td>The first run and its result</td></tr>
+<tr><td>The Run API (<code>POST /api/flows/&lt;id&gt;/run</code>)</td><td>Nothing in the Sutra. The caller sends the header <code>Idempotency-Key</code></td><td>The id of the first run</td></tr>
+<tr><td>[[busSubscribe]] and [[mqttTrigger]]</td><td><em>Duplicate key</em> of the trigger</td><td>The message is confirmed, and no second run starts</td></tr>
+</tbody></table>
+<ul>
+<li>You enter the key itself on the <em>Input</em> tab, as <em>Key</em> in a service and as <em>Duplicate key</em> in [[callProcess]]. The other settings are on the General tab.</li>
+<li>It also works when both calls arrive at the same moment, and on different engines. One of them starts the run, and the other waits for its answer.</li>
+<li>A run that <strong>failed</strong> frees its key, so the caller can simply try again. A run that finished or was cancelled keeps it, for 30 days unless you choose another time under <em>Keep keys (days)</em>.</li>
+<li>If a caller sends the same <code>Idempotency-Key</code> with a different request, they get 409. It is nearly always a mistake in their program.</li>
+<li>A request without a key starts a run as usual.</li>
+<li>The page of the run shows its key. If an order really must run again, press <strong>Release key</strong> there, and the next call starts a new run.</li>
+</ul>
+<p>The key keeps a second <em>run</em> from starting. It does not keep a step from calling another system twice after a crash. For that, read <a href="#engine-stops">When the engine stops in the middle of a step</a>.</p>
 <p class="h">Limits that protect the server</p>
 <table class="t"><thead><tr><th>Limit</th><th>Default</th><th>Set in</th></tr></thead><tbody>
 <tr><td>Steps at once, per engine</td><td>by machine size (4 to 32)</td><td>Admin Console &gt; Engines &gt; Tuning, or <code>SUTRA_WORKERS</code></td></tr>
@@ -1686,7 +1749,7 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li><strong>ActiveMQ and AMQP 1.0</strong> have a <em>Message selector</em>. The broker itself picks the messages, and the others stay in the queue for somebody else. Write your own properties by their name, and the fields of the message by their JMS name: <code>region = 'south' AND JMSPriority &gt; 4</code>. The names are <code>JMSType</code>, <code>JMSPriority</code>, <code>JMSCorrelationID</code>, <code>JMSMessageID</code>, <code>JMSTimestamp</code> and <code>JMSDeliveryMode</code>. A selector cannot look into the body.</li>
 <li><strong>RabbitMQ and Kafka</strong> have a <em>Message filter</em>. SutraFlow looks at each message and starts a run only when it matches: <code>={properties.region} = 'south'</code> or <code>={body.amount} &gt; 100</code>. It can use headers, properties, the key and the body, and also project properties such as <code>{gv.LIMIT}</code>.</li>
 </ul>
-[[warn:On a RabbitMQ queue, decide what happens to the others|A message that does not match has already left the queue, so no other consumer will see it. Under <em>Messages that do not match</em>, choose <em>Reject (dead-letter)</em> to keep them in the dead-letter queue, or <em>Confirm and skip</em> to drop them. RabbitMQ deletes rejected messages when the queue has no dead-letter queue, so set one up first. When different Sutras need different messages, give each its own queue, or use a topic with a binding pattern such as <code>orders.eu.*</code>.]]
+[[note:On a RabbitMQ queue, decide what happens to the others|A message that does not match has already left the queue, so no other consumer will see it. Under <em>Messages that do not match</em>, choose <em>Reject (dead-letter)</em> to keep them in the dead-letter queue, or <em>Confirm and skip</em> to drop them. RabbitMQ deletes rejected messages when the queue has no dead-letter queue, so set one up first. When different Sutras need different messages, give each its own queue, or use a topic with a binding pattern such as <code>orders.eu.*</code>.]]
 <p>The project log tells you how many messages were left out.</p>
 <p class="h" id="shared-topics">Share the work of one topic</p>
 <p>Normally, everybody who listens to a topic gets every message. Sometimes you want the opposite: several receivers that share the messages, like two people at one counter. Each broker has its own way:</p>
@@ -1985,7 +2048,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li>Reads (Get Memory Record, memory-lookup) cost no database work while the table is in sync.</li>
 <li>A refresh builds and validates a replacement first, then swaps it atomically. A failed query, missing key or quota failure leaves the last good table available.</li>
 <li>For a failsafe table, only the cluster leader runs a scheduled refresh; after failover the new leader continues. A memory-only table refreshes independently on every engine.</li>
-<li>Connection details and Project and Engine properties are cached for the <em>Settings refresh</em> time and cleared when administrators change them.</li>
+<li>Connection details and Project and Engine properties are read once and kept in memory. The engines read them again after a change, a deployment or a restart.</li>
 </ul>
 <p class="h">The Admin Console</p>
 [[img:console-memory|Admin Console, Memory tables: each table with its rows, memory and hit rate; an open table with its settings and rows, a page at a time]]
@@ -2414,6 +2477,8 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>WhatsApp</td><td>[[whatsapp]]</td><td>[[whatsappTrigger]]</td></tr>
 <tr><td>Telegram</td><td>[[telegram]]</td><td>[[telegramTrigger]]</td></tr>
 <tr><td>Slack</td><td>[[slack]]</td><td>[[slackTrigger]]</td></tr>
+<tr><td>Microsoft Teams</td><td>[[teamsCard]]</td><td></td></tr>
+<tr><td>Jira Cloud</td><td>[[jira]]</td><td>[[jiraTrigger]]</td></tr>
 <tr><td>Discord</td><td>[[discord]]</td><td>[[discordTrigger]]</td></tr>
 <tr><td>Facebook Pages</td><td>[[facebookPage]]</td><td>[[facebookTrigger]]</td></tr>
 <tr><td>LinkedIn</td><td>[[linkedin]]</td><td>[[linkedinTrigger]]</td></tr>
@@ -2498,7 +2563,15 @@ print(json.dumps({"total": 42}))                              # the last line, a
     "bot_user": &#123;
       "display_name": "SutraFlow",
       "always_online": false
-    &#125;
+    &#125;,
+    "slash_commands": [
+      &#123;
+        "command": "/orderstatus",
+        "description": "Where is my order?",
+        "usage_hint": "A-1001",
+        "should_escape": false
+      &#125;
+    ]
   &#125;,
   "oauth_config": &#123;
     "scopes": &#123;
@@ -2512,13 +2585,23 @@ print(json.dumps({"total": 42}))                              # the last line, a
         "reactions:write",
         "users:read",
         "users:read.email",
-        "im:write"
+        "im:write",
+        "commands"
       ]
     &#125;
   &#125;,
   "settings": &#123;
+    "event_subscriptions": &#123;
+      "bot_events": [
+        "message.channels",
+        "message.groups"
+      ]
+    &#125;,
+    "interactivity": &#123;
+      "is_enabled": true
+    &#125;,
     "org_deploy_enabled": false,
-    "socket_mode_enabled": false,
+    "socket_mode_enabled": true,
     "token_rotation_enabled": false
   &#125;
 &#125;</pre>
@@ -2532,19 +2615,36 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td><code>im:write</code></td><td>Send a file to one person, or read the messages with that person</td></tr>
 <tr><td><code>im:read</code>, <code>mpim:read</code></td><td>List direct messages, and those of a group</td></tr>
 <tr><td><code>im:history</code>, <code>mpim:history</code></td><td>Read direct messages, and those of a group</td></tr>
+<tr><td><code>commands</code></td><td>Slash commands, such as <code>/orderstatus</code></td></tr>
 <tr><td><code>chat:write.public</code></td><td>Send to public channels without an invitation</td></tr>
 </tbody></table>
 <p>When you add a scope later, install the app again. When a scope is missing, the error message names it. Give the app only what your Sutras need.</p>
 <p class="h">Which of the keys is the right one?</p>
-<p>Slack shows several keys and secrets for one app. Your Sutras need only the first one:</p>
+<p>Slack shows several keys and secrets for one app. Your Sutras always need the first one, and the app-level token only for what starts at once:</p>
 <table class="t"><thead><tr><th>Key</th><th>Where Slack shows it</th><th>Do you need it?</th></tr></thead><tbody>
 <tr><td>Bot User OAuth Token, <code>xoxb-</code></td><td><em>OAuth &amp; Permissions</em>, after you have installed the app</td><td><strong>Yes</strong></td></tr>
 <tr><td>Webhook address, <code>https://hooks.slack.com/...</code></td><td><em>Incoming Webhooks</em></td><td>Only when the connection uses a webhook</td></tr>
-<tr><td>App-level token, <code>xapp-</code></td><td><em>Basic Information</em></td><td>No</td></tr>
+<tr><td>App-level token, <code>xapp-</code></td><td><em>Basic Information</em> &rarr; <em>App-Level Tokens</em></td><td>For messages at once, buttons and slash commands</td></tr>
 <tr><td>Client ID, client secret and signing secret</td><td><em>Basic Information</em></td><td>No</td></tr>
 </tbody></table>
 <p>Has somebody seen the token who should not have it? Press <em>Revoke</em> under <em>OAuth &amp; Permissions</em>, install the app again, and put the new token into the Secret property. Your Sutras then go on without any other change.</p>
 <p>If you only want to post into one channel, there is a shorter way: turn on <em>Incoming Webhooks</em> in the app, copy the address into a Secret property, and choose <em>Incoming webhook</em> in the connection.</p>
+<p class="h" id="slack-at-once">Messages at once, buttons and slash commands</p>
+<p>At first, [[slackTrigger]] looks into the channel every 20 seconds. That is enough for many Sutras. When your team should not wait, let Slack tell your server at once. Your server opens the connection itself, so it needs no public address, and nothing has to be opened in your firewall:</p>
+<ol>
+<li>Use the manifest above. It switches on <em>Socket Mode</em>, the messages of channels, buttons, and the example command <code>/orderstatus</code>. Slack keeps some words for itself, <code>/status</code> among them, so give your commands other names. If your app is older, open <em>App Manifest</em> in its settings, paste the manifest there, save it, and install the app again.</li>
+<li>Under <em>Basic Information</em> &rarr; <em>App-Level Tokens</em>, press <em>Generate Token and Scopes</em>, add the scope <code>connections:write</code>, and copy the token, which begins with <code>xapp-</code>. Put it into a Secret property, such as <code>SLACK_APP_TOKEN</code>.</li>
+<li>Pick this property as <em>App-level token</em> in the Slack connection. <strong>Test connection</strong> now also says whether starting at once is allowed.</li>
+<li>In [[slackTrigger]], set <em>How messages arrive</em> to <em>At once</em>. The trigger now has two more outputs: <code>button</code> and <code>slash</code>.</li>
+</ol>
+<table class="t"><thead><tr><th>Output</th><th>Starts when</th><th>What you get</th></tr></thead><tbody>
+<tr><td><code>message</code>, <code>command</code></td><td>Somebody writes in the channel. With <em>Also answers in threads</em>, answers in a thread count as well</td><td>The text, the writer, and <code>threadTs</code> for an answer in a thread</td></tr>
+<tr><td><code>button</code></td><td>Somebody presses a button that your Sutra sent</td><td><code>button</code> (which one), <code>value</code> (what it carries), and who pressed it</td></tr>
+<tr><td><code>slash</code></td><td>Somebody uses a slash command</td><td><code>command</code>, and the rest of the line in <code>args</code></td></tr>
+</tbody></table>
+<p>To send buttons, fill in <em>Buttons</em> in [[slack]] &rarr; <em>Send a message</em>. Each row has the text of a button and the value that it carries, for example <em>Approve</em> with <code>&#123;&#123;input.orderId&#125;&#125;</code>. The trigger names the button by its text in small letters: <code>approve</code>. Then use <em>Answer a button or slash command</em> to put your answer in place of the message. The buttons go away, and nobody presses twice.</p>
+<p>By default, everybody who sees a button may press it. When only some people should, enter their Slack ids in <em>Who may press or use commands</em>. Anybody else gets a short line that only they can see.</p>
+<p>Use one Slack app for each server. When two servers are connected with the same app, Slack gives each message to only one of them, and the trigger warns you. Was your server away for a while? It then looks up the messages of the channel that it missed. Buttons, slash commands, and answers in threads from that time are not looked up, so press the button again.</p>
 <p class="h" id="slack-sample">Try it with the sample</p>
 <p>The sample <em>Slack: appointments and order questions</em> has two Sutras. Begin with <em>Order questions in Slack</em>, because it needs nothing but Slack. Somebody asks for an order in the channel, and your Sutra answers:</p>
 <ol>
@@ -2570,6 +2670,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>The calendar uses the same Google connection as Sheets and Drive. In the Google Cloud project of your client ID, turn on the <em>Google Calendar API</em>. In the connection, add the scope <code>https://www.googleapis.com/auth/calendar.events</code>, save, and press <em>Connect account</em> again, so that Google can ask you about the new permission. Then <strong>Test connection</strong> names your calendar. To list your calendars or to find busy times, add <code>https://www.googleapis.com/auth/calendar.readonly</code> as well.</p>
 <p>Google may show <em>Google hasn't verified this app</em> when you connect. It does this for every app that asks for calendar access and that Google has not reviewed. If the page names your own email address as the developer, choose <em>Advanced</em> and then <em>Go to ...</em> to continue. If it names somebody you do not know, go back.</p>
 <p>Do you already have a Google project for the login of your website? A project of its own is better for SutraFlow, because the publishing status and the limit of 100 people for an unverified app count for the whole project.</p>
+<p>The sample <em>Appointment booking with Slack and Google Calendar</em> puts the calendar and Slack together. A customer asks through your API, your team presses <em>Confirm</em> or <em>Decline</em>, and the customer gets an email.</p>
 <p class="h">Discord and Telegram</p>
 <p>These use keys, not OAuth. <strong>Discord</strong>: a webhook address (Channel settings &gt; Integrations &gt; Webhooks) posts to one channel with nothing to install; a bot (discord.com/developers &gt; Applications &gt; Bot) sends to any channel it is invited to and, with Message Content Intent on, lets [[discordTrigger]] answer commands such as <code>!status A-1001</code>. <strong>Telegram</strong>: @BotFather's <code>/newbot</code> gives a token; [[telegramTrigger]] receives messages by long polling, so the server needs no public address. Keep the webhook address and bot tokens as secrets: on production, set them in that server's vault.</p>
 <p>Buttons turn a Telegram chat into a small form: the bot sends a request with <em>Approve</em> and <em>Reject</em>, the press starts the Sutra through the <em>button</em> output, and <em>edit message</em> writes the decision in the message.</p>
@@ -2588,6 +2689,48 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 [[img:wordpress-step|The WordPress step that saves a draft with a featured image.]]
 [[img:joomla-input|The Joomla step on its Input tab: each part of the article comes from the start of the Sutra.]]
 [[img:weather-output|The output of a weather forecast after a test run.]]
+<p class="h" id="jira-setup">Jira Cloud</p>
+<p>Jira keeps the tasks of your team. The free plan, for up to ten people, is enough. SutraFlow signs in with an API token:</p>
+<ol>
+<li>If you can, make an Atlassian account of its own for SutraFlow and invite it to your site. Issues and comments appear under the name of this account, and you can see at once who wrote them. On the free plan, it counts as one of the ten people.</li>
+<li>Sign in with this account at <code>id.atlassian.com</code>, open <em>Security</em> &rarr; <em>API tokens</em>, and press <em>Create API token</em>. Choose the day when it ends, one year from now at the latest, and write that day into your calendar.</li>
+<li>Copy the token and put it into a Secret property, such as <code>JIRA_API_TOKEN</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>Jira Cloud</em>. Enter the address of your site, such as <code>https://your-team.atlassian.net</code>, and the email address of the account, and pick the secret. As <em>Default project</em>, enter the key of your project. It is the part before the number in <code>SHOP-12</code>.</li>
+<li>Press <strong>Test connection</strong>. It names the account and says what it may do in the project.</li>
+</ol>
+<p>Atlassian also offers tokens with scopes, which may do less. For such a token, choose the scopes <code>read:jira-work</code>, <code>write:jira-work</code> and <code>read:jira-user</code>, and tick <em>Token with scopes</em> in the connection.</p>
+<p>To begin, add the sample <em>Error to Jira</em>. Its Sutra <em>Order with errors to Jira</em> fails on purpose. Run it twice: Jira has one issue with one comment, and your team got one message in Slack.</p>
+<p class="h" id="jira-reports">Figures from Jira</p>
+<p>[[jiraReport]] answers the questions that come up in every planning meeting. You choose a report, and it brings the numbers, a table and a text that you can send to your team as it is. It only reads, so a token without the right to write is enough.</p>
+<table class="t"><tr><th>Question</th><th>Report</th><th>Mostly for</th></tr>
+<tr><td>Is the pile of work growing or shrinking?</td><td><em>Project overview</em>: open, new and finished issues, compared with the time before, open bugs, overdue issues</td><td>Project managers</td></tr>
+<tr><td>What is the work made of?</td><td><em>Issues by category</em>: open, new and finished issues for each issue type, label, component, priority, status, person, version, epic or a field of your own</td><td>Everybody</td></tr>
+<tr><td>Is the quality getting better?</td><td><em>Bugs</em>: open by priority, new and fixed for each week, how long a fix takes, the share of bugs among all new issues</td><td>Product owners</td></tr>
+<tr><td>How long does a piece of work take, and where does it wait?</td><td><em>Lead and cycle time</em>: from created to done, from begun to done, and the time in each status</td><td>Scrum masters</td></tr>
+<tr><td>Will we finish the sprint?</td><td><em>Sprint health</em>: finished work against the time gone by, what was added since the start, what is blocked</td><td>Scrum masters</td></tr>
+<tr><td>How much do we finish in a sprint?</td><td><em>Velocity</em>: planned and finished for each of the last sprints</td><td>Scrum masters, product owners</td></tr>
+<tr><td>Who has too much, and who has room?</td><td><em>Capacity and workload</em>: the work of each person against the capacity that you enter</td><td>Project managers</td></tr>
+<tr><td>When will the release be ready?</td><td><em>Completion forecast</em>: dates that hold with a chance of 50, 85 and 95 %</td><td>Product owners</td></tr>
+<tr><td>What should we talk about today?</td><td><em>Needs attention</em>: overdue, due soon, blocked, or in progress without any change for days</td><td>Everybody</td></tr></table>
+<p>A few things help you to read them well:</p>
+<ul>
+<li>The forecast looks at how much your team finished in each of the past weeks and plays the coming weeks 5,000 times with these numbers. Promise the date with 85 %, not the one with 50 %, because that one is missed every second time. It cannot know about holidays or new wishes.</li>
+<li>Most teams have a few issues that took very long. Therefore the reports do not give an average for the time an issue takes, but the time within which half of them and 85 % of them were done.</li>
+<li>Capacity is something that you enter, in the same measure as the work, such as story points or hours. It can come from an Excel file with the holidays of everybody, read by [[excelRead]] in the step before.</li>
+<li>Compare a team with its own past, not with another team: a story point means something else in each of them. And use the workload to help people who have too much, not to grade them.</li>
+</ul>
+<p>The sample <em>Jira: the week in figures, and the sprint each morning</em> sends three of these reports to Slack every Monday and keeps the figures in a workbook. On working days, it tells how the sprint stands.</p>
+<p>With a token with scopes, the sprint reports also need <code>read:board-scope:jira-software</code>, <code>read:project:jira</code> and <code>read:sprint:jira-software</code>.</p>
+<p class="h" id="teams-setup">Microsoft Teams</p>
+<p>A Sutra can send cards to a channel or chat of Teams. The old connector addresses ended in May 2026; their place has been taken by <em>Workflows</em>:</p>
+<ol>
+<li>In Teams, press the three dots next to the channel and choose <em>Workflows</em>.</li>
+<li>Choose a template such as <em>Send webhook alerts to a channel</em>, pick the team and the channel, and save it.</li>
+<li>Copy the address that Teams shows. Whoever has it can write into your channel, so put it into a Secret property, such as <code>TEAMS_ADDRESS</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>Microsoft Teams channel</em> and pick the secret. <strong>Test connection</strong> sends a small card, because there is no other way to ask.</li>
+<li>Send your own cards with [[teamsCard]].</li>
+</ol>
+<p>The workflow belongs to the person who made it. When this person leaves the company, somebody else has to take it over, or the cards stop. We could not test this step with a real Teams account, so please try it in your own Teams before you rely on it.</p>
 <p class="h" id="woocommerce-setup">WooCommerce</p>
 <p>Do you have a shop on WordPress? Then your Sutras can look after its orders, products and stock. All they need is a key of the shop:</p>
 <ol>
@@ -2598,6 +2741,14 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li><strong>Test connection</strong> names your shop, and tells you whether the key may write.</li>
 </ol>
 <p>The shop needs https. Only a shop on this computer or in your own network may use http; SutraFlow then signs each request, so the secret itself is never sent.</p>
+<p class="h">When a new order should start your Sutra at once</p>
+<p>By default, [[woocommerceTrigger]] asks the shop every two minutes. The shop can also tell your server about each order itself. For this, the shop must be able to reach the address of your gateway:</p>
+<ol>
+<li>Make up a long random text and put it into a Secret property, such as <code>WOO_WEBHOOK_SECRET</code>. Pick this property as <em>Webhook secret</em> in the WooCommerce connection.</li>
+<li>In [[woocommerceTrigger]], set <em>How events arrive</em> to <em>Webhook and check</em>, enter a path such as <code>woocommerce</code>, and deploy the Sutra.</li>
+<li>In WordPress, open <em>WooCommerce</em> &rarr; <em>Settings</em> &rarr; <em>Advanced</em> &rarr; <em>Webhooks</em> and press <em>Add webhook</em>. Set the status to <em>Active</em> and the topic to <em>Order updated</em>, which also tells of new orders. The delivery URL is the address of your gateway with the path, and the secret is the same text as in step 1.</li>
+</ol>
+<p>Your server checks the signature of each message and then reads the order from the shop, so your Sutra always sees its present state. Every 15 minutes, the trigger also checks the shop as before and finds what a message missed. Whichever way an order comes in, it starts one run. Low stock is found only by this check, because the shop sends no message about it.</p>
 <p>To begin, add the sample <em>WooCommerce: orders and low stock, and stock from a file</em>. An older sample, <em>WooCommerce: new orders to the team</em>, does the first part with an HTTP request and a table. It is a good example when you want to see how such a connection is built by hand.</p>
 <p class="h" id="wix-setup">Wix</p>
 <p>A Wix site needs two things from you: a key, and the ID of the site. Both take a few minutes.</p>
@@ -2917,6 +3068,8 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>Facebook Page</td><td>Client secret, or a long-lived token; for signed messages the client secret and the verify token</td><td>The scopes for the operations used, on the one Page</td><td><code>graph.facebook.com</code> and <code>graph-video.facebook.com</code> (videos), port 443</td></tr>
 <tr><td>LinkedIn</td><td>Client secret, or a token</td><td>The scopes for the operations used, by a person who manages only the pages needed</td><td><code>api.linkedin.com</code> and <code>www.linkedin.com</code>, port 443</td></tr>
 <tr><td>X</td><td>Client secret, and a sign-in or refresh token for this server alone</td><td>The scopes for the operations used, and a spending limit at X</td><td><code>api.x.com</code>, port 443; <code>x.com</code> for the sign-in</td></tr>
+<tr><td>Jira Cloud</td><td>API token of an account made for SutraFlow; it ends after a year at the latest</td><td>In the projects used: see, create and edit issues, change their status, comment, attach files</td><td><code>your-team.atlassian.net</code>, and <code>api.atlassian.com</code> for a token with scopes, port 443</td></tr>
+<tr><td>Microsoft Teams</td><td>Address of a workflow, one for each channel</td><td>It can only post into this channel</td><td>The host of the address, port 443</td></tr>
 <tr><td>WooCommerce</td><td>Consumer key and secret of a shop user made for SutraFlow</td><td>Read, or Read/Write only when Sutras change something</td><td>The shop, https, port 443</td></tr>
 <tr><td>Wix</td><td>API key of the account that owns the site</td><td>Only the one site, and only the parts the Sutras use</td><td><code>www.wixapis.com</code> and <code>upload.wixmp.com</code> (images), port 443</td></tr>
 <tr><td>Telegram</td><td>Bot token</td><td>A bot of its own for each server: one bot has one listener</td><td><code>api.telegram.org</code>, port 443</td></tr>
@@ -2957,11 +3110,12 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
   {
     id: 'connection-limits', title: 'Connection limits: how much may use a connection at once',
     html: `
-<p>Some systems tire easily. An old database slows down when too many ask at once. A small AI server can think about two things at a time, and some services on the internet allow only five calls together. You can protect them. Every connection has a setting called <strong>Maximum concurrent activities</strong>, which says how much work may use it <em>at the same time</em>. Everything else waits its turn, politely and without failing.</p>
-<p>The number counts for all engines of your server together. If you leave it empty or enter 0, there is no limit.</p>
+<p>Some systems tire easily. An old database slows down when too many ask at once. A small AI server can think about two things at a time, and some services on the internet allow only five calls together. You can protect them. Every connection has a setting called <strong>Maximum concurrent activities</strong>, which says how much work may use it <em>at the same time</em>. Everything else waits its turn, politely and without failing. A second setting, <strong>Requests per minute</strong>, says how many requests may go out in one minute.</p>
+<p>Both numbers count for all engines of your server together. If you leave them empty or enter 0, there is no limit.</p>
 <p class="h">One limit among several: which one to use</p>
 <table class="t"><thead><tr><th>Setting</th><th>Where</th><th>What it limits</th><th>Use it for</th></tr></thead><tbody>
 <tr><td><strong>Maximum concurrent activities</strong></td><td>On the connection (Resources)</td><td>Work using this connection at once, across all engines: steps, listener polls, scheduled refreshes</td><td>Protecting the system behind the connection</td></tr>
+<tr><td><strong>Requests per minute</strong></td><td>On the connection (Resources)</td><td>Requests to this service in one minute, from all engines together</td><td>Staying inside what a service allows, such as 60 calls a minute</td></tr>
 <tr><td>Pool size (for example <em>Pool max</em>, <em>Max pool size</em>)</td><td>On the connection</td><td>Open network connections <em>per engine</em> to that system</td><td>Setting the number of sockets. It does not keep more steps from waiting for a socket.</td></tr>
 <tr><td>Rate limits and plans</td><td>Admin Console, Gateway</td><td>Calls per second or per day <em>into</em> your published APIs</td><td>Protecting SutraFlow and your services from callers</td></tr>
 <tr><td>Runs at once</td><td>Sutra tuning</td><td>Open runs of one deployed Sutra</td><td>Keeping one process from taking the whole engine</td></tr>
@@ -2969,7 +3123,17 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>Steps at once</td><td>Engine tuning</td><td>Steps an engine runs at once, of any kind</td><td>Sizing an engine to its machine</td></tr>
 </tbody></table>
 <p>The limit counts <em>work at the same time</em>, and not requests. A step holds one place while it runs. The calls it makes one after another (queries, AI requests, vectors) all use this place. Some steps make several calls <em>at once</em>, such as an AI agent with several tools or a search that asks in several places. Each extra call then takes a place of its own. If none is free, the calls of the step take turns in the place it already has, so even a limit of 1 cannot block itself. A query inside a transaction belongs to the transaction and is not counted again.</p>
-<p>Calls are counted in this way for databases (queries, procedures and transactions) and for AI providers (requests and vectors). For other connections, such as MongoDB, HTTP and files, each step counts once. Remember that the limit is not a rate. With a limit of 5, any number of calls can go out in a minute, but only five at a time.</p>
+<p>Calls are counted in this way for databases (queries, procedures and transactions) and for AI providers (requests and vectors). For other connections, such as MongoDB, HTTP and files, each step counts once. Remember that this limit is not a rate. With a limit of 5, any number of calls can go out in a minute, but only five at a time.</p>
+<p class="h" id="requests-per-minute">Requests per minute</p>
+<p>Many services on the internet count your calls and refuse the rest, for example after 60 in a minute. Enter their number as <em>Requests per minute</em>, or a little less, and SutraFlow stays below it:</p>
+<ul>
+<li>A step takes one request before it starts. If the minute is used up, the step goes back to the queue and runs in one of the next minutes. It uses no retry attempt and holds no worker.</li>
+<li>Some steps make several calls, for example page after page, or in a loop. Each further call counts as well. If the minute ends in the middle of such a step, the step waits for the next one. This time belongs to the timeout of the step, so give long steps enough of it.</li>
+<li>A poll of a trigger counts like a step. If there is no room, the poll is skipped, the trigger says why, and the next poll tries again.</li>
+<li>A minute is a minute of the clock. Requests can therefore come close together at the end of one minute and the beginning of the next. If the service does not like that, choose a smaller number.</li>
+<li>With several engines, each one takes a small part of the minute in advance. The limit is never exceeded, but the last few requests of a minute may stay unused.</li>
+</ul>
+<p>Sometimes a service refuses a call and says for how long you should wait. SutraFlow remembers this for the connection. Every engine, step and trigger then leaves the service alone until that time, and the waiting steps go on by themselves. You do not have to set anything for this. If you know that the service works again earlier, for example after you changed your plan there, save the connection once more, and the steps try at once. X, LinkedIn and Google count each kind of call separately. There, only the step or trigger that was refused waits.</p>
 <p class="h">What counts against a limit</p>
 <table class="t"><thead><tr><th>Work</th><th>Counted?</th><th>How</th></tr></thead><tbody>
 <tr><td>A durable step that selects the connection</td><td>Yes</td><td>One place for the step's attempt, taken before it starts and given back when it ends, fails, waits or is cancelled. A step that needs several limited connections takes all of them at once or none, so two steps can never block each other halfway.</td></tr>
@@ -3001,15 +3165,15 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>Database</td><td>As many as the database can serve for SutraFlow at once. Compare engines × pool size with its own connection limit.</td><td>More steps than the database can run only make every step slower</td></tr>
 <tr><td>Local AI server (Ollama, LM Studio)</td><td>1 or 2 per GPU</td><td>A model is quick when it answers one request at a time. More at once makes all of them slow, and it can run out of memory.</td></tr>
 <tr><td>Cloud AI provider</td><td>Below the account's concurrent-request quota</td><td>Over the quota the provider answers 429 and the steps retry</td></tr>
-<tr><td>SaaS API</td><td>The vendor's documented concurrency (often 2 to 10)</td><td>Look at the rate rules of the service too, because a limit is not a rate</td></tr>
+<tr><td>SaaS API</td><td>The vendor's documented concurrency (often 2 to 10)</td><td>Look at the rate rules of the service too, and enter them as <em>Requests per minute</em></td></tr>
 <tr><td>FTP / SFTP server</td><td>Its sessions per user, minus one for the poll</td><td>Servers refuse logins over their limit</td></tr>
 <tr><td>MongoDB Atlas M0</td><td>Low (for example 5)</td><td>Free clusters limit connections and operations per second</td></tr>
 <tr><td>A system that must see one request at a time</td><td>1</td><td>Strictly one after another, across all engines</td></tr>
 </tbody></table>
 <p class="h">A different value per server</p>
-<p>Your test server can have a different limit from production without any change to the Sutra. Type <code>{{gv.CRM_LIMIT}}</code> into <em>Maximum concurrent activities</em>, and give the property its value under <em>Configuration, Project variables</em> or in the deployment config of each server. Development can then run with 1 and production with 20. The value has to be a whole number from 0 to 100000. If it is not, the step that needs the connection fails with a message that names it, and the Admin Console shows an error. A wrong value is never ignored.</p>
+<p>Your test server can have a different limit from production without any change to the Sutra. Type <code>{{gv.CRM_LIMIT}}</code> into <em>Maximum concurrent activities</em>, and give the property its value under <em>Configuration, Project variables</em> or in the deployment config of each server. Development can then run with 1 and production with 20. <em>Requests per minute</em> works in the same way. The value has to be a whole number from 0 to 100000, or to 1000000 for requests per minute. If it is not, the step that needs the connection fails with a message that names it, and the Admin Console shows an error. A wrong value is never ignored.</p>
 <p class="h">Watching it: Admin Console, Connection limits</p>
-<p>Do you want to know whether a limit fits? <em>Admin Console, Operate, Connection limits</em> (View permission) lists every connection with a limit across all engines. You see the limit and the property it comes from, how much is in use by steps and by listeners or background work, how many steps wait, and for how long.</p>
+<p>Do you want to know whether a limit fits? <em>Admin Console, Operate, Connection limits</em> (View permission) lists every connection with a limit across all engines. You see the limit and the property it comes from, how much is in use by steps and by listeners or background work, how many steps wait, and for how long. For <em>Requests per minute</em>, you see how many requests of this minute are given out, and until when a service asked to wait.</p>
 <p>Open a connection for more. A graph shows its use over the last hour to 7 days, with the limit as a dashed line. The leader takes a sample every half minute and keeps 7 days. Below it, you see what holds the connection now (the step and run, or the listener) and every waiting step with its reason, for example <em>Waiting for Orders DB (used through Manuals): 2 of 2 in use</em>.</p>
 [[tip:Good practice|Set a limit where a system needs protection, and not everywhere.<br>If files and messages have to be picked up quickly, leave some room for the polls of the listeners.<br>Make calls to other systems safe to repeat. A limit decides when work starts, but it cannot call back a request that has gone out.<br>Look at the Connection limits page after a change. If steps wait all the time, the limit is too low or the work takes too long. If nothing ever waits, you do not need the limit.]]`,
   },
@@ -3444,7 +3608,7 @@ sutra user list</pre>`,
     id: 'move-postgres', title: 'Moving to PostgreSQL',
     html: `
 <p>SutraFlow keeps its own data (projects, Sutras, runs, people, the vault) in SQLite until you move it to PostgreSQL. PostgreSQL lets several engines share the data and holds more. The move takes a minute and is one button in the Admin Console, or one script on Windows and Linux.</p>
-[[note:Do you need to move?|On a single server, SQLite needs no database server and handles about 420 small steps a second. Move when you add engines, need failover, need more throughput on one busy server, or must run the database apart. See <a href="#ch-sizing">Sizing and performance</a>.]]
+[[note:Do you need to move?|On a single server, SQLite needs no database server and handles about 480 small steps a second. Move when you add engines, need failover, need more throughput on one busy server, or must run the database apart. See <a href="#ch-sizing">Sizing and performance</a>.]]
 <p class="h">1. Prepare PostgreSQL</p>
 <ul>
 <li>On this machine (Laragon includes PostgreSQL), on another server, or hosted: Azure Database for PostgreSQL, Amazon RDS, Google Cloud SQL. Version 14 or later.</li>
@@ -3543,11 +3707,13 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <p>For PostgreSQL, MySQL and SQL Server, turn on TLS. Use the DNS name in the certificate of the server as the host. If the server has a private CA, paste its PEM into <em>Trusted database CA</em>. Certificates are checked by default. Oracle can use a connect string from its DBA, including supported TCPS and wallet configurations, as its driver documentation describes. SQLite is a local file and not a remote service. Do not use an SQLite file on a network share for a cluster.</p>
 <p>On 24 October 2026, we tested the PostgreSQL and MySQL connectors against external servers with PostgreSQL 17.2 and MariaDB 11.8.9. Bound queries and rollback passed, with TLS verification on the client turned on. The PostgreSQL connection used TLS 1.3 on the client side, but the server reported no TLS between its pool and the database. Check the internal transport policy of your provider. The MariaDB connection used port 3306 and TLS_AES_256_GCM_SHA384. These were short connector checks. They do not replace a 24-hour test with engines on separate machines, and they do not certify SQL Server or Oracle.</p>
 <ul>
-<li>On PostgreSQL, each engine runs its steps through a pool of connections and keeps one more for everything else. The size is <code>SUTRA_PG_POOL</code>, by default half of <em>Steps at once</em>, from 4 to 20. The database work of many steps can then run at the same time.</li>
-<li>Keep <em>engines &times; (pool + 1)</em>, plus the studio and your own tools, under PostgreSQL's <code>max_connections</code> (100 by default). Four engines with a pool of 8 use 36.</li>
+<li>On PostgreSQL, each engine runs its steps through a pool of connections and keeps one more for everything else and one that listens for wake hints. The size is <code>SUTRA_PG_POOL</code>, by default half of <em>Steps at once</em>, from 4 to 20. The database work of many steps can then run at the same time.</li>
+<li>Keep <em>engines &times; (pool + 2)</em>, plus your own tools, under PostgreSQL's <code>max_connections</code> (100 by default). The studio counts as an engine. Four engines with a pool of 8 use up to 40.</li>
+<li><em>Admin Console &gt; Engines</em> does this sum for you. The card <strong>Database connections</strong> shows what the engines can need together, what is open, what other programs use, and how many more engines have room. The alert rule <em>Database connections</em> tells you before the last ones are taken.</li>
+<li>If PostgreSQL has no free connection for a pool that wants to grow, the engine goes on with the connections it has and tries again after a minute. No run fails for it, but the work can go slower. An engine that cannot open its first connection says so at its start.</li>
 <li><code>/metrics</code> shows the pool with <code>sutra_db_pool_connections</code>, <code>sutra_db_pool_waiting</code> (transactions that wait for a connection), <code>sutra_db_pool_acquire_ms</code> and <code>sutra_db_transaction_ms</code>. If the number of waiting transactions grows, the pool is too small for the work. If the transactions take longer, the database is the limit.</li>
 <li><code>SUTRA_PG_ASYNC=0</code> runs the engine through one synchronous connection: a fallback, several times slower.</li>
-<li>PostgreSQL <code>LISTEN/NOTIFY</code> wakes engines when committed work enters the durable queue. Polling remains active as the correctness fallback. Set <code>SUTRA_PG_NOTIFY=0</code> only to disable the wake hint.</li>
+<li>PostgreSQL <code>LISTEN/NOTIFY</code> wakes the other engines when there is new work in the durable queue. An engine sends at most one hint every 25 ms, apart from its transactions, so that the hints never hold up the work. The engines also look into the queue at regular times, so a lost hint only costs a moment. Set <code>SUTRA_PG_NOTIFY=0</code> only to disable the wake hint.</li>
 </ul>
 <p><strong>Engine names.</strong> <code>SUTRA_ENGINE_ID</code> identifies an engine in the cluster. Each step records it as its owner, and the leader uses it to give the steps of a stopped engine to the others. Without it, the launcher uses the computer name (<code>vm-west-01-studio</code>, <code>vm-west-01-engine</code>). The Laragon set-up uses <code>laragon</code> and <code>laragon-engine</code>. Set it once for each engine in <code>sutraflow.env</code> (<code>STUDIO_ENGINE_ID</code>, <code>ENGINE_ENGINE_ID</code>), and do not change it again.</p>
 <p>The name that people see is separate and can be changed at any time, with <strong>Rename</strong> in <em>Admin Console &rarr; Engines</em> or with <code>sutra engines name &lt;id&gt; "Azure West Europe 1"</code>.</p>
@@ -3612,7 +3778,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <tr><td><code>SUTRA_ENGINE_ID</code></td><td>Different on every process: its name in the cluster. The launcher names them <code>&lt;computer&gt;-studio</code> and <code>&lt;computer&gt;-engine</code> (<code>STUDIO_ENGINE_ID</code>, <code>ENGINE_ENGINE_ID</code> in <code>sutraflow.env</code> to choose).</td></tr>
 <tr><td><code>SUTRA_ADMIN_TOKEN</code></td><td>Optional; the same long token lets one release pipeline talk to every engine.</td></tr>
 <tr><td><code>SUTRA_CAN_LEAD</code></td><td><code>0</code> on engines that must never lead, for example machines that cannot reach the folders the folder triggers watch. At least one process must be able to lead.</td></tr>
-<tr><td><code>SUTRA_PG_POOL</code></td><td>Optional: connections per engine. Keep <em>processes &times; (pool + 1)</em> under PostgreSQL's <code>max_connections</code>.</td></tr>
+<tr><td><code>SUTRA_PG_POOL</code></td><td>Optional: connections per engine. Keep <em>processes &times; (pool + 2)</em> under PostgreSQL's <code>max_connections</code>.</td></tr>
 <tr><td><code>SUTRA_PG_NOTIFY</code></td><td>PostgreSQL queue wake hint (default on). Set to <code>0</code> to use polling alone; polling always remains enabled.</td></tr>
 </tbody></table>
 <p class="h">Before you start: PostgreSQL</p>
@@ -3667,7 +3833,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <li>In <code>/metrics</code>, <code>sutra_engine_leader</code> is 1 on exactly one engine, and <code>sutra_engines_alive</code> counts the engines that are alive.</li>
 <li>To restart an engine without losing work: <code>sutraflow stop engine</code> drains it (running steps finish or go back to the queue), then start it again.</li>
 </ul>
-[[tip:Try a failover|With two engines running, stop the leader (sutraflow stop). Within 15 seconds the other one shows as leader in Engines, and its timers fire. Calls to the remaining gateway never stopped.]]`,
+[[tip:Try a failover|With two engines running, stop the leader (sutraflow stop). Within about 20 seconds the other one shows as leader in Engines, and its timers fire. Calls to the remaining gateway never stopped.]]`,
   },
   {
     id: 'sizing', title: 'Sizing and performance',
@@ -3687,7 +3853,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <tr><td>Wait steps, timers, retries with a delay</td><td>Yes</td><td>Yes, within the engine</td></tr>
 <tr><td>Run history, logs, resubmit</td><td>Yes</td><td>Yes, once the run has ended</td></tr>
 <tr><td>Seen in Runs while open, cancel</td><td>Yes</td><td>Cancel yes; the run shows up in Runs when it ends</td></tr>
-<tr><td>Small steps per second, one engine (measured below)</td><td>about 120 on PostgreSQL, 520 on SQLite</td><td>about 460 on PostgreSQL, 680 on SQLite</td></tr>
+<tr><td>Small steps per second, one engine (measured below)</td><td>about 650 on PostgreSQL, 480 on SQLite</td><td>about 970 on PostgreSQL, 680 on SQLite</td></tr>
 <tr><td>Which engine runs it</td><td>Any engine of the cluster takes the next step</td><td>The engine that started it runs all its steps: spread the callers over the engines (a load balancer in front of the gateways)</td></tr>
 </tbody></table>
 <p>Set it per deployed Sutra: <em>Admin Console &gt; Applications &gt; the Sutra &gt; Tuning &gt; Execution</em>, or <code>sutra sutras tune "Quote API" --project Shop --execution in-memory</code>. Tests and debugging in the designer always run durable.</p>
@@ -3704,16 +3870,16 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <li><strong>Node memory</strong> is the heap limit of each engine. On the smallest machines it is 384 MB, so that the operating system and the database have the rest. Each engine is a Node.js process with its own memory. Two engines on one machine do not share a pool.
 <p>Set it for every engine or for one in the Admin Console under <em>Engines, Tuning, Node memory</em>, with <code>sutra engines tune --memory-mb</code>, as <code>STUDIO_MEMORY_MB</code> or <code>ENGINE_MEMORY_MB</code> in <code>sutraflow.env</code>, or in the installer. The engine writes the value to its own settings file, and it takes effect after a restart. Until then, the Engines list shows <em>restart for … MB</em> with a <strong>Restart</strong> button, which lets running steps finish and starts the engine again. The list also shows the memory of each engine in use, its limit, and the memory of the machine.</p>
 <p>Engines that a service manager or Docker has started do not restart themselves. Use <em>Drain and stop</em>, and set <code>NODE_OPTIONS=--max-old-space-size=…</code> where they are started.</p></li>
-<li><strong>SQLite</strong> runs inside the engine, and there is nothing to install. One engine does about 420 small steps a second. Use it on small machines, because a PostgreSQL server needs a few hundred MB of its own, and for most single servers. <strong>PostgreSQL</strong> does the database work of many steps at the same time through a pool. On the same machine, one engine does about 720 small steps a second, and four do 1,600. Use it for several engines or machines, for failover, for a busy single server, or if the database must be managed separately. Ideally, it has a machine or a managed service of its own.</li>
+<li><strong>SQLite</strong> runs inside the engine, and there is nothing to install. One engine does about 480 small steps a second. Use it on small machines, because a PostgreSQL server needs a few hundred MB of its own, and for most single servers. <strong>PostgreSQL</strong> does the database work of many steps at the same time through a pool. On the same machine, one engine does about 650 small steps a second, and four do about 1,300. Use it for several engines or machines, for failover, for a busy single server, or if the database must be managed separately. Ideally, it has a machine or a managed service of its own.</li>
 </ul>
 
 <p class="h">SQLite or PostgreSQL</p>
-<p><strong>For smaller workloads, use SQLite.</strong> It is the default. There is nothing to install and nothing to look after, because the database runs inside the engine. With REST calls on one engine, SQLite did about <strong>420 small steps a second</strong>. Limited to one core and 512 MB, it did 365 a second durable and 750 in memory. PostgreSQL on the same machine did about 720 with one engine, which works through a pool of connections, and 1,600 with four. A busy server with a PostgreSQL server at hand therefore benefits from it.</p>
+<p><strong>For smaller workloads, use SQLite.</strong> It is the default. There is nothing to install and nothing to look after, because the database runs inside the engine. With REST calls on one engine, SQLite did about <strong>480 small steps a second</strong>. Limited to one core and 512 MB, it did 365 a second durable and 750 in memory. PostgreSQL on the same machine did about 650 with one engine, which works through a pool of connections, and about 1,300 with four. A busy server with a PostgreSQL server at hand therefore benefits from it.</p>
 <table class="t"><thead><tr><th>Use SQLite when</th><th>Use PostgreSQL when</th></tr></thead><tbody>
 <tr><td>One server runs SutraFlow (a VM, a desktop, a Raspberry Pi class box)</td><td>Several engines share the work, on one machine or several</td></tr>
 <tr><td>Small and medium workloads: up to millions of steps a day</td><td>You need failover: another engine takes over when one stops</td></tr>
 <tr><td>Request-reply APIs and short Sutras at moderate volume</td><td>Runs must survive the loss of the whole machine (PostgreSQL replicated or managed)</td></tr>
-<tr><td>Steady load up to a few hundred steps a second</td><td>A busy server that needs more (PostgreSQL ran about 70% more on one engine, four times as much with four)</td></tr>
+<tr><td>Steady load up to a few hundred steps a second</td><td>A busy server that needs more (PostgreSQL ran about a third more on one engine, and nearly three times as much with four)</td></tr>
 <tr><td>Small machines (1 to 2 GB): no database server to feed</td><td>Your company requires databases to be run, backed up and monitored by its DBAs</td></tr>
 <tr><td>Development, testing, demos, edge sites, departments</td><td>Run history must be queried by other tools while SutraFlow runs</td></tr>
 </tbody></table>
@@ -3750,7 +3916,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <tr><td>Steps at once</td><td>Engine tuning; <code>SUTRA_WORKERS</code></td><td>Steps one engine runs together. Too low: steps wait in the queue (see Queue wait in the Overview). Too high: memory and the database get busy.</td></tr>
 <tr><td>Steps at once in memory</td><td>Engine tuning; <code>SUTRA_MEMORY_WORKERS</code></td><td>The same for Sutras that run in memory; 0 means the same as Steps at once.</td></tr>
 <tr><td>Queue check</td><td>Engine tuning; <code>SUTRA_POLL_MS</code></td><td>How often an idle engine looks for due steps. Steps queued on the same engine start at once anyway; this only delays steps queued by another engine and retries. Lower answers sooner, higher saves database reads on small machines.</td></tr>
-<tr><td>Settings refresh</td><td>Engine tuning; <code>SUTRA_SETTINGS_REFRESH_MS</code></td><td>How long an engine keeps Project and Engine properties before reading them again (a local administrator change applies at once, and the cluster signal clears other engines).</td></tr>
+<tr><td>Settings refresh</td><td>Engine tuning; <code>SUTRA_SETTINGS_REFRESH_MS</code></td><td>How often an engine looks whether another engine changed a property, a secret or a connection. It reads them once, keeps them in memory, and reads them again only after a change. With 0, every step reads them from the database, which is much slower.</td></tr>
 <tr><td>Execution</td><td>Sutra tuning</td><td>Durable or in memory (above).</td></tr>
 <tr><td>Runs at once, Priority</td><td>Sutra tuning</td><td>Protect a slow back end; let urgent Sutras go first.</td></tr>
 <tr><td>Step data in history</td><td>Sutra tuning</td><td><em>none</em> or <em>errors only</em> keeps the database small for busy Sutras.</td></tr>
@@ -3761,8 +3927,10 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <p>The load test starts a studio and engines on a database of their own and runs a benchmark Sutra. It has a trigger and ten Transform steps, and each step computes a little and puts out the size of data shown. The test measures the finished steps per second, the time that steps waited and took, the work of the database, and the CPU and memory of the engines. The engines and PostgreSQL ran on the <strong>same</strong> machine, so the database took cores from the engines. A real cluster with PostgreSQL on its own server does better with several engines.</p>
 [[benchmarks]]
 <ul>
-<li><strong>What changed in this release.</strong> Engines used to take one lock for every write in the cluster, so a second engine added nothing (82 steps a second with one engine or two). Now each run has its own lock, and engines claim steps with <em>skip locked</em>. Project and Engine properties are kept for the settings refresh time and no longer read for every step. The state, step count and status of a run are saved in one statement. The number of database transactions for each step went from 14 to 7, and one engine went from 82 to about 120 steps a second. In memory, a step costs less than one transaction.</li>
-<li><strong>More engines</strong> help if callers reach all of them, as behind a load balancer. With REST calls spread over the gateways, four engines did about three times the durable steps of one (352 against 116 a second), and in memory 1,660 against 540. If every run starts on one engine, for example from a single timer, the others help only with the steps that follow, and not at all with in-memory runs.</li>
+<li><strong>Two engines did 1,070 small durable steps a second, and four did about 1,300.</strong> Eight and twelve engines did no more (1,220 and 1,090), because the engines and PostgreSQL shared the eight cores of one machine. The leader was not the limit. With twelve engines, it used about a third of a core.</li>
+<li><strong>When more engines bring nothing</strong>, look at PostgreSQL first. Give it a machine of its own with fast disks, keep the round trip short, and check <em>Database connections</em>. Then let short Sutras that answer a caller run in memory, and keep less step data in the history. Add engines after that.</li>
+<li><strong>If the leader is killed</strong> under load, another engine led after 18 seconds in our tests with four engines. All 900 runs were done, and no step ran twice.</li>
+<li><strong>More engines</strong> help if callers reach all of them, as behind a load balancer. With REST calls spread over the gateways, four engines did about twice the durable steps of one, and in memory 1,870 against 970. If every run starts on one engine, for example from a single timer, the others help only with the steps that follow, and not at all with in-memory runs.</li>
 <li><strong>Bigger outputs cost more</strong>, because each step writes its own output and reads the earlier ones. The outputs are kept apart from the run state. Therefore one engine on PostgreSQL ran 145 steps a second with 64 KB outputs (60 before), 40.7 with 256 KB (14.3) and 7.7 with 1 MB (2.6). If steps pass on large data, keep the data in a file or a table and pass its name, or stream it.</li>
 <li>No run failed and none was lost in any scenario, including the one where an engine was killed.</li>
 </ul>

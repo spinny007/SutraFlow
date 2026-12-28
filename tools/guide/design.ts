@@ -305,7 +305,7 @@ const BASE: Chapter[] = [
 </ul>
 <p class="h">Safe to repeat, long work and long lists</p>
 <ul>
-<li>A POST that creates something <strong>should</strong> be safe to repeat. Let the caller send a key of its own, such as an order number or an <code>Idempotency-Key</code> header, and keep it with the result. If the same key arrives again, return the first result. A unique key in the database makes sure of it even when both calls arrive in the same second.</li>
+<li>A POST that creates something <strong>should</strong> be safe to repeat. Let the caller send a key of its own, such as an order number or an <code>Idempotency-Key</code> header, and switch on <em>Protection against double starts</em> in the trigger. If the same key arrives again, even in the same second, the caller gets the answer of the first run. A unique key in your own table is still a good second line of defence.</li>
 <li>Work that takes longer than a few seconds <strong>must</strong> answer 202 with a job id at once, and carry on after the reply. Place [[httpResponse]] early, or use [[callProcess]] without waiting, and let a <code>GET /v1/jobs/:id</code> service report the progress. Raising <em>Reply wait</em> is the last resort.</li>
 <li>Lists <strong>should</strong> come in pages with a maximum size (<code>?limit=50&amp;after=A-1001</code>) and be filtered by query parameters. A list that returns everything works well until there is a lot of everything.</li>
 <li>You <strong>should</strong> set <em>Max body size</em> to what the service really needs. It is 1024 KB by default. Larger documents are better uploaded as files.</li>
@@ -375,6 +375,7 @@ const BASE: Chapter[] = [
 <tr><td>If the engine stops during this step</td><td><strong>Must</strong> be <em>Fail</em> on a step that pays, orders or sends and has no idempotency key. <em>Run again</em> for all others.</td><td>Step Settings</td></tr>
 <tr><td>What counts as failure</td><td><strong>Should</strong>: <em>Fail on</em> 4xx or 5xx (the default) and the error output connected; handle the 404 you expect as data, not as an error.</td><td>[[httpRequest]] <em>Fail on</em></td></tr>
 <tr><td>A system that keeps failing</td><td><strong>Should</strong>: the connection's circuit breaker, so calls stop for a while instead of piling up.</td><td>HTTP connection</td></tr>
+<tr><td>How many in a minute</td><td><strong>Should</strong>: <em>Requests per minute</em> on a connection to a service that counts your calls, a little below what it allows. All engines share the number, and steps wait without using up their retries.</td><td>Connection</td></tr>
 <tr><td>How much at once</td><td><strong>Should</strong>: a connection limit (<em>Maximum concurrent activities</em>) on systems with a capacity: across all engines, steps wait for a place instead of overloading it (<a href="#ch-connection-limits">Connection limits</a>).</td><td>Connection</td></tr>
 <tr><td>Answers</td><td><strong>Should</strong>: a response schema, so the mapping after the call is checked and documented.</td><td>[[httpRequest]] <em>Response schema</em></td></tr>
 </tbody></table>
@@ -387,7 +388,7 @@ const BASE: Chapter[] = [
     id: 'dg-services', title: 'Social media, websites and mailboxes',
     html: `
 <p>When a Sutra writes a wrong value into a table, you correct it before anybody has seen it. When it posts the same offer three times on the shop's Facebook page, a few thousand people have seen it, and some of them have already written a comment.</p>
-<p>That is what sets these steps apart: WhatsApp, Telegram, Discord, Facebook, LinkedIn, X, YouTube, GitHub, WordPress, Joomla and email all speak to people outside, in your name. Everything in <a href="#ch-dg-calling">Calling other services</a> applies here too. The following rules come on top.</p>
+<p>That is what sets these steps apart: WhatsApp, Telegram, Discord, Facebook, LinkedIn, X, YouTube, GitHub, WordPress, Joomla and email all speak to people outside, in your name. Slack, Teams and Jira speak to your own team, and a team that gets forty messages in a night stops reading them. Everything in <a href="#ch-dg-calling">Calling other services</a> applies here too. The following rules come on top.</p>
 <p class="h">Publishing and sending</p>
 <table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Why</th></tr></thead><tbody>
 <tr><td>Sending twice</td><td><strong>Must</strong>: no retries on a step that posts, comments or sends: 0 in its Settings when the Sutra tuning sets retries for all steps. Connect its error output to a person or an alert instead.</td><td>When the answer is lost, the post may be out already. The steps do not repeat it by themselves; a retry you set would.</td></tr>
@@ -398,6 +399,16 @@ const BASE: Chapter[] = [
 <tr><td>Text</td><td><strong>Should</strong>: a text for each service, checked for length before the approval.</td><td>A person approves what will really appear.</td></tr>
 <tr><td>Pictures and videos</td><td><strong>Should</strong>: files on the server, not data in the run; delete them at the end.</td><td>Large files are streamed from disk, so memory stays small.</td></tr>
 </tbody></table>
+<p class="h">Slack, Teams and Jira: talking to your own team</p>
+<table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
+<tr><td>A message or an issue</td><td><strong>Should</strong>: a message for what somebody should know now, and an issue for work that must not be forgotten. A message scrolls away, but an issue has an owner and a status.</td><td>[[slack]] or [[teamsCard]]; [[jira]]</td></tr>
+<tr><td>The same error many times</td><td><strong>Must</strong>: one issue for one problem. Repetitions add a comment, and the team is told once.</td><td>[[jira]] <em>Only one open issue for</em>; sample <em>Error to Jira</em></td></tr>
+<tr><td>A decision by button</td><td><strong>Must</strong>: name the people who may press it, and check in the Sutra whether the matter is still open. Two people can press at the same time.</td><td>[[slackTrigger]] <em>Who may press or use commands</em></td></tr>
+<tr><td>A button or an approval</td><td><strong>Should</strong>: a button in Slack for quick decisions with small consequences. For money, access and anything that an auditor may ask about, use [[approval]], which records who decided and why.</td><td>[[slack]]; [[approval]]</td></tr>
+<tr><td>At once or at intervals</td><td><strong>Should</strong>: at once when a person waits for the answer, and at intervals for everything else. Starting at once needs one Slack app for each server.</td><td>[[slackTrigger]] <em>How messages arrive</em></td></tr>
+<tr><td>Figures about people</td><td><strong>Must not</strong>: rank people by the number of their issues. Use the workload to help somebody who has too much.</td><td>[[jiraReport]]</td></tr>
+<tr><td>Teams cards</td><td><strong>Should</strong>: an account of the organisation makes the workflow. It belongs to the person who made it, and it stops when their account ends.</td><td>[[teamsCard]]</td></tr>
+</tbody></table>
 <p class="h">Listening</p>
 <p>The other direction needs just as much thought. People will write to your bot at night, in capitals and in three languages, and sometimes the one writing is your own Sutra.</p>
 <table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
@@ -406,6 +417,7 @@ const BASE: Chapter[] = [
 <tr><td>How often to check</td><td><strong>Must</strong>: count the calls of a day against what the service allows: checks a day, times one call for the check and one for each post watched.</td><td>[[youtubeTrigger]], [[linkedinTrigger]]</td></tr>
 <tr><td>A service that charges for each call</td><td><strong>Must</strong>: set a spending limit at the service before the first deployment, and work out the cost of a month. Ask only for what the Sutra uses.</td><td>[[x]], [[xTrigger]]: a post with a link costs 0.20 US dollars, one without 0.015. The names of authors cost more than the posts.</td></tr>
 <tr><td>An order that comes in twice</td><td><strong>Must</strong>: save the order number as the key of your own record, and add the order only when it is not there yet.</td><td>[[wixTrigger]] starts one run for each order. The key also protects you when somebody runs a failed run again.</td></tr>
+<tr><td>A shop that sends its orders itself</td><td><strong>Should</strong>: <em>Webhook and check</em> when a person waits for the order, with the check left on. Messages get lost, and the check finds what is missing.</td><td>[[woocommerceTrigger]] <em>How events arrive</em></td></tr>
 <tr><td>One listener</td><td><strong>Must</strong>: a bot or mailbox of its own for each environment.</td><td>Two servers on one Telegram bot take each other's messages; test and production on one mailbox do too.</td></tr>
 <tr><td>Text from strangers</td><td><strong>Must</strong>: treat it as data. Validate what you take from it, and never let it choose a file, an address or a tool.</td><td>[[validate]]; the AI guard before a model</td></tr>
 <tr><td>A handled email</td><td><strong>Should</strong>: move it to a folder only after the work succeeded.</td><td>[[mailbox]]</td></tr>
@@ -473,7 +485,7 @@ const BASE: Chapter[] = [
 <tr><td>Process manager (orchestration)</td><td>A business process across systems</td><td>A parent Sutra calling sub-Sutras with [[callProcess]], waiting where needed</td></tr>
 <tr><td>Saga with compensation</td><td>Several systems, no shared transaction</td><td>Each step has an undo step; on failure, run the undo steps of what succeeded, in reverse (<a href="#ch-dg-errors">Error handling</a>)</td></tr>
 <tr><td>Guaranteed delivery</td><td>A message must not be lost</td><td>Durable Sutras, persistent broker messages, acknowledgement after success</td></tr>
-<tr><td>Idempotent receiver</td><td>The same message may arrive twice</td><td>[[busSubscribe]] <em>Deduplicate</em> with a duplicate key; a unique business key in the database</td></tr>
+<tr><td>Idempotent receiver</td><td>The same message may arrive twice</td><td>[[busSubscribe]] <em>Deduplicate</em> with a duplicate key; <em>Protection against double starts</em> in [[restService]] and [[soapService]]; the <em>Duplicate key</em> of [[callProcess]]; a unique business key in the database</td></tr>
 <tr><td>Dead-letter channel</td><td>A message that cannot be processed</td><td><em>On failure: reject (dead-letter)</em> after <em>Maximum redeliveries</em>; a Sutra that watches the dead-letter queue</td></tr>
 <tr><td>Human task</td><td>A person must decide</td><td>[[approval]], [[askPerson]]</td></tr>
 <tr><td>Wire tap</td><td>See traffic without changing it</td><td>[[log]] with business keys, or a copy to a channel</td></tr>
@@ -644,9 +656,9 @@ const BASE: Chapter[] = [
 <tr><td>Circuit breaker</td><td>Hammering at a system that is down</td><td>The HTTP connection. After several failures it stops calling for a while</td></tr>
 <tr><td>Bulkhead</td><td>One system or Sutra that takes everything, as one leak would sink a ship without walls inside</td><td>The connection limit (<em>Maximum concurrent activities</em>) and <em>Runs at once</em> of a Sutra</td></tr>
 <tr><td>Back pressure</td><td>A fast sender that floods a slow receiver</td><td>A queue between them. Streamed batches pause by themselves, and <em>Runs at once</em> lets runs wait in line</td></tr>
-<tr><td>Rate limits and plans</td><td>Callers who ask for too much</td><td>Policies and plans of the gateway</td></tr>
+<tr><td>Rate limits and plans</td><td>Callers who ask for too much, and services that refuse you when you do</td><td>Policies and plans of the gateway; <em>Requests per minute</em> on the connection. Both count for all engines together</td></tr>
 <tr><td>Durable runs</td><td>An engine or a server that stops</td><td>Durable execution. The next steps continue on another engine</td></tr>
-<tr><td>Safe to repeat</td><td>Doing things twice after a retry or a second delivery</td><td>Business keys, deduplication and upserts</td></tr>
+<tr><td>Safe to repeat</td><td>Doing things twice after a retry or a second delivery</td><td>Keys against double starts, business keys, deduplication and upserts</td></tr>
 </tbody></table>
 <p class="h">Performance</p>
 <p>When a Sutra feels slow, everybody has a theory. Measure before you believe one.</p>
@@ -704,11 +716,11 @@ const BASE: Chapter[] = [
 <tr><td>Reuse</td><td>Shared logic in called Sutras with input and result schemas and a Return on every path; callers follow the called Sutra's input contract</td><td><a href="#ch-dg-subsutras">Reusable logic</a></td></tr>
 <tr><td>Contracts</td><td>A schema on every entry point; input validated at the door; schema change impact checked</td><td><a href="#ch-dg-contracts">Contracts</a></td></tr>
 <tr><td>Configuration</td><td>Nothing environment-specific in steps; secrets only in the vault</td><td><a href="#ch-dg-config">Configuration</a></td></tr>
-<tr><td>REST</td><td>Resource paths, right methods and status codes, the standard error body, paging, 202 for long work</td><td><a href="#ch-dg-rest">REST</a></td></tr>
+<tr><td>REST</td><td>Resource paths, right methods and status codes, the standard error body, paging, 202 for long work, protection against double starts on every POST that creates something</td><td><a href="#ch-dg-rest">REST</a></td></tr>
 <tr><td>SOAP</td><td>WSDL first; faults for errors; WS-Security or mutual TLS</td><td><a href="#ch-dg-soap">SOAP</a></td></tr>
 <tr><td>Security</td><td>A policy on every entry point; HTTPS; scopes; authorisation by caller inside; rate limits; trusted proxies listed when behind one</td><td><a href="#ch-dg-api-security">API security</a></td></tr>
-<tr><td>Calls out</td><td>Own connection identity; timeout; retries only when safe; error output; limits on systems with a capacity</td><td><a href="#ch-dg-calling">Calling services</a></td></tr>
-<tr><td>Public steps</td><td>No retries on steps that post or send; the id saved and looked up first; a person approves; no Sutra that starts itself; an owner and a date for each token</td><td><a href="#ch-dg-services">Social media, websites and mailboxes</a></td></tr>
+<tr><td>Calls out</td><td>Own connection identity; timeout; retries only when safe; error output; limits on systems with a capacity; requests per minute where the service counts</td><td><a href="#ch-dg-calling">Calling services</a></td></tr>
+<tr><td>Public steps</td><td>No retries on steps that post or send; the id saved and looked up first; a person approves; one issue or message for one problem; no Sutra that starts itself; an owner and a date for each token</td><td><a href="#ch-dg-services">Social media, websites and mailboxes</a></td></tr>
 <tr><td>Messaging</td><td>Safe to repeat; deduplication; a dead-letter path; persistent delivery; correlation ids</td><td><a href="#ch-dg-messaging">Messaging</a></td></tr>
 <tr><td>Files and batch</td><td>Stable files; processed and error folders; big files streamed; step data none for streaming</td><td><a href="#ch-dg-batch">Files and batch</a></td></tr>
 <tr><td>Data</td><td>Parameters; transactions for changes that belong together; idempotent writes</td><td><a href="#ch-dg-data">Databases</a></td></tr>

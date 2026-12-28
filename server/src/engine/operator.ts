@@ -52,6 +52,12 @@ export class Operator {
     if (run.row.status !== 'failed') throw new Error(`Only failed runs can be run again (this one is ${run.row.status})`);
     let count = 0;
     await this.ports.store().transaction(`run:${runId}`, async tx => {
+      // A failed run frees its key. Once another run has it, running this one again would be the double start.
+      if (run.row.start_key) {
+        const { scope, k } = JSON.parse(run.row.start_key);
+        const other = await tx.get<{ run_id: string }>('select run_id from start_keys where scope = ? and k = ? and run_id <> ? and expires_at > ?', scope, k, runId, Date.now());
+        if (other) throw new Error(`Run ${other.run_id} was started with the same key after this one failed, so this run is not run again`);
+      }
       const failed = await tx.all<TaskRow>(`select * from tasks where run_id = ? and status = 'failed' order by id`, runId);
       if (!failed.length) throw new Error('This run did not fail on a step (it was stopped on purpose), so there is no step to run again');
       count = failed.length;
@@ -85,6 +91,8 @@ export class Operator {
     const promoted: string[] = [];
     for (const id of flows) {
       const max = Number(sutraTuning(id).maxRuns) || 0;
+      // Without a limit nothing new is queued: no lock for the runs of the Sutra to wait for each other (2.2.8).
+      if (!max && !(await store.get(`select 1 as x from runs where flow_id = ? and status = 'queued' limit 1`, id))) continue;
       await store.transaction(`flow:${id}`, async tx => {
         let active = Number((await tx.get<any>(`select count(*) n from runs where flow_id = ? and status in ('running', 'waiting', 'paused') and stage = 'runtime'`, id))?.n || 0);
         while (max === 0 || active < max) {
@@ -139,6 +147,8 @@ export class Operator {
         try { const child = JSON.parse(row.wait).child; if (child) children.push(child); } catch { /* ignore malformed old wait state */ }
       }
       await this.ports.cancelOpen(tx, runId);
+      // A called run that other runs wait for too (the same Duplicate key) goes on.
+      for (const child of [...children]) if (await tx.get(`select 1 as x from tasks where status = 'waiting' and wait like ?`, `%"child":"${child}"%`)) children.splice(children.indexOf(child), 1);
       run.state.logs.push({ t: now(), level: 'warn', msg: reason ? `Run cancelled: ${reason}` : 'Run cancelled' });
       await this.ports.saveState(tx, runId, run.state);
       await tx.run(`update runs set status = 'cancelled', finished_at = ?${reason ? ', error = ?' : ''} where id = ?`, now(), ...(reason ? [reason] : []), runId);

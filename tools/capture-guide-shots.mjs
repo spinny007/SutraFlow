@@ -32,8 +32,8 @@ const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
 // --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social or sites.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites or mongodb.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -510,6 +510,44 @@ async function main() {
         await shot('x-account', end);
       } finally { await removeProject(project); await go('#designer'); }
     };
+    // MongoDB (2.2.8): two kinds of sign-in, and the bulk write sample tested against a real database: SUTRA_GUIDE_MONGO_URI (never shown).
+    const mongoShots = async () => {
+      const uri = process.env.SUTRA_GUIDE_MONGO_URI;
+      if (!uri) { console.log('MongoDB pictures left out: set SUTRA_GUIDE_MONGO_URI'); return; }
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Shop data' });
+        await call('POST', '/api/projects/' + p.id + '/samples', { ids: ['mongobulk'] });
+        const now = (await (await fetch('/api/projects')).json()).find(x => x.id === p.id);
+        const vars = now.config.variables.filter(v => v.name !== 'MONGODB_URI');
+        await call('PUT', '/api/projects/' + p.id, { name: p.name, config: { variables: [...vars, { name: 'MONGODB_URI', type: 'secret', value: 'MONGODB_URI' }, { name: 'SHOP_DB_PASSWORD', type: 'secret', value: '' }, { name: 'SHOP_CLIENT_SECRET', type: 'secret', value: '' }] } });
+        await call('PUT', '/api/secrets/MONGODB_URI', { value: ${JSON.stringify(uri)} });
+        const add = (name, config) => call('POST', '/api/resources', { kind: 'mongodb', name, project_id: p.id, config: { host: 'cluster0.example.mongodb.net', srv: true, tlsEnabled: true, database: 'shop', ...config } });
+        await add('Shop database', { authMode: 'username/password', username: 'shop_app', passwordSecret: '{{gv.SHOP_DB_PASSWORD}}' });
+        await add('Shop database, company sign-in', { authMode: 'client ID and secret', tokenUrl: 'https://login.microsoftonline.com/contoso.example/oauth2/v2.0/token', clientId: '00000000-1111-2222-3333-444444444444', clientSecretSecret: '{{gv.SHOP_CLIENT_SECRET}}', scope: 'api://shop-database/.default' });
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      try {
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1300, deviceScaleFactor: 1, mobile: false });
+        await go('?mongo#resources');
+        const form = async (name, last) => js(`${H} [...document.querySelectorAll('.list li button')].find(b => b.textContent.trim().startsWith('MongoDB'))?.click(); await wait(700); [...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('${name}'))?.click(); await wait(900);
+          const box = [...document.querySelectorAll('select')].find(s => [...s.options].some(o => o.text === 'client ID and secret')); if (!box) throw new Error('No form: ' + document.body.innerText.slice(0, 600));
+          const label = t => [...document.querySelectorAll('label')].find(l => l.textContent.trim().startsWith(t)); document.querySelector('header')?.style.setProperty('display', 'none'); label('Authentication conf').scrollIntoView({ block: 'start' }); await wait(400); if (!label('${last}')) throw new Error('Labels: ' + box.value + ' | ' + [...document.querySelectorAll('label')].map(l => l.textContent.trim().slice(0, 30)).join(' | '));
+          const a = box.getBoundingClientRect(), b = label('${last}').getBoundingClientRect(); return { x: Math.round(a.left - 14), y: Math.round(a.top - 34), width: Math.round(a.width + 28), height: Math.round(b.top - a.top + 28) };`);
+        await shot('mongodb-password', await form('Shop databaseX'.slice(0, 13), 'Authentication database'));
+        await go('?mongo1#resources');
+        await shot('mongodb-client', await form('Shop database, company', 'CA certificate'));
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
+        await go('?mongo2#designer');
+        await js(`${H} if (!await openFlow('Sample: MongoDB shop stock in one request')) throw new Error('No sample'); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800); node('Changes of the day').querySelector('.anode').click(); await wait(500); tab('Input').click(); await wait(1200);
+          [...document.querySelectorAll('.side *')].filter(x => x.textContent.trim() === 'Operations (JSON array)').at(-1).click(); await wait(1200);
+          const box = [...document.querySelectorAll('textarea')].find(x => x.value.includes('insertOne')); let y = box; for (let i = 0; i < 4; i++) { y.style.height = '400px'; y.style.maxHeight = 'none'; if (y.parentElement.offsetHeight >= 400) break; y = y.parentElement; } await wait(400);`);
+        await shot('mongodb-bulk');
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 880, deviceScaleFactor: 1, mobile: false });
+        await js(`${H} btn('▶ Test')?.click(); for (let i = 0; i < 120 && !/Test run: (done|failed)/.test(document.body.innerText); i++) await wait(500); if (!/Test run: done/.test(document.body.innerText)) throw new Error('The sample did not finish'); await wait(500); node('Changes of the day').querySelector('.anode').click(); await wait(500); tab('Output').click(); await wait(1200);`);
+        await shot('mongodb-bulk-result');
+      } finally { await removeProject(project); await go('#designer'); }
+    };
+    if (ONLY === 'mongodb') { await mongoShots(); ws.close(); return; }
     if (ONLY === 'sites') { await siteShots(); ws.close(); return; }
     if (ONLY === 'social') { await socialShots(); ws.close(); return; }
     if (ONLY === 'raml') { await ramlShots(); ws.close(); return; }
@@ -519,6 +557,7 @@ async function main() {
     await connectorShots();
     await socialShots();
     await siteShots();
+    await mongoShots();
 
     // 1. Designer with palettes.
     await js(`${H} await openFlow('Order lookup API'); document.querySelector('.react-flow__pane')?.click(); await wait(300);`);

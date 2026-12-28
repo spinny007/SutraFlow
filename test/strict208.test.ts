@@ -76,7 +76,7 @@ test('all JSON/XML parsers, renderers and typed mappers reject On without a sche
   const f=saveFlow(undefined,doc,pid);deploy(f.id);
   input.config.validateBody='reject invalid';
   assert.match(validateDoc(doc,pid).errors.join(';'),/body schema/);
-  q.run('update flow_versions set doc = ? where flow_id = ?',JSON.stringify(doc),f.id);rebuildRoutes();
+  q.run('update flow_versions set doc = ? where flow_id = ?',JSON.stringify(doc),f.id);q.run('update deployments set deployed_at = ? where flow_id = ?',new Date().toISOString()+f.id,f.id);rebuildRoutes(); // Published versions are kept in memory: a new deployment reads them again.
   const before=q.get<any>('select count(*) as n from runs where flow_id = ?',f.id).n;
   if(type==='wsService'){
    const ws=new WebSocket(env.http.replace('http','ws')+'/strict208/wsService');

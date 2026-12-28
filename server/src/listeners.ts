@@ -21,7 +21,7 @@ import { deployedFlows } from './flows.js';
 import { listFiles } from './palettes/file.js';
 import { parseValidatedContent } from './palettes/fileformat.js';
 import { schemaTree } from './schemas.js';
-import { effectiveVariables, engineVariableValues } from './projects.js';
+import { variablesOnce } from './projects.js';
 import { resolveSettings } from './settings.js';
 import { q } from './db.js';
 import { asyncDatabase } from './asyncdb.js';
@@ -51,6 +51,8 @@ export interface ListenerContext {
   status(state: 'ok' | 'error', message: string): void;
   /** The outside system could not be reached or refused (2.2.4): counted; after the last retry the trigger goes on or pauses. */
   failed(error: unknown): void;
+  /** The outside system is reached again: the next check does not wait for the time of the last failure (2.2.8). */
+  back(): void;
   /**
    * The connection of a listener that had started was lost for good (2.2.2): it is stopped and started
    * again, with the same waits as a start that failed. For clients that do not reconnect by themselves.
@@ -183,6 +185,7 @@ async function rebuild(all: boolean, since: number) {
   const refused = new Set<string>();
   const secretsNow = new Map(listSecrets().map(s => [s.name, s.updated_at]));
   const holds = new Map(listHolds().map(h => [`${h.flowId}:${h.nodeId}`, h]));
+  const vars = variablesOnce();
   for (const d of deployedFlows()) {
     if (d.doc.nodes.filter(n => engine.activity(n.type)?.trigger).length > 1) {
       for (const n of d.doc.nodes.filter(n => starters.has(n.type))) {
@@ -197,7 +200,7 @@ async function rebuild(all: boolean, since: number) {
       if (hold && hold.version === Number(d.version)) { refused.add(`${d.flowId}:${n.id}`); if (hold.cause !== 'upgrade') wasPaused.add(`${d.flowId}:${n.id}`); listenerStatus.set(`${d.flowId}:${n.id}`, pausedState(hold)); continue; }
       // Trigger settings (folders, topics, queues…) may use project and engine variables.
       const act = engine.activity(n.type);
-      const resolved = act ? { ...n, config: resolveSettings(act.fields, n.config, { gv: effectiveVariables(d.projectId).values, ev: engineVariableValues() }) } : n;
+      const resolved = act ? { ...n, config: resolveSettings(act.fields, n.config, vars(d.projectId)) } : n;
       // What the listener was started with: its version, settings as resolved now and the connections it
       // uses as they are now. The same fingerprint keeps it running; any difference starts it again.
       const used = act ? connectionsUsed(selectedConnections(act.fields, resolved.config || {}), secretsNow) : [];
@@ -272,6 +275,7 @@ async function rebuild(all: boolean, since: number) {
     const ctx: ListenerContext = {
       flowId: d.flowId, projectId: d.projectId, version: d.version, doc: d.doc, node: resolved, status,
       failed: error => { count(error); },
+      back: () => { entry.retryAt = 0; },
       lost: message => {
         // Once per start: a cut connection reports itself more than once (its channel, its socket).
         const stop = entry.stop;

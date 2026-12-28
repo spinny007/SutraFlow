@@ -184,7 +184,7 @@ test('every setting of the new steps and connections can be a project variable',
     OP: ['string', 'send text'], TO: ['string', '919812345678'], PREVIEW: ['boolean', false], ROUTE: ['string', 'wa/by-variable'], ON: ['boolean', true], FROM: ['string', '919812345678'],
     PAGE: ['string', '300'], HOW: ['string', 'signed messages'], FBPATH: ['string', 'fb/by-variable'], PROVIDER: ['string', 'facebook'], CLIENTID: ['string', 'app1'] }) as any } }).id;
   const config = { phoneNumberId: '{{gv.NUMBER}}', accountId: '{{gv.ACCOUNT}}', tokenSecret: '{{gv.TOKEN}}', appSecret: '{{gv.APPSECRET}}', verifySecret: '{{gv.VERIFYTEXT}}', apiVersion: '{{gv.VERSION}}', apiBase: '{{gv.API}}', timeoutMs: '{{gv.WAIT}}' };
-  assert.deepEqual(Object.keys(config), RESOURCE_KINDS.find(k => k.kind === 'whatsapp')!.fields.map(f => f.k).filter(k => k !== 'maxConcurrentTasks'), 'every field of the connection is tried');
+  assert.deepEqual(Object.keys(config), RESOURCE_KINDS.find(k => k.kind === 'whatsapp')!.fields.map(f => f.k).filter(k => k !== 'maxConcurrentTasks' && k !== 'requestsPerMinute'), 'every field of the connection is tried');
   const c = res('whatsapp', config, p); seen = []; answer = sentOk;
   const r = await run('whatsapp', { connection: c.id, op: '{{gv.OP}}', to: '{{gv.TO}}', text: 'hi', preview: '{{gv.PREVIEW}}' }, p);
   assert.ok(r.ok, r.error); assert.equal(seen[0].path, '/v26.0/1001/messages'); assert.equal(seen[0].json.text.preview_url, false);

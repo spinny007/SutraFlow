@@ -1,0 +1,127 @@
+{
+  "label": "AMD Ryzen 7 7435HS, 16 threads, 24 GB",
+  "at": "2026-12-28T05:01:19.141Z",
+  "database": "PostgreSQL",
+  "node": "v24.21.0",
+  "settings": {
+    "SUTRA_PG_POOL": "5"
+  },
+  "scenarios": [
+    {
+      "engines": 1,
+      "kb": 0.1,
+      "exec": "memory",
+      "kill": false,
+      "spread": true,
+      "dbLatencyMs": null,
+      "dbRttMs": 0.4,
+      "runs": 3000,
+      "steps": 10,
+      "workers": 16,
+      "cpus": null,
+      "mem": null,
+      "seconds": 33.9,
+      "startSeconds": 33.9,
+      "runsPerSec": 88.5,
+      "stepsPerSec": 973.6,
+      "failed": 0,
+      "repeated": 0,
+      "byEngine": {
+        "load-0": 33000
+      },
+      "cpuByEngine": {
+        "load-0": 1.06
+      },
+      "leader": "load-0",
+      "takeoverMs": null,
+      "startErrors": 0,
+      "startsLost": 0,
+      "stepMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 1
+      },
+      "queueMs": {
+        "p50": 11,
+        "p95": 61,
+        "p99": 83
+      },
+      "runMs": {
+        "p50": 194,
+        "p95": 233,
+        "p99": 261
+      },
+      "engineCpuCores": 1.06,
+      "engineMaxMemMb": 504,
+      "db": {
+        "maxConns": 9,
+        "maxLockWaits": 0,
+        "avgLockWaits": 0,
+        "maxTxSeconds": 0.476,
+        "avgTps": 300
+      },
+      "dbMb": 54.2
+    },
+    {
+      "engines": 4,
+      "kb": 0.1,
+      "exec": "memory",
+      "kill": false,
+      "spread": true,
+      "dbLatencyMs": null,
+      "dbRttMs": 0.3,
+      "runs": 3000,
+      "steps": 10,
+      "workers": 16,
+      "cpus": null,
+      "mem": null,
+      "seconds": 17.6,
+      "startSeconds": 17.6,
+      "runsPerSec": 170.2,
+      "stepsPerSec": 1872.3,
+      "failed": 0,
+      "repeated": 0,
+      "byEngine": {
+        "load-2": 8250,
+        "load-1": 8250,
+        "load-3": 8250,
+        "load-0": 8250
+      },
+      "cpuByEngine": {
+        "load-0": 1.04,
+        "load-1": 1.03,
+        "load-2": 1.05,
+        "load-3": 1.04
+      },
+      "leader": "load-0",
+      "takeoverMs": null,
+      "startErrors": 0,
+      "startsLost": 0,
+      "stepMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 1
+      },
+      "queueMs": {
+        "p50": 0,
+        "p95": 1,
+        "p99": 1
+      },
+      "runMs": {
+        "p50": 17,
+        "p95": 23,
+        "p99": 29
+      },
+      "engineCpuCores": 4.16,
+      "engineMaxMemMb": 369,
+      "db": {
+        "maxConns": 29,
+        "maxLockWaits": 0,
+        "avgLockWaits": 0,
+        "maxTxSeconds": 0.358,
+        "avgTps": 574
+      },
+      "dbMb": 54.5
+    }
+  ]
+}

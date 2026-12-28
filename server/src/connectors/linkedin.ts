@@ -53,7 +53,7 @@ export function linkedinClient(id: string, o: { signal?: AbortSignal } = {}) {
     let a: HttpResult;
     try {
       // A POST whose answer is lost is not repeated: the post or comment may already be out.
-      a = await httpCall({
+      a = await httpCall({ ownLimits: true,
         method, url: providerUrl(r, LINKEDIN_API, `${LINKEDIN_API}/${address}`), timeoutMs: callTimeout(r, x.timeoutMs), signal: o.signal, retryConnect: true, parse: 'auto',
         headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...versionHeaders, ...(x.json === undefined ? {} : { 'content-type': 'application/json' }), ...(x.headers || {}) },
         body: x.json === undefined ? undefined : JSON.stringify(x.json),
@@ -66,7 +66,7 @@ export function linkedinClient(id: string, o: { signal?: AbortSignal } = {}) {
       : a.status === 426 || /NONEXISTENT_VERSION|VERSION_MISSING/.test(String(a.body?.code)) ? `LinkedIn does not support API version ${versionHeaders['linkedin-version']} any more. Set a newer one, year and month, as API version on the connection`
       : a.status === 429 ? 'the number of calls LinkedIn allows for a day is used up. It starts again at midnight UTC' : '';
     const text = `LinkedIn ${what} failed (${a.status}): ${plain}${plain && said ? '. LinkedIn says: ' : ''}${said}`;
-    if (a.status === 429) throw new ServiceLimit(text, Math.min(Date.now() + 3600000, new Date().setUTCHours(24, 0, 0, 0)));
+    if (a.status === 429) throw new ServiceLimit(text, Math.min(Date.now() + 3600000, new Date().setUTCHours(24, 0, 0, 0)), false);
     throw new LinkedInError(text, a.status);
   };
   /** The signed-in person. */

@@ -31,6 +31,7 @@
  *   --workers 16         steps at once per engine  --start 32       runs started in parallel by this tool
  *   --cpus 1 --mem 512   limit each engine to N CPU cores and an old-space of MB (small-server emulation)
  *   --kill               kill one engine (the last) when a third of the runs are done, then check recovery
+ *   --kill leader        the same with the engine that leads; the time until another one leads is measured
  *   --soak 10            a soak test of N minutes (timers, waits, failures, retries, a redeploy) instead
  *   --label text         name of this machine or profile in the report
  *   --out file.json      write the results (a Markdown table is printed too)
@@ -246,8 +247,8 @@ async function scenario({ engines, kb, kill, exec = 'durable' }) {
           try {
             if (flag('spread')) {
               const r = await fetch(`${on.gateway}/bench`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n }) });
-              await r.arrayBuffer();
-              if (r.status >= 500) throw new Error(`gateway ${r.status}`);
+              const said = await r.text();
+              if (r.status >= 500) throw new Error(`gateway ${r.status}: ${said.slice(0, 160)}`);
             } else await api(on, 'POST', `/api/flows/${f.id}/run`, { input: { n } });
             break;
           } catch (e) {
@@ -260,12 +261,15 @@ async function scenario({ engines, kb, kill, exec = 'durable' }) {
       }
     };
     // --kill: one engine is killed while runs are still starting and running, a third of the way in.
-    let killed = false;
+    let killed = false, victim = procs[procs.length - 1], takeoverMs = null;
+    const leader = String((await q.all("select holder from leases where name = 'leader'"))[0]?.holder || 'load-0');
     const killer = (async () => {
       if (!kill || procs.length < 2) return;
       while (!killed) {
         const [r] = await q.all("select count(*) n from runs where status in ('done', 'failed', 'cancelled')");
-        if (Number(r.n) >= RUNS / 3) { killed = true; procs[procs.length - 1].p.kill('SIGKILL'); console.log(`  killed engine ${procs.length - 1} at ${r.n} runs done`); break; }
+        if (Number(r.n) >= RUNS / 3) { killed = true; victim = opt('kill') === 'leader' ? procs[Number(leader.split('-')[1])] : victim; victim.p.kill('SIGKILL'); const at = Date.now(); console.log(`  killed engine ${victim.i} at ${r.n} runs done`);
+          if (victim.p === procs[Number(leader.split('-')[1])].p) for (;;) { const [l] = await q.all("select holder from leases where name = 'leader'"); if (l && l.holder !== leader) { takeoverMs = Date.now() - at; break; } if (Date.now() - at > 60000) break; await sleep(50); }
+          break; }
         await sleep(50);
       }
     })();
@@ -278,7 +282,7 @@ async function scenario({ engines, kb, kill, exec = 'durable' }) {
       done = Number(r.n);
       if (done >= RUNS - lost) break;
       // An engine that stopped by itself ends the scenario at once, with the end of its log.
-      const dead = procs.find((e, i) => !alive(e) && !(killed && i === procs.length - 1));
+      const dead = procs.find(e => !alive(e) && !(killed && e === victim));
       if (dead) throw new Error(`engine ${dead.i} stopped: ${fs.readFileSync(dead.log, 'utf8').slice(-600)}`);
       if (Date.now() - t0 > 30 * 60000) throw new Error('scenario did not finish within 30 minutes');
       await sleep(200);
@@ -299,6 +303,7 @@ async function scenario({ engines, kb, kill, exec = 'durable' }) {
     const repeated = [...seen.values()].filter(n => n > 1).length;
     const byEngine = {}; for (const t of doneTasks) byEngine[t.owner || '?'] = (byEngine[t.owner || '?'] || 0) + 1;
     const cpuSec = procs.reduce((a, e, i) => a + (cpu1[i] ? cpu1[i].cpu - cpu0[i].cpu : 0), 0);
+    const cpuByEngine = Object.fromEntries(procs.map((e, i) => [`load-${e.i}`, cpu1[i] ? Math.round(((cpu1[i].cpu - cpu0[i].cpu) / elapsed) * 100) / 100 : null]));
     const mem = Math.max(...procs.map((e, i) => (cpu1[i] ? cpu1[i].mem : 0)));
     const [size] = db.url ? await q.all('select pg_database_size(current_database()) b') : [{ b: fs.statSync(path.join(dataDir, 'sutra.db')).size }];
     await q.end();
@@ -306,7 +311,7 @@ async function scenario({ engines, kb, kill, exec = 'durable' }) {
       engines, kb, exec, kill: !!kill, spread: flag('spread'), dbLatencyMs: Number(opt('db-latency', 0)) || null, dbRttMs: db.rttMs ?? null, runs: RUNS, steps: STEPS, workers: WORKERS, cpus: CPUS || null, mem: MEM || null,
       seconds: Math.round(elapsed * 10) / 10, startSeconds: Math.round((tStarted - t0) / 100) / 10,
       runsPerSec: Math.round((RUNS / elapsed) * 10) / 10, stepsPerSec: Math.round((doneTasks.length / elapsed) * 10) / 10,
-      failed, repeated, byEngine, startErrors, startsLost: lost,
+      failed, repeated, byEngine, cpuByEngine, leader, takeoverMs, startErrors, startsLost: lost,
       stepMs: { p50: pct(stepMs, 50), p95: pct(stepMs, 95), p99: pct(stepMs, 99) },
       queueMs: { p50: pct(waitMs, 50), p95: pct(waitMs, 95), p99: pct(waitMs, 99) },
       runMs: { p50: pct(runMs, 50), p95: pct(runMs, 95), p99: pct(runMs, 99) },

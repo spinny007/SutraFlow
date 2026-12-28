@@ -171,7 +171,7 @@ test('rules and channels: validation, a channel in use cannot go, rule check now
   assert.equal(chk.statusCode, 200);
   assert.equal(typeof chk.json().firing, 'boolean');
   const kinds = (await api('GET', '/api/alerts/kinds')).json();
-  assert.equal(kinds.length, 12, 'nine kinds, Engine health and Taking no work since 2.1.9, Trigger paused since 2.2.4');
+  assert.equal(kinds.length, 13, 'nine kinds, Engine health and Taking no work since 2.1.9, Trigger paused since 2.2.4, Database connections since 2.2.8');
 
   await api('POST', '/api/access/users', { username: 'val', password: 'Viewer-pass-55', mustChange: false, grants: [{ role: 'viewer', project: '' }] });
   const cookie = String((await srv.admin.inject({ method: 'POST', url: '/api/auth/login', payload: { username: 'val', password: 'Viewer-pass-55' }, headers: { 'x-sutra': '1' } })).headers['set-cookie']).split(';')[0];

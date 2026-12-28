@@ -23,6 +23,7 @@ interface Wait { task: number; since: number; reason: string; run?: string; step
 interface Use {
   id: string; name: string; kind: string; project: string | null; projectName: string;
   setting: string; limit: number; error?: string;
+  rateSetting: string; rate: number; requests: number; waitUntil?: number; waitReason?: string;
   active: number; steps: number; leases: number; waiting: number; oldestWaitMs: number;
   holders: Holder[]; waits: Wait[];
 }
@@ -61,7 +62,7 @@ export function Connections() {
   const list = data.data?.connections || [];
   return (
     <>
-      <PageHead title="Connection limits" sub="Connections with a Maximum concurrent activities limit, across all engines: what uses them now, what waits and why, and their use over time. Set a limit on the connection in the designer (Resources); a Project property ({{gv.NAME}}) can set it per server." />
+      <PageHead title="Connection limits" sub="Connections with a limit (Maximum concurrent activities or Requests per minute), across all engines: what uses them now, what waits and why, and their use over time. Set a limit on the connection in the designer (Resources); a Project property ({{gv.NAME}}) can set it per server." />
       <div className="c-filters">
         <div className="fld"><label htmlFor="cl-hours">Period</label>
           <select id="cl-hours" className="inp" value={hours} onChange={e => setHours(Number(e.target.value))}>
@@ -69,18 +70,21 @@ export function Connections() {
           </select></div>
       </div>
       <Err text={data.error} />
-      {data.data && !list.length && <Empty title="No connection has a limit">Open a connection in the designer (Resources) and set Maximum concurrent activities. 0 or empty means no limit.</Empty>}
+      {data.data && !list.length && <Empty title="No connection has a limit">Open a connection in the designer (Resources) and set Maximum concurrent activities or Requests per minute. 0 or empty means no limit.</Empty>}
       {list.length > 0 && (
         <table className="t c-table">
-          <thead><tr><th>Connection</th><th>Project</th><th>Limit</th><th>In use</th><th>Waiting</th><th>Longest wait</th></tr></thead>
+          <thead><tr><th>Connection</th><th>Project</th><th>At once</th><th>In use</th><th>Requests this minute</th><th>Waiting</th><th>Longest wait</th></tr></thead>
           <tbody>{list.map(c => (
             <tr key={c.id} aria-selected={open === c.id}>
               <td><button className="btn link c-name" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? '' : c.id)}><b>{c.name}</b></button> <span className="muted xs">{c.kind}</span>
                 {c.error && <div className="xs"><State kind="err">{c.error}</State></div>}</td>
               <td>{c.projectName}</td>
-              <td>{c.limit || '-'}{c.setting !== String(c.limit) && <div className="muted xs">set as <code>{c.setting}</code></div>}</td>
-              <td><State kind={c.limit && c.active >= c.limit ? 'warn' : 'ok'}>{c.active} of {c.limit || '-'}</State>
+              <td>{c.limit || '-'}{c.setting !== '' && c.setting !== String(c.limit) && <div className="muted xs">set as <code>{c.setting}</code></div>}</td>
+              <td>{c.limit ? <State kind={c.active >= c.limit ? 'warn' : 'ok'}>{c.active} of {c.limit}</State> : '-'}
                 {c.active > 0 && <div className="muted xs">{c.steps} steps, {c.leases} listener or background</div>}</td>
+              <td>{c.rate ? <State kind={c.requests >= c.rate ? 'warn' : 'ok'}>{c.requests} of {c.rate}</State> : '-'}
+                {c.rateSetting !== '' && c.rateSetting !== String(c.rate) && c.rate > 0 && <div className="muted xs">set as <code>{c.rateSetting}</code></div>}
+                {c.waitUntil && <div className="xs"><State kind="warn">Service asks to wait until {new Date(c.waitUntil).toLocaleTimeString()}</State></div>}</td>
               <td>{c.waiting ? <State kind="warn">{c.waiting}</State> : '0'}</td>
               <td>{c.waiting ? span(c.oldestWaitMs) : '-'}</td>
             </tr>
@@ -90,7 +94,8 @@ export function Connections() {
       {list.filter(c => c.id === open).map(c => (
         <section key={c.id} className="c-section">
           <h2>{c.name}</h2>
-          <UsageChart name={c.name} points={data.data?.history[c.id] || []} />
+          {c.waitUntil && <p>The service asked to wait until {new Date(c.waitUntil).toLocaleString()}: {c.waitReason}. Save the connection again to try earlier.</p>}
+          {c.limit > 0 && <UsageChart name={c.name} points={data.data?.history[c.id] || []} />}
           <h3>In use now</h3>
           {c.holders.length ? (
             <table className="t c-table"><thead><tr><th>What</th><th>Engine</th><th>Since</th></tr></thead>

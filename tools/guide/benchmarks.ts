@@ -46,17 +46,20 @@ function scenarios(r: any, caption: string) {
 
 export function benchmarksSection(root: string) {
   const parts = [
-    scenarios(read(root, 'async-after-local'), 'Asynchronous PostgreSQL storage, as today: REST calls spread over the engines'),
+    scenarios(read(root, 'cluster-228'), 'As today: one to twelve engines on PostgreSQL, REST calls spread over the engines'),
+    scenarios(read(root, 'memory-228'), 'As today: Sutras that run in memory, PostgreSQL'),
+    scenarios(read(root, 'sqlite-228'), 'As today: SQLite, one engine, durable and in memory'),
+    scenarios(read(root, 'async-after-local'), 'October 2026, asynchronous PostgreSQL storage: REST calls spread over the engines'),
     scenarios(read(root, 'async-before-local'), 'The same scenarios with the earlier, synchronous PostgreSQL connection'),
-    scenarios(read(root, 'async-after-remote'), 'As today, with the database on another machine (round trip measured in the table caption)'),
+    scenarios(read(root, 'async-after-remote'), 'October 2026, with the database on another machine (round trip measured in the table caption)'),
     scenarios(read(root, 'async-before-remote'), 'Earlier storage, with the database on another machine (the same proxy)'),
-    scenarios(read(root, 'async-after-64kb'), 'As today: one engine, 64 KB outputs per step'),
+    scenarios(read(root, 'async-after-64kb'), 'October 2026: one engine, 64 KB outputs per step'),
     scenarios(read(root, 'pg-before'), 'Before the load work: PostgreSQL'),
     scenarios(read(root, 'pg-after'), 'Earlier storage: PostgreSQL, durable and in memory'),
     scenarios(read(root, 'pg-spread'), 'Earlier storage: REST calls spread over the engines (as behind a load balancer)'),
     scenarios(read(root, 'pg-workers32'), 'Earlier storage: 32 steps at once on one engine'),
     scenarios(read(root, 'pg-1core'), 'Small server: one core and 512 MB per engine, PostgreSQL'),
-    scenarios(read(root, 'sqlite'), 'SQLite, one engine'),
+    scenarios(read(root, 'sqlite'), 'October 2026: SQLite, one engine'),
     scenarios(read(root, 'sqlite-1core'), 'Small server: one core and 512 MB, SQLite'),
   ].filter(Boolean);
   const k = read(root, 'pg-kill');
