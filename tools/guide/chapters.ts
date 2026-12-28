@@ -55,6 +55,14 @@ The password and URI lists show only Secret properties of the project and of the
 [[img:mongodb-password|Signing in with a user name and password: the host without a scheme, the user name, and the password in a Secret property.]]
 [[img:mongodb-client|Signing in with a client ID and secret: the token URL of the sign-in service, the client ID, the secret in a Secret property, and the scope.]]
 [[img:connection-mongodb|MongoDB Atlas after Test connection: URI secret mode, the whole mongodb+srv:// address held in one Secret property, TLS on, database amaron. The test changes no data.]]
+<p class="h" id="mongodb-address">When Atlas refuses the connection</p>
+<p>Atlas lets in only the internet addresses on its list. The address of a home or mobile connection can change, for example after a restart of the router. A connection that worked yesterday can then fail with <em>server refused the TLS connection</em>, although the password is right. Add the new address:</p>
+<ol>
+<li>Find the public address of the computer that <strong>SutraFlow</strong> runs on. Open a page such as <code>https://checkip.amazonaws.com</code> on that computer.</li>
+<li>In Atlas, open <em>Network Access</em> and choose <em>Add IP Address</em>. Type the address yourself: <em>Add Current IP Address</em> takes the address of your browser, and that can be a different one, for example with a VPN.</li>
+<li>Wait a minute until Atlas shows the entry as active, and choose <em>Test connection</em> again.</li>
+</ol>
+<p>Delete old addresses that you no longer use. For a production server, ask your provider for a fixed address, so that this does not happen.</p>
 <p class="h">When the test cannot find the server</p>
 <p>A <code>mongodb+srv://</code> address needs DNS look-ups that some networks block. If the test fails before signing in, either copy the standard <code>mongodb://</code> address (the list of hosts) from Atlas and use that, or ask an administrator to set <code>SUTRA_DNS_SERVERS</code> (for example <code>1.1.1.1</code>, or your organisation's DNS servers) in the environment file and restart SutraFlow. That setting changes only the look-ups SutraFlow makes, not the server's own DNS. Never switch TLS off to work around it.</p>
 <h3>The activities</h3>
