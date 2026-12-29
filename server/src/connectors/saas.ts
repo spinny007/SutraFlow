@@ -291,7 +291,7 @@ export const saasActivities: Activity[] = [
         case 'videos': return list(((await call(c, { method: 'GET', url: `${H}/videos`, query: { user_id: me.id, first } })).body.data || []).map((v: any) => ({ id: v.id, title: v.title, url: v.url, views: v.view_count, duration: v.duration, publishedAt: v.published_at, type: v.type })));
         case 'clips': return list(((await call(c, { method: 'GET', url: `${H}/clips`, query: { broadcaster_id: me.id, first } })).body.data || []).map((x: any) => ({ id: x.id, title: x.title, url: x.url, views: x.view_count, creator: x.creator_name, createdAt: x.created_at, duration: x.duration })));
         case 'schedule': {
-          const r = await call(c, { method: 'GET', url: `${H}/schedule`, query: { broadcaster_id: me.id, first } }).catch((e: any) => { if (/404/.test(e.message)) return { body: { data: { segments: [] } } }; throw e; });
+          const r = await call(c, { method: 'GET', url: `${H}/schedule`, query: { broadcaster_id: me.id, first } }).catch((e: any) => { if (/ failed \(404\)/.test(e.message)) return { body: { data: { segments: [] } } }; throw e; });
           return list((r.body.data?.segments || []).map((s: any) => ({ id: s.id, title: s.title, start: s.start_time, end: s.end_time, game: s.category?.name || '' })));
         }
         case 'update channel': {

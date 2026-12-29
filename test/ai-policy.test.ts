@@ -111,6 +111,9 @@ test('caller cancellation wins, and concurrent activity timeout overrides stay i
     const stop = new AbortController();const pending = aiCall(resource({ ...r.config, timeoutMs: 1000 }), secret, { ...request, signal: stop.signal });
     stop.abort(new Error('user stopped'));
     await assert.rejects(pending, /user stopped/);
+    // 404 in the address, as a port can hold it, is not the answer "no such model".
+    const again = new AbortController(), second = aiCall(resource({ ...r.config, baseUrl: `${s.url}/404`, timeoutMs: 1000 }), secret, { ...request, signal: again.signal });
+    again.abort(new Error('user stopped')); await assert.rejects(second, /user stopped/);
     assert.equal(aiTimeoutMs(r), 35);
   } finally { await s.close(); }
 });

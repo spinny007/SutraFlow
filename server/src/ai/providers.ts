@@ -178,7 +178,8 @@ async function aiRequest(r: Resource, secret: Secret, q: AiRequest): Promise<AiR
             messages: [...(q.system ? [{ role: 'system', content: q.system }] : []), { role: 'user', content: q.prompt }],
           });
       } catch (e: any) {
-        if (!/404/.test(e.message)) throw e;
+        // Only the status: a port or a time in the message can hold 404 as well.
+        if (!/^Ollama error 404:/.test(e.message)) throw e;
         throw new Error(`Ollama could not use the selected model "${model}". Fetch models on the connection and select an installed model. No replacement was selected.`);
       }
       return done(body?.message?.content ?? body?.response ?? '', body?.model, body?.prompt_eval_count, body?.eval_count);
