@@ -273,7 +273,8 @@ test('replies by the contract: undeclared status warned at design, reported or r
     assert.equal(r.status, 500);
     assert.equal(r.body.title, 'The service failed');
     assert.equal(r.body.detail, 'The reply does not match the API contract');
-    assert.ok(!JSON.stringify(r.body).includes('418'), 'the caller never sees the details');
+    // The run id is random and may contain the same digits.
+    assert.ok(!JSON.stringify({ ...r.body, run: '' }).includes('418'), 'the caller never sees the details');
   } finally { flows.undeploy(f.id); }
   const report = flows.saveFlow(f.id, { ...f.doc, nodes: f.doc.nodes.map((x: any) => (x.id === t.id ? { ...x, config: { ...x.config, checkReplies: 'report' } } : x)) }, p.id);
   flows.deploy(report.id);
