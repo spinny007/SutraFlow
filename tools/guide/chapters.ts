@@ -251,6 +251,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <ul>
 <li>SQL Server statements may now run as long as their step allows. Before, they stopped after 15 seconds.</li>
 <li>PostgreSQL gives up connecting after 30 seconds. If your server needs longer, for example a cloud database that sleeps when nobody uses it, set it on the connection.</li>
+<li>A PostgreSQL connection can also go through a connection pooler such as PgBouncer. Choose its <em>session</em> mode, so that the time limit of the connection counts for your statements only.</li>
 </ul>
 <p class="h">New in 2.2.2</p>
 <ul>
@@ -2696,8 +2697,12 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>The sample <em>Appointment booking with Slack and Google Calendar</em> puts the calendar and Slack together. A customer asks through your API, your team presses <em>Confirm</em> or <em>Decline</em>, and the customer gets an email.</p>
 <p class="h">Discord and Telegram</p>
 <p>These use keys, not OAuth. <strong>Discord</strong>: a webhook address (Channel settings &gt; Integrations &gt; Webhooks) posts to one channel with nothing to install; a bot (discord.com/developers &gt; Applications &gt; Bot) sends to any channel it is invited to and, with Message Content Intent on, lets [[discordTrigger]] answer commands such as <code>!status A-1001</code>. <strong>Telegram</strong>: @BotFather's <code>/newbot</code> gives a token; [[telegramTrigger]] receives messages by long polling, so the server needs no public address. Keep the webhook address and bot tokens as secrets: on production, set them in that server's vault.</p>
+<p>A Telegram bot cannot write to somebody first. Open the chat with your new bot and press <strong>Start</strong> once. Then deploy the sample <em>Telegram: order status bot and alerts</em> and send <code>/status A-1001</code>. What you sent before you deployed it is not answered.</p>
+[[img:telegram-status-chat|The sample order status bot in a real chat: it knows the first order and does not find the second one.]]
+<p>Telegram turns every web address into a link, even the bare name of a site. When a message warns of a dangerous address, write the dots another way, as the sample <em>Check a link from an email</em> does: <code>=replace({input.domain}, '.', '[.]')</code>.</p>
 <p>Buttons turn a Telegram chat into a small form: the bot sends a request with <em>Approve</em> and <em>Reject</em>, the press starts the Sutra through the <em>button</em> output, and <em>edit message</em> writes the decision in the message.</p>
 [[img:telegram-approval|The sample Telegram approval: the request with its buttons above, the decision below.]]
+[[img:telegram-approval-chat|The same Sutra in a real chat, after somebody pressed Reject: the message says who decided, and the buttons are gone.]]
 <p class="h">Comments and mentions on Facebook, LinkedIn, X and YouTube</p>
 <p>[[facebookTrigger]], [[linkedinTrigger]], [[xTrigger]] and [[youtubeTrigger]] check at intervals, so the server needs no public address. Anybody can write a comment: let a person read an answer before it is posted, above all when AI wrote it. The samples do.</p>
 [[img:facebook-trigger|The Facebook Page trigger. The Page id comes from a project property.]]

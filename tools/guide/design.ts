@@ -396,6 +396,7 @@ const BASE: Chapter[] = [
 <tr><td>A person decides</td><td><strong>Must</strong>: a person approves text written by AI, or taken from strangers, before it is public ([[approval]], [[askPerson]]).</td><td>Your name stands under it.</td></tr>
 <tr><td>Drafts</td><td><strong>Should</strong>: articles start as drafts ([[wordpress]], [[joomla]], [[wix]]) and videos as private ([[youtube]]).</td><td>A mistake is found before readers see it.</td></tr>
 <tr><td>Several services at once</td><td><strong>Should</strong>: one lane for each, with its own error output, joined by a [[merge]].</td><td>One service that is down does not stop the others.</td></tr>
+<tr><td>Warnings about an address</td><td><strong>Must</strong>: write a dangerous address so that it is no link, for example <code>trap[.]example</code>.</td><td>Telegram and many other programs make a link of every site name. Ravi would press the very link the message warns him about.</td></tr>
 <tr><td>Text</td><td><strong>Should</strong>: a text for each service, checked for length before the approval.</td><td>A person approves what will really appear.</td></tr>
 <tr><td>Pictures and videos</td><td><strong>Should</strong>: files on the server, not data in the run; delete them at the end.</td><td>Large files are streamed from disk, so memory stays small.</td></tr>
 </tbody></table>

@@ -223,6 +223,10 @@ test('Telegram: a long message goes out in parts; buttons, edit, delete, album, 
   seen = [];
   await run('telegram', { connection: c, op: 'edit message', chatId: '5', messageId: '101', text: 'Approved' });
   assert.deepEqual([seen[0].path.split('/').pop(), seen[0].json], ['editMessageText', { chat_id: '5', message_id: 101, text: 'Approved' }]);
+  const was = answer; answer = () => ({ status: 400, body: { ok: false, error_code: 400, description: 'Bad Request: message is not modified: specified new message content and reply markup are exactly the same' } });
+  const again = await run('telegram', { connection: c, op: 'edit message', chatId: '5', messageId: '101', text: 'Approved' }); assert.ok(again.ok, again.error); assert.deepEqual([again.out.messageId, again.out.chatId, again.out.text], [101, 5, 'Approved']);
+  answer = () => ({ status: 400, body: { ok: false, error_code: 400, description: 'Bad Request: message to edit not found' } }); assert.match((await run('telegram', { connection: c, op: 'edit message', chatId: '5', messageId: '9', text: 'x' })).error, /not found/);
+  answer = was; seen.splice(1);
   assert.equal((await run('telegram', { connection: c, op: 'delete message', chatId: '5', messageId: '101' })).out.deleted, true);
   await run('telegram', { connection: c, op: 'send location', chatId: '5', latitude: '18.52', longitude: '73.85' });
   assert.deepEqual(seen[2].json, { chat_id: '5', latitude: 18.52, longitude: 73.85 });

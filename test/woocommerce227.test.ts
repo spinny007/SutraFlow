@@ -38,7 +38,7 @@ const until = async (what: string, ok: () => unknown, ms = 15000) => { for (cons
 const KEY = 'ck_0123456789abcdef', SECRET = 'cs_fedcba9876543210', HOOK = 'a long text of our own';
 type Any = Record<string, any>;
 const gmt = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 19);
-const shop = { orders: [] as Any[], products: [] as Any[], customers: [] as Any[], low: [] as number[], calls: [] as Any[], plain: false, readOnly: false, cut: false, nonces: new Set<string>(), next: 500 };
+const shop = { orders: [] as Any[], products: [] as Any[], customers: [] as Any[], low: [] as number[], calls: [] as Any[], plain: false, readOnly: false, cut: false, password: false, nonces: new Set<string>(), next: 500 };
 const php = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const order = (o: Any): Any => { const id = shop.next++; const x = { id, number: String(id), status: 'processing', currency: 'INR', total: '900.00', customer_id: 0, billing: { first_name: 'Asha', last_name: 'Rao', email: 'asha@example.com' }, line_items: [{ id: 1, product_id: 31, variation_id: 0, sku: 'TEA-1', name: 'Assam tea', quantity: 2, price: 450, total: '900.00' }], meta_data: [{ key: 'gift', value: 'yes' }, { key: '_hidden', value: 'x' }], date_created_gmt: gmt(), date_modified_gmt: gmt(), ...o }; shop.orders.push(x); return x; };
 const product = (o: Any): Any => { const x = { id: shop.next++, parent_id: 0, type: 'simple', name: 'Tea', sku: '', status: 'publish', price: '450', regular_price: '450', sale_price: '', manage_stock: true, stock_quantity: 10, stock_status: 'instock', date_created_gmt: gmt(), date_modified_gmt: gmt(), ...o }; shop.products.push(x); return x; };
@@ -75,7 +75,10 @@ const server = http.createServer((req, res) => {
     const all = one[1] === 'coupons' ? [] : (shop as any)[one[1]] as Any[], t = all.find(x => x.id === Number(one[4] || one[2]));
     if (one[2] && !t) return no('woocommerce_rest_shop_order_invalid_id', 'Invalid ID.', 404);
     if (one[3] === 'notes') return say(201, { id: 9, note: json.note, customer_note: json.customer_note, date_created_gmt: gmt() });
-    if (req.method === 'POST') return say(201, one[1] === 'orders' ? order({ ...json, status: json.status || 'pending' }) : one[1] === 'coupons' ? { id: 5, ...json } : one[1] === 'customers' ? { id: 77, ...json } : product(json));
+    if (req.method === 'POST' && one[1] === 'customers' && shop.password && !json.password) return no('rest_missing_callback_param', 'Missing parameter(s): password', 400);
+    // The real shop sets date_expires only, and leaves date_expires_gmt out without an error (seen with 11.4.1).
+    if (req.method === 'POST' && one[1] === 'coupons') { const e = json.date_expires, at = e ? new Date(/T/.test(e) ? e : `${e}T00:00:00+05:30`).toISOString().slice(0, 19) : null; return say(201, { id: 5, ...json, date_expires_gmt: at }); }
+    if (req.method === 'POST') return say(201, one[1] === 'orders' ? order({ ...json, status: json.status || 'pending' }) : one[1] === 'customers' ? { id: 77, ...json } : product(json));
     if (req.method === 'PUT') return say(200, Object.assign(t!, json, { date_modified_gmt: gmt() }));
     if (req.method === 'DELETE') return say(200, { ...t, status: 'trash' });
     if (one[2]) return say(200, t);
@@ -158,7 +161,12 @@ test('customers and coupons', async () => {
   const connectionId = connection(); shop.customers.push({ id: 1, email: 'asha@example.com', first_name: 'Asha', date_created_gmt: gmt() }, { id: 2, email: 'ravi@example.com', date_created_gmt: gmt() });
   assert.deepEqual((await step({ connection: connectionId, op: 'list customers', search: 'asha@example.com' })).out.customers.map((x: any) => x.id), [1]);
   assert.equal((await step({ connection: connectionId, op: 'create customer', email: 'meera@example.com', firstName: 'Meera' })).out.name, 'Meera');
-  const c = await step({ connection: connectionId, op: 'create coupon', code: 'DIWALI', discount: 'percent', amount: '10', usageLimit: '100', expires: '2027-11-01' }); assert.deepEqual([c.out?.amount, c.out?.limit], [10, 100], c.error);
+  const c = await step({ connection: connectionId, op: 'create coupon', code: 'DIWALI', discount: 'percent', amount: '10', usageLimit: '100', expires: '2027-11-01' }); assert.deepEqual([c.out?.amount, c.out?.limit, c.out?.expiresAt], [10, 100, '2027-10-31T18:30:00Z'], c.error);
+  const timed = await step({ connection: connectionId, op: 'create coupon', code: 'HOLI', amount: '10', expires: '2027-03-01T18:00:00+05:30' }); assert.equal(timed.out?.expiresAt, '2027-03-01T12:30:00Z', timed.error);
+  assert.equal((await step({ connection: connectionId, op: 'create coupon', code: 'ALWAYS', amount: '10' })).out?.expiresAt, '');
+  // A shop that does not make passwords itself: the customer gets a random one, and the step does not show it.
+  shop.password = true; const m = await step({ connection: connectionId, op: 'create customer', email: 'ravi2@example.com' }), sent = shop.calls.at(-1)!.json; shop.password = false;
+  assert.equal(m.status, 'done', m.error); assert.ok(sent.password.length >= 32);
 });
 
 test('a shop with plain permalinks is found without a setting', async () => {

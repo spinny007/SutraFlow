@@ -286,8 +286,10 @@ export const chatActivities: Activity[] = [
       if (op === 'edit message') {
         const text = String(c.v('text') ?? ''), id = needId();
         if (!text.trim() && !keys.length) throw new Error('Write the new text, the new buttons or both');
-        m = text.trim() ? await t.call('editMessageText', { chat_id: chat, message_id: id, text, ...(fmt ? { parse_mode: fmt } : {}), ...markup, ...(c.raw('preview') === false ? { link_preview_options: { is_disabled: true } } : {}) })
-          : await t.call('editMessageReplyMarkup', { chat_id: chat, message_id: id, ...markup });
+        const edit = async () => text.trim() ? t.call('editMessageText', { chat_id: chat, message_id: id, text, ...(fmt ? { parse_mode: fmt } : {}), ...markup, ...(c.raw('preview') === false ? { link_preview_options: { is_disabled: true } } : {}) })
+          : t.call('editMessageReplyMarkup', { chat_id: chat, message_id: id, ...markup });
+        // A step that is repeated finds its work done already: the message is as it should be, so this is no error.
+        try { m = await edit(); } catch (e: any) { if (!/message is not modified/i.test(String(e.message))) throw e; return { out: { messageId: id, chatId: /^-?\d+$/.test(chat) ? Number(chat) : chat, text }, note: 'The message was like this already' }; }
       } else if (op === 'send message') {
         const text = String(c.v('text') ?? '');
         if (!text.trim()) throw new Error('The message is empty');

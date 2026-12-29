@@ -295,7 +295,13 @@ const run: Record<string, (c: ExecCtx, w: Woo) => Promise<Out>> = {
     return wrap({ count: customers.length, customers });
   },
   'get customer': async (c, w) => { const u = await w.call('GET', `customers/${idOf(c, 'Customer')}`); return wrap({ ...shapeCustomer(u), data: u }); },
-  'create customer': async (c, w) => { const email = text(c, 'email'); if (!email) throw new Error('Email is not set'); const u = await w.call('POST', 'customers', { json: { email, ...person(c) } }); return { out: { ...shapeCustomer(u), data: u }, note: `Customer ${u.id} created` }; },
+  'create customer': async (c, w) => {
+    const email = text(c, 'email'); if (!email) throw new Error('Email is not set');
+    const json: Json = { email, ...person(c) };
+    // A shop that does not make passwords itself refuses a customer without one, before it does anything. The
+    // customer then gets a random password that nobody knows, and chooses an own one with "Lost your password?".
+    const u = await w.call('POST', 'customers', { json }).catch((e: any) => { if (!(e instanceof WooError) || e.status !== 400 || json.password || e.code !== 'rest_missing_callback_param' || !/password/i.test(e.message)) throw e; return w.call('POST', 'customers', { json: { ...json, password: crypto.randomBytes(24).toString('base64url') } }); });
+    return { out: { ...shapeCustomer(u), data: u }, note: `Customer ${u.id} created` }; },
   'update customer': async (c, w) => {
     const email = text(c, 'email'), json = { ...(email ? { email } : {}), ...person(c) };
     if (!Object.keys(json).length) throw new Error('Nothing to change: fill in at least one field');
@@ -304,8 +310,8 @@ const run: Record<string, (c: ExecCtx, w: Woo) => Promise<Out>> = {
   },
   'list coupons': async (c, w) => { const coupons = (await w.list('coupons', { search: text(c, 'search'), orderby: 'date', order: 'desc' }, most(c))).map(shapeCoupon); return wrap({ count: coupons.length, coupons }); },
   'create coupon': async (c, w) => {
-    const code = text(c, 'code'), limit = text(c, 'usageLimit'), until = day(c, 'expires', 'Valid until'); if (!code) throw new Error('Code is not set');
-    const x = await w.call('POST', 'coupons', { json: { code, discount_type: c.raw('discount') || 'percent', amount: String(number(c.v('amount'), 'Amount')), ...(limit ? { usage_limit: number(limit, 'How often') } : {}), ...(until ? { date_expires_gmt: until } : {}), ...object(c.v('fields'), 'More fields') } });
+    const code = text(c, 'code'), limit = text(c, 'usageLimit'), end = text(c, 'expires'), utc = day(c, 'expires', 'Valid until'), until = /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : utc && `${utc}Z`; if (!code) throw new Error('Code is not set');
+    const x = await w.call('POST', 'coupons', { json: { code, discount_type: c.raw('discount') || 'percent', amount: String(number(c.v('amount'), 'Amount')), ...(limit ? { usage_limit: number(limit, 'How often') } : {}), /* The shop takes date_expires_gmt without a word and ignores it. A day alone is one of the shop's own time zone. */ ...(until ? { date_expires: until } : {}), ...object(c.v('fields'), 'More fields') } });
     return { out: { ...shapeCoupon(x), data: x }, note: `Coupon ${x.code} created` };
   },
   'update many': updateMany,
@@ -363,7 +369,7 @@ export const wooActivities: Activity[] = [
       F('discount', 'Discount', 'select', 'percent', { options: ['percent', 'fixed_cart', 'fixed_product'], optionLabels: { percent: 'Percent', fixed_cart: 'Amount off the order', fixed_product: 'Amount off each product' }, ...when('op', 'create coupon') }),
       F('amount', 'Amount', 'text', '', { tpl: true, ...when('op', 'create coupon') }),
       F('usageLimit', 'How often', 'text', '', { tpl: true, ...when('op', 'create coupon'), help: 'How many times it can be used in all. Empty = no limit.' }),
-      F('expires', 'Valid until', 'text', '', { tpl: true, ...when('op', 'create coupon'), help: 'For example 2027-01-31. Empty = no end.' }),
+      F('expires', 'Valid until', 'text', '', { tpl: true, ...when('op', 'create coupon'), help: 'For example 2027-01-31. As in the shop, a day alone means its beginning, in the time zone of the shop. Empty = no end.' }),
       F('rows', 'Rows (JSON)', 'code', '{{input.rows}}', { tpl: true, ...when('op', 'update many'), help: 'A list, any length. Products: id or sku, with stock, price, salePrice, status or fields of WooCommerce. Orders: id with status. A row that fails does not stop the others; see failed.' }),
       F('fields', 'More fields (JSON)', 'code', '', { tpl: true, group: 'More', ...when('op', 'create order', 'update order', 'create product', 'update product', 'create customer', 'update customer', 'create coupon'), help: 'Any other field of the WooCommerce REST API, by its name there. It counts before the fields above.' }),
       F('limit', 'At most', 'number', 50, { vars: true, ...when('op', ...LISTS), help: 'How many to read, up to 5,000.' }),

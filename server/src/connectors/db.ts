@@ -200,17 +200,34 @@ async function open(r: Resource, secret: (n: string, w?: string) => string): Pro
       const { Pool, Client } = require('pg');
       // On the client only: the pool's own setting would also end the wait of a step for a free connection.
       // The pool hides the password from a copy of its settings, so it is named here.
-      class Limited extends Client { constructor(o: any) { super({ ...o, password: o.password, connectionTimeoutMillis: connect }); } }
+      // A pooler such as PgBouncer refuses the time limit among the settings of a new connection. It is then set by a statement.
+      let refused = false;
+      const noLimit = (e: any) => /unsupported startup parameter.*statement_timeout/i.test(String(e?.message));
+      class Limited extends Client {
+        constructor(o: any) { super({ ...o, password: o.password, connectionTimeoutMillis: connect, ...(refused ? { statement_timeout: undefined } : {}) }); }
+        connect(done?: any) {
+          if (!refused || !done) return super.connect(done);
+          return super.connect((e: any) => (e ? done(e) : this.query(`SET statement_timeout TO ${Math.floor(limit)}`, (x: any) => done(x))));
+        }
+      }
+      /** Nothing was sent to the database when the connection itself was refused, so asking again is safe. */
+      const open = async (): Promise<any> => pool.connect().catch((e: any) => { if (!noLimit(e)) throw e; refused = true; return pool.connect(); });
       const pool = new Pool({ host: c.host, port: Number(c.port) || 5432, database: c.database, user: c.user, password: pass(), ssl, max, keepAlive: true, keepAliveInitialDelayMillis: 30000, Client: Limited, ...(limit ? { statement_timeout: limit } : {}) });
       // A server that restarts, or an administrator, closes connections nobody is using at that moment.
       // Without a listener Node counts that as an uncaught error and the engine stops (seen before 2.2.1).
       pool.on('error', lost(r));
       const run = async (cl: any, sql: string, p: Record<string, any>) => { const b = bindFor(driver, sql, p); const res = await cl.query(b.sql, b.values); return { ...toRows(res.rows || [], res.fields), rowCount: res.rowCount ?? res.rows?.length ?? 0 }; };
+      const once = async (sql: string, p: Record<string, any>) => {
+        try { return await run(pool, sql, p); } catch (e: any) {
+          if (!noLimit(e)) throw e;
+          refused = true; return run(pool, sql, p);
+        }
+      };
       return {
-        query: (sql, p) => run(pool, sql, p),
-        procedure: (name, p) => run(pool, `CALL ${ident(name)}(${Object.keys(p).map(k => ':' + k).join(', ')})`, p),
+        query: once,
+        procedure: (name, p) => once(`CALL ${ident(name)}(${Object.keys(p).map(k => ':' + k).join(', ')})`, p),
         transaction: async fn => {
-          const cl = await pool.connect();
+          const cl = await open();
           // The pool takes its own listener off a connection in use; a cut between two statements comes here.
           let broken: Error | undefined;
           const onError = (e: Error) => { broken ||= e; };
