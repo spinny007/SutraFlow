@@ -88,7 +88,7 @@ export function Installer() {
   const [workers, setWorkers] = useState({ studio: 0, engine: 0 });
   const [timing, setTiming] = useState({ heartbeatSeconds: 5, drainSeconds: 30, stopOnLoss: false, stopAfterDbLossMin: 10 });
   const [samples, setSamples] = useState(false);
-  const [ports, setPorts] = useState<{ port: number; free: boolean; suggest?: number }[] | null>(null);
+  const [ports, setPorts] = useState<{ port: number; free: boolean; suggest?: number; notAllowed?: boolean }[] | null>(null);
   const [engines, setEngines] = useState<Engine[]>([]);
   const [start, setStart] = useState(true);
   const [folder, setFolder] = useState('');
@@ -152,7 +152,7 @@ export function Installer() {
   };
   const checkServerPorts = async () => {
     const list = [server.studioPort, server.gatewayHttp, server.gatewayHttps, ...(server.engine ? [server.enginePort, server.engineHttp, server.engineHttps] : [])].map(Number);
-    const r = await call<{ port: number; free: boolean; suggest?: number }[]>('POST', '/api/ports', { host: server.host, ports: list });
+    const r = await call<{ port: number; free: boolean; suggest?: number; notAllowed?: boolean }[]>('POST', '/api/ports', { host: server.host, ports: list });
     setPorts(r);
     return r;
   };
@@ -184,7 +184,7 @@ export function Installer() {
       if (page === 'Server') {
         const m = memoryProblems(); if (m.length) return setErr(m.join('. '));
         const r = await checkServerPorts();
-        if (r.some(p => !p.free)) return setErr('Some ports are in use (below). Choose others, or use the suggested free ports.');
+        if (r.some(p => !p.free)) return setErr('Some ports cannot be used (below). Choose others, or use the suggested free ports.');
       }
       if (page === 'Cluster' && engines.length && db.kind !== 'postgres') return setErr('Several engines need PostgreSQL: go back to Database, or remove the engines.');
       if (page === 'Cluster' && !leaders().length) return setErr('At least one engine must be allowed to lead: timers, listeners and recovery need a leader.');
@@ -350,7 +350,7 @@ export function Installer() {
             {st && <p style={{ alignSelf: 'end' }}><button className="i-btn" onClick={() => setServer({ ...server, studioMemoryMb: st.memory.suggestedMb, engineMemoryMb: st.memory.suggestedMb })}>Use {st.memory.suggestedMb} MB</button></p>}
           </div>
           <p><button className="i-btn" onClick={() => checkServerPorts().catch(e => setErr(e.message))}>Check ports</button></p>
-          {ports && <ul className="i-checks">{ports.map(p => <li key={p.port}>{p.free ? <span className="i-ok">✓</span> : <span className="i-bad">✗</span>}<span>{p.port} {p.free ? 'is free' : `is in use${p.suggest ? `; ${p.suggest} is free` : ''}`}</span></li>)}</ul>}
+          {ports && <ul className="i-checks">{ports.map(p => <li key={p.port}>{p.free ? <span className="i-ok">✓</span> : <span className="i-bad">✗</span>}<span>{p.port} {p.free ? 'is free' : `${p.notAllowed ? `may not be opened by this account${p.port < 1024 ? ' (on Linux, ports below 1024 need more rights)' : ''}` : 'is in use'}${p.suggest ? `; ${p.suggest} is free` : ''}`}</span></li>)}</ul>}
           {ports?.some(p => !p.free && p.suggest) && <p><button className="i-btn" onClick={useSuggested}>Use the free ports</button></p>}
         </>}
 

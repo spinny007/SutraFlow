@@ -12,6 +12,7 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 
 ### Now: strengthen the platform
 
+- [ ] **PayPal: a second try after a refusal.** Raised 29 December 2026. After the customer has chosen another way to pay, *Take the money of an order* sends the same request ID as before. Check with the sandbox that PayPal then tries again and does not repeat the old refusal.
 - [ ] **Firebase Storage with the real service.** Raised 29 December 2026. The steps and the Storage trigger are in 2.3.0 and tested against a stand-in. The test project has no bucket, because Storage could not be created there (it needs the paid plan). To do: upload in parts, links, copying, reading and writing, and the trigger with a real bucket. Users and messages to a real phone were tested with the real service on 29 December 2026.
 - [ ] **Build the real Docker image.** The Docker configuration and compiled-server smoke test pass, but the release machine has no compatible Linux Docker daemon. Build and start the image on both the single-server and cluster Compose paths. Since then the image was built and smoke-tested in studio and engine mode for 2.1.7, and the release workflow builds and checks it on every tag. Left: the single-server and cluster Compose stacks with restart, drain and persisted data (Implementation playbook, section 10).
 

@@ -557,6 +557,22 @@ kubectl apply -k deploy/kubernetes/overlays/test</pre>
 <tr><td>nginx</td><td><code>proxy_pass http://127.0.0.1:8080;</code> <code>proxy_set_header X-Forwarded-For $remote_addr;</code> <code>proxy_set_header X-Forwarded-Proto $scheme;</code> <code>proxy_set_header Host $host;</code> and for WebSockets <code>proxy_http_version 1.1;</code> <code>proxy_set_header Upgrade $http_upgrade;</code> <code>proxy_set_header Connection "upgrade";</code> Use <code>$remote_addr</code> rather than <code>$proxy_add_x_forwarded_for</code> so a caller's own header is replaced.</td></tr>
 <tr><td>IIS (URL Rewrite, Application Request Routing)</td><td>A reverse-proxy rule to <code>http://127.0.0.1:8080/{R:1}</code>; under <em>Server variables</em> allow <code>HTTP_X_FORWARDED_PROTO</code> and set it to <code>https</code> in the rule; ARR adds <code>X-Forwarded-For</code> when <em>Preserve client IP</em> is on. Enable the WebSocket Protocol feature for WebSocket services.</td></tr>
 </tbody></table>
+<p class="h" id="remote-studio">Opening the designer of a server on the internet</p>
+<p>On a rented server, only the gateway is meant for the internet. The designer and the Admin Console listen on <code>127.0.0.1:4800</code>, inside the server. An address such as <code>https://sutra.example.com:4800</code> therefore gives no answer, and this is intended: whoever reaches the studio port can try to sign in to everything.</p>
+<p>You open the studio through an SSH tunnel. It connects a port of your own computer to the studio on the server, and nobody else can use it.</p>
+<ol>
+<li>Run this on your own computer, in PowerShell or in a terminal, with the path of your key and the address of your server:
+<pre>ssh -i "$HOME/.ssh/id_ed25519" -N -L 4900:127.0.0.1:4800 root@203.0.113.10</pre>
+It asks for the passphrase of the key if it has one, and then shows nothing more. Leave the window open; the tunnel ends when you close it.</li>
+<li>Open <code>http://localhost:4900</code> in your browser. The Admin Console is at <code>http://localhost:4900/admin</code>. Use <code>http</code>, not <code>https</code>; SSH encrypts the connection.</li>
+<li>Sign in with your SutraFlow account.</li>
+</ol>
+<table class="t"><thead><tr><th>Address</th><th>What answers</th><th>From where</th></tr></thead><tbody>
+<tr><td><code>https://sutra.example.com</code></td><td>The gateway with your deployed Sutras</td><td>Everywhere</td></tr>
+<tr><td><code>https://sutra.example.com:4800</code> or <code>:4900</code></td><td>Nothing</td><td>Nowhere, on purpose</td></tr>
+<tr><td><code>http://localhost:4900</code></td><td>The designer and the Admin Console of the server</td><td>Your computer, while the tunnel is open</td></tr>
+</tbody></table>
+<p>Port 4900 is only an example. It leaves 4800 free for a SutraFlow on your own computer. If a whole team needs the studio every day, use a VPN or a proxy with its own access rules instead (see above). Do not set <code>SUTRA_ADMIN_HOST</code> to <code>0.0.0.0</code> on a server that is open to the internet.</p>
 <p class="h">A release unpacked in a web folder</p>
 <p>Every release contains an <code>.htaccess</code> for Apache and a <code>web.config</code> for IIS. They refuse everything in the folder except the page <code>install-sutraflow.html</code>. Even if you unpack SutraFlow under a web root, such as <code>www</code> of Laragon, <code>htdocs</code> or <code>wwwroot</code>, the web server never serves <code>sutraflow.env</code>, the data folder or the keys. When you open the folder in a browser, this page tells you how to install and start SutraFlow. An upgrade keeps your own <code>.htaccess</code> and <code>web.config</code>, and adds those of the release only if there are none.</p>
 [[tip:Good practice|Keep the studio on 127.0.0.1. Port 4800 is for your team, with the designer, the Admin Console and the admin API. Everything that others call goes through the gateway ports.<br>Back up the data folder, and above all <code>data/master.key</code>. Without it, the encrypted secrets cannot be read (<a href="#ch-data">Where SutraFlow keeps its data</a>).]]`,
@@ -758,6 +774,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.1: WhatsApp and Facebook</p>
+<ul>
+<li>Upgrade soon if a Sutra uses WhatsApp or a Facebook Page. In earlier versions, the answers of Meta could stay empty without an error.</li>
+<li>You can upgrade to 2.3.1 directly from 2.1.0 or later. No table changes. If you come from a version before 2.3.0, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>WhatsApp trigger</strong>: enter the <em>Business account ID</em> on the WhatsApp connection. SutraFlow then links the account to your app at each start. The state of the listener shows when the ID is missing or when Meta refuses the link.</li>
+<li><strong>Upgraded on Linux before?</strong> Earlier versions left a link into the unpacked download, and SutraFlow no longer started after that folder was deleted (<em>Cannot find package acme-client</em>). This upgrade puts it right, and from now on you can delete the download.</li>
+<li><strong>Facebook statistics</strong>: the connection needs the permission <code>read_insights</code>. Without it, Meta sends empty figures and no error.</li>
+</ul>
 <p class="h">Upgrading to 2.3.0: Shopify, monday.com and Firebase</p>
 <ul>
 <li>You can upgrade to 2.3.0 directly from 2.1.0 or later. No table changes. If you come from a version before 2.2.10, also read the parts below. Listeners are paused after the upgrade, as described above.</li>

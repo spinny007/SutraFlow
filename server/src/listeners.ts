@@ -272,8 +272,11 @@ async function rebuild(all: boolean, since: number) {
       return wait;
     };
     let skipped = false, polling = false;
+    // What the trigger itself says about a good state, such as its address or a hint (2.3.1); else "Listening".
+    let own = '';
     const ctx: ListenerContext = {
-      flowId: d.flowId, projectId: d.projectId, version: d.version, doc: d.doc, node: resolved, status,
+      flowId: d.flowId, projectId: d.projectId, version: d.version, doc: d.doc, node: resolved,
+      status: (state, message) => { own = state === 'ok' ? message : ''; status(state, message); },
       failed: error => { count(error); },
       back: () => { entry.retryAt = 0; },
       lost: message => {
@@ -308,7 +311,7 @@ async function rebuild(all: boolean, since: number) {
           return undefined;
         } finally { polling = false; done?.(); }
         if (ran) entry.reached = true;
-        if (ran && skipped) { skipped = false; if (!entry.fails) status('ok', 'Listening'); }
+        if (ran && skipped) { skipped = false; if (!entry.fails) status('ok', own || 'Listening'); }
         return r;
       },
       // A run that cannot start (the database is unreachable) shows on the listener and is logged; the
@@ -330,12 +333,13 @@ async function rebuild(all: boolean, since: number) {
       // Some clients try for a long time before they report anything: the trigger says that it is not connected yet.
       const slow = setTimeout(() => status('error', 'Still connecting: the server has not answered yet'), listenerStart.waitMs);
       slow.unref?.();
+      own = '';
       try {
         // A listener and the polls it schedules run as its project (timers keep the context).
         const stop = await inProject(d.projectId, () => start(ctx));
         if (!entry.live) { await Promise.resolve(stop()).catch(() => {}); return; }
         entry.stop = stop;
-        if (!listenerStatus.get(key) || listenerStatus.get(key)!.state !== 'error' || attempt > 0 || /^Still connecting/.test(listenerStatus.get(key)!.message)) status('ok', 'Listening');
+        if (!listenerStatus.get(key) || listenerStatus.get(key)!.state !== 'error' || attempt > 0 || /^Still connecting/.test(listenerStatus.get(key)!.message)) status('ok', own || 'Listening');
       } catch (e: any) {
         if (!entry.live) return;
         const wait = count(e);

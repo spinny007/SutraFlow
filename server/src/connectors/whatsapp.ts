@@ -33,7 +33,7 @@ export const WHATSAPP_KIND: ResourceKind = {
   kind: 'whatsapp', name: 'WhatsApp', desc: 'A business number on Meta\'s WhatsApp Cloud API: sends messages, files, buttons, lists and approved templates, and receives what people write to the number.',
   fields: [
     F('phoneNumberId', 'Phone number ID', 'text', '', { help: 'Meta app > WhatsApp > API Setup. This is an ID, not the phone number.' }),
-    F('accountId', 'Business account ID', 'text', '', { help: 'WhatsApp Business Account ID on the same page. Needed only to list templates.' }),
+    F('accountId', 'Business account ID', 'text', '', { help: 'WhatsApp Business Account ID on the same page. The trigger links this account to your app with it; it is also needed to list templates.' }),
     F('tokenSecret', 'Access token (secret)', 'secret', '', { help: 'For real use, the token of a system user (Meta Business settings > System users) with whatsapp_business_messaging and whatsapp_business_management. The token on the API Setup page ends within a day.' }),
     F('appSecret', 'App secret (secret)', 'secret', '', { help: 'Only for the WhatsApp trigger: Meta app > App settings > Basic. Meta signs its messages with it.' }),
     F('verifySecret', 'Verify token (secret)', 'secret', '', { help: 'Only for the WhatsApp trigger: a long random text of your own, typed again in Meta\'s webhook settings.' }),
@@ -287,9 +287,13 @@ export function whatsappEvents(cfg: Record<string, any>, phoneNumberId: string, 
   return out;
 }
 
-registerListener('whatsappTrigger', c => {
+registerListener('whatsappTrigger', async c => {
   const r = requireResource(c.node.config.connection, 'whatsapp', 'WhatsApp connection');
   storedSecret(r.config.appSecret, 'App secret'); storedSecret(r.config.verifySecret, 'Verify token');
-  c.status('ok', `Receives messages at /${String(c.node.config.path || '').trim().replace(/^\/+|\/+$/g, '')}`);
+  // Meta delivers only to the apps linked to the business account. A new account is linked to an app of Meta itself, and then nothing arrives, without an error.
+  const id = String(r.config.accountId || '').trim(); let note = '';
+  if (!/^\d+$/.test(id)) note = '. Set the Business account ID on the connection, so that the account is linked to your Meta app';
+  else await whatsappClient(r, storedSecret).call('account link', `${id}/subscribed_apps`, { method: 'POST', timeoutMs: 15000 }).catch((e: any) => { note = `. The account could not be linked to your Meta app, so messages may not arrive: ${e.message}`; });
+  c.status('ok', `Receives messages at /${String(c.node.config.path || '').trim().replace(/^\/+|\/+$/g, '')}${note}`);
   return () => {};
 });

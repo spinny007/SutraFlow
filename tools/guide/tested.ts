@@ -19,13 +19,13 @@
  * a stand-in that answers as the documentation of the service says; here stands what only a real account can show.
  * Remove an entry when the real test has passed. The guide shows it on the activity and in the chapter about testing.
  */
-const whole = 'Not tried with a real account yet.', web = (what: string) => `Checking at intervals was tried with the real service. ${what} was not, because it needs a public address.`;
+const whole = 'Not tried with a real account yet.';
 export const IN_TEST: Record<string, string> = {
   googleSheets: whole, googleDrive: whole, googleDriveTrigger: whole, msFiles: whole, msFilesTrigger: whole, dropbox: whole, youtube: whole, youtubeTrigger: whole, twitch: whole, twitchLiveTrigger: whole,
-  discord: whole, discordTrigger: whole, whatsapp: whole, whatsappTrigger: whole, facebookPage: whole, facebookTrigger: whole, teamsCard: whole, wix: 'The key was accepted by a real account, but no real site was there to try the operations on.', wixTrigger: whole,
+  discord: whole, discordTrigger: whole, whatsapp: 'Text, buttons, lists, templates, pictures, documents, locations and saving a received picture were tried with a real test number. Video and audio were not.', facebookPage: 'Pictures, reading posts and comments, answering a comment, and the statistics of a Page and a post were tried with real Pages. Videos and planned posts were not.', facebookTrigger: 'New comments at intervals were tried with a real Page. Meta sends signed messages only for a published app, so they were tried with messages signed by ourselves.', teamsCard: whole, wix: 'The key was accepted by a real account, but no real site was there to try the operations on.', wixTrigger: whole,
   textract: whole, adfRun: whole, adfMonitor: whole, adfRunTrigger: whole, databricksRun: whole, databricksCommand: whole, databricksSql: whole,
   firebaseStorage: whole, firebaseStorageRead: whole, firebaseStorageWrite: whole, firebaseStorageTrigger: whole,
   linkedin: 'Posting as a person was tried with the real service. Posting as a page, comments and statistics were not.', linkedinTrigger: whole, xTrigger: 'New mentions were not tried with the real service.',
-  razorpayTrigger: 'Not tried with the real service yet, because it needs a public address.', paypalTrigger: 'Not tried with the real service yet, because it needs a public address.',
-  githubTrigger: web('The signed message'), mailchimpTrigger: web('The webhook'), mondayTrigger: web('The webhook'), shopifyTrigger: web('The webhook'), shopify: 'The list of abandoned checkouts was not tried with real ones.',
+  razorpayTrigger: 'Paid orders, paid links, failed payments and refunds were tried with the real service in test mode. A failed refund was not.', paypalTrigger: 'Approved orders, paid orders and refunds were tried with the real service in test mode. The message about a payment that was refused later was not.',
+  shopify: 'The list of abandoned checkouts was not tried with real ones.',
 };

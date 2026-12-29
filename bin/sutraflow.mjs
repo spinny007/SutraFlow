@@ -272,11 +272,11 @@ function cli(cfg, args, remote) {
 }
 
 /** Whether a port can be listened on at the host. */
-async function portFree(host, port) {
+async function portFree(host, port, why = {}) {
   const net = await import('node:net');
   return new Promise(resolve => {
     const s = net.createServer();
-    s.once('error', () => resolve(false));
+    s.once('error', e => { why.code = e.code; resolve(false); });
     s.listen({ port, host, exclusive: true }, () => s.close(() => resolve(true)));
   });
 }
@@ -295,7 +295,8 @@ async function askPorts(cfg) {
         const p = a ? Number(a) : d;
         if (!Number.isInteger(p) || p < 1 || p > 65535) { out('  A port is a number from 1 to 65535.'); continue; }
         if (Object.values(chosen).includes(p)) { out('  That port is already chosen above.'); continue; }
-        if (!(await portFree(cfg.host, p))) { let n = p + 1; while (!(await portFree(cfg.host, n))) n++; out(`  ${p} is in use; ${n} is free.`); d = n; continue; }
+        const why = {};
+        if (!(await portFree(cfg.host, p, why))) { let n = p + 1; while (!(await portFree(cfg.host, n))) n++; out(`  ${['EACCES', 'EPERM'].includes(why.code) ? `This account may not open port ${p}${p < 1024 ? ' (on Linux, ports below 1024 need more rights)' : ''}` : `${p} is in use`}; ${n} is free.`); d = n; continue; }
         chosen[key] = p; break;
       }
     }

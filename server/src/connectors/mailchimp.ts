@@ -108,9 +108,13 @@ const run: Record<string, (c: ExecCtx, m: Client) => Promise<Json>> = {
     // Who has unsubscribed stays so, unless the step says that they asked again; then they confirm it themselves.
     const again = was?.status === 'unsubscribed' && c.raw('again') === true;
     const a = await m.call('PUT', `/lists/${list}/members/${hashOf(email)}`, { json: { email_address: email, status_if_new: first, ...(fresh ? { status: first } : again ? { status: 'pending' } : {}), ...(Object.keys(fields).length ? { merge_fields: fields } : {}), ...(text(c, 'language') ? { language: text(c, 'language') } : {}) } });
+    // Mailchimp answers 200 and keeps the old values when another field of the contact is not valid (seen 12/2026).
+    const plain = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).trim().toLowerCase();
+    const notSaved = Object.keys(fields).filter(k => plain(a.merge_fields?.[k]) === plain(was?.merge_fields?.[k]) && plain(a.merge_fields?.[k]) !== plain(fields[k]));
+    if (notSaved.length) c.log('warn', `Mailchimp did not take over ${notSaved.join(', ')}. Often another field of the contact is not valid, such as an address without a street; correct it in Mailchimp`);
     const tags = listOf(c.v('tags')), done = await setTags(m, list, email, tags, []), out = shapeContact(a, list);
     if (was?.status === 'unsubscribed' && !again) c.log('warn', 'The contact has unsubscribed and stays so; only the other details were changed');
-    return { ...out, tags: done ? [...new Set([...out.tags, ...tags])] : out.tags, created: fresh };
+    return { ...out, tags: done ? [...new Set([...out.tags, ...tags])] : out.tags, created: fresh, notSaved };
   },
   get: async (c, m) => { const list = await m.audience(text(c, 'audience')), a = await find(m, list, emailOf(c)); return a ? { found: true, ...shapeContact(a, list) } : { found: false }; },
   list: async (c, m) => {
@@ -183,7 +187,7 @@ export const mailchimpActivities: Activity[] = [
       F('status', 'Status', 'select', 'subscribed', { options: ['any', ...STATUS], optionLabels: { any: 'Any', ...STATUS_LABELS }, ...when('op', 'list') }), F('since', 'Changed since', 'text', '', { tpl: true, ...when('op', 'list'), help: 'Such as 2026-12-01T00:00:00Z. Empty = all, the last changed first.' }), F('limit', 'At most', 'number', 100, { vars: true, ...when('op', 'list'), help: 'Up to 50,000.' }),
       F('audience', 'Audience ID', 'text', '', { tpl: true, ...when('op', ...ONE, 'list'), help: 'Empty = the audience of the connection.' }),
     ],
-    outputHint: { found: true, created: true, ...CONTACT, contacts: [CONTACT], audiences: [{ id: '', name: '', contacts: 0, unsubscribed: 0, createdAt: '' }], count: 0, more: false },
+    outputHint: { found: true, created: true, notSaved: [''], ...CONTACT, contacts: [CONTACT], audiences: [{ id: '', name: '', contacts: 0, unsubscribed: 0, createdAt: '' }], count: 0, more: false },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Mailchimp connection']), ...(ONE.includes(cfg.op || 'save') && !String(cfg.email ?? '').trim() ? ['Email is not set'] : [])],
     execute: async c => {
       const op = String(c.raw('op') || 'save'), todo = Object.hasOwn(run, op) ? run[op] : undefined; if (!todo) throw new Error(`Unknown operation: ${op}`);

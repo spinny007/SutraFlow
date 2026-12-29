@@ -159,7 +159,7 @@ async function orderId(c: ExecCtx, w: Shop) {
   const l = (await w.ask('order', LIST.orders, { first: 2, q: `name:${term(v)}` })).list.nodes.filter((o: any) => o.name === v); if (!l.length) l.push(...(await w.ask('order', LIST.orders, { first: 25, sort: 'CREATED_AT', reverse: true })).list.nodes.filter((o: any) => o.name === v)); if (l.length !== 1) throw new Error(l.length ? `There are several orders ${v}; use the id` : `The shop has no order ${v}. Orders older than 60 days need the right read_all_orders`); return l[0].id as string;
 }
 export async function wholeOrder(w: Shop, id: string) {
-  const o = (await w.ask('order', ASK.order, { id })).order; if (!o) throw new Error(`The shop has no order ${short(id)}. Orders older than 60 days need the right read_all_orders`);
+  const o = (await w.ask('order', ASK.order, { id })).order; if (!o) throw Object.assign(new Error(`The shop has no order ${short(id)}. Orders older than 60 days need the right read_all_orders`), { gone: true });
   for (let p = o.lineItems.pageInfo; p.hasNextPage;) { const l = (await w.ask('order', ASK.lines, { id, after: p.endCursor })).order.lineItems; o.lineItems.nodes.push(...l.nodes); p = l.pageInfo; } return o;
 }
 /** The search of Shopify knows an order only some seconds after it was made, so the newest orders are read as well. */

@@ -16,7 +16,7 @@
  * @end-sutra-file-overview */
 import fs from 'node:fs';
 import path from 'node:path';
-import { HOME, install, upgrade, samples, validateInstall, checkPorts, testDatabase, systemCheck, type InstallConfig, type UpgradeConfig } from './core.js';
+import { HOME, install, upgrade, samples, validateInstall, checkPorts, portProblem, testDatabase, systemCheck, type InstallConfig, type UpgradeConfig } from './core.js';
 
 /**
  * Silent install and upgrade from a config file (2.1.1), the same steps as the web installer:
@@ -74,7 +74,7 @@ async function main(): Promise<number> {
     if (!problems.length) {
       const s = c.server;
       const busy = (await checkPorts(s.host || '127.0.0.1', [s.studioPort, s.gatewayHttp, s.gatewayHttps])).filter(p => !p.free);
-      for (const p of busy) problems.push(`server: port ${p.port} is in use${p.suggest ? ` (${p.suggest} is free)` : ''}`);
+      for (const p of busy) problems.push(`server: ${p.notAllowed ? '' : 'port '}${portProblem(p)}`);
       for (const x of systemCheck(HOME)) if (x.required && !x.ok) problems.push(`system: ${x.detail}`);
       if (!flag('--dry-run')) { const t = await testDatabase(c.database, HOME); if (!t.ok) problems.push(`database: ${t.message}`); }
     }

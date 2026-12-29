@@ -53,6 +53,7 @@ export async function shopifyHook(route: Route, m: { headers: IncomingHttpHeader
   void (async () => {
     const w = shopifyClient(r, name => { const s = secretOf(name); if (!s) throw new Error('the client secret is not set'); return s; }), found = group === 'orders' ? orderEvents(kinds, await wholeOrder(w, `gid://shopify/Order/${id}`), since) : group === 'product' ? [(await w.ask('product', ASK.product, { id: `gid://shopify/Product/${id}` })).product].filter(Boolean).map(productEvent) : [(await w.ask('customer', ASK.customer, { id: `gid://shopify/Customer/${id}` })).customer].filter(Boolean).map(customerEvent);
     for (const f of found) if (f.at >= since.replace(/\.\d+Z$/, '.000Z') && !position!.seen.includes(`${f.kind}:${f.id}`)) await start(f);
-  })().catch(e => console.error(`${route.doc.name} / ${route.node.name}: a message of the shop started nothing, the next check looks again:`, e?.message || e));
+  // The last message about an order that was deleted: nothing is wrong, so it is no error.
+  })().catch(e => e?.gone ? console.log(`${route.doc.name} / ${route.node.name}: a message about order ${id} started nothing, because the shop no longer has it or the app may not read it`) : console.error(`${route.doc.name} / ${route.node.name}: a message of the shop started nothing, the next check looks again:`, e?.message || e));
   return { status: 200, body: { accepted: true } };
 }

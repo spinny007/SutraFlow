@@ -1,22 +1,62 @@
-# SutraFlow 2.3.0 release notes
+# SutraFlow 2.3.1 release notes
 
 Prepared 2026-12-29. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.0-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.0-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.0-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.0-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.0.zip` | The website of the chat sample |
+| `sutraflow-2.3.1-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.1-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.1-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.1-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.1.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.0`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.1`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.0 connects a Shopify shop and the boards of monday.com, and completes Firebase: a Sutra can now start when your app changes something, and look after its users and files.
+2.3.1 repairs WhatsApp and Facebook. In 2.3.0 and earlier, what SutraFlow read from Meta could stay empty without an error. **Does a Sutra of yours use WhatsApp or a Facebook Page? Then upgrade.**
 
 ## In short
+
+- **WhatsApp and Facebook** read the answers of Meta again: ids of sent messages, templates, posts, comments and figures.
+- **WhatsApp trigger**: SutraFlow links your WhatsApp account to your app by itself when the Sutra starts. Until now, this had to be done by hand, and without it no real message arrived.
+- **Tried with the real services over a public https address**: Shopify, GitHub, monday.com, Mailchimp, Razorpay, PayPal, WhatsApp and Facebook. The user guide says what is still open.
+- **Clearer answers**: PayPal says when the bank refused, Mailchimp names fields that were not saved, and Facebook statistics name the missing permission.
+- **Guides**: tokens and permissions of Facebook and WhatsApp step by step, how to open the designer of a server on the internet, WhatsApp step by step, and new pictures of real payments, a real chat and a Facebook comment.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.1 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+**WhatsApp trigger**: enter the *Business account ID* on the WhatsApp connection, so that SutraFlow can link the account. The state of the listener says when it is missing or when Meta refuses the link.
+
+## Fixes in 2.3.1
+
+| Seen | Cause | Now |
+|---|---|---|
+| WhatsApp and Facebook: a step ended well, but its output was empty, such as the id of a sent message or the list of templates. An error of Meta could also go unnoticed | Without being asked for JSON, Meta labels its answers as a script, and they were read as plain text | The step asks for JSON, and reads an answer as JSON also under another label |
+| WhatsApp trigger: the check of the address at Meta succeeded, but messages from customers never arrived | Meta sends messages only to apps that are linked to the WhatsApp account, and nothing made this link | The link is made each time the listener starts. When Meta refuses it, the state of the listener says so, and the trigger still runs |
+| PayPal, *Take the money of an order*: when the bank refused, the output said only `approved` and `paid: false` | The reason that PayPal gives was dropped | `refused` is true and `error` says it in words, so the Sutra can ask for another way to pay |
+| Mailchimp: a changed name was not saved, and the step reported success | Mailchimp answers with success and keeps the old values when another field of the contact is not valid | The step compares the answer with what was sent, warns, and lists the fields in `notSaved` |
+| Facebook statistics: empty figures, with the hint that the Page has too few followers, although it had more than a thousand | Without the permission `read_insights`, Meta sends an empty answer and no error | The step names the permission first. The statistics of a post say it too |
+| Upgrade on Linux, and on Windows without the offline package: SutraFlow no longer started after the unpacked download was deleted ("Cannot find package 'acme-client'") | npm links one package, and the upgrade copied the link, which went on pointing into the download | The package itself is copied, so the download can be deleted. This upgrade also repairs an installation with such a link |
+| Applications and the server page: every trigger that worked said only "Listening", also when it had a hint to give | The general word replaced what the trigger itself had said | The message of the trigger stays, such as its address, or why WhatsApp could not be linked |
+| Installer: the ports 80 and 443 were called "in use" although nothing used them | Every failed try counted as taken | A port that the account may not open is named as such |
+| Shopify trigger: an error line in the log after an order was deleted | The last message about the order arrived when it was gone already | It is a plain line that says so |
+
+## 2.3.1 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1264 results, 1247 passed, none failed, 17 skipped (they need servers of their own).
+- **Tried with the real services** on a public server with https: new, changed and cancelled orders of Shopify; GitHub; monday.com; Mailchimp; Razorpay and PayPal with payments, refunds and refused payments; WhatsApp with templates, buttons, lists, files and delivery reports; and Facebook with posts, comments, an answer and statistics.
+- **Not tested with the real service**: signed messages sent by Facebook itself (Meta sends them only for a published app; messages we signed ourselves were tried), video and audio in WhatsApp, PayPal's message about a payment refused later, and Firebase Storage.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.0
+
+2.3.0 connects a Shopify shop and the boards of monday.com, and completes Firebase: a Sutra can now start when your app changes something, and look after its users and files.
 
 - **Shopify**: orders (find, create, change, mark as sent, cancel), refunds with a highest amount, products and prices, stock at each location, customers and abandoned checkouts. The trigger starts for new, paid, sent, cancelled and changed orders, for money given back, new customers, changed products, low stock and carts that were left. It checks at intervals or takes signed webhook messages, and registers their address with Shopify itself.
 - **Nothing twice**: an order or a refund with a reference is made once, also when an answer was lost or the Sutra runs again.
@@ -26,7 +66,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **What is still in test**: the user guide now says on each activity whether it was tried with the real service, and lists what is open.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade, 2.3.0
 
 Upgrade from 2.1.0 or later: unpack 2.3.0 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
 
@@ -36,7 +76,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.0 in a folder of its own and run `bin/su
 
 **Firestore conditions**: a value typed as `500` or `true` is now compared as a number or a yes, not as text. Does a field hold such a value as text? Then put it in quotes: `"500"`.
 
-## Fixes in 2.3.0
+### Fixes in 2.3.0
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -50,7 +90,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.0 in a folder of its own and run `bin/su
 | Designer: some outputs never appeared, so nothing could be connected to them: *batch* of the steps that read files in batches, *expired* of *Human approval*, *started* of the archive steps | The designer knew outputs that depend on a list, but not those that depend on a choice or a switch | The server tells the designer the outputs for each choice, and a test compares all steps |
 | A call sometimes ended with another message than "timed out" when its time limit was reached | The connection was cut at the same moment, and the first message won | The clock of the call decides. When the time is over, the message says so |
 
-## 2.3.0 release gate
+### 2.3.0 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1262 results, 1245 passed, none failed, 17 skipped (they need servers of their own).
 - New tests: `monday230` (13), `mondayreports230`, `firebase230` (11), `shopify230` (7), `samples230` (3) and `ports230`, which compares the outputs of every step in the designer with those of the engine.
@@ -59,7 +99,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.0 in a folder of its own and run `bin/su
 - **Firebase** was tested with a real project: Firestore, the Realtime Database, both triggers, users with roles, links and the check of a sign-in, and messages to a topic and to an Android phone. **Not tested with the real service**: Firebase Storage.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.2.10
+## Earlier release: 2.2.10
 
 2.2.10 reads web pages with a real browser on your own server, connects Mailchimp, and lets a Sutra look at the balance before it gives money back.
 

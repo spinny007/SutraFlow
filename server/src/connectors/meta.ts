@@ -45,7 +45,8 @@ export async function metaCall(o: {
 }): Promise<HttpResult> {
   const method = o.method || 'GET', u = new URL(o.url), timeoutMs = o.timeoutMs || 60000;
   for (const [k, v] of Object.entries(o.query || {})) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
-  const headers: Record<string, string> = { authorization: `Bearer ${o.token}`, 'user-agent': 'SutraFlow' };
+  // Without accept, Meta sends its JSON as text/javascript, and the answer would be read as plain text.
+  const headers: Record<string, string> = { authorization: `Bearer ${o.token}`, 'user-agent': 'SutraFlow', accept: o.buffer ? '*/*' : 'application/json' };
   let r: HttpResult;
   try {
     if (o.form) {
@@ -57,6 +58,7 @@ export async function metaCall(o: {
       r = await httpCall({ method, url: u.toString(), timeoutMs, signal: o.signal, retryConnect: true, parse: o.buffer ? 'buffer' : 'auto', headers: { ...headers, ...(o.json === undefined ? {} : { 'content-type': 'application/json' }) }, body: o.json === undefined ? undefined : JSON.stringify(o.json) });
     }
   } catch (e: any) { throw new Error(hide(`${o.what}: ${e.cause?.message ? `${e.message} (${e.cause.message})` : e.message}`, o.token)); }
+  if (typeof r.body === 'string' && /^\s*[{[]/.test(r.body)) try { r = { ...r, body: JSON.parse(r.body) }; } catch { /* text */ }
   if (r.status >= 400 || r.body?.error) {
     const e = r.body?.error || {}, code = Number(e.code) || 0;
     const said = [e.error_user_msg || e.message || r.text || '', e.error_data?.details].filter(Boolean).join('; ');

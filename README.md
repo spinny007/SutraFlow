@@ -2,14 +2,14 @@
 
 **A visual integration designer and engine.** Drag activities onto a canvas, map data between steps, test and debug, and deploy *Sutras* (integration processes) that run as REST, SOAP and MCP services, on schedules, or on events: files, queues, mail, cloud drives, chat messages and more.
 
-![Version](https://img.shields.io/badge/version-2.3.0-2f6fd8)
+![Version](https://img.shields.io/badge/version-2.3.1-2f6fd8)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Commercial licence available](https://img.shields.io/badge/commercial%20licence-available-orange)](COMMERCIAL-LICENSE.md)
 ![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2022.13-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
 ![Database](https://img.shields.io/badge/database-SQLite%20%7C%20PostgreSQL-4169e1?logo=postgresql&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Docker-555)
-![Tests](https://img.shields.io/badge/tests-1188-success)
+![Tests](https://img.shields.io/badge/tests-1190-success)
 
 ![The SutraFlow designer: the sample chat agent with its eight skills, the palettes and the step inspector](docs/guide-images/designer-ai-chat.jpg)
 
@@ -98,6 +98,8 @@ The `sutraflow` launcher is the one place for every command on Windows and Linux
 | Studio (admin) | `127.0.0.1:4800` | The designer, the Admin Console (`/admin`), the user guide (`/guide`), the Administration Guide (`/admin-guide`), the Sutra Design Guide (`/design-guide`) and the admin API. Keep it private. |
 | Gateway | `8080` (HTTP), `8443` (HTTPS) | The deployed Sutras: REST, SOAP, MCP, agents, `/oauth/token`, `/openapi.json`, `/health`. |
 | Headless engine | `4801`, gateway `9080` / `9443` | An engine without the designer, beside the studio or on other machines. |
+
+On a server on the internet, the studio is not reachable from outside, also not at `https://your-domain:4800`. Open it through an SSH tunnel: run `ssh -N -L 4900:127.0.0.1:4800 user@server` on your own computer, leave it open, and go to `http://localhost:4900`.
 
 ## Documentation
 

@@ -99,6 +99,8 @@ async function figures(fb: Fb, what: string, id: string, names: string[], query:
   for (const n of names) { const one = await figures(fb, what, id, [n], query); all.data.push(...one.data); all.gone.push(...one.gone); }
   return all;
 }
+/** Meta answers with an empty list, and not with an error, when the right is missing (seen with a Page of 1,300 followers). */
+const NO_FIGURES = 'Meta gave no figures. Check that the connection has the permission read_insights: without it, Meta sends no error';
 const goneNote = (gone: string[]) => (gone.length ? `Meta no longer gives ${gone.join(', ')}` : '');
 async function pageStatistics(fb: Fb, page: string, from: string, to: string) {
   const day = (v: string, what: string, def: number) => { const t = v ? Date.parse(v) : def; if (!Number.isFinite(t)) throw new Error(`${what} is not a date: "${v.slice(0, 40)}". Write 2026-12-01`); return Date.parse(dayOf(t)); };
@@ -121,14 +123,14 @@ async function pageStatistics(fb: Fb, page: string, from: string, to: string) {
   for (const k of SUM) if (items.some(i => i[k] !== undefined)) total[k] = items.reduce((n, i) => n + (i[k] || 0), 0);
   const last = items.findLast(i => i.followers !== undefined);
   if (last) total.followers = last.followers;
-  return { out: { from: dayOf(start), to: dayOf(end), total, items, count: items.length }, note: [items.length ? '' : 'Meta gave no figures. A Page needs at least 100 followers or likes for them', goneNote([...gone])].filter(Boolean).join('. ') || undefined };
+  return { out: { from: dayOf(start), to: dayOf(end), total, items, count: items.length }, note: [items.length ? '' : `${NO_FIGURES}. A Page also needs at least 100 followers or likes`, goneNote([...gone])].filter(Boolean).join('. ') || undefined };
 }
 async function postStatistics(fb: Fb, id: string) {
   const got = await figures(fb, 'post statistics', id, Object.keys(POST_FIGURES), { period: 'lifetime' }), out: any = { id, views: 0, viewers: 0, clicks: 0, reactions: 0, reactionsByType: {}, videoViews: 0 };
   for (const m of got.data) { const k = (POST_FIGURES as Record<string, string>)[m.name], v = m.values?.[0]?.value; if (k) out[k] = k === 'reactionsByType' ? v || {} : Number(v) || 0; }
   out.reactions = Object.values(out.reactionsByType as Record<string, number>).reduce((n, v) => n + (Number(v) || 0), 0);
   const p = (await fb.call('post', id, { query: { fields: 'message,created_time,permalink_url,shares,comments.limit(0).summary(true)' } })).body || {};
-  return { out: { ...out, comments: p.comments?.summary?.total_count || 0, shares: p.shares?.count || 0, message: p.message || '', url: p.permalink_url || '', createdAt: iso(p.created_time) }, note: goneNote(got.gone) || undefined };
+  return { out: { ...out, comments: p.comments?.summary?.total_count || 0, shares: p.shares?.count || 0, message: p.message || '', url: p.permalink_url || '', createdAt: iso(p.created_time) }, note: [got.data.length ? '' : NO_FIGURES, goneNote(got.gone)].filter(Boolean).join('. ') || undefined };
 }
 
 const conn = F('connection', 'Account (OAuth connection)', 'resource', '', { resourceKind: 'oauthApp', help: 'Service facebook. Scopes: pages_show_list pages_read_engagement pages_manage_posts; for comments also pages_read_user_content pages_manage_engagement; for statistics also read_insights.' });

@@ -348,7 +348,7 @@ test('a listener that cannot start is tried again until it starts (the broker no
     broker.on('sender_open', () => { opened = true; });
     listener = broker.listen({ port, host: '127.0.0.1' });
     await until(() => opened && mine()?.state === 'ok', 20000);
-    assert.equal(mine()?.message, 'Listening');
+    assert.equal(mine()?.message, 'Receiving from late'); // its own words, not the general "Listening" (2.3.1)
   } finally {
     Object.assign(listenerRetry, saved);
     flows.undeploy(f.id);

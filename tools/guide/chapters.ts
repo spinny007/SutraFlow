@@ -183,9 +183,17 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.0',
+    id: 'whats-new', title: 'What is new in 2.3.1',
     html: `
-<p>This chapter lists what changed in 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.1</p>
+<ul>
+<li><strong>WhatsApp and Facebook work properly again.</strong> Some answers of Meta stayed empty without an error. Do you use [[whatsapp]] or [[facebookPage]]? Then please upgrade.</li>
+<li><strong>One step less for WhatsApp.</strong> [[whatsappTrigger]] links your WhatsApp account to your app by itself when the Sutra starts.</li>
+<li><strong>Tokens of Facebook and WhatsApp, step by step.</strong> The guide now leads you from an empty page to a working token, says <a href="#meta-values">which value goes where</a>, and helps <a href="#meta-token-problems">when it does not work</a>.</li>
+<li><strong>Tried for real.</strong> Payments, shops, chats and comments were tried with the real services on a public server. <a href="#ch-in-test">What is still in test</a> has become much shorter.</li>
+</ul>
+<p>Some steps also tell you more: [[paypal]] says when the bank refused a payment, [[mailchimp]] names the fields that were not saved, and the installer tells a port that is taken from one it may not open.</p>
 <p class="h">New in 2.3.0</p>
 <ul>
 <li><strong>Your Shopify shop.</strong> [[shopify]] looks after orders, deliveries, products, stock and customers, and gives money back within a limit. [[shopifyTrigger]] starts a Sutra for a new order, for goods that run low, or for a cart that somebody has left. See <a href="#shopify-setup">Shopify</a>.</li>
@@ -1226,6 +1234,7 @@ Properties (<code>{{gv.X}}</code>, <code>{{ev.X}}</code>) are written into the s
 <tr><td>Gateway HTTPS</td><td><code>8443</code> (all addresses)</td><td>The same, with TLS (a self-signed, your own or a Let's Encrypt certificate)</td><td>Callers over the internet</td></tr>
 <tr><td>Headless engine</td><td>admin <code>4801</code>, gateway <code>9080</code> / <code>9443</code></td><td>An engine without the designer: its Admin Console and its own gateway, serving the same deployed Sutras</td><td>Admin port: operations; gateway: callers</td></tr>
 </tbody></table>
+[[note:Is your SutraFlow on a server on the internet?|Then the address of your services does not open the designer, not even with <code>:4800</code> behind it. The designer stays private. You reach it through an SSH tunnel at an address such as <code>http://localhost:4900</code>. The Administration Guide shows the command under <a href="sutraflow-admin-guide.html#remote-studio">Opening the designer of a server on the internet</a>.]]
 <p>Your administrator sets the ports in <code>sutraflow.env</code>, with <code>STUDIO_PORT</code>, <code>STUDIO_GATEWAY_HTTP</code> and <code>STUDIO_GATEWAY_HTTPS</code>, and with <code>ENGINE_...</code> for an engine. You find every gateway address on the <strong>Services</strong> page of the Designer. The settings of the listeners are in <strong>Admin Console &rarr; Server &rarr; Gateway &amp; TLS</strong>. In a Laragon installation, for example, the studio is on 4810 and the gateway on 8090 and 8453, and Apache forwards <code>http://sutra.test</code> to the studio.</p>
 <p class="h">What the gateway serves</p>
 <table class="t"><thead><tr><th>Address on the gateway</th><th>What</th><th>Made by</th></tr></thead><tbody>
@@ -1609,6 +1618,7 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li>Watch the status shown below the button. Test HTTPS after it succeeds. A staging certificate is deliberately untrusted; it proves that DNS, forwarding and the challenge route work.</li>
 <li>Clear staging and request again to obtain the trusted production certificate. The HTTPS listener reloads the certificate without dropping existing connections.</li>
 </ol>
+[[img:gateway-certificate|Gateway & TLS after the certificate has arrived: the ports 80 and 443, the name, until when the certificate is valid, and the message below Request certificate.]]
 <p>The server checks twice a day. When fewer than 30 days remain it repeats the same HTTP-01 proof and installs the renewed certificate. The ACME account key and certificate private key are stored encrypted with this server's master key. In a cluster, a database lease lets one engine place the order, every gateway can answer its shared HTTP-01 tokens, and all engines reload the new certificate on their next heartbeat. The load balancer may therefore send the challenge to any healthy gateway node.</p>
 <p>TLS 1.2 is the minimum.</p>`,
   },
@@ -2552,7 +2562,6 @@ ${Object.entries(IN_TEST).map(([type, what]) => `<tr><td>[[${type}]]</td><td>${w
 <tr><td>Database steps with SQL Server or Oracle</td><td>Not tried with a real server yet. PostgreSQL, MySQL, MariaDB and SQLite were.</td></tr>
 <tr><td>Knowledge in Qdrant, Chroma or Pinecone</td><td>Not tried with the real service yet.</td></tr>
 <tr><td>AI steps with OpenAI</td><td>The list of models was read from the real service. Answers were not tried, because the test account had no credit.</td></tr>
-<tr><td>Certificates from Let's Encrypt</td><td>Not tried yet, because it needs a public address.</td></tr>
 </tbody></table>
 <p>Did one of them work well for you, or did something go wrong? Please tell us, and we will update this list.</p>`,
   },
@@ -2634,12 +2643,16 @@ ${Object.entries(IN_TEST).map(([type, what]) => `<tr><td>[[${type}]]</td><td>${w
 <ol>
 <li>At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, create an app of the business kind and add <em>WhatsApp</em>. <em>API Setup</em> gives a free test number that can write to up to five numbers you enter there.</li>
 <li>From <em>API Setup</em>, copy the <strong>Phone number ID</strong> and the <strong>WhatsApp Business Account ID</strong> to a WhatsApp connection.</li>
+<li>For a first try, press <em>Generate access token</em> on the <em>API Setup</em> page. This token ends within a day. For lasting use, take the next step.</li>
 <li>In Meta Business settings &gt; <em>System users</em>, make a system user, give it the app and the WhatsApp account, and generate a token with <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>. Put it in a Secret property and pick that under <em>Access token</em>.</li>
 <li><strong>Test connection</strong> names the number.</li>
-<li>To receive messages, add the <em>App secret</em> and a <em>Verify token</em>, and follow [[whatsappTrigger]]. The gateway must have a public https address.</li>
+<li>To receive messages, add the <em>App secret</em> and a <em>Verify token</em> (<a href="#meta-values">which value goes where</a>), and follow [[whatsappTrigger]]. The gateway must have a public https address.</li>
+<li>Deploy the Sutra. SutraFlow then links your WhatsApp account to your Meta app by itself. Without this link Meta delivers nothing and shows no error, so do not leave the <strong>Business Account ID</strong> empty.</li>
+<li>Write to your number first when you test. WhatsApp lets a business write freely only to people who wrote to it in the last 24 hours. For everybody else, use an approved template.</li>
 </ol>
 [[img:whatsapp-connection|The WhatsApp connection. The token, the app secret and the verify token are picked from Secret properties.]]
 [[img:whatsapp-buttons|A WhatsApp message with buttons. The text after = comes back in the trigger when the button is pressed.]]
+[[img:whatsapp-chat|The sample WhatsApp: order status in a real chat. Hello has no order number, so the Sutra offers two buttons. A pressed button starts it again and gives the answer.]]
 <p>You may write freely to a person for 24 hours after that person last wrote to you. Later, only a template that Meta has approved can be sent.</p>
 <p class="h" id="slack-setup">Slack</p>
 <p>Your Sutras speak in Slack through a small app that you make for your own workspace. It takes about five minutes, and nobody outside your workspace sees it:</p>
@@ -2778,6 +2791,8 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p class="h">Comments and mentions on Facebook, LinkedIn, X and YouTube</p>
 <p>[[facebookTrigger]], [[linkedinTrigger]], [[xTrigger]] and [[youtubeTrigger]] check at intervals, so the server needs no public address. Anybody can write a comment: let a person read an answer before it is posted, above all when AI wrote it. The samples do.</p>
 [[img:facebook-trigger|The Facebook Page trigger. The Page id comes from a project property.]]
+<p>Would you like to try it yourself? Two steps are enough: [[facebookTrigger]] with <em>New comments</em>, and [[facebookPage]] with <em>reply to comment</em>. Write a comment with your own profile, because comments of the Page itself are left out. At intervals, the comment arrives within the time you set. <em>Signed messages</em> are faster, but Meta sends them only when your app is published.</p>
+[[img:facebook-answer|A comment on the Page starts the Sutra, and the second step writes the answer below it.]]
 [[img:youtube-comments|The sample YouTube comment helper: AI drafts, a person decides, and only then the answer is posted.]]
 <p class="h">Videos from Google Drive to YouTube</p>
 <p>YouTube uploads a file on the server. For videos kept in Google Drive, put [[googleDrive]] first with <em>download</em> and <em>Save to: server file</em> (streamed, so large videos are fine), then [[youtube]] <em>upload video</em> with <code>{{input.path}}</code>. The sample <em>Publish Drive videos to YouTube</em> does it for every new video in a Drive folder and removes the server copy afterwards. Upload as private, check, then publish with <em>update video</em> or <em>Publish at</em>.</p>
@@ -2898,6 +2913,9 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 </ol>
 <p>With Razorpay, a payment link is one step. With PayPal, there are two: the customer approves the order, and then your Sutra takes the money with <em>Take the money of an order</em>. If you forget the second step, you receive nothing.</p>
 [[img:payment-link|The sample Payment link for an order. It makes the return address first, sends the customer to Razorpay, and waits. Both outputs of the wait lead to the step that asks Razorpay whether the money has arrived.]]
+[[img:payment-page|What the customer sees after opening the link. The order number and the amount come from your Sutra. In test mode, the page says so at the top.]]
+[[img:payment-done|After the payment. A few seconds later, Razorpay sends the customer to the return address, and the waiting Sutra goes on.]]
+[[img:payment-refused|When the bank refuses. The customer can try again on the same page. Your Sutra keeps waiting until the money has arrived or the time is over.]]
 <p>Three rules keep the money safe, and you will meet them as fields of the step:</p>
 <ul>
 <li><strong>A reference for each payment and each refund.</strong> If a step runs again, the same reference finds the first one and does not make a second.</li>
@@ -3179,7 +3197,17 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td><strong>B. Your own long-lived token</strong></td><td>About 60 days</td><td>A test</td></tr>
 <tr><td><strong>C. Page token</strong> taken from B</td><td>No end date</td><td>One Page, when there is no business account</td></tr>
 </tbody></table>
-<p>The permissions are the same for all of them. Posting needs <code>pages_show_list pages_read_engagement pages_manage_posts</code>. Comments also need <code>pages_read_user_content pages_manage_engagement</code>, statistics need <code>read_insights</code>, and a trigger with signed messages also needs <code>pages_manage_metadata</code>.</p>
+<p>Is this your first time? Then begin with option B. You need about ten minutes, no business account and no published app.</p>
+<p class="h" id="facebook-permissions">Which permissions do you need?</p>
+<p>A token can do only what you tick when you make it. Tick the lines that you need, and nothing more:</p>
+<table class="t"><thead><tr><th>You want to</th><th>Tick these permissions</th></tr></thead><tbody>
+<tr><td>See your Pages and read posts (always)</td><td><code>pages_show_list</code>, <code>pages_read_engagement</code></td></tr>
+<tr><td>Publish, change and delete posts</td><td><code>pages_manage_posts</code></td></tr>
+<tr><td>Read comments</td><td><code>pages_read_user_content</code></td></tr>
+<tr><td>Answer, hide and delete comments</td><td><code>pages_manage_engagement</code></td></tr>
+<tr><td>Read statistics</td><td><code>read_insights</code></td></tr>
+<tr><td>Start a Sutra by signed messages</td><td><code>pages_manage_metadata</code></td></tr>
+</tbody></table>
 <p><strong>A. Token of a system user</strong></p>
 <ol>
 <li>You need a Meta business account that owns the Page, and an app connected to that business (steps 1 and 2 above).</li>
@@ -3188,15 +3216,26 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li><em>Generate token</em>: choose the app, <em>Never</em> as its end if Meta offers it, and the permissions above.</li>
 <li>Copy the token at once: Meta shows it one time only.</li>
 </ol>
-<p><strong>B. Your own long-lived token</strong></p>
+<p id="facebook-first-token"><strong>B. Your own token, step by step</strong></p>
 <ol>
-<li>Open the <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a>, choose the app, add the permissions above, and press <em>Generate Access Token</em>. This one lasts an hour or two.</li>
-<li>Paste it in the <a href="https://developers.facebook.com/tools/debug/accesstoken" target="_blank" rel="noopener">Access Token Debugger</a> and press <em>Extend Access Token</em>. The new one lasts about 60 days.</li>
+<li><strong>Make an app.</strong> Go to <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> and press <em>Create app</em>. You may leave it unpublished: it then works for you and for everybody who has a role on it.</li>
+<li><strong>Switch on the permissions in the app.</strong> In the menu on the left, open <em>Use cases</em>. Beside <em>Manage everything on your Page</em>, press <em>Customize</em>, and open <em>Permissions and features</em>. Add each permission that you need from the table above, until it says <em>Ready for testing</em>. The Graph API Explorer offers only what you have added here.</li>
+<li><strong>Open the <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a>.</strong> On the right, choose your app under <em>Meta App</em>, and <em>User Token</em> under <em>User or Page</em>.</li>
+<li><strong>Choose the permissions.</strong> Under <em>Permissions</em>, press <em>Add a Permission</em> and choose each one again. Is one not in the list? Go back to step 2, and then load the page anew.</li>
+<li><strong>Press <em>Generate Access Token</em>.</strong> A Facebook window opens. It shows <em>your own profile</em>, not your Page. This is right, because you sign in as the person who looks after the Page.</li>
+<li><strong>Tick your Pages.</strong> The window asks which Pages the app may use. Choose <em>Opt in to current Pages only</em>, tick each Page that SutraFlow will work with, go on, and save. Does the window not ask? Then it still uses your earlier choice: press <em>Edit previous settings</em> there, and tick the Page.</li>
+<li><strong>Look what you were given.</strong> Back in the Explorer, type <code>me/permissions</code> into the line at the top and press <em>Submit</em>. Each permission must say <code>granted</code>. Choosing one is not enough: if it is missing or says <code>declined</code>, repeat the last two steps.</li>
+<li><strong>Look whether the Page is there.</strong> Type <code>me/accounts?fields=id,name</code> into the same line and press <em>Submit</em>. You see the name of each Page, and beside it the <code>id</code>. This number is the <strong>Page ID</strong> that SutraFlow asks for.</li>
+<li><strong>Copy the token.</strong> It lasts only an hour or two, which is enough for a first try.</li>
+<li><strong>Make it last longer.</strong> Paste it into the <a href="https://developers.facebook.com/tools/debug/accesstoken" target="_blank" rel="noopener">Access Token Debugger</a> and press <em>Debug</em>. The page lists its permissions and its end. Press <em>Extend Access Token</em> below, and copy the new token, which lasts about 60 days.</li>
 </ol>
-<p><strong>C. Page token</strong></p>
+<p>Treat a token like a password. Whoever has it can write in the name of your Page, so do not send it by chat or email, and leave it out of screenshots.</p>
+<p><strong>C. Page token, which does not end</strong></p>
 <ol>
-<li>Make token B, and paste it in the field <em>Access Token</em> of the Graph API Explorer.</li>
-<li>Run <code>me/accounts</code>. The answer lists your Pages, and beside each Page you find its <code>access_token</code>. It works for that Page only.</li>
+<li>Make token B, including the last step, so that it lasts 60 days.</li>
+<li>Paste it into the field <em>Access Token</em> of the Graph API Explorer, type <code>me/accounts</code> and press <em>Submit</em>.</li>
+<li>Find your Page in the answer and copy the <code>access_token</code> beside it. It works for this Page only.</li>
+<li>Check it in the Access Token Debugger. The line <em>Expires</em> says <em>Never</em>. If it shows a time, step 1 was done with the short token.</li>
 </ol>
 <p><strong>Use token A, B or C in SutraFlow</strong></p>
 <ol>
@@ -3207,6 +3246,29 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 </ol>
 [[tip:Good to know about these tokens|A token is a password, so keep it in a Secret property and nowhere else.<br>A token without an end date can still stop working, for example when you change your password or remove the app, or when Meta withdraws it. The step then tells you that the token is not valid.<br>While the Meta app is in <em>Development</em> mode, it works only for people with a role on the app, and others may not see its posts. Set it to <em>Live</em> for real use. Meta may ask for App Review first.<br>Meta moves its menus now and then, so a button may have a slightly different name.]]
 [[img:facebook-connection|The Facebook connection with a long-lived token from a Secret property.]]
+<p class="h" id="meta-values">Which value from Meta goes where?</p>
+<p>Meta shows many numbers that look alike. This table tells them apart:</p>
+<table class="t"><thead><tr><th>Value</th><th>Where you find it</th><th>Where it goes in SutraFlow</th></tr></thead><tbody>
+<tr><td>App ID</td><td>Your app, <em>App settings</em> &rarr; <em>Basic</em></td><td><em>Client ID</em> of the Facebook connection</td></tr>
+<tr><td>App secret</td><td>The same page, behind <em>Show</em></td><td>A Secret property, then <em>Client secret</em> (Facebook) or <em>App secret</em> (WhatsApp)</td></tr>
+<tr><td>Access token</td><td>The steps above</td><td>A Secret property, then <em>Long-lived token</em> or <em>Access token</em></td></tr>
+<tr><td>Facebook Page ID</td><td><code>me/accounts</code>, step 8 above</td><td><em>Page id</em> of [[facebookPage]] and [[facebookTrigger]]</td></tr>
+<tr><td>Phone number ID</td><td><em>WhatsApp</em> &rarr; <em>API Setup</em>, below the number. It is not the phone number</td><td>The WhatsApp connection</td></tr>
+<tr><td>WhatsApp Business Account ID</td><td>The same page, beside it</td><td>The WhatsApp connection</td></tr>
+<tr><td>Verify token</td><td>Nowhere: you make it up yourself, such as 30 random letters</td><td>A Secret property, and the same text in the field <em>Verify token</em> at Meta</td></tr>
+<tr><td>Callback URL</td><td>The https address of your gateway with the path of the trigger</td><td>You enter it at Meta, under <em>Webhooks</em></td></tr>
+</tbody></table>
+<p class="h" id="meta-token-problems">When it does not work</p>
+<table class="t"><thead><tr><th>What you see</th><th>Why, and what to do</th></tr></thead><tbody>
+<tr><td>Your Page is missing in <code>me/accounts</code></td><td>It was not ticked in the window, or this profile has no access to it. Repeat steps 5 and 6. If it is still missing, open the Page and look under <em>Settings</em> &rarr; <em>Page access</em>.</td></tr>
+<tr><td>The window shows your profile and not the Page</td><td>This is right. The Pages come one step later.</td></tr>
+<tr><td>Statistics are empty, without an error</td><td><code>read_insights</code> is missing, or the Page has fewer than 100 followers. Make a new token with this permission.</td></tr>
+<tr><td><em>Session has expired</em></td><td>The short token has ended. Make a new one and extend it (step 10), or use option A or C.</td></tr>
+<tr><td>A permission is missing although you ticked it</td><td>A token keeps the permissions it was made with. Look with <code>me/permissions</code>, generate a new one after each change, and replace the value of the Secret property.</td></tr>
+<tr><td>Meta cannot check your Callback URL</td><td>Deploy the Sutra first. The address must be https with a genuine certificate, and the Verify token must be the same on both sides.</td></tr>
+<tr><td>Comments never arrive as signed messages</td><td>Meta sends them only when the app is published. Until then, choose <em>check at intervals</em>.</td></tr>
+<tr><td>WhatsApp messages of customers never arrive</td><td>The <em>WhatsApp Business Account ID</em> is empty in the connection, so SutraFlow cannot link the account to your app.</td></tr>
+</tbody></table>
 <p>The Page ID is on the Page under <em>About</em> &rarr; <em>Page transparency</em>, or in Meta Business Suite &rarr; <em>Settings</em> &rarr; <em>Business assets</em>. Use it in [[facebookPage]].</p>
 
 <p class="h" id="linkedin-setup">LinkedIn</p>
@@ -4263,6 +4325,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <tr><td>It says that required fields are not mapped</td><td>The Input tab tells you which ones. Give them a value, or change the schema if they are not really required.</td></tr>
 <tr><td>A formula shows an error</td><td>Read the line under the formula. Usually a function name is misspelt, a bracket is missing, or a quote inside a text has to be written twice.</td></tr>
 <tr><td>The run stops after 10,000 steps</td><td>Your Sutra is going round in circles. Check the condition that should end the loop.</td></tr>
+<tr><td>Your services answer on your domain, but the designer does not</td><td>This is intended. On a server on the internet, the designer opens only through an SSH tunnel, for example at <code>http://localhost:4900</code>. Ask your administrator, or look in the Administration Guide under <a href="sutraflow-admin-guide.html#remote-studio">Opening the designer of a server on the internet</a>.</td></tr>
 <tr><td>Let's Encrypt gives you no certificate</td><td>Let's Encrypt has to reach your server from the internet. Ask your administrator to lead port 80 of the domain to the gateway's HTTP port.</td></tr>
 </tbody></table>
 <p>If yours is not in the list, open the run in <strong>Runs</strong> and click the step that is marked red. Its Output tab shows what the step received and what went wrong, and that is the best place to begin.</p>`,
