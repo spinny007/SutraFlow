@@ -31,10 +31,11 @@ const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=api takes just the screenshots of Building an API from a contract; --only=raml the RAML
 // walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
 // --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2);
+// --only=web the step Web page and what it read (needs a browser, and the gateway of a server of your own);
 // --only=refund a refund that the account cannot pay (needs a server whose Razorpay is a stand-in with a low balance).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|refund)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers or refund.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web or refund.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -580,6 +581,23 @@ async function main() {
         await shot('scanned-invoice', { x: 256, y: 350, width: 792, height: 230 });
       } finally { await js(`await fetch('/api/runs/${made.run}/cancel', { method: 'POST', headers: { 'x-sutra': '1' } })`).catch(() => {}); await go('#designer'); await removeProject(made.project); }
     };
+    // The step Web page (2.2.10): the sample reads its own page of a tea shop.
+    const webShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea prices' });
+        await call('POST', '/api/projects/' + p.id + '/samples', { ids: ['pageprices'] });
+        const f = (await call('GET', '/api/flows?projectId=' + p.id)).find(x => x.name === 'Sample: Shop page with prices'); await call('POST', '/api/flows/' + f.id + '/deploy', {});
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      try {
+        await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+        await go('?web#designer');
+        await js(`${H} if (!await openFlow('Sample: Prices from a web page')) throw new Error('No sample'); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800); node('Read the page').querySelector('.anode').click(); await wait(1000); tab('Input').click(); await wait(1200);`);
+        await shot('webpage-step');
+        await js(`${H} btn('▶ Test')?.click(); for (let i = 0; i < 120 && !/Test run: (done|failed)/.test(document.body.innerText); i++) await wait(500); if (!/Test run: done/.test(document.body.innerText)) throw new Error('The test run did not finish'); await wait(500); node('Read the page').querySelector('.anode').click(); await wait(500); tab('Output').click(); await wait(1200);`);
+        await shot('webpage-result');
+      } finally { await go('#designer'); await removeProject(project); }
+    };
     // A refund that the account cannot pay: the choice in the step, and a test run that goes on through balanceLow.
     const refundShots = async () => {
       const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
@@ -602,6 +620,7 @@ async function main() {
         await shot('refund-balance-result');
       } finally { await go('#designer'); await removeProject(project); }
     };
+    if (ONLY === 'web') { await webShots(); ws.close(); return; }
     if (ONLY === 'refund') { await refundShots(); ws.close(); return; }
     if (ONLY === 'answers') { await answerShots(); ws.close(); return; }
     if (ONLY === 'mongodb') { await mongoShots(); ws.close(); return; }

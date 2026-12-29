@@ -97,6 +97,7 @@ const EXPENSE = [{ SummaryFields: [typed('TOTAL', '499.00'), typed('VENDOR_NAME'
 function textract(what: string, b: Any, say: (s: number, b: any) => void) {
   if (what.startsWith('Start')) { const id = `j-${b.ClientRequestToken}`; if (!jobs.has(id)) jobs.set(id, { polls: 0, name: b.DocumentLocation.S3Object.Name }); return say(200, { JobId: id }); }
   if (what.startsWith('Get')) { const j = jobs.get(b.JobId)!; if (j.name === 'bad.tif') return say(200, { JobStatus: 'FAILED', StatusMessage: 'INVALID_IMAGE' }); if (++j.polls < 2) return say(200, { JobStatus: 'IN_PROGRESS' }); return b.NextToken ? say(200, { JobStatus: 'SUCCEEDED', DocumentMetadata: { Pages: 2 }, Blocks: BLOCKS.slice(5) }) : say(200, { JobStatus: 'SUCCEEDED', DocumentMetadata: { Pages: 2 }, Blocks: BLOCKS.slice(0, 5), NextToken: 'n' }); }
+  if (b.Document?.Bytes === Buffer.from('forbidden').toString('base64')) return say(400, { __type: 'AccessDeniedException', message: 'User is not authorized to perform: textract:DetectDocumentText with an explicit deny in a service control policy' });
   if (what === 'AnalyzeExpense') return say(200, { DocumentMetadata: { Pages: 1 }, ExpenseDocuments: EXPENSE });
   if (what === 'AnalyzeID') return say(200, { DocumentMetadata: { Pages: 1 }, IdentityDocuments: [{ IdentityDocumentFields: [{ Type: { Text: 'EXPIRATION_DATE' }, ValueDetection: { Text: '12/31/2030', NormalizedValue: { Value: '2030-12-31T00:00:00' }, Confidence: 98 } }, { Type: { Text: 'SUFFIX' }, ValueDetection: { Text: '', Confidence: 10 } }] }] });
   if (b.Document.Bytes === Buffer.from('two pages').toString('base64')) return say(400, { __type: 'com.amazonaws#UnsupportedDocumentException', message: 'Request has unsupported document format' });
@@ -185,7 +186,7 @@ test('Textract: one page at once, results as people need them, doubtful ones to 
   const b = await read('tables'); assert.deepEqual([b.out.tables[0].columns, b.out.tables[0].rows], [['Name', 'Qty'], [{ Name: 'Tea', Qty: '2' }]]);
   const a = await read('questions', { questions: [{ k: 'total', v: 'What is the total?' }] }); assert.deepEqual([a.port, a.out.answers.total.answer, a.out.answers.total.certainty], ['out', '499.00', 97]);
   const i = await read('invoices and receipts'); assert.deepEqual([i.port, i.out.values, i.out.documents[0].items], ['check', { TOTAL: '499.00', VENDOR_NAME: 'Asha Tea' }, [{ ITEM: 'Tea', PRICE: '499.00' }]]); const id = await read('identity documents'); assert.deepEqual([id.port, id.out.values.EXPIRATION_DATE], ['out', '2030-12-31T00:00:00']);
-  assert.equal(readBlocks([], 'forms').doubtful.length, 0); fs.writeFileSync(img, 'two pages'); assert.match((await step('textract', { path: img })).error, /must be in S3/);
+  assert.equal(readBlocks([], 'forms').doubtful.length, 0); fs.writeFileSync(img, 'two pages'); assert.match((await step('textract', { path: img })).error, /must be in S3/); fs.writeFileSync(img, 'forbidden'); assert.match((await step('textract', { path: img })).error, /a rule above this AWS account forbids it, and no right in IAM can change that/);
 });
 
 test('Textract: many pages from S3 wait as saved state, begin once, and an expensive mistake is stopped before', async () => {

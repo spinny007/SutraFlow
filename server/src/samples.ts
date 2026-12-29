@@ -145,6 +145,8 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'invoicescan', name: 'Scanned invoices to a table', palettes: 'Amazon Web Services, Databases', desc: 'Reads each new invoice in an S3 bucket with Amazon Textract, keeps its number, date, sender and total in a table, and asks a person when a value is doubtful.', needs: 'an AWS access key with rights for S3 and Textract, which charges for each page; a Telegram bot token' },
   { id: 's3report', name: 'Daily report in S3', palettes: 'Amazon Web Services, Email', desc: 'Writes a CSV file into an S3 bucket every evening and sends a link to it that works for one day.', needs: 'an AWS access key with rights for one S3 bucket; a mail server' },
   { id: 'linkcheck', name: 'Check a link from an email', palettes: 'Apps and social, Email', desc: 'Takes the link out of a doubtful email and has it opened by urlscan.io instead of by a person. The team is warned when the address is malicious.', needs: 'an API key of urlscan.io (the free plan is enough); a mailbox; a Telegram bot token' },
+  { id: 'pageprices', name: 'Prices from a web page', palettes: 'HTTP / REST, Databases', desc: 'Reads the prices of a shop page every morning in a browser, keeps them in a table, and says which ones have changed. A second Sutra keeps a page as text, PDF and picture. The page belongs to the sample, so it works without an account.', needs: 'Chrome, Edge or Chromium on this server' },
+  { id: 'mailjoin', name: 'New subscriber to the team', palettes: 'Apps and social', desc: 'When somebody joins your Mailchimp audience, the contact gets a tag and the team hears of it in Telegram. A second Sutra takes the sign-up form of your website, and Mailchimp asks the person to confirm.', needs: 'a Mailchimp account (the free plan is enough) with an API key; a Telegram bot token' },
   { id: 'orderatonce', name: 'WooCommerce: order at once, packed from Slack', palettes: 'Apps and social', desc: 'The shop tells of a new order at once, and it appears in Slack with a button. Whoever has packed it presses the button, and the order is completed in the shop.', needs: 'a key of the shop with Read/Write; a gateway that the shop can reach; a Slack app with a bot token and an app-level token' },
   { id: 'jiraerror', name: 'Error to Jira', palettes: 'Apps and social, Flow control', desc: 'An error of any Sutra becomes one Jira issue; while it is open, further errors of the same kind are added as comments, and the team hears of it in Slack only once.', needs: 'a Jira Cloud site (the free plan is enough) with an API token; a Slack app with a bot token' },
   { id: 'wooorders', name: 'WooCommerce: new orders to the team', palettes: 'HTTP / REST, Databases, Apps and social', desc: 'New orders of a WooCommerce shop are kept in a table and announced once in the team\'s Telegram chat.', needs: 'a key of the shop that may read orders; a Telegram bot token' },
@@ -2573,13 +2575,80 @@ export function addSamples(projectId: string, ids?: string[]) {
     ],
     edges: [E('t', 'j'), E('j', 'i'), E('i', 'u', 'true'), E('i', 'n', 'false'), E('u', 'w', 'malicious'), E('u', 'g'), ...onErrorEdges],
   });
+  const seePage = want('pageprices') ? conn('browser', 'Sample browser', { where: 'here', address: '', accessKey: '', sites: '', allow: gw.replace('http://', ''), robots: true, pauseMs: 1000, atOnce: 2, maxMb: 50 }) : null, seeDb = seePage && sampleDb();
+  const pricePage = seePage && save({
+    name: 'Sample: Shop page with prices',
+    description: `A small page of a tea shop at ${gw}/samples/tea-prices, for the sample Prices from a web page. As on many real pages, a script writes the prices only after the page has loaded, so a plain HTTP request would not find them. Deploy it first.`,
+    nodes: [
+      D(N('t', 'restService', 'Page', 60, 160, { method: 'GET', path: '/samples/tea-prices', policy: '', maxBodyKb: 8, bodySchema: '', testRequest: JSON.stringify({ method: 'GET', params: {}, query: {}, headers: {}, body: null }, null, 2) }), 'Open the address in your own browser to see what the other Sutra sees.'),
+      D(N('r', 'httpResponse', 'Reply with the page', 340, 160, { status: '200', contentType: 'text/html; charset=utf-8', bodySource: 'template', body: "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Tea prices</title></head>\n<body><h1>Our teas</h1><div id=\"list\">Loading</div>\n<script>\nconst teas = [['Assam tea', 450], ['Darjeeling tea', 620], ['Masala tea', 380]];\nsetTimeout(() => { list.innerHTML = teas.map(t => '<div class=\"tea\"><b class=\"name\">' + t[0] + '</b> <span class=\"price\">Rs. ' + t[1].toFixed(2) + '</span></div>').join(''); }, 400);\n</script></body></html>", headers: [] }), 'Change a price here and deploy again: the next run of the other Sutra reports it.'),
+    ],
+    edges: [E('t', 'r')],
+  });
+  const pagePrices = seePage && seeDb && save({
+    name: 'Sample: Prices from a web page',
+    description: 'Opens a page in a browser every morning, reads each product with its price, and compares them with the last time. The prices are kept in the table sample_page_prices. It reads the sample page Shop page with prices, which must be deployed. For a page on the internet, change the address, the row and the columns on the step Read the page; first ask whether the shop allows it, and whether it offers an API.',
+    nodes: [
+      D(N('t', 'timer', 'Every morning', 60, 120, { mode: 'cron', cron: '0 0 7 * * *', timezone: 'Asia/Kolkata', payload: '{}' }), 'Once a day is enough for prices. A test run starts at once.'),
+      D(N('w', 'webPage', 'Read the page', 320, 120, { connection: seePage.id, url: `${gw}/samples/tea-prices`, op: 'rows', actions: 'wait .tea', row: '.tea', columns: [{ k: 'name', v: '.name' }, { k: 'price', v: '.price' }], next: '', maxPages: 5, max: 1000, width: 1280 }), 'The first line of Before reading waits until the script has written the prices. Row fits each product, and the columns are looked for inside it. When the page is built differently one day, the wait fails, and the error handler says so: that must not look like a day without changes.'),
+      D(N('c', 'dbUpdate', 'Prepare the table', 580, 120, { connection: seeDb.id, sql: 'CREATE TABLE IF NOT EXISTS sample_page_prices (name TEXT PRIMARY KEY, price REAL)', params: [] }), 'Made on the first run and left as it is later.'),
+      D(N('q', 'dbQuery', 'Prices so far', 840, 120, { connection: seeDb.id, sql: 'SELECT name, price FROM sample_page_prices', params: [], maxRows: 1000 }), 'Empty on the first run.'),
+      D(N('j', 'jsonata', 'Compare', 1100, 120, { source: '{{steps}}', expression: "(\n  $known := `Prices so far`.rows;\n  $now := `Read the page`.rows.{ \"name\": name, \"price\": $number($replace(price, /^[^0-9]*|,/, \"\")) };\n  { \"rows\": [$now], \"changes\": $join([$now.( $n := name; $old := $known[name = $n].price; $exists($old) and $old != price ? $n & \": \" & $old & \" -> \" & price : [] )], \", \") }\n)" }), 'Turns "Rs. 450.00" into the number 450 and lists what is different from the last time.'),
+      D(N('k', 'dbUpdate', 'Keep the prices', 1360, 120, { connection: seeDb.id, sql: 'INSERT INTO sample_page_prices (name, price) VALUES (:name, :price)\nON CONFLICT (name) DO UPDATE SET price = excluded.price', params: [{ k: 'name', v: '{{iteration.value.name}}' }, { k: 'price', v: '{{iteration.value.price}}' }] }, { loop: 'for each item', loopOver: '{{input.rows}}', loopMax: 1000 }), 'Settings, Loop: once for each product.'),
+      D(N('d', 'if', 'A price has changed', 1620, 120, { left: '{{steps.Compare.changes}}', op: 'is not empty', right: '' }), 'Not on the first run, when every price is new.'),
+      D(N('m', 'log', 'Tell the team', 1880, 60, { level: 'info', message: 'New prices: {{steps.Compare.changes}}' }), 'Put a chat message or an email here.'),
+      D(N('n', 'log', 'No change', 1880, 200, { level: 'info', message: '{{steps.Read the page.count}} prices read, none has changed' }), 'Nothing to do.'),
+      ...onError(360, 'Prices from a web page'),
+    ],
+    edges: [E('t', 'w'), E('w', 'c'), E('c', 'q'), E('q', 'j'), E('q', 'j', 'empty'), E('j', 'k'), E('k', 'd'), E('d', 'm', 'true'), E('d', 'n', 'false'), ...onErrorEdges],
+  });
+  if (seePage) ensureVar('SAMPLE_PAGES_FOLDER', '${files}/sample_pages', 'Folder in which the sample Keep a web page saves its text, PDF and picture. ${files} is the project files folder.');
+  const keepPage = seePage && save({
+    name: 'Sample: Keep a web page',
+    description: 'Keeps a page as it is today: its text as Markdown, a PDF and a picture, all in SAMPLE_PAGES_FOLDER. Useful as proof of an offer, or as a text for an AI step. It reads the sample page Shop page with prices, which must be deployed. For another page, change the address and Wait for in the test data of Start.',
+    nodes: [
+      D(N('s', 'start', 'Start', 60, 160, { payload: JSON.stringify({ url: `${gw}/samples/tea-prices`, waitFor: '.tea', name: 'tea-prices' }, null, 2) }), 'The address, what to wait for until the page is complete, and the name of the files.'),
+      D(N('r', 'webPage', 'Read the text', 320, 160, { connection: seePage.id, url: '{{trigger.url}}', op: 'read', actions: 'wait {{trigger.waitFor}}', as: 'markdown', part: '', maxChars: 200000, width: 1280 }), 'Markdown keeps headings, lists and links.'),
+      D(N('w', 'fileWrite', 'Save the text', 580, 160, { folder: '{{gv.SAMPLE_PAGES_FOLDER}}', path: '{{trigger.name}}.md', format: 'text', content: '# {{input.title}}\n\nRead from {{input.finalAddress}}\n\n{{input.text}}', encoding: 'utf-8', append: false, overwrite: true }), 'The address stands above the text, so it is known later where it came from.'),
+      D(N('p', 'webPage', 'Save a PDF', 840, 160, { connection: seePage.id, url: '{{trigger.url}}', op: 'pdf', actions: 'wait {{trigger.waitFor}}', path: '{{gv.SAMPLE_PAGES_FOLDER}}/{{trigger.name}}.pdf', paper: 'A4', landscape: false, width: 1280 }), 'As if somebody had printed the page.'),
+      D(N('i', 'webPage', 'Take a picture', 1100, 160, { connection: seePage.id, url: '{{trigger.url}}', op: 'picture', actions: 'wait {{trigger.waitFor}}', path: '{{gv.SAMPLE_PAGES_FOLDER}}/{{trigger.name}}.png', part: '', full: true, width: 1280 }), 'The whole length of the page. With Part of the page, only one element is taken.'),
+      D(N('l', 'log', 'Say where it is', 1360, 160, { level: 'info', message: 'Kept {{trigger.url}} as {{trigger.name}}.md, .pdf and .png' }), 'Send the PDF by email here, or put it into S3.'),
+      ...onError(360, 'Keep a web page'),
+    ],
+    edges: [E('s', 'r'), E('r', 'w'), E('w', 'p'), E('p', 'i'), E('i', 'l'), ...onErrorEdges],
+  });
+  const joinMc = want('mailjoin') ? conn('mailchimp', 'Sample Mailchimp', { apiKey: secretProperty('MAILCHIMP_API_KEY', 'API key of Mailchimp, for the Sample Mailchimp connection. Set its value here.'), audience: '', webhookSecret: '' }) : null, joinBot = joinMc && teamBot();
+  const mailJoin = joinMc && joinBot && save({
+    name: 'Sample: New subscriber to the team',
+    description: 'Asks Mailchimp every five minutes who has joined or left your audience. A new contact gets the tag sample_welcome, which can start a welcome email in Mailchimp, and the team hears of it in Telegram. Set MAILCHIMP_API_KEY and the Sample Telegram bot, then deploy. With several audiences, enter the Audience ID in the Sample Mailchimp connection.',
+    nodes: [
+      D(N('t', 'mailchimpTrigger', 'Audience', 60, 200, { connection: joinMc.id, arrive: 'interval', path: 'mailchimp', onSubscribed: true, onUnsubscribed: true, onChanged: false, onEmail: false, onCleaned: false, onCampaign: false, checkMinutes: 15, pollSeconds: 300, audience: '' }), 'Needs no public address. With one, Webhook and check is faster.'),
+      D(N('g', 'mailchimp', 'Add a tag', 340, 120, { connection: joinMc.id, op: 'tags', email: '{{input.email}}', tags: 'sample_welcome', removeTags: '', audience: '' }), 'A person who joins again has the tag already, and nothing changes.'),
+      D(N('m', 'telegram', 'Tell the team', 620, 120, { connection: joinBot.id, op: 'send message', chatId: '', text: "=concat('New subscriber: ', if({trigger.name} != '', {trigger.name}, 'somebody without a name'))", format: 'plain', replyTo: '', preview: false, silent: true }), 'Only the name. An email address does not belong in a group chat.'),
+      D(N('l', 'log', 'Somebody left', 340, 300, { level: 'info', message: 'A contact has left the audience. Reason: {{trigger.reason}}' }), 'Left without a message to the team. Never write to a person who has unsubscribed.'),
+      ...onError(440, 'New subscriber'),
+    ],
+    edges: [E('t', 'g', 'subscribed'), E('g', 'm'), E('t', 'l', 'unsubscribed'), ...onErrorEdges],
+  });
+  const newsJoin = joinMc && save({
+    name: 'Sample: Newsletter sign-up',
+    description: `Takes the sign-up form of your website at ${gw}/samples/newsletter and asks Mailchimp to send the email with which the person confirms. Nobody is subscribed without this click. Set MAILCHIMP_API_KEY and deploy it. Before you open the address to the internet, choose an API security policy with a limit of requests on the step Form, because each request can send an email.`,
+    nodes: [
+      D(N('t', 'restService', 'Form', 60, 200, { method: 'POST', path: '/samples/newsletter', policy: '', maxBodyKb: 8, bodySchema: '', testRequest: JSON.stringify({ method: 'POST', params: {}, query: {}, headers: {}, body: { email: 'asha@example.com', agreed: true } }, null, 2) }), 'A test sends a real email to this address, so enter one of your own.'),
+      D(N('i', 'if', 'Has agreed', 320, 200, { left: '{{trigger.body.agreed}}', op: 'equals', right: 'true' }), 'The tick on the form. Without it, nothing is sent to Mailchimp.'),
+      D(N('m', 'mailchimp', 'Ask to confirm', 580, 120, { connection: joinMc.id, op: 'save', email: '{{trigger.body.email}}', newStatus: 'pending', again: true, firstName: '', lastName: '', fields: [], language: '', tags: 'sample_website', audience: '' }), 'Only the address is passed on. Anybody can fill in a form, so it must not change the name of a contact who is there already.'),
+      D(N('o', 'httpResponse', 'Thank you', 860, 40, { status: '200', contentType: 'application/json', bodySource: 'template', body: '{ "message": "Please open the email we have sent you, and confirm." }', headers: [] }), 'The same answer for everybody. It does not tell a stranger who is in your audience.'),
+      D(N('b', 'httpResponse', 'Try again', 860, 240, { status: '400', contentType: 'application/json', bodySource: 'template', body: '{ "message": "Please check your email address, and tick that you agree." }', headers: [] }), 'No tick, or Mailchimp does not take the address.'),
+    ],
+    edges: [E('t', 'i'), E('i', 'm', 'true'), E('i', 'b', 'false'), E('m', 'o'), E('m', 'b', 'error')],
+  });
   for (const m of made) setFlowFolder(m.id, folderOf(m.sample));
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
   return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
-    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, payLink, payPage, payTake, askByLink, jiraComment, invoiceScan, s3Report, linkCheck, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
+    toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, payLink, payPage, payTake, askByLink, jiraComment, invoiceScan, s3Report, linkCheck, pricePage, pagePrices, keepPage, mailJoin, newsJoin, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
     .map(f => ({ id: f.id, name: f.name, folder: folderOf(made.find(m => m.id === f.id)?.sample || '') }));
 }
@@ -2604,7 +2673,7 @@ const FOLDERS: Record<string, string[]> = {
   'Azure and Databricks': ['adf', 'databricks'],
   'Python': ['python'],
   'Social media': ['youtube', 'ytcomment', 'twitch', 'discord', 'telegram', 'tgapproval', 'whatsapp', 'fbcomment', 'licomment', 'xmention', 'socialpost', 'newsposts'],
-  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'jirareports', 'booking', 'wooorders', 'wooshop', 'orderatonce', 'wixorders', 'jiracomment', 'linkcheck'],
+  'Websites and services': ['github', 'weather', 'articles', 'webform', 'slackteam', 'jirareports', 'booking', 'wooorders', 'wooshop', 'orderatonce', 'wixorders', 'jiracomment', 'linkcheck', 'pageprices', 'mailjoin'],
   'Payments': ['paylink'],
   'Amazon Web Services': ['invoicescan', 's3report'],
 };
@@ -2616,7 +2685,7 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
   'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Ask a person by link', 'Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
-  'Samples/Websites and services': ['Answer a Jira comment', 'Check a link from an email', 'GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
+  'Samples/Websites and services': ['Answer a Jira comment', 'Check a link from an email', 'Shop page with prices', 'Prices from a web page', 'Keep a web page', 'New subscriber to the team', 'Newsletter sign-up', 'GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
   'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Quote API calling an outside rates service', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
   'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Order into Excel', 'Order report in Excel', 'Pack and unpack files'],

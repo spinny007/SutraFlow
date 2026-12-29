@@ -758,6 +758,25 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.2.10: web pages and Mailchimp</p>
+<ul>
+<li>You can upgrade to 2.2.10 directly from 2.1.0 or later. No table changes. If you come from a version before 2.2.9, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li><strong>Clusters: upgrade all engines</strong> before a Sutra with [[webPage]] or a Mailchimp step is deployed. An older engine does not know these steps.</li>
+<li><strong>A browser on the engines</strong> is needed only for [[webPage]]. See <a href="#browser-admin">The browser for web pages</a>.</li>
+<li><strong>Incoming connections</strong>: for a webhook, Mailchimp must reach the gateway from the internet. Checking at intervals needs no open port.</li>
+<li><strong>Outgoing connections</strong>: the engines need HTTPS to <code>*.api.mailchimp.com</code> when Mailchimp is used, and to the sites that your Sutras read.</li>
+</ul>
+<p class="h" id="browser-admin">The browser for web pages</p>
+<p>[[webPage]] uses Chrome, Edge or Chromium. SutraFlow finds the program where it is usually installed. <code>SUTRA_BROWSER</code> in <code>sutraflow.env</code> sets another path, or <code>off</code>. A Sutra or a connection can never choose the program.</p>
+<ul>
+<li><strong>Isolation</strong>: each step starts a browser with a new profile, which is deleted afterwards. The browser ends with the engine, has no open port, and receives none of the settings of the engine.</li>
+<li><strong>Your own network is closed.</strong> All traffic of the browser passes a filter in the engine. The filter looks up each name itself and connects only to the address it has checked. Private and reserved addresses, those of cloud metadata services, and all addresses of the server itself are refused. This holds for redirects, pictures, frames, scripts and WebSockets as well. Designers can allow single hosts in the connection.</li>
+<li><strong>Memory</strong>: plan 200 to 500 MB for each browser, in addition to the memory of the engine. A connection runs two at once on each engine, unless it is set differently.</li>
+<li><strong>Linux</strong>: the browser keeps its own sandbox and therefore does not start as root. The engine should run as a user of its own anyway.</li>
+<li><strong>Containers</strong>: the SutraFlow image holds no browser, so it stays small. Run Chromium in a container of its own, and enter its address in the connection under <em>At an address</em>, such as <code>http://browser:9222</code>. Whoever reaches this port controls the browser, so open it only to the engines.</li>
+<li><strong>A browser at an address looks names up itself.</strong> The engine checks its requests, but it cannot check its WebSockets, and a name could change its address in between. Place such a browser in a network from which your internal systems cannot be reached.</li>
+<li><strong>A proxy for outgoing traffic</strong> is not used by the browser on the server. Where servers reach the internet only through a proxy, use a browser at an address.</li>
+</ul>
 <p class="h">Upgrading to 2.2.9: answers from outside, payments and AWS</p>
 <ul>
 <li>You can upgrade to 2.2.9 directly from 2.1.0 or later. The first engine that starts adds the table <code>callbacks</code>. No work is needed from you. If you come from a version before 2.2.8, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
@@ -1043,6 +1062,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_ENGINE_LOG</code>, <code>SUTRA_ENGINE_LOG_MB</code>, <code>SUTRA_ENGINE_LOG_FILES</code></td><td>in the data folder, 10, 5</td><td>The engine log: path or <code>off</code>, size of a file, files kept</td></tr>
 <tr><td><code>SUTRA_DB_LOSS_STOP_MIN</code>, <code>SUTRA_OPS_WEBHOOK_URL</code>, <code>SUTRA_OPS_WEBHOOK_SECRET</code></td><td>0, none, none</td><td>When the engine database is away: stop after so many minutes, and whom to tell</td></tr>
 <tr><td><code>SUTRA_7ZIP</code></td><td>found by itself</td><td>Full path of the 7-Zip program, or <code>off</code></td></tr>
+<tr><td><code>SUTRA_BROWSER</code></td><td>found by itself</td><td>Full path of Chrome, Edge or Chromium for [[webPage]], or <code>off</code></td></tr>
 <tr><td><code>SUTRA_HEARTBEAT_MS</code>, <code>SUTRA_DRAIN_MS</code></td><td>5000, 30000</td><td>Heartbeat (dead after three missed); time running steps get on shutdown</td></tr>
 <tr><td><code>SUTRA_RUN_RETENTION_DAYS</code>, <code>SUTRA_AUDIT_RETENTION_DAYS</code></td><td>30, 365</td><td>Delete finished runs and audit entries after so many days; 0 keeps them</td></tr>
 <tr><td><code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code></td><td>7</td><td>Delete finished design runs (tests, debugging, drafts) after so many days, before the runtime retention; 0 leaves them to the runtime retention</td></tr>

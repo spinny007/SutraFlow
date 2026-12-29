@@ -1,22 +1,75 @@
-# SutraFlow 2.2.9 release notes
+# SutraFlow 2.2.10 release notes
 
-Prepared 2026-12-28. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-29. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.9-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.9-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.9-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.9-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.9.zip` | The website of the chat sample |
+| `sutraflow-2.2.10-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.2.10-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.2.10-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.2.10-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.2.10.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.9`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.2.10`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.9 lets a Sutra wait for an answer from another system or from a person outside, takes payments through Razorpay and PayPal, keeps files in Amazon S3, reads scanned papers with Amazon Textract, and checks doubtful links with urlscan.io.
+2.2.10 reads web pages with a real browser on your own server, connects Mailchimp, and lets a Sutra look at the balance before it gives money back.
 
 ## In short
+
+- **Web page**: opens a page in Chrome, Edge or Chromium and gives its text, a table, its links, a picture or a PDF, also when scripts write the content. It can wait, click and type first, and follow *next* over several pages. It follows robots.txt and waits between pages.
+- **Your own network stays closed** to the browser. Every address is checked when it is connected, also those of redirects, frames, scripts and WebSockets. A connection can allow single hosts.
+- **Mailchimp**: contacts, tags and audiences, and a trigger for people who join, leave or change, and for sent campaigns. It checks at intervals or takes signed webhook messages. A new contact is asked to confirm, and who has unsubscribed stays so. SutraFlow sends no campaign and deletes no contact.
+- **Razorpay and PayPal**: read the balance, and choose what a refund does when it is too low.
+- **Samples**: *Prices from a web page*, with a Sutra that keeps a page as text, PDF and picture, and *New subscriber to the team*, with a Sutra for the sign-up form of a website.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.2.10 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
+
+**In a cluster, upgrade all engines** before you deploy a Sutra that uses the new steps.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+**The step Web page needs a browser** on the engines, or one at an address. `SUTRA_BROWSER` sets its path, or `off`. The Docker image holds none; the Administration Guide shows how to use a second container.
+
+## Fixes in 2.2.10
+
+| Seen | Cause | Now |
+|---|---|---|
+| Razorpay and PayPal: when two runs gave the same money back at the same moment, one of them failed | The service answers with a conflict (409) while the first refund is still under way | The second run waits a moment and then finds the refund that was made. The money goes back once |
+| Razorpay: a payment link that was only just made was sometimes not found by its reference | The search of Razorpay can miss a link that is less than a second old | When nothing is found, the step looks again after a moment |
+| Razorpay: a refund with too little money in the account ended with "invalid request sent" | Razorpay does not name the reason | The step reads the balance and says both amounts. You can also go on through *balanceLow* |
+| urlscan.io: after the limit for private scans was used up, reading results and searching stopped as well | A limit was taken for the whole connection, although the service counts each kind on its own | Only that kind waits. A scan waits for its place, and a limit for the whole day is an error at once |
+| PostgreSQL through PgBouncer: with a time limit on the connection, every query failed with "unsupported startup parameter" | A pooler refuses this setting at the start of a connection | The time limit is then set by a statement |
+| WooCommerce: a coupon had no end date, although one was given | The date was sent under a name that the shop does not know, and the shop ignored it without an error | The end date is sent as the shop expects it, as a day or with a time |
+| WooCommerce: creating a customer failed in shops that do not make passwords themselves | The shop then needs a password in the request | The step makes a long random one and does not show it. The customer sets their own through *Lost password* |
+| Amazon Textract: when a rule above the AWS account forbade it, the message said to add a right in IAM, where nothing can be done | Every refused right had the same advice | The message says that the rule is above the account, and whom to ask |
+| Amazon S3: for some missing files, the message was only "failed: NotFound" | AWS gives no text for such a question | The message says that it was not found, and what to check |
+| Telegram: changing a message to the text it already has was an error, so a repeated step failed | Telegram refuses a change that changes nothing | The step goes on, and its note says that the message was like this already |
+| The sample *Check a link from an email* sent a warning in which the dangerous address could be pressed | Telegram makes a link out of every address | The address is written so that it cannot be pressed |
+
+## 2.2.10 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1219 results, 1201 passed, one failed, 17 skipped. The failed one was the run of the suites on the built-in PostgreSQL: the generated index of the source files was out of date, because two messages of the AWS steps were corrected during the run. The index was made again and this run was repeated in full, without a failure. The AWS tests and the checks of files, guides and versions ran again as well. Two sample Sutras were added after that, and all tests of samples ran again, those of 2.2.10 also on PostgreSQL.
+- New tests: `webpage2210` (16), `mailchimp2210` (6) and `samples2210` (4). The page tests use a real Chrome and pages made for them, among them pages that try to reach the inside of the network through redirects, frames, scripts, WebSockets, and a name that changes its address.
+- The step *Web page* was tested on real pages on the internet: text, a table over three pages, typing and clicking, a picture, a PDF and links. No browser and no profile were left behind.
+- The step, its fields and the sample *Prices from a web page* were checked in the real designer.
+- Tested since 2.2.9 with the real services: Razorpay and PayPal in test mode, urlscan.io, Telegram, PgBouncer, a WooCommerce shop, and Google Calendar with a guest who answered Yes and No.
+- Mailchimp was tested with a real account: a new contact who confirmed by email, tags, a changed name, unsubscribing, and the trigger, with one run for each event. **Not tested with the real service**: the webhook, and the trigger for sent campaigns and for addresses that cannot be reached.
+- Amazon S3 was tested with a real account: files of 21 MB in parts, names with spaces and letters such as ä, reading as a stream, copying, moving, links, and the trigger.
+- Amazon Textract answered from a real account, but a rule above that account forbids it there, so reading papers is **not tested with the real service**.
+- **Not tested with the real service**: Microsoft Teams, and the messages of Razorpay and PayPal that need a public address.
+- Not tested: a browser at an address in a container of its own on Linux, and a cluster of several computers.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.2.9
+
+2.2.9 lets a Sutra wait for an answer from another system or from a person outside, takes payments through Razorpay and PayPal, keeps files in Amazon S3, reads scanned papers with Amazon Textract, and checks doubtful links with urlscan.io.
+
+### In short in 2.2.9
 
 - **Wait for a callback**: *Callback address* makes a secret address for this run, and *Wait for callback* pauses the run until the answer is there. The answer may come from another system, from a browser that comes back, or from a person who presses a button on a small page. Every wait has an end, and administrators set the longest one (30 days as delivered). A wait survives a restart.
 - **Razorpay and PayPal**: payment links, reading and taking payments, and refunds. The same reference never makes a second payment or a second refund. Triggers start a Sutra when money arrives, after the message was checked and the payment was read from the service.
@@ -27,7 +80,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Samples**: *Payment link for an order*, *Ask a person by link*, *Answer a Jira comment*, *Scanned invoices to a table*, *Daily report in S3*, *Check a link from an email*.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade to 2.2.9
 
 Upgrade from 2.1.0 or later: unpack 2.2.9 in a folder of its own and run `bin/sutraflow upgrade` from there. The first engine that starts makes the new table `callbacks`.
 
@@ -37,7 +90,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.9 in a folder of its own and run `bin/su
 
 **Callbacks need a public address** when the answers come from outside your network. Enter it in the Admin Console under *Gateway, APIs*, in the *Gateway options*.
 
-## Fixes in 2.2.9
+### Fixes in 2.2.9
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -46,7 +99,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.9 in a folder of its own and run `bin/su
 | *Issues by category*, by priority, had a row without a name | Issues without a priority were counted under an empty name | The row is called *None* |
 | *Velocity* could miss sprints, and a board could be missed, when Jira answered with fewer than 50 entries a page | The next page was asked for 50 entries further on, not after the last one received. Found by a test; not seen with a real site | The next page begins after the last entry |
 
-## 2.2.9 release gate
+### 2.2.9 release gate
 
 - New tests: `callback229` (14), `callback-restart229` (2), `jiramore229` (4), `aws229` (9), `payments229` (6) and `samples229` (3), and one in `files-feeds224`.
 - Full suite on the final code, with PostgreSQL and MySQL: 1185 results, 1168 passed, none failed, 17 skipped. In a first round, eight checks failed: the new samples were missing from the list that files samples into folders, three new tests used a query that only SQLite knows, and lists, counts and version numbers had to name what is new. All were corrected.
@@ -60,7 +113,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.9 in a folder of its own and run `bin/su
 - Not tested: a connection pooler such as PgBouncer, and a cluster of several computers.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.2.8
+## Earlier release: 2.2.8
 
 2.2.8 lets Slack messages and shop orders start a Sutra at once, connects Jira Cloud and Microsoft Teams, keeps a repeated request from starting a second run, and makes the engine about two and a half times as fast on PostgreSQL.
 

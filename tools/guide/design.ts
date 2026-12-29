@@ -526,6 +526,16 @@ const BASE: Chapter[] = [
 <li>Try the cheap way first. A PDF that already holds its text needs no reading by picture; [[docText]] does it for nothing.</li>
 <li>Set <em>Most pages</em> as low as your papers allow, and a budget at AWS. One wrong folder can hold ten thousand pages.</li>
 <li>Papers of customers <strong>must not</strong> leave your server before somebody who knows the rules for personal data has agreed.</li>
+</ul>
+<p class="h">Pages that were made for people</p>
+<p>Asha's dealer changed the look of his price page one night, and every selector was wrong in the morning. Nobody had done anything wrong. A page makes no promise to a program.</p>
+<ul>
+<li>Ask for an API or a file first. [[webPage]] is the way when there is neither.</li>
+<li>Ask the owner of the page before you read it often, and read no more than you need.</li>
+<li>A Sutra that finds nothing <strong>must</strong> fail or tell somebody. An empty result looks the same as a quiet day.</li>
+<li>Check what you read before you use it: a price is a number, and it did not fall by ninety percent overnight.</li>
+<li>When the address comes from outside, the connection <strong>must</strong> list the sites that may be opened. For a doubtful link, use [[urlscan]], which opens it far away from you.</li>
+<li>The text of a page is written by strangers. An AI step that reads it <strong>must not</strong> have tools that send, pay or delete.</li>
 </ul>`,
   },
   {

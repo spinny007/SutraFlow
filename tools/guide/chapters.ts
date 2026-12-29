@@ -182,9 +182,16 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.2.9',
+    id: 'whats-new', title: 'What is new in 2.2.10',
     html: `
-<p>This chapter lists what changed in 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.2.10</p>
+<ul>
+<li><strong>Web pages.</strong> [[webPage]] opens a page in a browser and reads its text, a table, its links, a picture or a PDF. It also finds what scripts write after the page has opened. See <a href="#browser-setup">A browser for web pages</a>.</li>
+<li><strong>Mailchimp.</strong> [[mailchimp]] looks after your contacts and their tags, and [[mailchimpTrigger]] starts a Sutra when somebody joins or leaves. See <a href="#mailchimp-setup">Mailchimp</a>.</li>
+<li><strong>Refunds that look first.</strong> [[razorpay]] and [[paypal]] can read your balance, and you choose what happens when it is too low for a refund.</li>
+<li><strong>New samples</strong>: <em>Prices from a web page</em>, and <em>New subscriber to the team</em>.</li>
+</ul>
 <p class="h">New in 2.2.9</p>
 <ul>
 <li><strong>Waiting for an answer from outside.</strong> [[callbackAddress]] makes a secret address, and [[callbackWait]] waits until another system or a person has answered there. There is always a time limit. See <a href="#wait-outside">When somebody outside has to answer</a>.</li>
@@ -2513,6 +2520,8 @@ print(json.dumps({"total": 42}))                              # the last line, a
 <tr><td>Amazon S3</td><td>[[s3]], [[s3Read]], [[s3Write]]</td><td>[[s3Trigger]]</td></tr>
 <tr><td>Amazon Textract</td><td>[[textract]]</td><td></td></tr>
 <tr><td>urlscan.io</td><td>[[urlscan]]</td><td></td></tr>
+<tr><td>Mailchimp</td><td>[[mailchimp]]</td><td>[[mailchimpTrigger]]</td></tr>
+<tr><td>Web pages in a browser</td><td>[[webPage]]</td><td></td></tr>
 <tr><td>Wix</td><td>[[wix]]</td><td>[[wixTrigger]]</td></tr>
 <tr><td>News feeds (RSS, Atom, JSON)</td><td>[[feedRead]]</td><td>[[feedTrigger]]</td></tr>
 <tr><td>Push notifications (ntfy)</td><td>[[ntfy]]</td><td></td></tr>
@@ -2832,13 +2841,20 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>The sandbox app and the live app each have their own switch, so do this again before you go live.</p>
 <p>You can also look first. <em>Read the balance</em> gives you the amount, and a condition after it decides whether to give the money back now. Keep the choice under <em>Balance too low</em> as well, because another refund may use the money in between.</p>
 <p class="h" id="aws-setup">Amazon Web Services: S3 and Textract</p>
-<p>S3 keeps files, and Textract reads scanned papers. Both use the same connection. It needs an access key of a user that may do only what your Sutras do:</p>
+<p>S3 keeps files, and Textract reads scanned papers. Both use the same connection. You need four things at AWS: a bucket for the files, a policy that says what is allowed, a user who has only this policy, and an access key of this user. It takes about ten minutes, and you do it once.</p>
+<p><strong>1. Make the bucket</strong></p>
 <ol>
-<li>Sign in to the AWS console, open <em>S3</em> and make a bucket. Remember its region, such as <code>ap-south-1</code> for Mumbai. Leave <em>Block all public access</em> switched on, because SutraFlow needs no public files.</li>
-<li>Open <em>IAM</em> &rarr; <em>Policies</em> &rarr; <em>Create policy</em> &rarr; <em>JSON</em>, and paste the rights below with the name of your own bucket. Leave the last part away when you do not use Textract.</li>
-<li>Open <em>IAM</em> &rarr; <em>Users</em>, make a user such as <code>sutraflow</code> without access to the console, and give it this policy.</li>
-<li>On the page of the user, open <em>Security credentials</em> and make an access key for an application outside AWS. The secret is shown only once, so put it into a Secret property at once, such as <code>AWS_SECRET_ACCESS_KEY</code>.</li>
-<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>AWS</em>. Enter the region, the access key ID and the bucket, and pick the secret. <strong>Test connection</strong> says whether the files of the bucket can be listed.</li>
+<li>Sign in to the AWS console. At the top right, choose the region near you, such as <em>Asia Pacific (Mumbai)</em>, whose code is <code>ap-south-1</code>.</li>
+<li>Search for <em>S3</em>, open it, and press <em>Create bucket</em>. Leave the type on <em>General purpose</em>.</li>
+<li>Enter a name, such as <code>asha-shop-files</code>. No other bucket at AWS may have the same name, so add something of your own. Use small letters, digits and hyphens.</li>
+<li>Leave everything else as it is. <em>Block all public access</em> <strong>must</strong> stay ticked, because SutraFlow needs no public files. Press <em>Create bucket</em>.</li>
+</ol>
+<p><strong>2. Write the policy</strong></p>
+<ol>
+<li>Search for <em>IAM</em> and open it. On the left, choose <em>Policies</em>, then <em>Create policy</em>.</li>
+<li>Choose <em>JSON</em>, delete what is there, and paste the text below. Put the name of your bucket in both places where it says <code>your-bucket</code>. One of them ends with <code>/*</code>, and both are needed.</li>
+<li>If you do not use Textract, leave out the last block, and the comma before it.</li>
+<li>Press <em>Next</em>, enter a name such as <code>sutraflow-files</code>, and press <em>Create policy</em>.</li>
 </ol>
 <pre>{
   "Version": "2012-10-17",
@@ -2856,7 +2872,27 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
       "Resource": "*" }
   ]
 }</pre>
+<p><strong>3. Make the user</strong></p>
+<ol>
+<li>Still in IAM, choose <em>Users</em> on the left, then <em>Create user</em>. Take <em>Users</em> and not <em>Roles</em>: a role has no key that you could enter in SutraFlow.</li>
+<li>Enter a name such as <code>sutraflow</code>. Do not tick the access to the AWS console, because nobody signs in with this user. Press <em>Next</em>.</li>
+<li>Choose <em>Attach policies directly</em>, search for the policy you have just made, and tick it. Press <em>Next</em>, then <em>Create user</em>.</li>
+</ol>
+<p><strong>4. Make the access key</strong></p>
+<ol>
+<li>Open the new user, and choose <em>Security credentials</em> &rarr; <em>Access keys</em> &rarr; <em>Create access key</em>.</li>
+<li>Choose <em>Application running outside AWS</em>, press <em>Next</em>, and then <em>Create access key</em>.</li>
+<li>You now see the access key ID and the secret access key. The secret is shown <strong>only this once</strong>. Put it into a Secret property at once, such as <code>AWS_SECRET_ACCESS_KEY</code>.</li>
+</ol>
+<p><strong>5. Connect SutraFlow</strong></p>
+<ol>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>AWS</em>.</li>
+<li>Enter the code of the region, the access key ID and the name of the bucket, and pick the secret.</li>
+<li><strong>Test connection</strong> says whether the files of the bucket can be listed. If AWS refuses, look at the name of the bucket in the policy first. Most of the time, it is missing in one of the two places.</li>
+</ol>
 <p>Never use the key of the main account. Somebody who finds it owns everything you have at AWS.</p>
+<p>From time to time, change the key. A user can have two keys, so make the second one, put it into SutraFlow, test the connection, and only then deactivate and delete the first.</p>
+<p>Does [[textract]] say that a rule above the account forbids it? Then the policy is right, and the account itself may not use Textract. In a company, ask whoever manages the AWS organisation. In a new account of your own, look at its plan: on the free plan of the new sign-up, AWS allows S3 but not Textract, which needs the paid plan. The upgrade is made at <code>settings.aws.com</code> under <em>Billing</em>, needs a means of payment, and cannot be taken back. Set a spend limit at the same time.</p>
 <p>Textract is not offered in every region, and it can read only from a bucket in its own region. It charges for each page, and forms cost much more than plain text. In the AWS console, open <em>Billing</em> &rarr; <em>Budgets</em> and set an amount at which AWS writes to you.</p>
 <p>Other services speak the language of S3 as well, for example on your own server. Enter their address under <em>S3 address</em>. Textract works only at AWS.</p>
 [[img:scanned-invoice|The sample Scanned invoices to a table. Each new file in the bucket is read. What the machine is sure of goes into the table, and everything else goes to a person.]]
@@ -2870,6 +2906,33 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 </ol>
 <p>Scans can be public, unlisted or private. SutraFlow chooses private, because an address often holds a name or a token, and a public scan shows it to everybody. The terms of the free plan are for use inside your own organisation; read them before you build a service for others on it.</p>
 <p>To begin, add the sample <em>Check a link from an email</em>.</p>
+<p class="h" id="browser-setup">A browser for web pages</p>
+<p>Many pages write their content only after they have opened, so a plain request finds an empty page. [[webPage]] opens them in a real browser and reads what you would see.</p>
+<ol>
+<li>The server needs Chrome, Edge or Chromium. On Windows, Edge is usually there already. If not, ask your administrator.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>Browser</em>, and leave <em>On this server</em>.</li>
+<li><strong>Test connection</strong> starts the browser and shows its version.</li>
+</ol>
+[[img:webpage-step|The step waits until the script of the page has written the products. Row fits each of them.]]
+[[img:webpage-result|After a test, the output shows the table: three teas with their prices.]]
+<p>Each step gets a fresh browser without cookies and without your logins, and everything is removed afterwards. Two browsers run at the same moment, and further steps wait for their turn.</p>
+<p>Does the address come from outside, for example from an email? Then list the sites that may be opened under <em>Only these sites</em>. Pages in your own network are always refused, even when a page on the internet leads there. If you need one, such as your intranet, enter it under <em>Allowed in your own network</em>.</p>
+<p>The step follows the file robots.txt of a site and does not get around blocks. When a site offers an API, use that: it is faster, and it does not break when the page gets a new look.</p>
+<p>To begin, add the sample <em>Prices from a web page</em>. It brings a small shop page of its own, and a second Sutra that keeps a page as text, PDF and picture.</p>
+<p class="h" id="mailchimp-setup">Mailchimp</p>
+<ol>
+<li>In Mailchimp, open your profile &rarr; <em>Extras</em> &rarr; <em>API keys</em>, and create a key. It ends with the data centre of your account, such as <code>-us21</code>. Put it into a Secret property, such as <code>MAILCHIMP_API_KEY</code>.</li>
+<li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>Mailchimp</em> and pick the secret.</li>
+<li><strong>Test connection</strong> names the account and the audience. With several audiences, enter the Audience ID of the one you mean.</li>
+</ol>
+<p>[[mailchimpTrigger]] asks Mailchimp every two minutes. Mailchimp can also tell your server at once, when it can reach your gateway from the internet:</p>
+<ol>
+<li>In [[mailchimpTrigger]], set <em>How events arrive</em> to <em>Webhook and check</em>, enter a path such as <code>mailchimp</code>, and deploy the Sutra.</li>
+<li>In Mailchimp, open the settings of the audience &rarr; <em>Webhooks</em>, and create one with the address of your gateway and this path. Tick the events you need, and switch the signing on.</li>
+<li>Mailchimp shows the signing secret <strong>once</strong>. Put it into a Secret property at once, and pick it in the connection under <em>Signing secret</em>.</li>
+</ol>
+<p>Messages without the right signature, or older than five minutes, are refused.</p>
+<p>To begin, add the sample <em>New subscriber to the team</em>. It also brings <em>Newsletter sign-up</em>, which takes the form of your website and lets Mailchimp ask the person to confirm.</p>
 <p class="h" id="wix-setup">Wix</p>
 <p>A Wix site needs two things from you: a key, and the ID of the site. Both take a few minutes.</p>
 <ol>
@@ -3195,6 +3258,8 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>PayPal</td><td>Client secret of an app; test and live have different ones. The connection also holds the Webhook ID</td><td>An app of its own for this server</td><td><code>api-m.paypal.com</code>, or <code>api-m.sandbox.paypal.com</code> in test mode, port 443. PayPal must reach the gateway with https for the trigger</td></tr>
 <tr><td>Amazon S3 and Textract</td><td>Secret access key of a user made for SutraFlow</td><td>Only the one bucket, and only the readings used (<a href="#aws-setup">the policy</a>)</td><td><code>s3.&lt;region&gt;.amazonaws.com</code> and names below it, <code>textract.&lt;region&gt;.amazonaws.com</code>, and <code>sts.&lt;region&gt;.amazonaws.com</code>, port 443</td></tr>
 <tr><td>urlscan.io</td><td>API key</td><td>The key has all rights of its account, so make an account for SutraFlow</td><td><code>urlscan.io</code>, port 443</td></tr>
+<tr><td>Mailchimp</td><td>API key, and the signing secret for the webhook</td><td>A key has the rights of its user, so make a user for SutraFlow with the role that is needed</td><td><code>&lt;data centre&gt;.api.mailchimp.com</code>, port 443. Mailchimp must reach the gateway for a webhook</td></tr>
+<tr><td>Web pages</td><td>None; an access key only for a browser service elsewhere</td><td>The connection names the sites that may be opened</td><td>The sites, ports 443 and 80</td></tr>
 <tr><td>Wix</td><td>API key of the account that owns the site</td><td>Only the one site, and only the parts the Sutras use</td><td><code>www.wixapis.com</code> and <code>upload.wixmp.com</code> (images), port 443</td></tr>
 <tr><td>Telegram</td><td>Bot token</td><td>A bot of its own for each server: one bot has one listener</td><td><code>api.telegram.org</code>, port 443</td></tr>
 <tr><td>Weather</td><td>None for Open-Meteo without a key; else the API key</td><td></td><td><code>api.open-meteo.com</code> and <code>geocoding-api.open-meteo.com</code>, or <code>api.openweathermap.org</code></td></tr>

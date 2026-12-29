@@ -465,8 +465,8 @@ const routeKeys = (n: any, projectId: string): string[] => n.type === 'restServi
   : n.type === 'soapService' ? [`SOAP ${normPath(n.config.path)}`]
   : signedKeys(n, projectId);
 /** Triggers that a service calls with signed messages. */
-export const SIGNED_TRIGGERS = new Set(['githubTrigger', 'facebookTrigger', 'whatsappTrigger', 'woocommerceTrigger', 'razorpayTrigger', 'paypalTrigger']);
-export const receivesSigned = (n: { type: string; config: Record<string, any> }) => ['whatsappTrigger', 'razorpayTrigger', 'paypalTrigger'].includes(n.type) || (n.type === 'woocommerceTrigger' ? n.config.arrive === 'webhook' : n.config.receive === 'signed messages');
+export const SIGNED_TRIGGERS = new Set(['githubTrigger', 'facebookTrigger', 'whatsappTrigger', 'woocommerceTrigger', 'razorpayTrigger', 'paypalTrigger', 'mailchimpTrigger']);
+export const receivesSigned = (n: { type: string; config: Record<string, any> }) => ['whatsappTrigger', 'razorpayTrigger', 'paypalTrigger'].includes(n.type) || (['woocommerceTrigger', 'mailchimpTrigger'].includes(n.type) ? n.config.arrive === 'webhook' : n.config.receive === 'signed messages');
 function signedKeys(n: any, projectId: string): string[] {
   if (!SIGNED_TRIGGERS.has(n.type)) return [];
   // How and Path may be variables, so they are filled in first.
@@ -474,7 +474,7 @@ function signedKeys(n: any, projectId: string): string[] {
   let r = n;
   try { r = { ...n, config: resolveSettings(fields, n.config, scope) }; } catch { /* the deployment check names the variable */ }
   if (!receivesSigned(r)) return [];
-  return !['whatsappTrigger', 'facebookTrigger'].includes(n.type) ? [`POST ${normPath(r.config.path)}`] : [`ANY ${normPath(r.config.path)}`];
+  return !['whatsappTrigger', 'facebookTrigger', 'mailchimpTrigger'].includes(n.type) ? [`POST ${normPath(r.config.path)}`] : [`ANY ${normPath(r.config.path)}`];
 }
 export const normPath = (p: unknown) => '/' + String(p || '').trim().replace(/^\/+|\/+$/g, '').replace(/:[^/]+/g, ':p');
 
