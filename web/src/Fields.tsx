@@ -120,7 +120,7 @@ function ChoicePick({ f, id, value, connection, onChange }: { f: Field; id: stri
     if (!connection || connection.includes('{{')) { setBusy(false); return; }
     setBusy(true);
     get<{ pages: { id: string; name: string }[] }>(`/api/resources/${encodeURIComponent(connection)}/${f.choices}${fresh ? '?fresh=1' : ''}`)
-      .then(r => { if (mine === turn.current) { setList(r.pages); if (!r.pages.length) setWhy('This account manages no page.'); } }, e => { if (mine === turn.current) setWhy(e.message); })
+      .then(r => { if (mine === turn.current) { setList(r.pages); if (!r.pages.length) setWhy('This account has nothing to choose from.'); } }, e => { if (mine === turn.current) setWhy(e.message); })
       .finally(() => { if (mine === turn.current) setBusy(false); });
   };
   useEffect(() => { load(false); return () => { turn.current++; }; }, [connection, f.choices]);

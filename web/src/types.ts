@@ -66,7 +66,7 @@ export interface ActivityMeta {
   passThrough?: boolean;
   fields: Field[];
   outputHint: any;
-  ports: string[] | { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string }; on?: string[] };
+  ports: string[] | { field: string; extra: string[]; fallback: string[]; onlyWhen?: { field: string; values: string[]; missing?: string }; on?: string[]; /** Outputs for each value of the fields that decide (2.3.0). */ cases?: { fields: string[]; ports: Record<string, string[]> } };
 }
 
 export interface Meta {
@@ -189,6 +189,7 @@ export function portsOf(meta: ActivityMeta | undefined, cfg: Record<string, any>
   if (!meta) return [];
   let ps: string[];
   if (Array.isArray(meta.ports)) ps = meta.ports;
+  else if (meta.ports.cases) { const c = meta.ports.cases; ps = c.ports[JSON.stringify(c.fields.map(k => String(cfg[k] ?? '')))] ?? meta.ports.fallback; }
   else {
     const w = meta.ports.onlyWhen;
     const on = !w || w.values.includes(String(cfg[w.field] ?? w.missing ?? ''));

@@ -465,8 +465,8 @@ const routeKeys = (n: any, projectId: string): string[] => n.type === 'restServi
   : n.type === 'soapService' ? [`SOAP ${normPath(n.config.path)}`]
   : signedKeys(n, projectId);
 /** Triggers that a service calls with signed messages. */
-export const SIGNED_TRIGGERS = new Set(['githubTrigger', 'facebookTrigger', 'whatsappTrigger', 'woocommerceTrigger', 'razorpayTrigger', 'paypalTrigger', 'mailchimpTrigger']);
-export const receivesSigned = (n: { type: string; config: Record<string, any> }) => ['whatsappTrigger', 'razorpayTrigger', 'paypalTrigger'].includes(n.type) || (['woocommerceTrigger', 'mailchimpTrigger'].includes(n.type) ? n.config.arrive === 'webhook' : n.config.receive === 'signed messages');
+export const SIGNED_TRIGGERS = new Set(['githubTrigger', 'facebookTrigger', 'whatsappTrigger', 'woocommerceTrigger', 'razorpayTrigger', 'paypalTrigger', 'mailchimpTrigger', 'mondayTrigger', 'shopifyTrigger']);
+export const receivesSigned = (n: { type: string; config: Record<string, any> }) => ['whatsappTrigger', 'razorpayTrigger', 'paypalTrigger'].includes(n.type) || (['woocommerceTrigger', 'mailchimpTrigger', 'mondayTrigger', 'shopifyTrigger'].includes(n.type) ? n.config.arrive === 'webhook' : n.config.receive === 'signed messages');
 function signedKeys(n: any, projectId: string): string[] {
   if (!SIGNED_TRIGGERS.has(n.type)) return [];
   // How and Path may be variables, so they are filled in first.

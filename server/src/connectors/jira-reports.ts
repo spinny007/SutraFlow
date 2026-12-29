@@ -36,17 +36,17 @@ interface Result { figures: Json; rows: Json[]; lines: string[]; more?: Json }
 interface Scope { c: ExecCtx; w: Jira; now: number; today: string; weeks: number; where: string; fields: { points: string[]; sprint: string; flag: string }; load(jql: string, extra?: string[]): Promise<Issue[]>; notes: string[]; bug(x: Issue): boolean }
 
 // ---------- numbers ----------
-const r1 = (n: number) => Math.round(n * 10) / 10;
-const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
-const percent = (part: number, all: number) => (all ? Math.round((part / all) * 100) : null);
+export const r1 = (n: number) => Math.round(n * 10) / 10;
+export const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+export const percent = (part: number, all: number) => (all ? Math.round((part / all) * 100) : null);
 /** The value that this share of the list stays at or below; null for an empty list. */
 export const percentile = (list: number[], share: number) => { const l = [...list].sort((a, b) => a - b); return l.length ? r1(l[Math.max(0, Math.ceil(l.length * share) - 1)]) : null; };
-const days = (ms: number) => r1(ms / DAY);
-const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const orNone = (v: unknown, unit = '') => (v === null || v === undefined ? 'not known' : `${v}${unit}`);
-const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-const inDays = (n: number | null) => (n === 0 ? 'an hour or two' : `${n} days`);
-const change = (now: number, was: number) => (now === was ? 'as before' : `${was} before`);
+export const days = (ms: number) => r1(ms / DAY);
+export const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+export const orNone = (v: unknown, unit = '') => (v === null || v === undefined ? 'not known' : `${v}${unit}`);
+export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+export const inDays = (n: number | null) => (n === 0 ? 'an hour or two' : `${n} days`);
+export const change = (now: number, was: number) => (now === was ? 'as before' : `${was} before`);
 /** Random numbers that are the same for the same start, so the same data gives the same forecast. */
 const dice = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** In how many weeks the work is done, from the weeks gone by: each of 5,000 trials draws weeks at random. */

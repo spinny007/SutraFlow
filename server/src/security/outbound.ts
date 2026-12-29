@@ -256,8 +256,9 @@ export async function httpCall(o: {
     body: o.body,
     dispatcher: o.dispatcher,
     signal,
-    headersTimeout: o.timeoutMs,
-    bodyTimeout: o.timeoutMs,
+    // The signal keeps the time. The clocks of the library are coarse and could end a call up to half a second early, with an error that does not say what happened.
+    headersTimeout: o.timeoutMs + 2000,
+    bodyTimeout: o.timeoutMs + 2000,
   });
   const again = o.retryReset ?? ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'].includes(o.method.toUpperCase());
   let r;

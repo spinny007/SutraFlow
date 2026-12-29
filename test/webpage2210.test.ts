@@ -147,7 +147,9 @@ test('endless, silent, large and missing pages, files, and no memory between ste
 
 test('ten steps at the same moment use two browsers, and nothing is left behind', real, async () => {
   most = 0; const all = await Promise.all(Array.from({ length: 10 }, () => good({ url: '/slow' }))); assert.equal(all.length, 10); assert.ok(most <= 2, `${most} at once`);
-  await wait(500); assert.deepEqual(fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('sutraflow-browser-') && Date.now() - fs.statSync(path.join(os.tmpdir(), f)).birthtimeMs < 120000 && !process.env.SUTRA_TEST_PORT_OFFSET), []);
+  // Another run of this file, such as the one on the built-in PostgreSQL, may have a browser open at this moment.
+  const left = () => fs.readdirSync(os.tmpdir()).filter(f => { try { return f.startsWith('sutraflow-browser-') && Date.now() - fs.statSync(path.join(os.tmpdir(), f)).birthtimeMs < 120000; } catch { return false; } }), seen = left(); let still = seen;
+  for (let i = 0; i < 60 && still.length; i++) { await wait(500); const now = left(); still = still.filter(f => now.includes(f)); } if (!process.env.SUTRA_TEST_PORT_OFFSET) assert.deepEqual(still, []);
 });
 
 test('a page that hangs in a script ends the step after the time of the connection, not after that of the step', real, async () => {

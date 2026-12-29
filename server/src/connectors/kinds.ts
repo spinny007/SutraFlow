@@ -128,10 +128,12 @@ export const CONNECTOR_KINDS: ResourceKind[] = [
     ],
   },
   {
-    kind: 'firebase', name: 'Firebase', desc: 'Firestore, Realtime Database and Cloud Messaging (push notifications) with a service account.',
+    kind: 'firebase', name: 'Firebase', desc: 'Firestore, Realtime Database, push notifications, users and Storage of a Firebase project, with a service account.',
     fields: [
       F('serviceAccountSecret', 'Service account key (JSON)', 'secret', '', { help: 'Secret property holding the JSON key downloaded from Firebase > Project settings > Service accounts.' }),
-      F('databaseUrl', 'Realtime Database URL', 'text', 'https://PROJECT-default-rtdb.firebaseio.com'),
+      F('databaseUrl', 'Realtime Database URL', 'text', 'https://PROJECT-default-rtdb.firebaseio.com', { help: 'Shown in the Firebase console, above the data. Only for the Realtime Database.' }),
+      F('database', 'Firestore database', 'text', '', { help: 'Empty = (default), the first one of a project.' }),
+      F('bucket', 'Storage bucket', 'text', '', { help: 'Only for Storage: its name, such as PROJECT.firebasestorage.app, without gs://.' }),
       F('apiBase', 'API base (testing only)', 'text', '', { help: 'Leave empty. Lets tests point at an emulator.' }),
       timeoutField(30000, CALL_HELP),
     ],

@@ -12,6 +12,7 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 
 ### Now: strengthen the platform
 
+- [ ] **Firebase Storage with the real service.** Raised 29 December 2026. The steps and the Storage trigger are in 2.3.0 and tested against a stand-in. The test project has no bucket, because Storage could not be created there (it needs the paid plan). To do: upload in parts, links, copying, reading and writing, and the trigger with a real bucket. Users and messages to a real phone were tested with the real service on 29 December 2026.
 - [ ] **Build the real Docker image.** The Docker configuration and compiled-server smoke test pass, but the release machine has no compatible Linux Docker daemon. Build and start the image on both the single-server and cluster Compose paths. Since then the image was built and smoke-tested in studio and engine mode for 2.1.7, and the release workflow builds and checks it on every tag. Left: the single-server and cluster Compose stacks with restart, drain and persisted data (Implementation playbook, section 10).
 
   The Recalling-a-request decision stands: this stops a second run, not a second call to an outside system, so the help says to pass a key to that system as well. Tests: a repeat while the first run is going and after it ended, the two scopes, expiry, a failed run freed, a cluster with two engines receiving the same key at once.
@@ -238,6 +239,9 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 
 Shipped items, ticked and kept for the record. What changed for users is in `RELEASE-NOTES.md`.
 
+- [x] **Shopify: orders, refunds, stock, customers and a trigger.** **Done in 2.3.0 (December 2026):** tests in `shopify230` and `samples230`, and tested with a real shop on 29 December 2026 (every operation except the list of real abandoned checkouts, and eight kinds of events). Left: the webhook with the real service, see `tests-need-public-server.md`.
+- [x] **monday.com: items, trigger and reports.** **Done in 2.3.0 (December 2026):** tests in `monday230` and `mondayreports230`, and tested with a real account. Left: the webhook with the real service.
+- [x] **Firebase completed.** **Done in 2.3.0 (December 2026):** tests in `firebase230` and `samples230`. Firestore, the Realtime Database, both triggers, users and messages to a topic and to an Android phone were tested with a real project on 29 December 2026. Left: see *Firebase Storage with the real service*.
 - [x] **Web page step with our own browser.** **Done in 2.2.10 (December 2026):** tests in `webpage2210` and `samples2210` with a real Chrome. Raised 28 December 2026. Text, tables over several pages, links, picture and PDF; the own network stays closed unless a connection allows a host. Left: the browser on the server uses no company proxy.
 - [x] **Mailchimp: trigger and contacts.** **Done in 2.2.10 (December 2026):** tests in `mailchimp2210` and `samples2210`, against a stand-in, and tested with a real account on 29 December 2026. Raised 28 December 2026. A check at intervals and a signed webhook. Left: the webhook with the real service.
 - [x] **AWS: connection, S3 and Textract.** **Done in 2.2.9 (December 2026):** tests in `aws229`, against a stand-in and the published signature examples of Amazon. S3 was tested with a real account on 29 December 2026; Textract is forbidden in that account by a rule above it, so reading papers is not yet tested for real. Raised 28 December 2026. Own request signature, files and a trigger for S3, reading scanned documents.

@@ -32,10 +32,12 @@ const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // walkthrough; --only=import the contract import (needs SUTRA_GUIDE_ZIPS); --only=connectors the 2.2.0 connections;
 // --only=social WhatsApp, Telegram, Facebook and YouTube; --only=sites LinkedIn, X, Wix, a shop and the Result line (2.2.2);
 // --only=web the step Web page and what it read (needs a browser, and the gateway of a server of your own);
-// --only=refund a refund that the account cannot pay (needs a server whose Razorpay is a stand-in with a low balance).
+// --only=refund a refund that the account cannot pay (needs a server whose Razorpay is a stand-in with a low balance);
+// --only=shop an order of a Shopify shop marked as sent, and its status in Firestore (nothing is called).
+// --only=board a ticket and the figures of a monday.com board (needs a server whose monday.com is a stand-in).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web or refund.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund|board|shop)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web, refund, board or shop.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -620,6 +622,46 @@ async function main() {
         await shot('refund-balance-result');
       } finally { await go('#designer'); await removeProject(project); }
     };
+    // A ticket on a monday.com board, and the figures of that board.
+    const boardShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea shop tickets' });
+        await call('PUT', '/api/projects/' + p.id, { ...p, config: { ...p.config, variables: [{ name: 'MONDAY_API_TOKEN', type: 'secret', value: '' }] } });
+        await call('PUT', '/api/projects/' + p.id + '/variables/MONDAY_API_TOKEN/secret', { secretValue: 'only-for-the-picture', create: true });
+        const c = await call('POST', '/api/resources', { project_id: p.id, kind: 'monday', name: 'Shop tickets', config: { token: '{{gv.MONDAY_API_TOKEN}}', board: '5' } });
+        const n = (id, type, name, x, y, config) => ({ id, type, name, x, y, config }), kv = o => Object.entries(o).map(([k, v]) => ({ k, v }));
+        await call('POST', '/api/flows', { projectId: p.id, doc: { name: 'Ticket from a message', nodes: [n('s', 'start', 'Message', 60, 200, { payload: JSON.stringify({ orderNo: '1241', about: 'Tin was damaged', category: 'Damage' }, null, 2) }),
+          n('m', 'monday', 'Open a ticket', 400, 200, { connection: c.id, op: 'create', board: '', name: '{{trigger.about}} (order {{trigger.orderNo}})', group: '', columns: kv({ Status: 'New', Priority: 'High', Category: '{{trigger.category}}' }) }), n('l', 'log', 'Note it', 740, 200, { message: 'Ticket {{input.id}}' })],
+          edges: [{ id: 'e1', from: 's', port: 'out', to: 'm' }, { id: 'e2', from: 'm', port: 'out', to: 'l' }] } });
+        await call('POST', '/api/flows', { projectId: p.id, doc: { name: 'Tickets in figures', nodes: [n('s', 'start', 'Start', 60, 200, { payload: '{}' }), n('o', 'mondayReport', 'Overview', 400, 200, { connection: c.id, report: 'overview', weeks: 4, amountColumn: 'Total' }), n('c', 'mondayReport', 'By category', 740, 200, { connection: c.id, report: 'category', groupBy: 'column', groupColumn: 'Category', weeks: 4 })],
+          edges: [{ id: 'e1', from: 's', port: 'out', to: 'o' }, { id: 'e2', from: 'o', port: 'out', to: 'c' }] } });
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      const open = (flow, step) => js(`${H} if (!await openFlow('${flow}')) throw new Error('No Sutra'); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800); node('${step}').querySelector('.anode').click(); await wait(900);`);
+      const run = step => js(`${H} btn('▶ Test')?.click(); for (let i = 0; i < 80 && !/Test run: (done|failed)/.test(document.body.innerText); i++) await wait(300); if (!/Test run: done/.test(document.body.innerText)) throw new Error('The test run did not finish'); await wait(400); node('${step}').querySelector('.anode').click(); await wait(400); tab('Output').click(); await wait(900);`);
+      try {
+        await go('?board#designer'); await open('Ticket from a message', 'Open a ticket'); await shot('monday-step');
+        await open('Tickets in figures', 'Overview'); await shot('monday-report'); await run('Overview'); await shot('monday-report-result');
+      } finally { await go('#designer'); await removeProject(project); }
+    };
+    // An order of a Shopify shop marked as sent, and its status for the app of the customer. Nothing is called.
+    const shopShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea shop deliveries' });
+        await call('PUT', '/api/projects/' + p.id, { ...p, config: { ...p.config, variables: ['SHOPIFY_CLIENT_SECRET', 'FIREBASE_KEY'].map(name => ({ name, type: 'secret', value: '' })) } });
+        for (const name of ['SHOPIFY_CLIENT_SECRET', 'FIREBASE_KEY']) await call('PUT', '/api/projects/' + p.id + '/variables/' + name + '/secret', { secretValue: 'only-for-the-picture', create: true });
+        const c = await call('POST', '/api/resources', { project_id: p.id, kind: 'shopify', name: 'Asha tea shop', config: { shop: 'asha-tea.myshopify.com', clientId: 'example', clientSecret: '{{gv.SHOPIFY_CLIENT_SECRET}}' } }), f = await call('POST', '/api/resources', { project_id: p.id, kind: 'firebase', name: 'Tea shop app', config: { serviceAccountSecret: '{{gv.FIREBASE_KEY}}' } });
+        const n = (id, type, name, x, y, config) => ({ id, type, name, x, y, config });
+        await call('POST', '/api/flows', { projectId: p.id, doc: { name: 'Parcel has left', nodes: [n('s', 'start', 'Parcel', 60, 200, { payload: JSON.stringify({ order: '#1042', carrier: 'India Post', tracking: 'EX123456789IN', customer: 'asha' }, null, 2) }),
+          n('m', 'shopify', 'Mark as sent', 400, 200, { connection: c.id, op: 'send order', id: '{{trigger.order}}', items: '', carrier: '{{trigger.carrier}}', tracking: '{{trigger.tracking}}', trackingUrl: '', tellCustomer: true }), n('f', 'firestore', 'Status in the app', 740, 200, { connection: f.id, op: 'set', collection: 'orders', docId: '{{trigger.order}}', data: '{"customer": "{{trigger.customer}}", "status": "sent", "updatedAt": "{{now}}"}', merge: true, only: 'always' })],
+          edges: [{ id: 'e1', from: 's', port: 'out', to: 'm' }, { id: 'e2', from: 'm', port: 'out', to: 'f' }] } });
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      const open = (flow, step) => js(`${H} if (!await openFlow('${flow}')) throw new Error('No Sutra'); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800); node('${step}').querySelector('.anode').click(); await wait(900);`);
+      try { await go('?shop#designer'); await open('Parcel has left', 'Mark as sent'); await shot('shopify-step'); await open('Parcel has left', 'Status in the app'); await shot('firestore-step'); } finally { await go('#designer'); await removeProject(project); }
+    };
+    if (ONLY === 'shop') { await shopShots(); ws.close(); return; }
+    if (ONLY === 'board') { await boardShots(); ws.close(); return; }
     if (ONLY === 'web') { await webShots(); ws.close(); return; }
     if (ONLY === 'refund') { await refundShots(); ws.close(); return; }
     if (ONLY === 'answers') { await answerShots(); ws.close(); return; }

@@ -758,6 +758,14 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.0: Shopify, monday.com and Firebase</p>
+<ul>
+<li>You can upgrade to 2.3.0 directly from 2.1.0 or later. No table changes. If you come from a version before 2.2.10, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
+<li>In a cluster, upgrade all engines before a Sutra with the new steps is deployed.</li>
+<li>Firestore conditions: a value typed as <code>500</code> or <code>true</code> is now compared as a number or a yes. Where a field holds such a value as text, the designer of the Sutra puts it in quotes. Look for [[firestore]] steps with a search before you start the listeners.</li>
+<li>Outgoing addresses: the table of services under <a href="#ch-prod-connections">Connections to outside services</a> lists the hosts of Shopify, monday.com and Firebase for your firewall.</li>
+<li>Webhooks of Shopify and monday.com arrive at the gateway. Without a public address, both triggers check at intervals and need nothing.</li>
+</ul>
 <p class="h">Upgrading to 2.2.10: web pages and Mailchimp</p>
 <ul>
 <li>You can upgrade to 2.2.10 directly from 2.1.0 or later. No table changes. If you come from a version before 2.2.9, also read the parts below. Listeners are paused after the upgrade, as described above.</li>
@@ -1069,6 +1077,10 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_REPLY_TIMEOUT_MS</code>, <code>SUTRA_MAX_STEPS</code></td><td>60000, 10000</td><td>How long API callers wait for a reply; steps per run</td></tr>
 <tr><td><code>SUTRA_LOG_FORMAT</code>, <code>SUTRA_METRICS_TOKEN</code></td><td>text, (none)</td><td><code>json</code>: log lines on standard output; bearer token for <code>/metrics</code></td></tr>
 <tr><td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, <code>OTEL_SERVICE_NAME</code></td><td>(none), sutraflow</td><td>OpenTelemetry collector (OTLP/HTTP) and the service name on traces</td></tr>
+<tr><td><code>SUTRA_PYTHON</code></td><td>found by itself</td><td>The Python program for Python steps. Otherwise, the setting under Server &rarr; Runtime counts</td></tr>
+<tr><td><code>SUTRA_CONFIG_DIR</code></td><td>data/config</td><td>Folder with deployment config files that are loaded at start</td></tr>
+<tr><td><code>SUTRA_PAYLOAD_STORE_KB</code>, <code>SUTRA_PAYLOAD_CACHE_MB</code></td><td>256, 64</td><td>From this size on, a part of a message is stored once and referred to (0 = never); memory for reading such parts back</td></tr>
+<tr><td><code>SUTRA_MEMORY_SYNC_MS</code>, <code>SUTRA_MEMORY_FACTOR</code></td><td>1000, 2</td><td>How often an engine looks for changes in memory tables; the memory that their rows are expected to need, as a multiple of their JSON size</td></tr>
 <tr><td><code>SUTRA_DNS_SERVERS</code></td><td>(none)</td><td>DNS servers for the Node process only (for example for MongoDB SRV records)</td></tr>
 </tbody></table>`,
   },

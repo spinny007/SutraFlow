@@ -1,22 +1,67 @@
-# SutraFlow 2.2.10 release notes
+# SutraFlow 2.3.0 release notes
 
 Prepared 2026-12-29. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.2.10-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.2.10-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.2.10-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.2.10-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.2.10.zip` | The website of the chat sample |
+| `sutraflow-2.3.0-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.0-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.0-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.0-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.0.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.2.10`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.0`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.2.10 reads web pages with a real browser on your own server, connects Mailchimp, and lets a Sutra look at the balance before it gives money back.
+2.3.0 connects a Shopify shop and the boards of monday.com, and completes Firebase: a Sutra can now start when your app changes something, and look after its users and files.
 
 ## In short
+
+- **Shopify**: orders (find, create, change, mark as sent, cancel), refunds with a highest amount, products and prices, stock at each location, customers and abandoned checkouts. The trigger starts for new, paid, sent, cancelled and changed orders, for money given back, new customers, changed products, low stock and carts that were left. It checks at intervals or takes signed webhook messages, and registers their address with Shopify itself.
+- **Nothing twice**: an order or a refund with a reference is made once, also when an answer was lost or the Sutra runs again.
+- **monday.com**: items, sub-items, updates and files of a board, with columns by their title; a trigger; and ready reports: open and closed, by category, time to close, work by person, forecast, and what needs attention.
+- **Firebase**: triggers for Firestore and the Realtime Database; collections inside a document; searches with pages; counts and sums; numbers and lists changed safely; many documents at once; messages to all devices of a customer, with an output for devices that are gone; users and their roles; and files in Firebase Storage.
+- **Samples**: *Orders on a monday.com board*, *Firebase: order status in the app* (with a web page that receives the messages on your own phone), *Shopify: orders to a table and the team, and a reminder*, and *One stock for a Shopify and a WooCommerce shop*.
+- **What is still in test**: the user guide now says on each activity whether it was tried with the real service, and lists what is open.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.0 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
+
+**In a cluster, upgrade all engines** before you deploy a Sutra that uses the new steps.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+**Firestore conditions**: a value typed as `500` or `true` is now compared as a number or a yes, not as text. Does a field hold such a value as text? Then put it in quotes: `"500"`.
+
+## Fixes in 2.3.0
+
+| Seen | Cause | Now |
+|---|---|---|
+| Firestore: a search in a collection inside a document, such as `customers/7/orders`, always failed | The whole path was sent as the name of the collection | The search is sent to the document that holds the collection |
+| Firestore: saving with *Merge* failed for fields with a space, a dot or a hyphen in their name | The names were sent without the quotes that Google needs | They are quoted |
+| Firestore: a condition such as `total >` and `20` found nothing | A value typed into the condition was compared as text | Typed numbers and true or false count as what they are. In quotes, they stay text |
+| Realtime Database: *Only where it is* did not find numbers | A typed value was compared as text here as well | Typed numbers and true or false count as what they are |
+| Firestore: whole numbers with more than 15 digits came back with other last digits | JavaScript cannot hold them exactly | They come back as text with all their digits |
+| Firestore: *Add* made a second document when the step was repeated | Each try had a new id | The id comes from the run, so a repeated step finds its own document |
+| Firebase: after the key in the Secret property was replaced, the old sign-in was used for up to an hour | The sign-in was kept under the name of the property | It is kept for the key itself |
+| Designer: some outputs never appeared, so nothing could be connected to them: *batch* of the steps that read files in batches, *expired* of *Human approval*, *started* of the archive steps | The designer knew outputs that depend on a list, but not those that depend on a choice or a switch | The server tells the designer the outputs for each choice, and a test compares all steps |
+| A call sometimes ended with another message than "timed out" when its time limit was reached | The connection was cut at the same moment, and the first message won | The clock of the call decides. When the time is over, the message says so |
+
+## 2.3.0 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1262 results, 1245 passed, none failed, 17 skipped (they need servers of their own).
+- New tests: `monday230` (13), `mondayreports230`, `firebase230` (11), `shopify230` (7), `samples230` (3) and `ports230`, which compares the outputs of every step in the designer with those of the engine.
+- **Shopify** was tested with a real shop: orders, sending in parts, refunds, cancelling, products, stock, customers, and the trigger with eight kinds of events. The queries were also checked against the schema that Shopify publishes. **Not tested with the real service**: the webhook, and a list with real abandoned checkouts.
+- **monday.com** was tested with a real account: all operations, the trigger, the reports, and almost every type of column, written, read, cleared and searched. For several types, monday.com itself gives wrong hits or none without an error, so the step compares them itself. **Not tested with the real service**: the webhook, and columns that connect to another board.
+- **Firebase** was tested with a real project: Firestore, the Realtime Database, both triggers, users with roles, links and the check of a sign-in, and messages to a topic and to an Android phone. **Not tested with the real service**: Firebase Storage.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.2.10
+
+2.2.10 reads web pages with a real browser on your own server, connects Mailchimp, and lets a Sutra look at the balance before it gives money back.
 
 - **Web page**: opens a page in Chrome, Edge or Chromium and gives its text, a table, its links, a picture or a PDF, also when scripts write the content. It can wait, click and type first, and follow *next* over several pages. It follows robots.txt and waits between pages.
 - **Your own network stays closed** to the browser. Every address is checked when it is connected, also those of redirects, frames, scripts and WebSockets. A connection can allow single hosts.
@@ -25,17 +70,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Samples**: *Prices from a web page*, with a Sutra that keeps a page as text, PDF and picture, and *New subscriber to the team*, with a Sutra for the sign-up form of a website.
 - No new npm packages were needed.
 
-## Install and upgrade
-
-Upgrade from 2.1.0 or later: unpack 2.2.10 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
-
-**In a cluster, upgrade all engines** before you deploy a Sutra that uses the new steps.
-
-**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
-
-**The step Web page needs a browser** on the engines, or one at an address. `SUTRA_BROWSER` sets its path, or `off`. The Docker image holds none; the Administration Guide shows how to use a second container.
-
-## Fixes in 2.2.10
+### Fixes in 2.2.10
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -55,21 +90,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.10 in a folder of its own and run `bin/s
 | Web page on Linux: after a page crashed the browser, a crash report stayed in the home folder of the engine's user | Chrome writes these reports outside its profile folder | They are written into the temporary folder of the step and deleted with it |
 | Ollama: a call that was stopped was sometimes reported as "could not use the selected model", although the model was there | The step looked for 404 anywhere in the message, also in a port such as 40412 | Only the status of the answer counts. The schedule of the Twitch step had the same check and is corrected too |
 
-## 2.2.10 release gate
-
-- Full suite, with PostgreSQL and MySQL: 1219 results, 1201 passed, one failed, 17 skipped. The failed one was the run of the suites on the built-in PostgreSQL: the generated index of the source files was out of date, because two messages of the AWS steps were corrected during the run. The index was made again and this run was repeated in full, without a failure. The AWS tests and the checks of files, guides and versions ran again as well. Two sample Sutras were added after that, and all tests of samples ran again, those of 2.2.10 also on PostgreSQL.
-- New tests: `webpage2210` (17), `mailchimp2210` (6) and `samples2210` (4). The page tests use a real Chrome and pages made for them, among them pages that try to reach the inside of the network through redirects, frames, scripts, WebSockets, and a name that changes its address.
-- The step *Web page* was tested on real pages on the internet: text, a table over three pages, typing and clicking, a picture, a PDF and links. No browser and no profile were left behind.
-- The step, its fields and the sample *Prices from a web page* were checked in the real designer.
-- Tested since 2.2.9 with the real services: Razorpay and PayPal in test mode, urlscan.io, Telegram, PgBouncer, a WooCommerce shop, and Google Calendar with a guest who answered Yes and No.
-- Mailchimp was tested with a real account: a new contact who confirmed by email, tags, a changed name, unsubscribing, and the trigger, with one run for each event. **Not tested with the real service**: the webhook, and the trigger for sent campaigns and for addresses that cannot be reached.
-- Amazon S3 was tested with a real account: files of 21 MB in parts, names with spaces and letters such as ä, reading as a stream, copying, moving, links, and the trigger.
-- Amazon Textract answered from a real account, but a rule above that account forbids it there, so reading papers is **not tested with the real service**.
-- **Not tested with the real service**: Microsoft Teams, and the messages of Razorpay and PayPal that need a public address.
-- Not tested: a browser at an address in a container of its own on Linux, and a cluster of several computers.
-- The 24-hour soak is still to come.
-
-## Previous release: 2.2.9
+## Earlier release: 2.2.9
 
 2.2.9 lets a Sutra wait for an answer from another system or from a person outside, takes payments through Razorpay and PayPal, keeps files in Amazon S3, reads scanned papers with Amazon Textract, and checks doubtful links with urlscan.io.
 

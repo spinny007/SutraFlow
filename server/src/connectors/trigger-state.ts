@@ -45,7 +45,7 @@ const utc = (ms: number) => new Date(ms).toISOString();
  * check looks back over `lateMs` again; what already started a run is remembered. `start` is where the watching began.
  */
 export function watchChanges(c: ListenerContext, o: {
-  everyMs: number; kinds: string[]; lateMs: number;
+  everyMs: number; kinds: string[]; /** What the status says is watched; without it, the kinds. */ names?: string[]; lateMs: number;
   look: (signal: AbortSignal) => Promise<{ source: string; label: string; clock: number; /** Something a person should know after this check, such as events the service no longer gives. */ warning?: () => string; changes: (kind: string, since: string, start: string) => Promise<Change[]> }>;
 }) {
   let busy = false, once = false, stopped = false, waitUntil = 0, turn: Promise<unknown> = Promise.resolve(), source = '';
@@ -87,7 +87,7 @@ export function watchChanges(c: ListenerContext, o: {
           }
         }
         const warning = s.warning?.();
-        if (warning) { console.error(`${c.node.name}: ${warning}`); c.status('error', warning); } else c.status('ok', `Watching ${s.label} (${o.kinds.join(', ')})`);
+        if (warning) { console.error(`${c.node.name}: ${warning}`); c.status('error', warning); } else c.status('ok', `Watching ${s.label} (${(o.names || o.kinds).join(', ')})`);
       });
     } catch (e: any) {
       // Too many requests: a wait the service asked for, not a failure.
