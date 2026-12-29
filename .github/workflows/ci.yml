@@ -32,6 +32,7 @@ permissions:
 jobs:
   linux:
     name: Linux, PostgreSQL, MySQL, security
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -116,6 +117,7 @@ jobs:
 
   windows:
     name: Windows regression
+    timeout-minutes: 60
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

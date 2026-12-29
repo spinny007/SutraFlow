@@ -50,11 +50,13 @@ Upgrade from 2.1.0 or later: unpack 2.2.10 in a folder of its own and run `bin/s
 | Amazon S3: for some missing files, the message was only "failed: NotFound" | AWS gives no text for such a question | The message says that it was not found, and what to check |
 | Telegram: changing a message to the text it already has was an error, so a repeated step failed | Telegram refuses a change that changes nothing | The step goes on, and its note says that the message was like this already |
 | The sample *Check a link from an email* sent a warning in which the dangerous address could be pressed | Telegram makes a link out of every address | The address is written so that it cannot be pressed |
+| Web page: on a busy computer, the step sometimes failed with "The browser did not start in time" | Starting the browser had only as long as loading a page | The browser has at least 30 seconds to start. *Timeout (ms)* of the connection can give it more |
+| Web page: when a page hung in an endless script, or crashed the browser on Linux, the step waited until its own time limit of five minutes | Nobody limited how long an open page may stay silent, and Chrome on Linux does not always report a crash | The step ends with "The page stopped answering" after *Timeout (ms)* of the connection. Pictures and PDFs have at least a minute |
 
 ## 2.2.10 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1219 results, 1201 passed, one failed, 17 skipped. The failed one was the run of the suites on the built-in PostgreSQL: the generated index of the source files was out of date, because two messages of the AWS steps were corrected during the run. The index was made again and this run was repeated in full, without a failure. The AWS tests and the checks of files, guides and versions ran again as well. Two sample Sutras were added after that, and all tests of samples ran again, those of 2.2.10 also on PostgreSQL.
-- New tests: `webpage2210` (16), `mailchimp2210` (6) and `samples2210` (4). The page tests use a real Chrome and pages made for them, among them pages that try to reach the inside of the network through redirects, frames, scripts, WebSockets, and a name that changes its address.
+- New tests: `webpage2210` (17), `mailchimp2210` (6) and `samples2210` (4). The page tests use a real Chrome and pages made for them, among them pages that try to reach the inside of the network through redirects, frames, scripts, WebSockets, and a name that changes its address.
 - The step *Web page* was tested on real pages on the internet: text, a table over three pages, typing and clicking, a picture, a PDF and links. No browser and no profile were left behind.
 - The step, its fields and the sample *Prices from a web page* were checked in the real designer.
 - Tested since 2.2.9 with the real services: Razorpay and PayPal in test mode, urlscan.io, Telegram, PgBouncer, a WooCommerce shop, and Google Calendar with a guest who answered Yes and No.

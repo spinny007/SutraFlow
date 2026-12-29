@@ -92,12 +92,18 @@ export async function openBrowser(o: BrowserOptions) {
     await stop(); filter?.close();
   })();
   try {
-    const first = await Promise.race([wire.send('Browser.getVersion'), sleep(o.loadMs).then(() => { throw new Error('The browser did not start in time'); })]);
+    // A busy computer needs longer to start a browser than a page needs to load.
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const first = await Promise.race([wire.send('Browser.getVersion'), new Promise<never>((_ok, no) => { late = setTimeout(() => no(new Error('The browser did not start in time')), o.address ? o.loadMs : Math.max(o.loadMs, 30000)); })]).finally(() => clearTimeout(late));
     // Like a private window: no cookies, no sign-in of the computer's user, nothing kept.
     context = (await wire.send('Target.createBrowserContext', { disposeOnDetach: true })).browserContextId;
     await wire.send('Browser.setDownloadBehavior', { behavior: 'deny', browserContextId: context });
     const { targetId } = await wire.send('Target.createTarget', { url: 'about:blank', browserContextId: context }), { sessionId } = await wire.send('Target.attachToTarget', { targetId, flatten: true });
-    const cdp = (method: string, params: Json = {}) => wire.send(method, params, sessionId);
+    // A page that hangs, or crashed without a word as on Linux, answers nothing: the step must not wait for it until its own time is over.
+    const cdp = async (method: string, params: Json = {}): Promise<any> => {
+      const ms = /^Page\.(printToPDF|captureScreenshot)$/.test(method) ? Math.max(o.loadMs, 60000) : o.loadMs; let late: ReturnType<typeof setTimeout> | undefined;
+      try { return await Promise.race([wire.send(method, params, sessionId), new Promise<never>((_ok, no) => { late = setTimeout(() => { const e = new Error(`The page stopped answering: no answer within ${ms} ms`); wire.end(e); no(e); }, ms); })]); } finally { clearTimeout(late); }
+    };
     let frame = '', loading = false, dom = false, quiet = false, main = '', status = 0, type = '';
     const checked = async (session: string | undefined, p: Json) => {
       const id = p.requestId as string; let ok = true;
@@ -109,6 +115,8 @@ export async function openBrowser(o: BrowserOptions) {
       // A browser elsewhere does not use the filter: its requests are checked one by one, those of frames too.
       if (method === 'Fetch.requestPaused') return void checked(session, p);
       if (method === 'Target.attachedToTarget' && o.address && p.sessionId !== sessionId) return void watch(p.sessionId).finally(() => wire.send('Runtime.runIfWaitingForDebugger', {}, p.sessionId).catch(() => {}));
+      // The page cannot always say itself that it crashed: on Linux the browser tells it.
+      if (method === 'Target.targetCrashed' && p.targetId === targetId) return wire.end(new Error('The page made the browser crash'));
       if (session !== sessionId) return;
       if (method === 'Page.frameStartedLoading' && p.frameId === frame) { loading = true; dom = quiet = false; }
       else if (method === 'Page.frameStoppedLoading' && p.frameId === frame) loading = false;
@@ -120,7 +128,8 @@ export async function openBrowser(o: BrowserOptions) {
       else if (method === 'Inspector.targetCrashed') wire.end(new Error('The page made the browser crash'));
     });
     if (o.address) await watch(sessionId);
-    await Promise.all([cdp('Page.enable'), cdp('Network.enable'), cdp('Page.setLifecycleEventsEnabled', { enabled: true }), cdp('Network.setUserAgentOverride', { userAgent: `${first.userAgent} SutraFlow` }), cdp('Emulation.setDeviceMetricsOverride', { width: o.width, height: o.height, deviceScaleFactor: 1, mobile: false }), ...(o.address ? [cdp('Network.setBypassServiceWorker', { bypass: true })] : [])]);
+    await wire.send('Target.setDiscoverTargets', { discover: true });
+    await Promise.all([cdp('Inspector.enable'), cdp('Page.enable'), cdp('Network.enable'), cdp('Page.setLifecycleEventsEnabled', { enabled: true }), cdp('Network.setUserAgentOverride', { userAgent: `${first.userAgent} SutraFlow` }), cdp('Emulation.setDeviceMetricsOverride', { width: o.width, height: o.height, deviceScaleFactor: 1, mobile: false }), ...(o.address ? [cdp('Network.setBypassServiceWorker', { bypass: true })] : [])]);
     frame = (await cdp('Page.getFrameTree')).frameTree.frame.id;
     const trouble = (net?: string): Error | null => {
       let u: URL | undefined; try { u = new URL(main); } catch { /* none yet */ }
@@ -158,7 +167,8 @@ export async function openBrowser(o: BrowserOptions) {
       cdp, js, settle, close, version: String(first.product || ''),
       go: async (url: string) => {
         main = url; status = 0; type = ''; loading = true; dom = quiet = false;
-        const a = await Promise.race([cdp('Page.navigate', { url }), sleep(o.loadMs).then(() => { throw new Error(`The page did not answer within ${o.loadMs} ms`); })]);
+        let late: ReturnType<typeof setTimeout> | undefined;
+        const a: any = await Promise.race([wire.send('Page.navigate', { url }, sessionId), new Promise<never>((_ok, no) => { late = setTimeout(() => no(new Error(`The page did not answer within ${o.loadMs} ms`)), o.loadMs); })]).finally(() => clearTimeout(late));
         if (a.errorText) throw trouble(a.errorText)!;
         if (!a.loaderId) { loading = false; dom = quiet = true; }
         return settle(0);
@@ -185,6 +195,9 @@ async function launch(exe: string, proxy: number, o: BrowserOptions): Promise<{ 
       if (!wire.ended) void wire.send('Browser.close').catch(() => {}); else down.end();
       await Promise.race([gone, sleep(3000)]);
       if (child.exitCode === null && child.signalCode === null) { try { if (unix) process.kill(-child.pid!, 'SIGKILL'); else child.kill(); } catch { /* ended */ } await Promise.race([gone, sleep(2000)]); }
+      // On Linux, a helper of Chrome can outlive it. It would hold our pipes, and with them this process, open for good.
+      if (unix) try { process.kill(-child.pid!, 'SIGKILL'); } catch { /* none left */ }
+      for (const s of child.stdio) s?.destroy(); child.unref();
       await clean();
     },
   };

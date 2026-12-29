@@ -50,6 +50,7 @@ const site = http.createServer((req, res) => {
   if (p === '/robots.txt') return say('User-agent: *\nDisallow: /private\n', { 'content-type': 'text/plain' });
   if (p === '/jump') return say('', { location: `http://${inner}/` }, 302); if (p === '/to-private') return say('', { location: '/private/a' }, 302);
   if (p === '/leaks') return say(page('Leaks', `<p>text</p><img src="http://${inner}/i.png"><iframe src="http://${inner}/f"></iframe><script>fetch('http://${inner}/x',{mode:'no-cors'}).catch(()=>{});new WebSocket('ws://${inner}/w');navigator.sendBeacon('http://${inner}/b','1')</script>`));
+  if (p === '/stuck') { res.writeHead(200, { 'content-type': 'text/html' }); return void res.end(page('Stuck', '<p>first part</p><script>setTimeout(() => { for (;;); }, 200)</script>')); }
   if (p === '/endless') { res.writeHead(200, { 'content-type': 'text/html' }); res.write(page('Endless', '<p>first part</p><img src="/never">')); return void res.end(); } if (p === '/never' || p === '/silent') return;
   if (p === '/big') return say(page('Big', 'x'.repeat(3 * 1048576))); if (p === '/file') return say('a,b', { 'content-type': 'text/csv', 'content-disposition': 'attachment; filename=a.csv' }); if (p === '/gone') return say(page('Gone', 'no'), {}, 404);
   if (p === '/cookie') return say(page(req.headers.cookie ? 'known' : 'new', '.'), { 'set-cookie': 'a=1; path=/' });
@@ -149,8 +150,12 @@ test('ten steps at the same moment use two browsers, and nothing is left behind'
   await wait(500); assert.deepEqual(fs.readdirSync(os.tmpdir()).filter(f => f.startsWith('sutraflow-browser-') && Date.now() - fs.statSync(path.join(os.tmpdir(), f)).birthtimeMs < 120000 && !process.env.SUTRA_TEST_PORT_OFFSET), []);
 });
 
+test('a page that hangs in a script ends the step after the time of the connection, not after that of the step', real, async () => {
+  browser('short', { timeoutMs: 3000 }); const t = Date.now(); await bad({ url: '/stuck' }, /The page stopped answering: no answer within 3000 ms/, 'short'); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`);
+});
+
 test('a crash and a stop end the step at once', real, async () => {
-  const o = { guard: new AddressGuard(parseAllowed([at])), maxBytes: 1e8, loadMs: 10000, width: 800, height: 600 }, a = await openBrowser(o); await a.go(`http://${at}/shop`); void a.cdp('Page.crash').catch(() => {}); await wait(700); await assert.rejects(a.js('1'), /crash/); await a.close();
+  const o = { guard: new AddressGuard(parseAllowed([at])), maxBytes: 1e8, loadMs: 10000, width: 800, height: 600 }, a = await openBrowser(o); await a.go(`http://${at}/shop`); let late: any; try { void a.cdp('Page.crash').catch(() => {}); await assert.rejects(Promise.race([(async () => { for (;;) { await a.js('1'); await wait(100); } })(), new Promise((_ok, no) => { late = setTimeout(() => no(new Error('nothing was noticed in 20 seconds')), 20000); })]), /made the browser crash|stopped answering/); } finally { clearTimeout(late); await a.close(); }
   const stop = new AbortController(), b = await openBrowser({ ...o, signal: stop.signal }), t = Date.now(), going = b.go(`http://${at}/silent`); setTimeout(() => stop.abort(), 200); await assert.rejects(going, /was stopped/); await b.close(); assert.ok(Date.now() - t < 5000);
 });
 
