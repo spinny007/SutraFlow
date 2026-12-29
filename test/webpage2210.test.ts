@@ -154,9 +154,12 @@ test('a page that hangs in a script ends the step after the time of the connecti
   browser('short', { timeoutMs: 3000 }); const t = Date.now(); await bad({ url: '/stuck' }, /The page stopped answering: no answer within 3000 ms/, 'short'); assert.ok(Date.now() - t < 25000, `${Date.now() - t} ms`);
 });
 
+/** The crash reports in the home folder: a page that crashed must not leave one there. */
+const reports = () => ['google-chrome', 'chromium', 'microsoft-edge'].flatMap(n => { const d = path.join(os.homedir(), '.config', n, 'Crash Reports'); return fs.existsSync(d) ? fs.readdirSync(d, { recursive: true }).filter(f => /\.dmp$/.test(String(f))) : []; }).length;
 test('a crash and a stop end the step at once', real, async () => {
+  const before = reports();
   const o = { guard: new AddressGuard(parseAllowed([at])), maxBytes: 1e8, loadMs: 10000, width: 800, height: 600 }, a = await openBrowser(o); await a.go(`http://${at}/shop`); let late: any; try { void a.cdp('Page.crash').catch(() => {}); await assert.rejects(Promise.race([(async () => { for (;;) { await a.js('1'); await wait(100); } })(), new Promise((_ok, no) => { late = setTimeout(() => no(new Error('nothing was noticed in 20 seconds')), 20000); })]), /made the browser crash|stopped answering/); } finally { clearTimeout(late); await a.close(); }
-  const stop = new AbortController(), b = await openBrowser({ ...o, signal: stop.signal }), t = Date.now(), going = b.go(`http://${at}/silent`); setTimeout(() => stop.abort(), 200); await assert.rejects(going, /was stopped/); await b.close(); assert.ok(Date.now() - t < 5000);
+  const stop = new AbortController(), b = await openBrowser({ ...o, signal: stop.signal }), t = Date.now(), going = b.go(`http://${at}/silent`); setTimeout(() => stop.abort(), 200); await assert.rejects(going, /was stopped/); await b.close(); assert.ok(Date.now() - t < 5000); assert.equal(reports(), before, 'no crash report is left in the home folder');
 });
 
 test('a browser at an address: the same results, and its requests are checked one by one', real, async () => {

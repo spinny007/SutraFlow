@@ -52,6 +52,7 @@ Upgrade from 2.1.0 or later: unpack 2.2.10 in a folder of its own and run `bin/s
 | The sample *Check a link from an email* sent a warning in which the dangerous address could be pressed | Telegram makes a link out of every address | The address is written so that it cannot be pressed |
 | Web page: on a busy computer, the step sometimes failed with "The browser did not start in time" | Starting the browser had only as long as loading a page | The browser has at least 30 seconds to start. *Timeout (ms)* of the connection can give it more |
 | Web page: when a page hung in an endless script, or crashed the browser on Linux, the step waited until its own time limit of five minutes | Nobody limited how long an open page may stay silent, and Chrome on Linux does not always report a crash | The step ends with "The page stopped answering" after *Timeout (ms)* of the connection. Pictures and PDFs have at least a minute |
+| Web page on Linux: after a page crashed the browser, a crash report stayed in the home folder of the engine's user | Chrome writes these reports outside its profile folder | They are written into the temporary folder of the step and deleted with it |
 
 ## 2.2.10 release gate
 

@@ -182,7 +182,8 @@ async function launch(exe: string, proxy: number, o: BrowserOptions): Promise<{ 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), PREFIX)), unix = process.platform !== 'win32';
   let child: ChildProcess;
   const clean = () => fs.promises.rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
-  try { child = spawn(exe, [...FLAGS, `--user-data-dir=${profile}`, `--proxy-server=http://127.0.0.1:${proxy}`, `--window-size=${o.width},${o.height}`, 'about:blank'], { env: childEnv(), windowsHide: true, detached: unix, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] }); } catch (e) { await clean(); throw e; }
+  // Chrome on Linux writes its crash reports into the home folder, where nobody deletes them. Here they go with the profile.
+  try { child = spawn(exe, [...FLAGS, `--user-data-dir=${profile}`, `--proxy-server=http://127.0.0.1:${proxy}`, `--window-size=${o.width},${o.height}`, 'about:blank'], { env: { ...childEnv(), ...(unix ? { CHROME_CONFIG_HOME: profile, BREAKPAD_DUMP_LOCATION: profile } : {}) }, windowsHide: true, detached: unix, stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] }); } catch (e) { await clean(); throw e; }
   let said = '', rest: Buffer[] = [];
   const down = child.stdio[3] as import('node:stream').Writable, up = child.stdio[4] as import('node:stream').Readable, wire = new Wire(t => { down.write(`${t}\0`); });
   child.stderr!.on('data', d => { said = (said + d).slice(-4000); }); down.on('error', () => {}); up.on('error', () => {});
