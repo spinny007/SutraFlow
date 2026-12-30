@@ -22,6 +22,7 @@ testEnv(18110);
 const { boot } = await import('../server/src/index.js');
 const { engine, runState } = await import('../server/src/engine/engine.js');
 const { q } = await import('../server/src/db.js');
+const { asyncDatabase } = await import('../server/src/asyncdb.js');
 // 2.1.8: a stored secret is used through a Secret property; these are engine Secret properties (helpers.ts).
 const setSecret = await engineSecrets();
 const { saveResource } = await import('../server/src/resources.js');
@@ -105,7 +106,9 @@ test('for each: a Merge that "done" reaches too fires once, as before; run again
   const flag = `again-${Date.now()}`, hold = node('wait', 'Hold', { ms: 0, until: '{{input.at}}' });
   const boom = node('jsCode', 'Boom', { code: `if (input.sku === 'S-1' && !vars.ok) throw new Error('${flag}'); return { mine: input.sku };` }), use = node('mapper', 'Use', { map: [{ k: 'v', v: '{{input.mine}}={{steps.X.sku}}' }] });
   const f = await run([s, fe, x, hold, boom, use], [edge(s, fe), edge(fe, x, 'item'), edge(x, hold), edge(hold, boom), edge(boom, use)]);
-  assert.equal(f.status, 'failed'); const st = JSON.parse(q.get<any>('select state from runs where id = ?', f.id).state); st.vars.ok = true; q.run('update runs set state = ? where id = ?', JSON.stringify(st), f.id);
+  assert.equal(f.status, 'failed'); const st = JSON.parse(q.get<any>('select state from runs where id = ?', f.id).state); st.vars.ok = true;
+  // In a transaction of its own: on one connection, a bare write can fall into the transaction of a stopped step and be undone with it.
+  await asyncDatabase().transaction(`run:${f.id}`, async tx => { await tx.run('update runs set state = ? where id = ?', JSON.stringify(st), f.id); });
   await engine.resubmit(f.id); assert.equal(await engine.waitFor(f.id, 20000, true), 'done');
   const got = q.all<any>(`select output from tasks where run_id = ? and node_id = ? and status = 'done'`, f.id, use.id).map(t => JSON.parse(t.output).v).sort(); assert.deepEqual(got, ['S-0=S-0', 'S-1=S-1', 'S-2=S-2']);
 });

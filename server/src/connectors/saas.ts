@@ -200,6 +200,7 @@ export const saasActivities: Activity[] = [
       F('name', 'File name', 'text', 'report.csv', { tpl: true, ...when('op', 'upload'), help: 'With Upload from server file: empty = the name of the file.' }),
       F('from', 'Upload from', 'select', 'content', { options: ['content', 'server file'], ...when('op', 'upload'), help: 'server file: streamed from disk in a resumable upload, for big files; the content is never held in memory. content: the Content below.' }),
       F('filePath', 'Server file', 'text', '{{input.path}}', { tpl: true, ...when('from', 'server file') }),
+      F('partMb', 'Part size (MB)', 'number', 0, { tpl: true, ...when('from', 'server file'), help: '0 = automatic: one continuous request, the fastest way, which goes on where it stopped after a break. Enter a size, such as 64, when a proxy limits the size of a request, or when the line breaks very often. A small size is slower. Memory use stays small with any size.' }),
       F('content', 'Content', 'textarea', '{{input.text}}', { tpl: true, ...when('op', 'upload') }),
       F('encoding', 'Content is', 'select', 'text', { options: ['text', 'base64'], ...when('op', 'upload') }),
       F('mimeType', 'MIME type', 'text', 'text/csv', when('op', 'upload')),
@@ -504,6 +505,6 @@ async function driveUploadFile(c: ExecCtx) {
   if (!location) throw new Error('Google Drive did not give an upload address');
   return location;
   };
-  const r = await sendFile(c, { service: 'Google Drive', name, mime, source: f, begin });
+  const r = await sendFile(c, { service: 'Google Drive', name, mime, source: f, partMb: c.v('partMb'), begin });
   return { ...r, bytes: size, action: existing ? 'overwritten' : 'created' };
 }

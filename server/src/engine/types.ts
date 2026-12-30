@@ -213,6 +213,8 @@ export interface ExecCtx {
   attempt: number;
   signal: AbortSignal;
   log(level: 'info' | 'warn' | 'error', msg: string): void;
+  /** Writes to the project log at once, while the step still works (2.3.4); log() comes with the end of the step. For how far a long transfer is. */
+  tell?(msg: string): void;
   /** Reveal a secret and mask it in run history. */
   secret(name: string, what?: string): string;
   /** Send the reply for request/response triggers (REST, SOAP). */

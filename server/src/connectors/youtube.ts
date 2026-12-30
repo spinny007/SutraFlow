@@ -80,6 +80,7 @@ export const youtubeActivities: Activity[] = [
       F('from', 'Video from', 'select', 'server file', { options: ['server file', 'earlier step (base64)'], ...when('op', 'upload video') }),
       F('filePath', 'Video file', 'text', '{{input.path}}', { tpl: true, ...when('from', 'server file'), help: 'A file on the SutraFlow server, for example saved there by Google Drive / Docs (Save to: server file) or a file trigger. Read part by part, so videos of many GB are fine. After a broken connection, and in the next try, the upload goes on where it stopped.' }),
       F('content', 'Video content (base64)', 'text', '{{input.content}}', { tpl: true, ...when('from', 'earlier step (base64)'), help: 'For short clips only; large videos belong in a server file.' }),
+      F('partMb', 'Part size (MB)', 'number', 0, { tpl: true, ...when('from', 'server file'), help: '0 = automatic: one continuous request, the fastest way, which goes on where it stopped after a break. Enter a size, such as 64, when a proxy limits the size of a request, or when the line breaks very often. A small size is slower. Memory use stays small with any size.' }),
       F('thumbnailPath', 'Thumbnail image file', 'text', '{{input.path}}', { tpl: true, ...when('op', 'set thumbnail'), help: 'JPEG or PNG under 2 MB, 1280x720 is best.' }),
       F('title', 'Title', 'text', '{{input.name}}', { tpl: true, ...when('op', 'upload video', 'update video', 'create playlist', 'update playlist'), help: 'Up to 100 characters for a video, 150 for a playlist. When updating, empty leaves it as it is.' }),
       F('description', 'Description', 'textarea', '', { tpl: true, ...when('op', 'upload video', 'update video', 'create playlist', 'update playlist') }),
@@ -299,7 +300,7 @@ export const youtubeActivities: Activity[] = [
           };
           // An earlier try may have sent the video already (2.3.4): it is not sent twice.
           const had = c.saved as { video?: any } | undefined, again = !!had;
-          const v = had?.video || await sendFile(c, { service: 'YouTube', name, mime: 'video/*', source, begin: async () => {
+          const v = had?.video || await sendFile(c, { service: 'YouTube', name, mime: 'video/*', source, partMb: c.v('partMb'), begin: async () => {
             const start = await streamCall(c.raw('connection'), `https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=${c.raw('notify') !== false}`, {
               method: 'POST', signal: c.signal, body: JSON.stringify(meta),
               headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-length': String(size), 'x-upload-content-type': 'video/*' },

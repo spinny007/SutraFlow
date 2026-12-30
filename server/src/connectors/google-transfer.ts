@@ -21,24 +21,26 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ExecCtx } from '../engine/types.js';
 import { decrypt, encrypt } from '../secrets.js';
-import { streamCall } from './oauth.js';
+import { streamCall, streamSend } from './oauth.js';
 
-/** How large files travel. part: a multiple of 256 KB, as Google asks. tries: how often without any progress. The tests make them small. */
-export const transfer = { part: 64 * 1048576, tries: 12, pause: 1000, longest: 60000 };
+/** How large files travel. part: 0 = as the step says; only the tests set it. tries: how often without any progress. The tests make them small.
+ * piece: how much is read from the disk and handed to the connection at once. With the usual 64 KB, each piece waits for
+ * the way to Google and back: seen with a real upload, 0.2 instead of over 2 MB a second. tell: how often it says how far it is. */
+export const transfer = { part: 0, tries: 12, pause: 1000, longest: 60000, piece: 4 * 1048576, tell: 30000 };
 
 const MB = (n: number) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(2)} GB` : `${(n / 1048576).toFixed(1)} MB`);
 const statusOf = (e: any): number => Number(e?.httpStatus) || 0;
 /** The connection broke, or the service is busy: worth another try. Any other refusal is an answer. */
 const passing = (e: any) => { const s = statusOf(e); return !s || s === 408 || s === 429 || s >= 500; };
-const pauseFor = (tries: number, signal: AbortSignal) => new Promise<void>((done, stop) => {
+const pauseFor = (tries: number, signal: AbortSignal, ms = Math.min(transfer.longest, transfer.pause * 2 ** (tries - 1))) => new Promise<void>((done, stop) => {
   const end = () => { clearTimeout(t); stop(signal.reason instanceof Error ? signal.reason : new Error('Cancelled')); };
-  const t = setTimeout(() => { signal.removeEventListener('abort', end); done(); }, Math.min(transfer.longest, transfer.pause * 2 ** (tries - 1)));
+  const t = setTimeout(() => { signal.removeEventListener('abort', end); done(); }, ms);
   if (signal.aborted) end(); else signal.addEventListener('abort', end, { once: true });
 });
 /** Says how far a long transfer is, at most every half minute. */
 function progress(c: ExecCtx, word: string, size: number) {
-  let last = Date.now();
-  return (at: number) => { if (Date.now() - last < 30000) return; last = Date.now(); c.log('info', `${word} ${MB(at)} of ${MB(size)} (${Math.floor(at / size * 100)}%)`); };
+  let last = 0;
+  return (at: number) => { if (Date.now() - last < transfer.tell) return; last = Date.now(); c.tell?.(`${word} ${MB(at)} of ${MB(size)} (${Math.floor(at / (size || 1) * 100)}%)`); };
 }
 
 export interface Upload {
@@ -48,20 +50,29 @@ export interface Upload {
   mime: string;
   /** A file on this server, read part by part, or content that is in memory already. */
   source: string | Buffer;
+  /** The most one request carries, in MB. Empty or 0: everything that is left, as Google advises. */
+  partMb?: unknown;
   /** Begins the upload and gives the address where the content goes. */
   begin(size: number): Promise<string>;
 }
 interface Kept { upload: string; size: number; changed: number }
 
 /**
- * A resumable upload to Google for files of any size (2.3.4). The content goes in parts. After a broken connection
+ * A resumable upload to Google for files of any size (2.3.4). The content goes in one request, which Google calls the
+ * fastest, or in parts of one size (YouTube wants all but the last to be equal). After a broken connection, also in the middle of a request,
  * Google is asked how much has arrived, and the upload goes on from there. The address of the upload is kept with the
  * step, so the next try, "Run again" and a restart of the engine go on in the same place instead of from zero.
  */
 export async function sendFile(c: ExecCtx, u: Upload): Promise<any> {
   const file = typeof u.source === 'string' ? u.source : '', connection = c.raw('connection');
   const look = () => { if (!file) return { size: u.source.length, changed: 0 }; const s = fs.statSync(file); return { size: s.size, changed: Math.floor(s.mtimeMs) }; };
-  const was = look(), size = was.size;
+  const was = look(), size = was.size, own = Math.min(1048576, Math.max(0, Math.floor(Number(u.partMb) || 0))) * 1048576, part = transfer.part || own || Infinity;
+  const changed = () => { const now = look(); return now.size !== size || now.changed !== was.changed; };
+  /** The bytes of one request, read as the connection takes them: only a few pieces in memory. */
+  async function* pieces(from: number, to: number, say: (at: number) => void): AsyncGenerator<Buffer> {
+    let n = from;
+    for await (const b of fs.createReadStream(file, { start: from, end: to - 1, highWaterMark: transfer.piece })) { if (changed()) throw new Error('the file was changed'); yield b; n += b.length; say(n); }
+  }
   /** Where the upload stands: the finished answer, how much has arrived, or null when Google no longer knows it. */
   const stand = async (to: string, total: number): Promise<{ done?: any; at: number } | null> => {
     const a = await streamCall(connection, to, { method: 'PUT', signal: c.signal, headers: { 'content-range': `bytes */${total}` } }).catch(e => { if ([404, 410].includes(statusOf(e))) return null; throw e; });
@@ -70,6 +81,8 @@ export async function sendFile(c: ExecCtx, u: Upload): Promise<any> {
   const read = async (a: Response) => {
     if (a.status !== 308) return { done: await a.json(), at: 0 };
     await a.body?.cancel();
+    // Google may ask for a pause.
+    const wait = Number(a.headers.get('retry-after')); if (wait > 0) await pauseFor(1, c.signal, Math.min(300, wait) * 1000);
     return { at: Number(/-(\d+)$/.exec(a.headers.get('range') || '')?.[1] ?? -1) + 1 };
   };
   const steady = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -88,15 +101,14 @@ export async function sendFile(c: ExecCtx, u: Upload): Promise<any> {
     await c.save?.({ upload: JSON.stringify(encrypt(to)), size, changed: was.changed } satisfies Kept);
     c.log('info', `Uploading ${u.name} (${MB(size)}) to ${u.service}`);
   }
-  const say = progress(c, 'Uploaded', size);
+  const say = progress(c, `${u.name}: sent`, size); say(at);
   for (let still = 0; ;) {
-    const now = look();
-    if (now.size !== size || now.changed !== was.changed) throw new Error(`${u.name} was changed while it was uploaded. Upload it when it is complete`);
-    const end = Math.min(size, at + transfer.part);
+    if (changed()) throw new Error(`${u.name} was changed while it was uploaded. Upload it when it is complete`);
+    const end = Math.min(size, at + part);
     let s: { done?: any; at: number } | null;
     try {
-      const body = !size ? Buffer.alloc(0) : file ? Readable.toWeb(fs.createReadStream(file, { start: at, end: end - 1 })) : (u.source as Buffer).subarray(at, end);
-      s = await read(await streamCall(connection, to, { method: 'PUT', signal: c.signal, body, headers: { 'content-type': u.mime, 'content-length': String(end - at), ...(at || end < size ? { 'content-range': `bytes ${at}-${end - 1}/${size}` } : {}) } }));
+      const body = !size ? Buffer.alloc(0) : file ? pieces(at, end, say) : (u.source as Buffer).subarray(at, end);
+      s = await read(await streamSend(connection, to, { method: 'PUT', signal: c.signal, body, headers: { 'content-type': u.mime, 'content-length': String(end - at), ...(at || end < size ? { 'content-range': `bytes ${at}-${end - 1}/${size}` } : {}) } }));
     } catch (e: any) {
       if (c.signal.aborted) throw e;
       if ([404, 410].includes(statusOf(e))) s = null;
@@ -135,7 +147,7 @@ export async function fetchFile(c: ExecCtx, url: string, target: string, about: 
     if (at && at === size) break;
     try {
       const a = await streamCall(c.raw('connection'), url, { method: 'GET', signal: c.signal, ...(at ? { headers: { range: `bytes=${at}-` } } : {}) });
-      const say = progress(c, 'Fetched', size || 1); let n = a.status === 206 ? at : 0;
+      const say = progress(c, `${path.basename(target)}: fetched`, size || 1); let n = a.status === 206 ? at : 0;
       await pipeline(a.body ? Readable.fromWeb(a.body as any) : Readable.from([]), async function* (from) { for await (const b of from) { n += b.length; if (size) say(n); yield b; } }, fs.createWriteStream(part, { flags: a.status === 206 ? 'a' : 'w' }), { signal: c.signal });
       if (size === undefined || have() === size) break;
       throw new Error(`the connection ended after ${MB(have())} of ${MB(size)}`);

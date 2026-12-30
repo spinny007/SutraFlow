@@ -184,6 +184,7 @@ export class Executor {
           v: key => resolve(node.config?.[key], scope),
           resolve: value => resolve(value, scope), resolveDeep: value => resolveDeep(value, scope),
           log: (level, message) => logs.push({ t: now(), level, msg: message, step: node.name }),
+          tell: message => projectLog(run.row.project_id, { level: 'info', msg: maskSecrets(message, revealed), flow: run.doc.name, run: task.run_id, step: node.name, origin: runOrigin(run.row.source, run.row.version) }),
           secret: (name, what = 'Secret') => {
             if (!name) throw new Error(`${what} is not set`);
             const value = getSecret(name);
