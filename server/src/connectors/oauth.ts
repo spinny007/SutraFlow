@@ -237,7 +237,7 @@ export async function streamCall(id: string, url: string, init: { method: string
   if (res.status >= 400) {
     const text = await res.text().catch(() => '');
     let msg = text; try { const j = JSON.parse(text); msg = j.error?.message || j.message || text; } catch { /* text */ }
-    throw new Error(`${init.method} ${new URL(res.url || url).pathname} failed (${res.status}): ${words(msg)}`);
+    throw Object.assign(new Error(`${init.method} ${new URL(res.url || url).pathname} failed (${res.status}): ${words(msg)}`), { httpStatus: res.status });
   }
   return res;
 }
