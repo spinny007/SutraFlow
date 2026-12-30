@@ -272,7 +272,7 @@ const flow: Activity[] = [
     passThrough: true,
     execute: async c => {
       if (c.phase === 'resume') return { out: c.input, note: `Waited until ${new Date().toISOString()}` };
-      const until = c.v('until') ? Date.parse(String(c.v('until'))) : Date.now() + Math.max(0, Number(c.raw('ms')) || 0);
+      const until = c.v('until') ? Date.parse(String(c.v('until'))) : Date.now() + Math.max(0, Number(c.v('ms')) || 0);
       if (!isFinite(until)) throw new Error('"Until" is not a valid date');
       const ms = until - Date.now();
       if (ms > 5000) return { deferUntil: until };

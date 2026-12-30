@@ -235,9 +235,9 @@ export const ACTIVITY_TEXT: Record<string, ActivityText> = {
   },
   wait: {
     scope: ['A delay in milliseconds or until a date and time.', 'Waits over 5 seconds are stored and survive a restart.'],
-    outScope: ['Waiting for a person: use [[approval]].', 'Waiting for the answer of another system: use [[callbackWait]].'],
+    outScope: ['Waiting for a part of a web page: use <em>Before reading</em> of [[webPage]].', 'Waiting for a person: use [[approval]].', 'Waiting for the answer of another system: use [[callbackWait]].'],
     use: ['Backing off before a retry, sending a reminder tomorrow morning.'],
-    steps: ['Enter the milliseconds, or a date in <em>Or until</em> such as <code>{{input.dueAt}}</code>.'],
+    steps: ['Enter the milliseconds, or a date in <em>Or until</em> such as <code>{{input.dueAt}}</code>.', 'A <a href="#which-wait">table</a> shows when another way of waiting suits better.'],
     output: ['The input, unchanged. Result shows how long it waited.'],
   },
   approval: {

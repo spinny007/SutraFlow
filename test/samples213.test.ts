@@ -48,9 +48,11 @@ const runSample = async (name: string) => {
 };
 
 test('the Functions sample has a formula for every function of the library, by its group', () => {
-  const missing = functionCatalog().filter(f => !FUNCTION_SAMPLE[f.group] || !(f.name in FUNCTION_SAMPLE[f.group])).map(f => `${f.group}/${f.name}`);
+  // The functions of Web page work only in one field of that step, so they have no place in Map data.
+  const library = functionCatalog().filter(f => f.group !== 'Web page');
+  const missing = library.filter(f => !FUNCTION_SAMPLE[f.group] || !(f.name in FUNCTION_SAMPLE[f.group])).map(f => `${f.group}/${f.name}`);
   assert.deepEqual(missing, [], 'add a formula to server/src/sample-functions.ts for each new function');
-  const groups = [...new Set(functionCatalog().map(f => f.group))];
+  const groups = [...new Set(library.map(f => f.group))];
   assert.deepEqual(Object.keys(FUNCTION_SAMPLE).sort(), groups.sort(), 'one Map data step per group');
   for (const [g, fields] of Object.entries(FUNCTION_SAMPLE)) for (const [name, expr] of Object.entries(fields))
     assert.ok(expr.toLowerCase().includes(`${name.toLowerCase()}(`), `${g}/${name}: the formula uses the function it is named after`);

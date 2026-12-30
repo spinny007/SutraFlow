@@ -20,7 +20,7 @@ import { getSchema, inferTree, schemaTree, schemaWarnings, type SNode } from './
 import { adhocTree, type MappingValue } from './mapping.js';
 import { parsePath } from './values.js';
 import { checkMapping } from './mapping-check.js';
-import { refsOf } from './expr.js';
+import { misplacedFunctions, refsOf } from './expr.js';
 import { fieldLabel, isStepRoot, offPathRefs, pathMessage } from './engine/paths.js';
 import { calledContract, isContract, type CallContract } from './call-contract.js';
 
@@ -191,6 +191,7 @@ function designNode(doc: FlowDoc, n: FlowNode, ins: { edge: { port: string }; fr
   } catch (e: any) {
     warnings.push(e.message);
   }
+  errors.push(...misplacedFunctions(n.type, cfg));
   if (act?.designCheck) { try { warnings.push(...act.designCheck(cfg)); } catch (e: any) { warnings.push(e.message); } }
   if (act?.designErrors) { try { errors.push(...act.designErrors(cfg)); } catch (e: any) { errors.push(e.message); } }
   // The path rule (2.1.7): shown on the step in the designer, as the engine would refuse it.

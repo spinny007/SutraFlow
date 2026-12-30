@@ -1523,6 +1523,17 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <li><strong>Large files get the time they need.</strong> A video upload is not cut off by a short timeout.</li>
 </ul>
 <p>SFTP, FTP and MCP connections have had such limits for longer, in seconds. AI memory, memory tables and MCP servers have none, because they wait for nobody themselves or use the limit of their database.</p>
+<p class="h" id="which-wait">Which way of waiting suits you</p>
+<p>There is no single wait that fits every activity. Look for what you are waiting for:</p>
+<div class="tw"><table class="t"><thead><tr><th>You wait for</th><th>Use</th><th>Better not</th></tr></thead><tbody>
+<tr><td>Some time to pass, between any two activities</td><td>The step [[wait]] between them. A wait over 5 seconds is stored and survives a restart.</td><td>In front of a reply: the caller waits too</td></tr>
+<tr><td>Another service that is down for a moment</td><td><em>Retries on failure</em> and <em>First retry delay</em> in the Settings of the step. It goes on as soon as a try works.</td><td>A fixed wait: often too long, sometimes too short</td></tr>
+<tr><td>A part of a web page, such as the prices</td><td><em>Before reading</em> of [[webPage]], with <code>wait .price</code></td><td><code>wait 5000</code>: it always costs 5 seconds, and a slow page may still need more</td></tr>
+<tr><td>A long job in another system</td><td><em>Wait until it ends</em> or <em>Wait for the result</em>, where the step has it</td><td>A loop of your own that asks every second</td></tr>
+<tr><td>An answer from another system</td><td>[[callbackWait]]</td><td>A long wait in the hope that the answer has come</td></tr>
+<tr><td>A decision of a person</td><td>[[approval]]</td><td></td></tr>
+</tbody></table></div>
+<p>The actions of <em>Before reading</em> and the functions that begin with <code>browser-</code> work only in [[webPage]], because only that step has a browser. If you use such a function elsewhere, the designer shows an error on the step.</p>
 <p class="h">Time-outs in order: an API that calls another one</p>
 <p>Often the Sutra behind your API has to ask another service before it can reply. Three clocks are then running, one inside the other. Each has to run longer than the one inside it. Otherwise your side gives up while the other service still has time, and the caller gets a 504 although the answer was on its way.</p>
 <div class="tw"><table class="t"><thead><tr><th>Clock</th><th>Where it is set</th><th>Bounds</th></tr></thead><tbody>
@@ -3108,9 +3119,11 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>choose</td><td><code>choose #size = Large</code></td><td>Picks an entry of a list.</td></tr>
 <tr><td>press</td><td><code>press Enter</code></td><td>Presses Enter, Tab or Escape.</td></tr>
 <tr><td>scroll</td><td><code>scroll 3</code></td><td>Scrolls down three times, for pages that load more on the way. At most 50.</td></tr></table>
-<p>You do not need to remember them. When you click the field on the <em>Input</em> tab, the panel on the right begins with <em>Actions</em>. A click on one adds it as a new line and marks the part that you overwrite.</p>
+<p>You do not need to remember them. When you click the field on the <em>Input</em> tab, the panel on the right begins with <em>Actions</em>. A click on one adds it as a new line and marks the part that you overwrite. When you drop a value from <em>Sutra Data</em> on an empty line, it becomes <code>wait {{…}}</code>.</p>
+<p>When do you need it? Leave the field empty first and test the step. If the text or the prices are missing although you see them in your own browser, a script writes them later. Then add <code>wait</code> with the element that is missing. The log of the step also reminds you when it found nothing.</p>
 <p><code>.price</code> is a class on the page, and <code>#more</code> is an ID. To find them, press the right mouse button on the value in your own browser and choose <em>Inspect</em>. A line that begins with <code>//</code> is a note for yourself.</p>
-<p>These words are not functions, and they work only in this field. A function or a pipe changes a value; an action moves the browser. To let a whole Sutra pause, use the step [[wait]].</p>
+<p>Would you rather write a formula? Begin the field with <code>=</code> and use the functions under <em>Web page</em>: <code>browser-wait</code>, <code>browser-click</code>, <code>browser-type</code>, <code>browser-choose</code>, <code>browser-press</code> and <code>browser-scroll</code>. For example, <code>=browser-wait({trigger.waitFor})</code>. With <code>concat</code> you put several together: <code>=concat(browser-type('#search', {trigger.word}), browser-press('Enter'), browser-wait('.price'))</code>. A formula is handy when an action depends on something, such as <code>=if({trigger.more}, browser-click('#more'), '')</code>.</p>
+<p>These functions remove line breaks from a value, so a text from outside cannot add an action of its own. All of this works only in this field. To let a whole Sutra pause, use the step [[wait]].</p>
 <p>The step follows the file robots.txt of a site and does not get around blocks. When a site offers an API, use that: it is faster, and it does not break when the page gets a new look.</p>
 <p>To begin, add the sample <em>Prices from a web page</em>. It brings a small shop page of its own, and a second Sutra that keeps a page as text, PDF and picture.</p>
 <p class="h" id="mailchimp-setup">Mailchimp</p>

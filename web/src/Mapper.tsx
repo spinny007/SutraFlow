@@ -19,7 +19,7 @@ import { get, post } from './api';
 import { PropertyType, visible } from './Fields';
 import { useCatalog } from './ui';
 import { renameMappingField, addMappingField } from './mapping-fields';
-import { mappingSources, mappingDisplayRef, mappingRunContext, mappingPreviewNeedsRun, refsIn } from './mapping-sources';
+import { dropInWords, mappingSources, mappingDisplayRef, mappingRunContext, mappingPreviewNeedsRun, refsIn } from './mapping-sources';
 export { refsIn } from './mapping-sources';
 import type { RefSource } from './ref-edit';
 import { addPipe, inputToStepValue, isFormula, refSource, refSpans, ruleRefs, stepNumbers, stepPath, valueRefs, wrapWith } from './ref-edit';
@@ -246,6 +246,7 @@ export function Mapper({ node, act, doc, design, run, outputs, updateNode }: Pro
       return;
     }
     const cur = String(getVal(t) ?? '');
+    if (t.kind === 'field' && t.field.words && !cur.startsWith('=')) { setVal(t, dropInWords(cur, payload.path, t.field.words[0].use.split(' ')[0]).text); return; }
     if (!cur.trim() || /^=\s*\{[^{}]*\}\s*$/.test(cur) || /^\s*\{\{[^{}]*\}\}\s*$/.test(cur)) setVal(t, `={${payload.path}}`);
     else setVal(t, cur.startsWith('=') ? `${cur}, {${payload.path}}` : `${cur}{{${payload.path}}}`);
   };
@@ -655,7 +656,7 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
   const rule: MapRule = isMap ? (value || {}) : {};
   const [focusKey, setFocusKey] = useState<string>('expr');
   const refs = useRef<Record<string, HTMLTextAreaElement | HTMLInputElement | null>>({});
-  const [group, setGroup] = useState('String');
+  const [group, setGroup] = useState('');
   const [fnFilter, setFnFilter] = useState('');
   const [toolNote, setToolNote] = useState('');
   const [preview, setPreview] = useState<{ ok: boolean; value?: any; error?: string; unavailable?: boolean } | null>(null);
@@ -666,8 +667,10 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
   const wantsPipes = !isMap && (expr.trim() !== '' || words.length > 0) && !isFormula(expr);
   const tools = wantsPipes
     ? [...words.map(w => ({ kind: 'word' as const, name: w.use, group: 'Actions', use: w.use, help: w.help, example: '', title: w.help })), ...pipes.map(p => ({ kind: 'pipe' as const, name: p.name, group: p.group, use: p.use, help: p.help, example: `${JSON.stringify(p.from)} → ${JSON.stringify(p.to)}`, title: `${p.help}\n{{input.x | ${p.use}}}` }))]
-    : functions.map(f => ({ kind: 'function' as const, name: f.name, group: f.group, use: f.name, help: f.help, example: '', title: `${f.sig}\n${f.help}${f.example ? '\n' + f.example : ''}` }));
-  const groups = [...new Set(tools.map(f => f.group))];
+    : functions.filter(f => f.group !== 'Web page' || (!isMap && t.kind === 'field' && !!t.field.words)).map(f => ({ kind: 'function' as const, name: f.name, group: f.group, use: f.name, help: f.help, example: '', title: `${f.sig}\n${f.help}${f.example ? '\n' + f.example : ''}` }));
+  // In a formula of such a field, the functions made for it come first.
+  const own = !isMap && t.kind === 'field' && t.field.words && !words.length ? 'Web page' : '', all = [...new Set(tools.map(f => f.group))];
+  const groups = all.includes(own) ? [own, ...all.filter(g => g !== own)] : all;
   const shownGroup = groups.includes(group) ? group : groups[0];
 
   const update = (k: keyof MapRule | 'raw', v: any) => {
@@ -743,6 +746,10 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
       e.preventDefault();
       setFocusKey(key);
       const p = relativize(JSON.parse(raw).path);
+      if (words.length) {
+        const el = refs.current.expr, d = dropInWords(el?.value ?? '', p, words[0].use.split(' ')[0], el?.selectionEnd ?? undefined);
+        setVal(d.text); requestAnimationFrame(() => { el?.focus(); try { el?.setSelectionRange(d.caret, d.caret); } catch { /* ignore */ } }); return;
+      }
       const tmpl = !isMap && !String(value ?? '').startsWith('=') && String(value ?? '').trim() !== '';
       insert(tmpl ? `{{${p}}}` : `{${p}}`, key);
     },
@@ -802,8 +809,8 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
           <div className="fld">
             {t.field.help && <div className="hint">{t.field.help}</div>}
             <RefField fieldRef={el => { refs.current.expr = el; }} source={source} aria-label={label} onToolDrop={(tool, at) => applyTool(tool, at, 'expr')} rows={t.kind === 'field' && (t.field.type === 'code' || t.field.type === 'textarea') ? 6 : 3}
-              value={String(value ?? '')} onChange={e => setVal(e.target.value)} {...dropText('expr')} />
-            <div className="hint">Start with <code>=</code> for a formula, e.g. <code>{"=concat('Order ', {input.id})"}</code>; plain text may contain <code>{'{{input.x}}'}</code> templates.</div>
+              placeholder={t.kind === 'field' ? t.field.placeholder : undefined} value={String(value ?? '')} onChange={e => setVal(e.target.value)} {...dropText('expr')} />
+            {words.length ? <div className="hint">One action in each line. Click one under <b>Actions</b>, or drop a value from Sutra Data on an empty line to wait for it. A formula works too: <code>{'=browser-wait({trigger.waitFor})'}</code></div> : <div className="hint">Start with <code>=</code> for a formula, e.g. <code>{"=concat('Order ', {input.id})"}</code>; plain text may contain <code>{'{{input.x}}'}</code> templates.</div>}
           </div>
         )}
         <SourceList refs={usedRefs} source={source}>
