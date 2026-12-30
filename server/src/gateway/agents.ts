@@ -339,7 +339,7 @@ if(r.status===404){d.className='m b';delete d.dataset.job;d.textContent='This an
 // A login that just ended or a server that restarts is not the answer: ask again (2.2.2).
 if(!r.ok){if(r.status===401)login='';continue}const o=await r.json();if(!d.isConnected)return;if(o.status!=='working'){delete d.dataset.job;show(d,o);save();return}}catch(e){}}
 d.textContent='Still working. Reload the page later.';save()}
-document.getElementById('f').onsubmit=async e=>{e.preventDefault();const m=t.value.trim();if(!m)return;t.value='';add('u',m);const d=add('b w','Thinking...');s.disabled=true;
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const m=t.value.trim();if(!m||s.disabled)return;/* one at a time, also with Enter: two first messages at once would start two conversations. The text stays in the box. */t.value='';add('u',m);const d=add('b w','Thinking...');s.disabled=true;
 try{const r=await send(location.pathname.replace(/\\/$/,'')+'/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m,sessionId:session})});keep(r);
 if(r.status===401||r.status===403){d.className='m b';d.textContent=r.status===401?'Please sign in on the website to chat.':'This chat is not open to your account.';return}const o=await r.json();
 // Keep the shop transcript and pending jobs on renewal. Only the new token goes to the server.
