@@ -71,8 +71,9 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 
 ## 2.3.4 release gate
 
-- Full suite, with PostgreSQL and MySQL: 1322 results, 1305 passed, 17 skipped (they need servers of their own), none failed.
-- **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. All test data was deleted afterwards. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
+- Full suite, with PostgreSQL and MySQL: 1327 results, 1310 passed, 17 skipped (they need servers of their own), none failed.
+- **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. An answer to a picture was cut off after the shop had it: the picture is there once. That the picture never reached the shop was tried only against a stand-in. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
+- **AI steps** were run with real models. With Gemini: prompt, classify, router, extract, summarize, translate, sentiment, knowledge, and an agent with knowledge and memory. With `qwen3.5:4b` and `phi4-mini` on Ollama: agents in a loop, an agent with a tool, and the time limit. Published agents, handing over to another agent and tools of an MCP server were covered by automated tests only.
 - **Google Sheets**: every new operation was run with a real sheet. Firestore and MongoDB were run in loops with real databases.
 - **Brokers**: ActiveMQ, RabbitMQ, Kafka and MQTT were tested with real brokers.
 - **YouTube** was tried with a real channel for the first time: every operation, all 17 kinds of report, and the trigger, which a real comment started once. The trigger for new public videos and comments of other people held for review were not tried.
