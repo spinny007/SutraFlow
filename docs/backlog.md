@@ -12,7 +12,7 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 
 ### Now: strengthen the platform
 
-- [ ] **PayPal: a second try after a refusal.** Raised 29 December 2026. After the customer has chosen another way to pay, *Take the money of an order* sends the same request ID as before. Check with the sandbox that PayPal then tries again and does not repeat the old refusal.
+- [ ] **Facebook trigger: signed messages with Meta itself.** Raised 29 December 2026. Meta sends them only for a published app, and there is none for now. The option is marked as under development in the designer and in the guide. To do: publish an app, receive a real comment, a comment on an old post and a repeated message, and then take the note away.
 - [ ] **Firebase Storage with the real service.** Raised 29 December 2026. The steps and the Storage trigger are in 2.3.0 and tested against a stand-in. The test project has no bucket, because Storage could not be created there (it needs the paid plan). To do: upload in parts, links, copying, reading and writing, and the trigger with a real bucket. Users and messages to a real phone were tested with the real service on 29 December 2026.
 - [ ] **Build the real Docker image.** The Docker configuration and compiled-server smoke test pass, but the release machine has no compatible Linux Docker daemon. Build and start the image on both the single-server and cluster Compose paths. Since then the image was built and smoke-tested in studio and engine mode for 2.1.7, and the release workflow builds and checks it on every tag. Left: the single-server and cluster Compose stacks with restart, drain and persisted data (Implementation playbook, section 10).
 
@@ -240,6 +240,7 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
 
 Shipped items, ticked and kept for the record. What changed for users is in `RELEASE-NOTES.md`.
 
+- [x] **PayPal: a second try after a refusal.** **Checked on 29 December 2026 with the sandbox; no change was needed.** PayPal refused to pay out an order that was not approved yet (ORDER_NOT_APPROVED, twice). After the approval the same request ID was sent again, and PayPal took the money once. A simulated INSTRUMENT_DECLINED followed by the same ID gave the same result. Not tested: a refusal by a real bank, because the sandbox gives none on this path. Raised 29 December 2026.
 - [x] **Shopify: orders, refunds, stock, customers and a trigger.** **Done in 2.3.0 (December 2026):** tests in `shopify230` and `samples230`, and tested with a real shop on 29 December 2026 (every operation except the list of real abandoned checkouts, and eight kinds of events). Left: the webhook with the real service, see `tests-need-public-server.md`.
 - [x] **monday.com: items, trigger and reports.** **Done in 2.3.0 (December 2026):** tests in `monday230` and `mondayreports230`, and tested with a real account. Left: the webhook with the real service.
 - [x] **Firebase completed.** **Done in 2.3.0 (December 2026):** tests in `firebase230` and `samples230`. Firestore, the Realtime Database, both triggers, users and messages to a topic and to an Android phone were tested with a real project on 29 December 2026. Left: see *Firebase Storage with the real service*.

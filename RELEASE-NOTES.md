@@ -1,22 +1,57 @@
-# SutraFlow 2.3.1 release notes
+# SutraFlow 2.3.2 release notes
 
-Prepared 2026-12-29. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-30. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.1-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.1-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.1-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.1-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.1.zip` | The website of the chat sample |
+| `sutraflow-2.3.2-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.2-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.2-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.2-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.2.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.1`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.2`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.1 repairs WhatsApp and Facebook. In 2.3.0 and earlier, what SutraFlow read from Meta could stay empty without an error. **Does a Sutra of yours use WhatsApp or a Facebook Page? Then upgrade.**
+2.3.2 makes PDF files, and it tells you sooner when a token of Facebook or WhatsApp is not allowed to do what you need.
 
 ## In short
+
+- **Create PDF**, a new step: a text with a title, line breaks and page numbers, or pictures (JPEG, PNG) with one on each page. No browser or other program is needed on the server. The sample *Order confirmation as PDF* shows it.
+- **Facebook, Test connection** lists what the token may do: read and publish posts, read and answer comments, read statistics. It names each permission that is missing.
+- **WhatsApp, Test connection** also asks whether the token may use your account, and the error message names both accounts that Meta wants to see.
+- **Under development**: signed messages for the Facebook trigger. Meta sends them only for a published app, so they are not tested with Meta itself. The designer and the guide say so. *Check at intervals* is tested and stays the default.
+- **Guides**: a lasting WhatsApp token step by step with a picture, and in the Sutra Design Guide what to do when the bank says no to a payment.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.2 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
+
+**In a cluster, upgrade all engines** before you deploy a Sutra with *Create PDF*.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.2
+
+| Seen | Cause | Now |
+|---|---|---|
+| WhatsApp: *Test connection* succeeded, but sending failed with "cannot access" or "does not exist" | The test did not ask whether the token has access to the account behind the number | With a *Business account ID*, the test asks the account too, and fails when the token may not use it |
+| WhatsApp: the error of Meta did not say what to do | A number belongs to two accounts in the Meta settings, the WhatsApp account and the Messaging account, and the system user needs both | The message names both. The same token then works; a new one is not needed |
+| Facebook: *Test connection* succeeded, although the token could not publish or read statistics | The test did not look at the permissions | It lists each one as allowed or missing, or says when Meta does not tell |
+
+## 2.3.2 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1272 results, 1255 passed, none failed, 17 skipped (they need servers of their own).
+- Files of *Create PDF* were read again with PDF.js and looked at as drawn pages: long texts, the sign of the rupee, Polish, Greek and Russian, all eight ways in which a phone can be held, transparent pictures and pictures in print colours.
+- WhatsApp was tried with the real service and a lasting token.
+- **Not tested with the real service**: the list of permissions in the Facebook test (tried against a stand-in), signed messages sent by Facebook itself, video and audio in WhatsApp, PayPal's message about a payment refused later, and Firebase Storage.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.1
+
+2.3.1 repairs WhatsApp and Facebook. In 2.3.0 and earlier, what SutraFlow read from Meta could stay empty without an error. **Does a Sutra of yours use WhatsApp or a Facebook Page? Then upgrade.**
 
 - **WhatsApp and Facebook** read the answers of Meta again: ids of sent messages, templates, posts, comments and figures.
 - **WhatsApp trigger**: SutraFlow links your WhatsApp account to your app by itself when the Sutra starts. Until now, this had to be done by hand, and without it no real message arrived.
@@ -25,7 +60,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Guides**: tokens and permissions of Facebook and WhatsApp step by step, how to open the designer of a server on the internet, WhatsApp step by step, and new pictures of real payments, a real chat and a Facebook comment.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade, 2.3.1
 
 Upgrade from 2.1.0 or later: unpack 2.3.1 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
 
@@ -33,7 +68,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.1 in a folder of its own and run `bin/su
 
 **WhatsApp trigger**: enter the *Business account ID* on the WhatsApp connection, so that SutraFlow can link the account. The state of the listener says when it is missing or when Meta refuses the link.
 
-## Fixes in 2.3.1
+### Fixes in 2.3.1
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -47,14 +82,14 @@ Upgrade from 2.1.0 or later: unpack 2.3.1 in a folder of its own and run `bin/su
 | Installer: the ports 80 and 443 were called "in use" although nothing used them | Every failed try counted as taken | A port that the account may not open is named as such |
 | Shopify trigger: an error line in the log after an order was deleted | The last message about the order arrived when it was gone already | It is a plain line that says so |
 
-## 2.3.1 release gate
+### 2.3.1 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1264 results, 1247 passed, none failed, 17 skipped (they need servers of their own).
 - **Tried with the real services** on a public server with https: new, changed and cancelled orders of Shopify; GitHub; monday.com; Mailchimp; Razorpay and PayPal with payments, refunds and refused payments; WhatsApp with templates, buttons, lists, files and delivery reports; and Facebook with posts, comments, an answer and statistics.
 - **Not tested with the real service**: signed messages sent by Facebook itself (Meta sends them only for a published app; messages we signed ourselves were tried), video and audio in WhatsApp, PayPal's message about a payment refused later, and Firebase Storage.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.0
+## Earlier release: 2.3.0
 
 2.3.0 connects a Shopify shop and the boards of monday.com, and completes Firebase: a Sutra can now start when your app changes something, and look after its users and files.
 

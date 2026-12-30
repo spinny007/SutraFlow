@@ -244,9 +244,9 @@ export const facebookActivities: Activity[] = [
       F('pageId', 'Page id', 'text', ''),
       F('onComment', 'New comments', 'bool', true), F('onPost', 'New posts of the Page', 'bool', false),
       F('ownComments', 'Also comments the Page writes', 'bool', false, { help: 'Leave off when the Sutra answers comments, so it does not start itself.' }),
-      F('receive', 'How', 'select', 'check at intervals', { options: ['check at intervals', 'signed messages'], help: 'signed messages: Meta calls the gateway, which must be reachable from the internet over https. The connection needs its Verify token.' }),
+      F('receive', 'How', 'select', 'check at intervals', { options: ['check at intervals', 'signed messages'], optionLabels: { 'check at intervals': 'Check at intervals', 'signed messages': 'Signed messages (under development)' }, help: 'Choose Check at intervals. Signed messages are under development: Meta sends them only for a published app, so they are not yet tested with Meta itself.' }),
       F('pollSeconds', 'Check every (seconds)', 'number', 120, { ...when('receive', 'check at intervals'), help: 'At least 30.' }),
-      F('watchPosts', 'Posts to watch for comments', 'number', 25, { ...when('receive', 'check at intervals'), help: 'The newest posts of the Page, at most 100. Comments on older posts are seen only with signed messages.' }),
+      F('watchPosts', 'Posts to watch for comments', 'number', 25, { ...when('receive', 'check at intervals'), help: 'The newest posts of the Page, at most 100. Comments on older posts are not seen.' }),
       F('path', 'Path on the gateway', 'text', 'facebook', { ...when('receive', 'signed messages'), help: 'In the Meta app: Webhooks > Page. Callback URL = the public gateway address with this path; Verify token = the one of the connection; then subscribe to "feed". SutraFlow connects the Page itself, which needs the scope pages_manage_metadata.' }),
       F('testEvent', 'Test event (JSON)', 'code', JSON.stringify({ event: 'comment', pageId: '100000000000001', postId: '100000000000001_42', commentId: '42_7', parentId: '', message: 'Is this available in blue?', from: 'Meera', fromId: '555', url: 'https://www.facebook.com/42_7', at: '2026-12-24T10:00:00Z' }, null, 2)),
     ],
@@ -288,7 +288,7 @@ registerListener('facebookTrigger', async c => {
     const r = requireResource(cfg.connection, 'oauthApp', 'Account (OAuth connection)');
     storedSecret(r.config.clientSecretSecret, 'Client secret'); storedSecret(r.config.webhookVerifySecret, 'Verify token');
     await facebookClient(cfg.connection, page).call('Page subscription', `${page}/subscribed_apps`, { method: 'POST', query: { subscribed_fields: 'feed' } });
-    c.status('ok', `Receives signed messages at /${String(cfg.path || '').trim().replace(/^\/+|\/+$/g, '')}`);
+    c.status('ok', `Receives signed messages at /${String(cfg.path || '').trim().replace(/^\/+|\/+$/g, '')}. This way is under development: Meta sends nothing while your app is not published. Check at intervals works without that`);
     return () => {};
   }
   return watchChanges(c, {
@@ -321,6 +321,9 @@ registerListener('facebookTrigger', async c => {
 });
 
 /** Test connection of a Facebook account: who is signed in, the Pages it manages and until when. */
+/** What the steps need, in the words of the user guide. Without a permission Meta often sends an empty answer and no error. */
+const NEEDS: [string, string][] = [['Read posts', 'pages_read_engagement'], ['Publish, change and delete posts', 'pages_manage_posts'], ['Read comments', 'pages_read_user_content'], ['Answer, hide and delete comments', 'pages_manage_engagement'], ['Read statistics', 'read_insights']];
+
 export async function testFacebook(r: Resource) {
   const { token } = await accessToken(r.id), version = metaVersion(r.config.apiVersion), eff = effectiveResource(r.id) || r;
   const get = (what: string, p: string, query: Record<string, any>, as = token) => metaCall({ what, token: as, url: providerUrl(eff, `${META_API}/${version}`, `${META_API}/${version}/${p}`), query, timeoutMs: callTimeout(eff) });
@@ -335,13 +338,18 @@ export async function testFacebook(r: Resource) {
     a = await get('Facebook account', 'me', { fields: 'id,name' });
     who = `token of ${a.body.name} (${a.body.id})`;
   }
+  let has: string[] | null = null;
   let until = st.expiresAt ? `; sign in again before ${st.expiresAt.slice(0, 10)}` : '';
   if (st.longToken) {
     // Meta tells the end date only to the app itself or its developers; without it the test still passes.
     const id = String(eff.config.clientId || '').trim(), secret = eff.config.clientSecretSecret ? storedSecret(eff.config.clientSecretSecret, 'Client secret') : '';
     const d = await get('Facebook token', 'debug_token', { input_token: token }, id && secret ? `${id}|${secret}` : token).then(x => x.body?.data, () => null);
+    if (Array.isArray(d?.scopes)) has = d.scopes;
     const end = Number(d?.expires_at) * 1000;
     until = end > 0 ? `; the token ends on ${new Date(end).toISOString().slice(0, 10)}${end < Date.now() + 2 * 86400000 ? ': this is not a long-lived token' : ''}` : d && d.expires_at === 0 ? '; the token has no end date' : '; Meta did not tell when the token ends (set the client ID and secret of its app to see it)';
   }
-  return `Account connected; ${who}${until}${versionNote(version, a.headers)}`;
+  // A person's token tells its permissions itself; the token of a Page does not.
+  has ??= await get('Facebook permissions', 'me/permissions', {}).then(x => Array.isArray(x.body?.data) ? x.body.data.filter((p: any) => p.status === 'granted').map((p: any) => String(p.permission)) : null, () => null);
+  const may = has ? NEEDS.map(([name, scope]) => has!.includes(scope) ? `\u2713 ${name}: allowed` : `\u2717 ${name}: not allowed, the permission ${scope} is missing`) : ['? Permissions: not verified, because Meta did not tell them'];
+  return `Account connected; ${who}${until}${versionNote(version, a.headers)}\n${may.join('\n')}`;
 }

@@ -131,6 +131,7 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'socialpost', name: 'Article to social media', palettes: 'Apps and social, Databases, Flow control', desc: 'A new article on a WordPress or Joomla site is offered for LinkedIn and X; after a person approves the texts, it is posted on both.', needs: 'a WordPress application password or a Joomla API token; a LinkedIn app; an X app with a little credit' },
   { id: 'newsposts', name: 'News feed to social posts', palettes: 'Apps and social, AI, Flow control', desc: 'AI turns each new item of a news feed into a short post for LinkedIn and one for X. Your phone tells you, and a person approves the texts before they are posted.', needs: 'a LinkedIn app and an X app with a little credit; Ollama or another AI provider; an ntfy topic for your phone' },
   { id: 'excel', name: 'Excel: order list and report', palettes: 'Files, Data & mapping', desc: 'Adds each new order as a row to an Excel workbook, and makes a report from it: totals per city on one sheet, the open orders on another.', needs: 'nothing' },
+  { id: 'pdf', name: 'Order confirmation as PDF', palettes: 'Files, Data & mapping', desc: 'Turns an order into a PDF with the name of the customer, the goods and the total, ready to be sent.', needs: 'nothing' },
   { id: 'zipfiles', name: 'Pack and unpack files', palettes: 'Files, Flow control', desc: 'Packs the files of a folder into a zip while the Sutra goes on with other work, then unpacks it again.', needs: 'nothing' },
   { id: 'ytcomment', name: 'YouTube: comment helper', palettes: 'Apps and social, AI, Flow control', desc: 'AI drafts an answer to each new comment on the channel; a person approves it before it is posted.', needs: 'a Google OAuth app with the YouTube scopes; Ollama with a model, or another AI provider' },
   { id: 'github', name: 'GitHub: new issue to the team chat', palettes: 'Apps and social', desc: 'A new issue in a repository goes to the team\'s Telegram chat, and the person who opened it gets a reply on the issue.', needs: 'a GitHub token for one repository; a Telegram bot token' },
@@ -222,7 +223,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Folders the samples write to are project properties in the project's files folder, named sample_<objective>
   // like all sample data, so the installer can find and remove them (2.1.5).
   const wanted = (id: string) => !ids?.length || ids.includes(id);
-  if (['csv', 'folder', 'timer', 'filetrigger', 'zipfiles', 'excel', 'jirareports'].some(wanted)) ensureVar('SAMPLE_CSV_FOLDER', '${files}/sample_csv', 'Folder of the CSV file samples (sales.csv, archive/, clean/). ${files} is the project files folder.');
+  if (['csv', 'folder', 'timer', 'filetrigger', 'zipfiles', 'excel', 'pdf', 'jirareports'].some(wanted)) ensureVar('SAMPLE_CSV_FOLDER', '${files}/sample_csv', 'Folder of the CSV file samples (sales.csv, archive/, clean/). ${files} is the project files folder.');
   if (wanted('filetrigger')) ensureVar('SAMPLE_INBOX_FOLDER', '${files}/sample_inbox', 'Drop folder of Sample: File trigger CSV drop folder. ${files} is the project files folder.');
   if (wanted('skills')) ensureVar('SAMPLE_OUTBOX_FOLDER', '${files}/sample_outbox', 'Folder the skill Write CSV file writes to. ${files} is the project files folder.');
   const typedMappings = want('mappingtyped') ? typedMappingSamples().map(save) : [];
@@ -2102,6 +2103,17 @@ export function addSamples(projectId: string, ids?: string[]) {
     ],
     edges: [E('s', 'r'), E('r', 'j'), E('j', 'w'), E('w', 'l')],
   });
+  const orderPdf = want('pdf') && save({
+    name: 'Sample: Order confirmation as PDF',
+    description: 'Writes order-1041.pdf in SAMPLE_CSV_FOLDER: a title, the customer, the goods and the total. Change the order in the start and test it again. To use it for real, replace the start with your REST service or a shop trigger, and send the file with an email step or WhatsApp. For photos or scans, choose Pictures to PDF in the step.',
+    nodes: [
+      D(N('s', 'start', 'New order', 60, 200, { payload: JSON.stringify({ no: 1041, date: today.slice(0, 10), customer: 'Asha Rao', city: 'Lucknow', items: [{ name: 'Darjeeling tea, 250 g', qty: 2, price: 350 }, { name: 'Clay cup', qty: 4, price: 50 }] }, null, 2) }), 'One order, as another system would send it.'),
+      D(N('j', 'jsonata', 'Write the text', 300, 200, { source: '{{input}}', expression: '{\n  "text": "Order " & no & " of " & date & "\\n\\nDear " & customer & ",\\n\\nthank you for your order. We send these goods to " & city & ":\\n\\n"\n    & $join(items.(qty & " x " & name & ": " & $formatNumber(qty * price, "#,##0.00") & " INR"), "\\n")\n    & "\\n\\nTotal: " & $formatNumber($sum(items.(qty * price)), "#,##0.00") & " INR"\n}' }), 'One line for each of the goods, and the total below.'),
+      D(N('p', 'pdfCreate', 'Create the PDF', 540, 200, { op: 'text', folder: '{{gv.SAMPLE_CSV_FOLDER}}', path: 'order-{{trigger.no}}.pdf', text: '{{input.text}}', title: 'Your order at Asha Traders', paper: 'A4', landscape: false, margin: 20, fontSize: 11, fontFile: '', numbers: true, overwrite: true, maxPages: 10 }), 'Testing again writes the same file anew.'),
+      D(N('l', 'log', 'Log the file', 780, 200, { level: 'info', message: '{{input.path}}: {{input.pages}} page' }), 'Put the email with this file here.'),
+    ],
+    edges: [E('s', 'j'), E('j', 'p'), E('p', 'l')],
+  });
   const zipFiles = want('zipfiles') && save({
     name: 'Sample: Pack and unpack files',
     description: 'Writes two small files, packs them into a zip and goes on at once: the lane "started" works while the archive is made, and the lane "out" continues when it is ready. Then it unpacks the zip into another folder. Tick "Wait until finished" on Pack files when nothing else is to be done meanwhile.',
@@ -2841,7 +2853,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
-  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
+  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, orderPdf, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
     toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, payLink, payPage, payTake, askByLink, jiraComment, invoiceScan, s3Report, linkCheck, pricePage, pagePrices, keepPage, mailJoin, newsJoin, boardOrder, boardOk, boardWeek, appStatus, appDone, appPage, sfOrder, sfRemind, twoA, twoB, twoPush, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
@@ -2855,7 +2867,7 @@ const FOLDERS: Record<string, string[]> = {
   'REST and microservices': ['apicontracts', 'quoteapi', 'rest', 'microservices'],
   'Dashboards': ['dashboard', 'dashboarddb', 'dashboardjson'],
   'SOAP': ['soapcall', 'soappublic', 'soapmock'],
-  'Files': ['csv', 'folder', 'filetrigger', 'timer', 'excel', 'zipfiles'],
+  'Files': ['csv', 'folder', 'filetrigger', 'timer', 'excel', 'pdf', 'zipfiles'],
   'SFTP and FTP': ['sftp', 'ftp'],
   'SQL': ['database', 'dbmore', 'sqlinstall'],
   'MongoDB': ['mongodb', 'mongobulk'],
@@ -2883,7 +2895,7 @@ export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Websites and services': ['Answer a Jira comment', 'Check a link from an email', 'Shop page with prices', 'Prices from a web page', 'Keep a web page', 'New subscriber to the team', 'Newsletter sign-up', 'Order to a monday.com board', 'Approval on the board', 'Board week in figures', 'Shopify order to table and team', 'Reminder for an abandoned checkout', 'Shopify sale to the stock table', 'WooCommerce sale to the stock table', 'Stock table to both shops', 'GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Order status to the app', 'Delivery confirmed in the app', 'Page that receives messages', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],
   'Samples/REST and microservices': ['Orders API from OpenAPI', 'Orders API from OpenAPI, mock first', 'Orders API from RAML', 'Orders API from RAML, mock first', 'Employees API from a message structure', 'Order client by operation', 'Order client by operation (RAML)', 'Employee client with mocks', 'Quote API calling an outside rates service', 'Employee mock answer', 'REST API with validation', 'Microservice Customers', 'Microservice Stock', 'Microservice Orders'],
-  'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Order into Excel', 'Order report in Excel', 'Pack and unpack files'],
+  'Samples/Files': ['CSV import and totals', 'Folder of files', 'Timer nightly archive', 'File trigger CSV drop folder', 'Order into Excel', 'Order report in Excel', 'Order confirmation as PDF', 'Pack and unpack files'],
   'Samples/SQL': ['Database (SQLite)', 'SQL update', 'Stored procedure', 'SQL install script', 'Procedure as a microservice'],
   'Samples/MongoDB': ['MongoDB M0 document lifecycle', 'MongoDB shop stock in one request'],
   'Samples/Operations': ['Scripts', 'Release pipeline', 'Report an error to Jira', 'Order with errors to Jira'],

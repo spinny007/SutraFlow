@@ -285,6 +285,8 @@ const FILES: Group[] = [
       ['server/src/palettes/soap.ts', 'SOAP call from a WSDL (operation picker) and SOAP reply.'],
       ['server/src/archive.ts', 'Archives (2.2.4): zip, tar and gz written and read as streams, other formats through the 7-Zip program; names, sizes and links are checked, and files are put in place only when the whole archive was read.'],
       ['server/src/xlsx.ts', 'Excel workbooks (2.2.7) without Excel and without a further package: a sheet as rows, a new workbook from rows, and rows added below a table while everything else of the workbook stays; dates, formats, tables and limits.'],
+      ['server/src/pdf.ts', 'PDF files (2.3.2) without a further package: text with the built-in font or a TrueType font of which only the used letters are kept, and JPEG and PNG pictures with one on each page.'],
+      ['server/src/palettes/pdf.ts', 'The step Create PDF (2.3.2): a text or pictures as a PDF file, which takes the place of an old one only when it is complete.'],
       ['server/src/palettes/excel.ts', 'The steps Read Excel and Write Excel (2.2.7): one change of a file at a time, and the new file takes the place of the old one only when it is complete.'],
       ['server/src/palettes/archive.ts', 'The steps Pack files and Unpack archive (2.2.4), which can let the Sutra go on while they work.'],
       ['server/src/palettes/file.ts', 'File trigger, read, list, write and move, confined to the configured folder. Write and Move always return file details. Read and List can stream big CSV and line files in batches on a batch port.'],

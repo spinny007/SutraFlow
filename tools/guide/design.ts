@@ -395,6 +395,7 @@ const BASE: Chapter[] = [
 <tr><td>Running again</td><td><strong>Must</strong>: save the id the service gave (<code>id</code>, <code>messageId</code>) with your own record, and look for it before posting.</td><td>A run started again then finds the post in place of making a second one.</td></tr>
 <tr><td>A person decides</td><td><strong>Must</strong>: a person approves text written by AI, or taken from strangers, before it is public ([[approval]], [[askPerson]]).</td><td>Your name stands under it.</td></tr>
 <tr><td>Drafts</td><td><strong>Should</strong>: articles start as drafts ([[wordpress]], [[joomla]], [[wix]]) and videos as private ([[youtube]]).</td><td>A mistake is found before readers see it.</td></tr>
+<tr><td>A token that works</td><td><strong>Must</strong>: before going live, send one real message with the token of production, to yourself.</td><td>A token can be valid, with every permission, and still not be allowed to use your account. Ravi's WhatsApp token could even read the phone number. It could not send a single word, until its system user was given the account too.</td></tr>
 <tr><td>Several services at once</td><td><strong>Should</strong>: one lane for each, with its own error output, joined by a [[merge]].</td><td>One service that is down does not stop the others.</td></tr>
 <tr><td>Warnings about an address</td><td><strong>Must</strong>: write a dangerous address so that it is no link, for example <code>trap[.]example</code>.</td><td>Telegram and many other programs make a link of every site name. Ravi would press the very link the message warns him about.</td></tr>
 <tr><td>Text</td><td><strong>Should</strong>: a text for each service, checked for length before the approval.</td><td>A person approves what will really appear.</td></tr>
@@ -424,7 +425,7 @@ const BASE: Chapter[] = [
 <p class="h">Listening</p>
 <p>The other direction needs just as much thought. People will write to your bot at night, in capitals and in three languages, and sometimes the one writing is your own Sutra.</p>
 <table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
-<tr><td>Intervals or signed messages</td><td><strong>Should</strong>: check at intervals unless seconds matter: it needs no public address. Signed messages need the gateway on the internet with https.</td><td>[[facebookTrigger]] and [[githubTrigger]]: <em>How</em>. [[whatsappTrigger]] has signed messages only.</td></tr>
+<tr><td>Intervals or signed messages</td><td><strong>Should</strong>: check at intervals unless seconds matter: it needs no public address. Signed messages need the gateway on the internet with https.</td><td>[[githubTrigger]]: <em>How</em>. [[facebookTrigger]] checks at intervals; its signed messages are under development. [[whatsappTrigger]] has signed messages only.</td></tr>
 <tr><td>A Sutra that starts itself</td><td><strong>Must</strong>: leave <em>Also comments the page writes</em> off when the Sutra answers. For email, do not answer automatic messages.</td><td>[[facebookTrigger]], [[linkedinTrigger]], [[emailTrigger]]</td></tr>
 <tr><td>How often to check</td><td><strong>Must</strong>: count the calls of a day against what the service allows: checks a day, times one call for the check and one for each post watched.</td><td>[[youtubeTrigger]], [[linkedinTrigger]]</td></tr>
 <tr><td>A service that charges for each call</td><td><strong>Must</strong>: set a spending limit at the service before the first deployment, and work out the cost of a month. Ask only for what the Sutra uses.</td><td>[[x]], [[xTrigger]]: a post with a link costs 0.20 US dollars, one without 0.015. The names of authors cost more than the posts.</td></tr>
@@ -530,8 +531,20 @@ const BASE: Chapter[] = [
 <tr><td>The account is too empty for a refund</td><td><strong>Must</strong>: decide it for each Sutra. Ravi lets a single return end with an error, because Meera should see it the same morning. The nightly run with forty returns goes on through <em>balanceLow</em>, notes the return for the next day, and finishes the others. The second try uses the same refund reference.</td><td><em>Balance too low</em> and <em>Read the balance</em> in [[razorpay]] and [[paypal]]</td></tr>
 <tr><td>Who decides</td><td><strong>Should</strong>: put an [[approval]] in front of refunds, at least above an amount.</td><td>[[approval]]</td></tr>
 <tr><td>When goods may leave</td><td><strong>Must</strong>: only after the service itself says that the money is there. The return of the browser is no proof.</td><td><em>Read a payment link</em>, <em>Take the money of an order</em></td></tr>
+<tr><td>The bank says no</td><td><strong>Must</strong>: treat a refusal as an answer and not as a fault. Tell the customer, offer another way to pay, and keep the same order for the second try.</td><td><em>notPaid</em> with <em>refused</em> and <em>error</em> in [[paypal]]</td></tr>
+<tr><td>Who takes the money</td><td><strong>Must</strong>: exactly one Sutra takes the money of an order. The others only read it.</td><td><em>Take the money of an order</em> in [[paypal]]</td></tr>
 <tr><td>Test and real money</td><td><strong>Must</strong>: two connections and two servers. Only production has the live keys. The result of each step shows the mode.</td><td>Connections</td></tr>
 </tbody></table>
+<p class="h" id="second-try">The second try: what Ravi learned from an order for 3.33 dollars</p>
+<p>A customer's payment is refused. She takes out another card and tries again. Asha wants to know: does the shop get its money now? Ravi is not sure. The step sends PayPal the same request number for every try on an order, so that nobody pays twice. But PayPal might remember its first answer and simply say no again.</p>
+<p>He could have changed the number to be on the safe side. He tested first, with test money. He asked for the money of an order before the customer had approved it, and PayPal refused, twice. Then the order was approved, and he asked once more with the same number. PayPal paid, exactly once. The number stayed as it was, and with it the protection against paying twice.</p>
+<p>The day taught him four things:</p>
+<ul>
+<li><strong>Test before you repair.</strong> The fault that everybody expected was not there, and the repair would have weakened something that works.</li>
+<li><strong>A played refusal is not a real one.</strong> His first test used an answer that PayPal only pretends to give. It proved less than it seemed to. Write down what a test has <em>not</em> shown: here, it is the refusal of a real bank.</li>
+<li><strong>Look for the quiet helper.</strong> In the first round the money was gone before Ravi could take it. A forgotten Sutra listened to the same event and was two seconds faster. The customer paid only once, but the wrong Sutra had the answer.</li>
+<li><strong>Use a test buyer who may pay.</strong> PayPal refuses some payments because of the countries of buyer and seller. Such a refusal says nothing about your Sutra.</li>
+</ul>
 [[img:refund-balance|The refund of a return, as Ravi draws it for the nightly run. Each way out has its own step: the money is back, the account was too empty, or something else went wrong.]]
 <p class="h">Papers that a machine has read</p>
 <ul>

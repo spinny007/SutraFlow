@@ -774,6 +774,13 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.2: PDF files</p>
+<ul>
+<li>You can upgrade to 2.3.2 directly from 2.1.0 or later. No table changes. If you come from a version before 2.3.1, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>In a cluster</strong>, upgrade all engines before anybody deploys a Sutra with [[pdfCreate]].</li>
+<li><strong>Fonts</strong>: [[pdfCreate]] has a built-in font for Western European languages. For others, put a <code>.ttf</code> file on each engine, at the same path.</li>
+<li><strong>Facebook and WhatsApp</strong>: press <em>Test connection</em> once after the upgrade. The test now finds a token that signs in but may not do its work.</li>
+</ul>
 <p class="h">Upgrading to 2.3.1: WhatsApp and Facebook</p>
 <ul>
 <li>Upgrade soon if a Sutra uses WhatsApp or a Facebook Page. In earlier versions, the answers of Meta could stay empty without an error.</li>

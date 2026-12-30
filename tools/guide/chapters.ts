@@ -183,9 +183,15 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.1',
+    id: 'whats-new', title: 'What is new in 2.3.2',
     html: `
-<p>This chapter lists what changed in 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.2</p>
+<ul>
+<li><strong>PDF files.</strong> [[pdfCreate]] makes a PDF from a text or from pictures, such as a letter for a customer or ten photos of receipts in one file. See <a href="#pdf">PDF files</a>. The new sample is called <em>Order confirmation as PDF</em>.</li>
+<li><strong>What may this token do?</strong> <em>Test connection</em> on a Facebook connection now lists it, and names the permission that is missing. On a WhatsApp connection, the test notices a token that may not send.</li>
+<li><strong>A WhatsApp token that lasts.</strong> The guide shows <a href="#whatsapp-lasting-token">how to make one</a>, step by step and with a picture.</li>
+</ul>
 <p class="h">New in 2.3.1</p>
 <ul>
 <li><strong>WhatsApp and Facebook work properly again.</strong> Some answers of Meta stayed empty without an error. Do you use [[whatsapp]] or [[facebookPage]]? Then please upgrade.</li>
@@ -1959,6 +1965,18 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li><strong>To keep a list:</strong> choose <em>Add rows to a file</em>. The first run makes the file. After that, format it in Excel as you like, and close it. Every new row will look like the one above.</li>
 </ol>
 <p>The sample <em>Excel: order list and report</em> shows both: one Sutra adds each order to a workbook, and the other makes a report from it.</p>
+<p class="h" id="pdf">PDF files</p>
+<p>A PDF looks the same on every phone and every printer. [[pdfCreate]] makes one from a text or from pictures. Nothing else has to be installed on the server.</p>
+<ol>
+<li><strong>From a text:</strong> choose <em>Text to PDF</em> and map the text. A title is optional, and long texts get as many pages as they need.</li>
+<li><strong>From pictures:</strong> choose <em>Pictures to PDF</em> and name the files. Each picture gets a page, so ten photos of receipts become one document.</li>
+<li><strong>To send it:</strong> give the <code>path</code> of the output to the next step, for example an email, WhatsApp or Slack.</li>
+</ol>
+<table class="t"><thead><tr><th>You have</th><th>Use</th></tr></thead><tbody>
+<tr><td>Plain text, photos or scans</td><td>[[pdfCreate]]</td></tr>
+<tr><td>A designed page with tables, colours or a logo, or a text in Hindi, Arabic and similar scripts</td><td>[[webPage]] with <em>A PDF</em>, which needs a browser on the server</td></tr>
+</tbody></table>
+<p>The sample <em>Order confirmation as PDF</em> shows it: an order goes in, and a letter for the customer comes out.</p>
 <p class="h" id="archives">Archives: pack and unpack</p>
 <p>Ten files are easier to send as one. [[archivePack]] puts the files of a folder into an archive, and [[archiveUnpack]] takes them out again, or only tells you what is inside.</p>
 <ol>
@@ -2644,12 +2662,21 @@ ${Object.entries(IN_TEST).map(([type, what]) => `<tr><td>[[${type}]]</td><td>${w
 <li>At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, create an app of the business kind and add <em>WhatsApp</em>. <em>API Setup</em> gives a free test number that can write to up to five numbers you enter there.</li>
 <li>From <em>API Setup</em>, copy the <strong>Phone number ID</strong> and the <strong>WhatsApp Business Account ID</strong> to a WhatsApp connection.</li>
 <li>For a first try, press <em>Generate access token</em> on the <em>API Setup</em> page. This token ends within a day. For lasting use, take the next step.</li>
-<li>In Meta Business settings &gt; <em>System users</em>, make a system user, give it the app and the WhatsApp account, and generate a token with <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>. Put it in a Secret property and pick that under <em>Access token</em>.</li>
-<li><strong>Test connection</strong> names the number.</li>
+<li id="whatsapp-lasting-token">For a token without an end date, open <a href="https://business.facebook.com/settings" target="_blank" rel="noopener">business.facebook.com/settings</a> &rarr; <em>Users</em> &rarr; <em>System users</em>, and take these steps:
+<ol type="a">
+<li>Press <em>Add</em> and make a system user. Then press <em>Assign assets</em>.</li>
+<li>Under <em>Apps</em>, choose your Meta app and switch on full control.</li>
+<li>Under <em>WhatsApp accounts</em>, choose your WhatsApp account and switch on full control.</li>
+<li>Do the same under <em>Messaging accounts</em>. Meta keeps two entries for one number, and the system user needs both. This step is easy to miss: without it Meta still makes a valid token, but the token can send nothing. The <em>Business account ID</em> of the connection is the ID of the Messaging account.</li>
+<li>Press <em>Generate token</em>, choose the app, choose <em>Never</em> as the end date, and tick <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>.</li>
+<li>Copy the token at once, because Meta shows it only this time. Put it in a Secret property and pick that under <em>Access token</em>.</li>
+</ol></li>
+<li>Press <strong>Test connection</strong>. It names the number, and it also checks that the token may use your WhatsApp account. If it says <em>it has no access to this account</em>, give the system user both accounts (steps c and d above). The same token then works.</li>
 <li>To receive messages, add the <em>App secret</em> and a <em>Verify token</em> (<a href="#meta-values">which value goes where</a>), and follow [[whatsappTrigger]]. The gateway must have a public https address.</li>
 <li>Deploy the Sutra. SutraFlow then links your WhatsApp account to your Meta app by itself. Without this link Meta delivers nothing and shows no error, so do not leave the <strong>Business Account ID</strong> empty.</li>
 <li>Write to your number first when you test. WhatsApp lets a business write freely only to people who wrote to it in the last 24 hours. For everybody else, use an approved template.</li>
 </ol>
+[[img:meta-system-user|The system user in Meta Business settings. It has full access to the app, the WhatsApp account and the Messaging account. The Facebook Page is needed only for the Facebook steps.]]
 [[img:whatsapp-connection|The WhatsApp connection. The token, the app secret and the verify token are picked from Secret properties.]]
 [[img:whatsapp-buttons|A WhatsApp message with buttons. The text after = comes back in the trigger when the button is pressed.]]
 [[img:whatsapp-chat|The sample WhatsApp: order status in a real chat. Hello has no order number, so the Sutra offers two buttons. A pressed button starts it again and gives the answer.]]
@@ -2791,7 +2818,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p class="h">Comments and mentions on Facebook, LinkedIn, X and YouTube</p>
 <p>[[facebookTrigger]], [[linkedinTrigger]], [[xTrigger]] and [[youtubeTrigger]] check at intervals, so the server needs no public address. Anybody can write a comment: let a person read an answer before it is posted, above all when AI wrote it. The samples do.</p>
 [[img:facebook-trigger|The Facebook Page trigger. The Page id comes from a project property.]]
-<p>Would you like to try it yourself? Two steps are enough: [[facebookTrigger]] with <em>New comments</em>, and [[facebookPage]] with <em>reply to comment</em>. Write a comment with your own profile, because comments of the Page itself are left out. At intervals, the comment arrives within the time you set. <em>Signed messages</em> are faster, but Meta sends them only when your app is published.</p>
+<p>Would you like to try it yourself? Two steps are enough: [[facebookTrigger]] with <em>New comments</em>, and [[facebookPage]] with <em>reply to comment</em>. Write a comment with your own profile, because comments of the Page itself are left out. At intervals, the comment arrives within the time you set. The other way, <em>signed messages</em>, is <strong>under development</strong>, because Meta sends them only for a published app.</p>
 [[img:facebook-answer|A comment on the Page starts the Sutra, and the second step writes the answer below it.]]
 [[img:youtube-comments|The sample YouTube comment helper: AI drafts, a person decides, and only then the answer is posted.]]
 <p class="h">Videos from Google Drive to YouTube</p>
@@ -3186,7 +3213,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li>Open <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a> &rarr; <em>Create app</em>. Choose the business use case and connect your business portfolio.</li>
 <li>Add <em>Facebook Login for Business</em>. Open its <em>Settings</em> and enter the redirect address of your connection under <em>Valid OAuth Redirect URIs</em>.</li>
 <li><em>App settings</em> &rarr; <em>Basic</em>: copy the <strong>App ID</strong> and <strong>App secret</strong>.</li>
-<li>Enter the scopes. For posts, these are <code>pages_show_list pages_read_engagement pages_manage_posts</code>. For comments, add <code>pages_read_user_content pages_manage_engagement</code>. For statistics, add <code>read_insights</code>. For a trigger with signed messages, add <code>pages_manage_metadata</code>. In <em>Development</em> mode, they work for people who have a role on the app. For anybody else, Facebook has to review the app first (App Review).</li>
+<li>Enter the scopes. For posts, these are <code>pages_show_list pages_read_engagement pages_manage_posts</code>. For comments, add <code>pages_read_user_content pages_manage_engagement</code>. For statistics, add <code>read_insights</code>. For a trigger with signed messages, which is under development, add <code>pages_manage_metadata</code>. In <em>Development</em> mode, they work for people who have a role on the app. For anybody else, Facebook has to review the app first (App Review).</li>
 <li>In the designer, choose the Service <strong>facebook</strong> and press <em>Connect account</em>. Sign in as an administrator of the Page. This sign-in lasts about 60 days, and Facebook does not let a program renew it, so somebody presses <em>Reconnect account</em> then. The token of the Page itself has no end date, so a Page you have already used goes on working.</li>
 </ol>
 <p class="h" id="facebook-token">Facebook: which token, and how to get it</p>
@@ -3206,8 +3233,9 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td>Read comments</td><td><code>pages_read_user_content</code></td></tr>
 <tr><td>Answer, hide and delete comments</td><td><code>pages_manage_engagement</code></td></tr>
 <tr><td>Read statistics</td><td><code>read_insights</code></td></tr>
-<tr><td>Start a Sutra by signed messages</td><td><code>pages_manage_metadata</code></td></tr>
+<tr><td>Start a Sutra by signed messages (under development)</td><td><code>pages_manage_metadata</code></td></tr>
 </tbody></table>
+<p>Not sure what your token may do? Press <strong>Test connection</strong> on the Facebook connection. It lists each of these with &#10003; or &#10007; and names the permission that is missing. A &#10007; is no problem if you do not need that line. For signed messages it shows nothing, because they are under development.</p>
 <p><strong>A. Token of a system user</strong></p>
 <ol>
 <li>You need a Meta business account that owns the Page, and an app connected to that business (steps 1 and 2 above).</li>
@@ -3266,7 +3294,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td><em>Session has expired</em></td><td>The short token has ended. Make a new one and extend it (step 10), or use option A or C.</td></tr>
 <tr><td>A permission is missing although you ticked it</td><td>A token keeps the permissions it was made with. Look with <code>me/permissions</code>, generate a new one after each change, and replace the value of the Secret property.</td></tr>
 <tr><td>Meta cannot check your Callback URL</td><td>Deploy the Sutra first. The address must be https with a genuine certificate, and the Verify token must be the same on both sides.</td></tr>
-<tr><td>Comments never arrive as signed messages</td><td>Meta sends them only when the app is published. Until then, choose <em>check at intervals</em>.</td></tr>
+<tr><td>Comments never arrive as signed messages</td><td>This way is under development, and Meta sends such messages only when the app is published. Choose <em>check at intervals</em>.</td></tr>
 <tr><td>WhatsApp messages of customers never arrive</td><td>The <em>WhatsApp Business Account ID</em> is empty in the connection, so SutraFlow cannot link the account to your app.</td></tr>
 </tbody></table>
 <p>The Page ID is on the Page under <em>About</em> &rarr; <em>Page transparency</em>, or in Meta Business Suite &rarr; <em>Settings</em> &rarr; <em>Business assets</em>. Use it in [[facebookPage]].</p>
@@ -3443,7 +3471,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>Tokens can end: note the end date of a GitHub token, and replace the secret before it. Every connection that uses it follows at once, without a new deploy.</p>
 <p>The GitHub trigger does not need a server that is open to the internet, because it asks GitHub at intervals. Only for <em>signed messages</em> must GitHub reach the gateway over https on the path of the trigger. A message without the right signature is refused with 401. If the connection has no webhook secret, all messages are refused with 503.</p>
 <p class="h">Messages from Meta: a public address</p>
-<p>The WhatsApp trigger always needs an https address that Meta can reach. The Facebook trigger needs one only for signed messages.</p>
+<p>The WhatsApp trigger always needs an https address that Meta can reach. The Facebook trigger needs one only for signed messages, which are under development.</p>
 <ol>
 <li>Give the gateway a public name with a certificate from a known authority: Meta refuses a self-signed one. Usually a reverse proxy takes port 443 and passes only the path of the trigger to the gateway. Never publish the studio (port 4800).</li>
 <li>Pass the body on unchanged, up to 3 MB: Meta signs the exact text.</li>

@@ -24,18 +24,18 @@ import { F, isObj, listOf, parseJsonText, when } from './common.js';
 import { safePath } from './file.js';
 
 /** Read Excel and Write Excel (2.2.7): .xlsx and .xlsm files in the folder of the step, without Excel on the server. */
-const S = (name: string, type: SNode['type'] = 'string'): SNode => ({ name, type } as SNode);
-const infoShape = [S('name'), S('path'), S('relativePath'), S('folder'), S('extension'), S('size', 'integer'), S('modifiedAt', 'date')];
-const infoOf = async (full: string, root: string) => { const st = await fsp.stat(full); return { name: path.basename(full), path: full, relativePath: path.relative(root, full).split(path.sep).join('/'), folder: path.dirname(full), extension: path.extname(full).slice(1), size: st.size, modifiedAt: st.mtime.toISOString() }; };
-const folder = (c: ExecCtx) => String(c.raw('folder') || '').trim();
+export const S = (name: string, type: SNode['type'] = 'string'): SNode => ({ name, type } as SNode);
+export const infoShape = [S('name'), S('path'), S('relativePath'), S('folder'), S('extension'), S('size', 'integer'), S('modifiedAt', 'date')];
+export const infoOf = async (full: string, root: string) => { const st = await fsp.stat(full); return { name: path.basename(full), path: full, relativePath: path.relative(root, full).split(path.sep).join('/'), folder: path.dirname(full), extension: path.extname(full).slice(1), size: st.size, modifiedAt: st.mtime.toISOString() }; };
+export const folder = (c: ExecCtx) => String(c.raw('folder') || '').trim();
 const fileOf = (c: ExecCtx) => {
   const full = safePath(folder(c), String(c.v('path') ?? '').trim()), e = path.extname(full).toLowerCase();
   if (e !== '.xlsx' && e !== '.xlsm') throw new Error(e === '.xls' ? 'Old .xls files cannot be used. Save the workbook as .xlsx' : `The file must end with .xlsx: ${path.basename(full)}`);
   return full;
 };
-const text = (c: ExecCtx, k: string) => { const v = c.v(k); return v === undefined || v === null ? '' : String(v); };
-const whole = (v: unknown, def: number, what: string) => { const n = v === undefined || v === null || v === '' ? def : Number(v); if (!Number.isFinite(n) || n < 1) throw new Error(`${what} must be a number of 1 or more`); return Math.floor(n); };
-const small = async (full: string, mb: number) => { const st = await fsp.stat(full).catch((e: any) => { throw e.code === 'ENOENT' ? new Error(`${full} does not exist`) : e; }); if (st.size > mb * 1048576) throw new Error(`${path.basename(full)} is larger than ${mb} MB (Maximum size)`); };
+export const text = (c: ExecCtx, k: string) => { const v = c.v(k); return v === undefined || v === null ? '' : String(v); };
+export const whole = (v: unknown, def: number, what: string) => { const n = v === undefined || v === null || v === '' ? def : Number(v); if (!Number.isFinite(n) || n < 1) throw new Error(`${what} must be a number of 1 or more`); return Math.floor(n); };
+export const small = async (full: string, mb: number) => { const st = await fsp.stat(full).catch((e: any) => { throw e.code === 'ENOENT' ? new Error(`${full} does not exist`) : e; }); if (st.size > mb * 1048576) throw new Error(`${path.basename(full)} is larger than ${mb} MB (Maximum size)`); };
 function rowsOf(v: unknown, what: string): Row[] {
   const got = parseJsonText(v, what), rows = Array.isArray(got) ? got : isObj(got) ? [got] : null;
   if (!rows) throw new Error(`${what} must be a list, such as {{input.rows}}`);
@@ -43,16 +43,16 @@ function rowsOf(v: unknown, what: string): Row[] {
 }
 /** One change of a file at a time in this engine: two runs that add a row each must not overwrite one another. */
 const busy = new Map<string, Promise<unknown>>();
-async function alone<T>(full: string, work: () => Promise<T>): Promise<T> {
+export async function alone<T>(full: string, work: () => Promise<T>): Promise<T> {
   const key = process.platform === 'win32' ? full.toLowerCase() : full, before = busy.get(key) || Promise.resolve(), mine = before.then(work, work), done = mine.catch(() => {});
   busy.set(key, done); try { return await mine; } finally { if (busy.get(key) === done) busy.delete(key); }
 }
 /** The whole new file takes the place of the old one, so nobody ever reads half of it. */
-async function save(full: string, buf: Buffer) {
+export async function save(full: string, buf: Buffer, by = 'Excel') {
   await fsp.mkdir(path.dirname(full), { recursive: true }); const part = `${full}.${process.pid}.${Date.now()}.part`;
   try { await fsp.writeFile(part, buf); await fsp.rename(part, full); } catch (e: any) {
     await fsp.rm(part, { force: true }).catch(() => {});
-    throw ['EBUSY', 'EPERM', 'EACCES'].includes(e.code) ? new Error(`${path.basename(full)} cannot be replaced. It is probably open in Excel, or the server may not write there`) : e;
+    throw ['EBUSY', 'EPERM', 'EACCES'].includes(e.code) ? new Error(`${path.basename(full)} cannot be replaced. It is probably open in ${by}, or the server may not write there`) : e;
   }
 }
 const pick = (rows: Row[], columns: string[]) => (columns.length ? columns : fieldsOf(rows));
