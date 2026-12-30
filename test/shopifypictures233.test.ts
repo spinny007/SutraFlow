@@ -30,6 +30,7 @@ const { q } = await import('../server/src/db.js');
 const { saveProject } = await import('../server/src/projects.js');
 const { saveResource } = await import('../server/src/resources.js');
 const { ASK, LIST, SHOPIFY_VERSION, forgetShopify, picturesOf, shopifyHost } = await import('../server/src/connectors/shopify.js');
+const { pictureTiming } = await import('../server/src/connectors/shop-pictures.js'); pictureTiming.askMs = 20;
 const setSecret = await engineSecrets();
 type Any = Record<string, any>;
 const SECRET = 'shpss_made_up_for_the_test', G = (t: string, n: unknown) => `gid://shopify/${t}/${n}`;
@@ -40,11 +41,14 @@ const product = (title: string, media: Any[] = []) => { const n = ++shop.n, p = 
 const withVariants = (p: Any) => ({ ...p, variants: { nodes: shop.variants.filter(v => v.product.id === p.id) } });
 /** Shopify takes each picture as UPLOADED; the picture is read when it is asked for the second time, and an address with "broken" fails. */
 const asMedia = (l: Any[] = []) => l.map(m => ({ id: G('MediaImage', ++shop.n), alt: m.alt || '', mediaContentType: 'IMAGE', status: 'UPLOADED', mediaErrors: [] as Any[], createdAt: new Date().toISOString(), preview: { image: { url: m.originalSource } } }));
-const setMark = (v: Any) => { for (const m of v.marks) shop.marks.set(m.key, { value: m.value, updatedAt: new Date().toISOString() }); };
+const kept = new Map<string, string>();
+const setMark = (v: Any) => { for (const m of v.marks) if (m.key === 'pictures') kept.set(m.ownerId, m.value); else shop.marks.set(m.key, { value: m.value, updatedAt: new Date().toISOString() }); };
 const read = (l: Any[]) => { for (const m of l) if (m.status === 'PROCESSING') { if (/slow/.test(m.preview.image.url)) continue; if (/broken/.test(m.preview.image.url)) { m.status = 'FAILED'; m.mediaErrors = [{ code: 'IMAGE_DOWNLOAD_FAILURE', message: 'Image could not be downloaded', details: 'The address gives no picture' }]; } else m.status = 'READY'; } else if (m.status === 'UPLOADED') m.status = 'PROCESSING'; };
 const video = () => ({ id: G('Video', ++shop.n), alt: '', mediaContentType: 'VIDEO', status: 'READY', mediaErrors: [], preview: { image: { url: 'https://cdn.example.com/film.jpg' } } });
 const DO: Record<string, (v: Any) => any> = {
   createProduct: v => { const p = product(v.product.title, asMedia(v.media)); (p as Any).mark = v.product.metafields.at(-1).value; return { productCreate: { product: { ...withVariants(p), sent: { nodes: p.media.nodes.map(m => ({ id: m.id })) } }, userErrors: [] } }; },
+  known: v => ({ product: { known: kept.has(v.id) ? { value: kept.get(v.id) } : null } }),
+  setPictures: v => { const p = shop.products.get(v.id)!, old = p.media.nodes as Any[]; p.media.nodes = v.files.map((f: Any) => { if (!f.id) return asMedia([f])[0]; const m = old.find(x => x.id === f.id)!; if (f.alt) m.alt = f.alt; return m; }); return { productSet: { product: { media: { nodes: p.media.nodes.map((m: Any) => ({ id: m.id })) } }, userErrors: [] } }; },
   sentMark: v => ({ product: { mark: shop.marks.get(v.key) || null } }), mark: v => { if (shop.noMark === 'first') { shop.noMark = ''; return { metafieldsSet: { userErrors: [{ field: ['metafields'], message: 'No more fields' }] } }; } setMark(v); return { metafieldsSet: { userErrors: [] } }; }, unmark: v => { for (const m of v.marks) shop.marks.delete(m.key); return { metafieldsDelete: { problems: [] } }; },
   addMedia: v => { if (!shop.noMark) setMark(v); if (shop.bad) { shop.bad = false; shop.beside?.(); return { productCreateMedia: { media: [], userErrors: [{ field: ['originalSource'], message: 'Image URL is invalid' }] }, metafieldsSet: { problems: [] } }; } const p = shop.products.get(v.id)!, media = asMedia(v.media); p.media.nodes.push(...media); return { productCreateMedia: { media: media.map(m => ({ id: m.id })), userErrors: [] } }; },
   made: () => ({ products: { nodes: [...shop.products.values()].reverse().map(p => ({ id: p.id, createdAt: p.createdAt, mark: p.mark ? { value: p.mark } : null })), pageInfo: { hasNextPage: false, endCursor: null } } }),
@@ -52,7 +56,7 @@ const DO: Record<string, (v: Any) => any> = {
   product: v => ({ product: shop.products.get(v.id) ? withVariants(shop.products.get(v.id)!) : null }),
   media: v => { const l = shop.products.get(v.id)!.media.nodes as Any[], at = Number(v.after || 0); if (!at) read(l); return { product: { media: { nodes: l.slice(at, at + shop.page), pageInfo: { hasNextPage: at + shop.page < l.length, endCursor: String(at + shop.page) } } } }; },
   'list variants': v => { const sku = /sku:"([^"]*)"/.exec(v.q)?.[1]; return { list: { nodes: shop.variants.filter(x => sku !== undefined && x.sku.toLowerCase() === sku.toLowerCase()), pageInfo: { hasNextPage: false, endCursor: null } } }; },
-  variants: v => { for (const x of v.variants) { const y = shop.variants.find(z => z.id === x.id)!; if (x.price) y.price = x.price; if (x.inventoryItem?.sku) y.sku = x.inventoryItem.sku; } return { productVariantsBulkUpdate: { productVariants: [], userErrors: [] } }; },
+  variants: v => { for (const x of v.variants) { const y = shop.variants.find(z => z.id === x.id)!; if (x.price) y.price = x.price; if (x.inventoryItem?.sku) y.sku = x.inventoryItem.sku; if (x.mediaId) y.mediaId = x.mediaId; } return { productVariantsBulkUpdate: { productVariants: [], userErrors: [] } }; },
   upload: v => ({ stagedUploadsCreate: { stagedTargets: v.input.map((x: Any, i: number) => ({ url: `${shopifyHost.base}/staged`, resourceUrl: `https://shopify-staged-uploads.example/tmp/${++shop.n}/${x.filename}`, parameters: [{ name: 'key', value: `tmp/${shop.n}-${i}` }, { name: 'Content-Type', value: x.mimeType }] })), userErrors: [] } }),
 };
 /** Reads a multipart form well enough for the test: its text fields, and the size and type of its file. */
@@ -75,20 +79,20 @@ before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sutra-pics-')); fs.writeFileSync(path.join(dir, 'assam.png'), PNG); fs.writeFileSync(path.join(dir, 'notes.png'), 'just text'); fs.writeFileSync(path.join(dir, 'master.key'), 'secret');
 });
 after(async () => { await srv?.stop(); server.closeAllConnections(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-beforeEach(() => { forgetShopify(); Object.assign(shop, { variants: [], uploads: [], fetched: [], uploadStatus: 204, page: 100, lose: '', refuse: '' }); shop.calls.length = 0; shop.products.clear(); });
+beforeEach(() => { forgetShopify(); Object.assign(shop, { variants: [], uploads: [], fetched: [], uploadStatus: 204, page: 100, lose: '', refuse: '' }); shop.calls.length = 0; shop.products.clear(); kept.clear(); });
 const step = async (config: Any, input: Any = {}, settings: Any = {}) => { const s = node('start', 'Start', { payload: '{}' }), a = { ...node('shopify', 'Step', { connection: conn, ...config }), settings }, id = await engine.startRun({ doc: { name: 'X', nodes: [s, a], edges: [edge(s, a)] } as any, projectId: pid, source: 'test', input } as any); await engine.waitFor(id, 30000); return { ...q.get<any>('select status, error from runs where id = ?', id), out: (runState(id) as any)?.outputs?.Step as Any }; };
 const good = async (config: Any, input?: Any) => { const r = await step(config, input); assert.equal(r.status, 'done', r.error); return r.out; }, did = (name: string) => shop.calls.filter(c => c.name === name);
 const tmpLeft = () => fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('sutra-shopify-'));
 
-test('pictures are read from one address, a list, or rows as WooCommerce gives them; at most 20', () => {
-  assert.deepEqual(picturesOf('https://cdn.example.com/a.jpg'), [{ src: 'https://cdn.example.com/a.jpg', alt: '' }]);
+test('pictures are read from one address, a list, or rows as WooCommerce gives them; at most 250', () => {
+  assert.deepEqual(picturesOf('https://cdn.example.com/a.jpg'), [{ src: 'https://cdn.example.com/a.jpg', alt: '', sku: '' }]);
   assert.deepEqual(picturesOf('https://x.example/a.jpg, https://x.example/b.jpg').map(p => p.src), ['https://x.example/a.jpg', 'https://x.example/b.jpg']);
-  assert.deepEqual(picturesOf([{ id: 7, src: 'http://localhost/shop/wp-content/uploads/a.jpg', name: 'a', alt: 'Assam tea' }]), [{ src: 'http://localhost/shop/wp-content/uploads/a.jpg', alt: 'Assam tea' }]);
+  assert.deepEqual(picturesOf([{ id: 7, src: 'http://localhost/shop/wp-content/uploads/a.jpg', name: 'a', alt: 'Assam tea' }]), [{ src: 'http://localhost/shop/wp-content/uploads/a.jpg', alt: 'Assam tea', sku: '' }]);
   assert.deepEqual(picturesOf('https://x.example/w_200,h_300/a.jpg').map(p => p.src), ['https://x.example/w_200,h_300/a.jpg'], 'a comma inside an address does not part it');
   assert.deepEqual(picturesOf('https://x.example/w_1,h_2/a.jpg,https://x.example/b.jpg,/srv/c.png\nC:\\pics\\d.png').map(p => p.src), ['https://x.example/w_1,h_2/a.jpg', 'https://x.example/b.jpg', '/srv/c.png', 'C:\\pics\\d.png']);
   assert.deepEqual(picturesOf('[]'), []); assert.deepEqual(picturesOf(''), []);
   assert.throws(() => picturesOf([{ alt: 'no address' }]), /row 1 has no src/);
-  assert.throws(() => picturesOf(Array.from({ length: 21 }, (_, i) => `https://x.example/${i}.jpg`)), /more than 20/);
+  assert.throws(() => picturesOf(Array.from({ length: 251 }, (_, i) => `https://x.example/${i}.jpg`)), /more than 250/);
 });
 
 test('a new product: Shopify fetches an https address, SutraFlow uploads a file and an address under Download from', async () => {
@@ -99,7 +103,7 @@ test('a new product: Shopify fetches an https address, SutraFlow uploads a file 
   assert.match(media[1].originalSource, /^https:\/\/shopify-staged-uploads\.example\/tmp\/\d+\/assam\.png$/); assert.match(media[2].originalSource, /box\.jpg$/);
   assert.deepEqual(shop.uploads.map(u => [u.type, u.bytes]), [['image/png', PNG.length], ['image/jpeg', JPEG.length]]); assert.ok(shop.uploads.every(u => u.fields.key && u.fields['Content-Type']), 'the fields Shopify gave go with the file');
   assert.deepEqual(did('upload').map(c => c.v.input[0].resource), ['IMAGE', 'IMAGE']); assert.equal(did('upload')[0].v.input[0].fileSize, String(PNG.length));
-  assert.deepEqual(shop.fetched, ['/pics/box.jpg']); assert.equal(out.pictures.length, 3); assert.deepEqual(out.pictures[0], { url: 'https://cdn.example.com/assam.jpg', alt: 'Front', state: 'ready' }); assert.deepEqual(out.pictureResult, { sent: 3, ready: 3, processing: 0, failed: 0, errors: [] });
+  assert.deepEqual(shop.fetched, ['/pics/box.jpg']); assert.equal(out.pictures.length, 3); assert.deepEqual(out.pictures[0], { url: 'https://cdn.example.com/assam.jpg', alt: 'Front', state: 'ready' }); assert.deepEqual(out.pictureResult, { sent: 3, there: 0, variations: 0, ready: 3, processing: 0, failed: 0, errors: [] });
   assert.equal(tmpLeft().length, before, 'no downloaded picture is left on the server');
 });
 
@@ -138,10 +142,10 @@ test('a product with only a video or a 3D model has no picture yet; one with bot
 
 test('the step tells which pictures arrived, failed or are still being processed; failed ones do not stop another try', async () => {
   const p = product('Tea', [video()]), id = p.id.split('/').pop(), pics = ['https://cdn.example.com/a.jpg', 'https://cdn.example.com/broken.jpg'];
-  const r = await good({ op: 'update product', id, pictures: pics }); assert.deepEqual(r.pictureResult, { sent: 2, ready: 1, processing: 0, failed: 1, errors: [{ picture: 2, alt: '', error: 'Image could not be downloaded: The address gives no picture' }] }); assert.deepEqual(r.pictures.map((x: Any) => x.state), ['ready', 'failed']);
+  const r = await good({ op: 'update product', id, pictures: pics }); assert.deepEqual(r.pictureResult, { sent: 2, there: 0, variations: 0, ready: 1, processing: 0, failed: 1, errors: [{ picture: 2, alt: '', error: 'Image could not be downloaded: The address gives no picture' }] }); assert.deepEqual(r.pictures.map((x: Any) => x.state), ['ready', 'failed']);
   const only = product('Mint', []), mint = only.id.split('/').pop(); assert.equal((await good({ op: 'update product', id: mint, pictures: pics[1] })).pictureResult.failed, 1);
   assert.equal((await good({ op: 'update product', id: mint, pictures: pics[0] })).pictureResult.ready, 1, 'only failed pictures: the next run adds them');
-  const more = await good({ op: 'update product', id, pictures: 'https://cdn.example.com/b.jpg', picturesWhen: 'always' }); assert.deepEqual(more.pictureResult, { sent: 1, ready: 1, processing: 0, failed: 0, errors: [] }, 'only the new ones are counted');
+  const more = await good({ op: 'update product', id, pictures: 'https://cdn.example.com/b.jpg', picturesWhen: 'always' }); assert.deepEqual(more.pictureResult, { sent: 1, there: 0, variations: 0, ready: 1, processing: 0, failed: 0, errors: [] }, 'only the new ones are counted');
   const slow = await good({ op: 'create product', name: 'Slow', pictures: 'https://cdn.example.com/slow.jpg', picturesWait: 1 }); assert.deepEqual([slow.pictureResult.ready, slow.pictureResult.processing], [0, 1]);
   const at = Date.now(), now = await good({ op: 'create product', name: 'Now', pictures: 'https://cdn.example.com/c.jpg', picturesWait: 0 }); assert.equal(now.pictureResult.processing, 1); assert.ok(Date.now() - at < 1500);
   assert.match((await step({ op: 'create product', name: 'X', pictures: pics[0], picturesWait: 'soon' })).error, /Wait for pictures is not a number/);
@@ -174,7 +178,7 @@ test('pictures: when their mark fails they are still added once, and the state t
   const add = (p: Any, name = 'c') => step({ op: 'update product', id: p.id.split('/').pop(), pictures: JSON.stringify([{ src: `https://cdn.example.com/${name}.jpg`, alt: 'Cup' }]), picturesWhen: 'always' }, {}, { retries: 1, retryDelayMs: 5 }), sent = (from: number) => shop.calls.slice(from).filter(x => x.name === 'addMedia').length;
   // The shop refuses the mark before the pictures go: nothing was sent, and the next try does it all.
   let p = product('Mint'), from = shop.calls.length; shop.noMark = 'first'; let r = await add(p);
-  assert.equal(r.status, 'done', r.error); assert.deepEqual([p.media.nodes.length, sent(from), shop.calls.slice(from).filter(x => x.name === 'mark').length, shop.marks.size], [1, 1, 2, 0]);
+  assert.equal(r.status, 'done', r.error); assert.deepEqual([p.media.nodes.length, sent(from), shop.calls.slice(from).filter(x => x.name === 'mark' && x.v.marks[0].key !== 'pictures').length, shop.marks.size], [1, 1, 2, 0]);
   // The pictures are added and only the mark in the same request fails: the answer names them.
   p = product('Mint'); from = shop.calls.length; shop.noMark = 'with'; r = await add(p); shop.noMark = '';
   assert.equal(r.status, 'done', r.error); assert.deepEqual([p.media.nodes.length, sent(from), r.out.pictureResult.ready, shop.marks.size], [1, 1, 1, 0]);
@@ -198,4 +202,66 @@ test('pictures: a lost answer while something else adds pictures: its mark tells
     const r = await step({ op: 'update product', id: p.id.split('/').pop(), pictures: JSON.stringify([{ src: 'https://cdn.example.com/c.jpg', alt }]), picturesWhen: 'always' }, {}, { retries: 1, retryDelayMs: 5 }); shop.beside = null;
     assert.equal(r.status, 'done', `${what}: ${r.error}`); assert.deepEqual([p.media.nodes.length, shop.calls.slice(before).filter(x => x.name === 'addMedia').length, r.out.pictureResult.sent, r.out.pictureResult.ready, shop.marks.size], [end, how === 'lose' ? 1 : 2, 1, 1, 0], what);
   }
+});
+
+// 2.3.5: add the missing ones, replace, variations, and never a guess after a lost answer.
+const at = (n: string) => `https://cdn.example.com/${n}.jpg`, idOf = (p: Any) => p.id.split('/').pop(), urls = (p: Any) => p.media.nodes.map((m: Any) => m.preview.image.url.split('/').pop().replace('.jpg', '')), twice = { retries: 1, retryDelayMs: 5 };
+const pics = (p: Any, list: unknown, mode: string, more: Any = {}, settings: Any = {}) => step({ op: 'update product', id: idOf(p), pictures: JSON.stringify(list), picturesWhen: mode, ...more }, {}, settings);
+
+test('add the missing pictures: known by address, by file name, or by a name that Shopify has added to (2.3.5)', async () => {
+  const p = product('Tea', asMedia([{ originalSource: at('front'), alt: 'Front' }, { originalSource: at('side_635e2f33-5d43-43ab-82c4-025917c89c4c'), alt: 'Side' }]));
+  let r = await pics(p, [{ src: 'https://other.example/x/front.png' }, { src: at('side'), alt: 'Side' }, at('back')], 'missing'); assert.equal(r.status, 'done', r.error);
+  assert.deepEqual([urls(p).length, urls(p)[2], r.out.pictureResult.sent, r.out.pictureResult.there, r.out.pictureResult.ready], [3, 'back', 1, 2, 1]);
+  r = await pics(p, [at('back'), at('new')], 'missing'); assert.equal(r.status, 'done', r.error); assert.deepEqual(urls(p).slice(2), ['back', 'new']);
+  // The shop gives the picture another name: what was kept with the product still tells.
+  p.media.nodes[3].preview.image.url = at('renamed'); r = await pics(p, [at('new')], 'missing'); assert.deepEqual([r.out.pictureResult.sent, r.out.pictureResult.there, p.media.nodes.length], [0, 1, 4]);
+  // The same file name from two addresses, both sent by SutraFlow: two pictures.
+  r = await pics(p, ['https://a.example/1.jpg'], 'missing'); r = await pics(p, ['https://b.example/1.jpg'], 'missing'); assert.deepEqual([r.out.pictureResult.sent, p.media.nodes.length], [1, 6]);
+  // One that Shopify could not read is not there.
+  const q2 = product('Mint'); await pics(q2, [at('broken')], 'missing'); r = await pics(q2, [at('broken')], 'missing'); assert.equal(r.out.pictureResult.sent, 1);
+});
+
+test('replace all pictures: only with the tick, in the order of the list, the same ones stay and videos stay (2.3.5)', async () => {
+  const p = product('Tea', [...asMedia([{ originalSource: at('a') }, { originalSource: at('b') }]), video()]), [a, b, film] = p.media.nodes.map((m: Any) => m.id);
+  assert.match((await pics(p, [at('c')], 'replace')).error, /tick Allow replacing pictures/); assert.equal(p.media.nodes.length, 3); assert.equal(did('setPictures').length, 0);
+  let r = await pics(p, [at('c'), { src: at('b'), alt: 'Cup' }], 'replace', { allowReplace: true }); assert.equal(r.status, 'done', r.error);
+  assert.deepEqual([p.media.nodes.length, p.media.nodes[1].id, p.media.nodes[1].alt, p.media.nodes[2].id, p.media.nodes.some((m: Any) => m.id === a)], [3, b, 'Cup', film, false]); assert.deepEqual([r.out.pictureResult.sent, r.out.pictureResult.there], [1, 1]);
+  const n = did('setPictures').length; r = await pics(p, [at('c'), { src: at('b'), alt: 'Cup' }], 'replace', { allowReplace: true }); assert.equal(did('setPictures').length, n, 'nothing to change, nothing sent');
+  shop.lose = 'setPictures'; r = await pics(p, [at('d'), at('c')], 'replace', { allowReplace: true }, twice); assert.equal(r.status, 'done', r.error); assert.deepEqual(urls(p), ['d', 'c', 'film']);
+  r = await step({ op: 'update product', id: idOf(p), name: 'Still here', pictures: '[]', picturesWhen: 'replace', allowReplace: true }); assert.equal(r.status, 'done', r.error); assert.equal(p.media.nodes.length, 3, 'an empty list removes nothing');
+});
+
+test('many pictures go one after another; when one breaks off, the next try goes on with it (2.3.5)', async () => {
+  const p = product('Tea'), list = Array.from({ length: 25 }, (_, i) => at(`n${i}`)); shop.lose = 'addMedia'; let r = await pics(p, list, 'none', {}, twice);
+  assert.equal(r.status, 'done', r.error); assert.deepEqual(urls(p), list.map((_, i) => `n${i}`)); assert.deepEqual([did('addMedia').length, r.out.pictureResult.sent, r.out.pictureResult.ready], [25, 25, 25]);
+  const m = product('Mint'), from = did('addMedia').length; let left = 3; const real = DO.addMedia; DO.addMedia = v => { if (!--left) shop.drop = 'addMedia'; return real(v); };
+  try { r = await pics(m, list.slice(0, 5), 'always', {}, twice); } finally { DO.addMedia = real; } assert.equal(r.status, 'done', r.error); assert.deepEqual([urls(m).join(), did('addMedia').length - from], ['n0,n1,n2,n3,n4', 6]);
+});
+
+test('a lost answer that nothing can settle: the step stops, sends nothing again, also when it is tried again (2.3.5)', async () => {
+  const twin = (p: Any) => { shop.beside = () => { p.media.nodes.push(...asMedia([{ originalSource: at('c'), alt: 'Cup' }])); }; }, list = [{ src: at('c'), alt: 'Cup' }];
+  for (const how of ['lose', 'drop'] as const) {
+    const p = product('Mint'), from = did('addMedia').length; twin(p); shop[how] = 'addMedia'; const r = await pics(p, list, 'always', {}, { retries: 2, retryDelayMs: 5 }); shop.beside = null;
+    assert.equal(r.status, 'failed', how); assert.match(r.error, /does not show for certain whether the picture arrived. It is not sent again/); assert.equal(did('addMedia').length - from, 1, how);
+    // The way out that the message names.
+    const n = p.media.nodes.length, ok = await pics(p, list, 'missing'); assert.equal(ok.status, 'done', ok.error); assert.equal(p.media.nodes.length, n);
+  }
+  // The mark and the answer both fail, and the picture is there: not sent again.
+  const p = product('Mint'), from = did('addMedia').length; shop.noMark = 'with'; shop.lose = 'addMedia'; const r = await pics(p, list, 'always', {}, twice); shop.noMark = '';
+  assert.equal(r.status, 'failed'); assert.match(r.error, /not sent again/); assert.deepEqual([p.media.nodes.length, did('addMedia').length - from], [1, 1]);
+  // The picture shows up late: asked again for a while.
+  const q2 = product('Late'), real = DO.media; let hide = 2; shop.lose = 'addMedia'; DO.media = v => { const a = real(v); if (q2.media.nodes.length && hide-- > 0) a.product.media.nodes = []; return a; };
+  try { const l = await pics(q2, list, 'always', {}, twice); assert.equal(l.status, 'done', l.error); assert.equal(q2.media.nodes.length, 1); } finally { DO.media = real; }
+});
+
+test('pictures for variations go by their SKU; an unknown SKU stops the step before anything is sent (2.3.5)', async () => {
+  const p = product('Tea'); shop.variants.push({ id: G('ProductVariant', 9001), title: 'Blue', sku: 'T-BLUE', product: { id: p.id } }, { id: G('ProductVariant', 9002), title: 'Red', sku: 'T-RED', product: { id: p.id } });
+  let r = await pics(p, [at('all'), { src: at('blue'), sku: 'T-BLUE' }, { src: at('broken'), sku: 'T-RED' }], 'none'); assert.equal(r.status, 'done', r.error);
+  const show = (n: number) => shop.variants.find(v => v.id === G('ProductVariant', n))!.mediaId; assert.deepEqual([show(9001), show(9002), r.out.pictureResult.variations], [p.media.nodes[1].id, undefined, 1]);
+  const n = did('addMedia').length; r = await pics(p, [{ src: at('x'), sku: 'NONE' }], 'missing'); assert.match(r.error, /no variation with the SKU "NONE"/); assert.equal(did('addMedia').length, n);
+});
+
+test('two steps that add the missing pictures of one product at the same moment work one after the other (2.3.5)', async () => {
+  const p = product('Tea'), list = [at('a'), at('b'), at('c')], rs = await Promise.all([pics(p, list, 'missing'), pics(p, list, 'missing')]);
+  for (const r of rs) assert.equal(r.status, 'done', r.error); assert.deepEqual(urls(p), ['a', 'b', 'c']); assert.deepEqual(rs.map(r => r.out.pictureResult.there).sort(), [0, 3]);
 });

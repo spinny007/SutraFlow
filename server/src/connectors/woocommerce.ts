@@ -21,6 +21,7 @@ import { F, isObj, listOf, parseJsonText, when, CALL_HELP, timeoutField, timeout
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { CA_HELP, siteAgent, siteUrl } from './cms.js';
+import { type Picture, PICTURES_WHEN, alreadyThere, keepKnown, pictureLock, picturesOf, readKnown, replaceWanted } from './shop-pictures.js';
 import { type Change, readPosition, savePosition, ServiceLimit, watchChanges } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
@@ -266,6 +267,53 @@ async function makeOnce(c: ExecCtx, w: Woo, route: 'orders' | 'products', json: 
   return { made: await w.call('POST', route, { json: { ...json, ...(c.save ? { meta_data: [...(Array.isArray(json.meta_data) ? json.meta_data : []), { key: MARK, value: mark }] } : {}) } }), again: false };
 }
 
+/** Where the pictures of a product came from, kept with the product. */
+const PICTURES = '_sutraflow_pictures', AT_ONCE = 5;
+export interface PictureResult { sent: number; there: number; removed: number; variations: number }
+/** The pictures of the step. The shop fetches each one itself, so each needs a web address. */
+function wantedPictures(c: ExecCtx): Picture[] {
+  const list = picturesOf(c.v('pictures')), bad = list.findIndex(p => !/^https?:\/\//i.test(p.src));
+  if (bad >= 0) throw new Error(`Picture ${bad + 1} is not a web address. WooCommerce fetches the pictures itself, so it needs an address that the shop can reach`); return list;
+}
+/** The variations that the rows name with their sku, looked up before anything is changed. */
+async function variationsOf(w: Woo, id: number, list: Picture[]): Promise<Map<string, number>> {
+  const skus = [...new Set(list.map(p => p.sku.toLowerCase()).filter(Boolean))], found = skus.length ? await bySku(w, skus) : new Map<string, Place>();
+  return new Map(skus.map(s => { const p = found.get(s); if (!p || p.parent !== id) throw new Error(`Pictures: the product has no variation with the SKU "${s}"`); return [s, p.id]; }));
+}
+/**
+ * The pictures of a product (2.3.5). WooCommerce takes the whole list each time, so a request that is sent again cannot
+ * double anything. New pictures are added first, a few at a time, and only then the others are removed and all are put in order.
+ */
+async function putPictures(c: ExecCtx, w: Woo, id: number, list: Picture[], mode: string): Promise<{ product?: any; result?: PictureResult; note: string }> {
+  const at = await variationsOf(w, id, list);
+  return pictureLock(c, `woocommerce:${w.site}:${id}`, async signal => {
+    let p = await w.call('GET', `products/${id}`); const before = (p.images || []) as any[]; if (mode === 'none' && before.length) return { note: '; the pictures are left as they are, because it has some' };
+    const known = readKnown((p.meta_data || []).find((m: any) => m.key === PICTURES)?.value), there = alreadyThere(list, before.map(m => ({ id: String(m.id), alt: String(m.alt || ''), url: String(m.src || '') })), known), ids = new Map(there), todo = list.map((_, i) => i).filter(i => !there.has(i));
+    for (let n = 0; n < todo.length; n += AT_ONCE) {
+      signal.throwIfAborted(); const part = todo.slice(n, n + AT_ONCE), have = ((p.images || []) as any[]).map(m => m.id);
+      try { p = await w.call('PUT', `products/${id}`, { json: { images: [...have.map(x => ({ id: x })), ...part.map(i => ({ src: list[i].src, ...(list[i].alt ? { alt: list[i].alt } : {}) }))] } }); } catch (e: any) { throw new Error(`Pictures ${part[0] + 1} to ${part.at(-1)! + 1}: ${e.message}. ${n} of ${todo.length} are added; when this step is tried again, it goes on with the others`); }
+      const fresh = ((p.images || []) as any[]).filter(m => !have.includes(m.id)); if (fresh.length !== part.length) throw new Error(`Pictures ${part[0] + 1} to ${part.at(-1)! + 1}: the shop shows ${fresh.length} of ${part.length} new pictures`);
+      part.forEach((i, k) => ids.set(i, String(fresh[k].id)));
+    }
+    signal.throwIfAborted(); const now = ((p.images || []) as any[]).map(m => String(m.id)), wanted = mode === 'replace' ? list.map((_, i) => ids.get(i)!) : now, alts = mode === 'replace' ? list.map(x => x.alt) : [], keep = keepKnown(known, list, ids, wanted);
+    const images = wanted.some((x, i) => x !== now[i]) || now.length !== wanted.length || alts.some((a, i) => a && a !== String((p.images as any[]).find(m => String(m.id) === wanted[i])?.alt || '')) ? { images: wanted.map((x, i) => ({ id: Number(x), ...(alts[i] ? { alt: alts[i] } : {}) })) } : {}, meta = JSON.stringify(keep) === JSON.stringify(known) ? {} : { meta_data: [{ key: PICTURES, value: JSON.stringify(keep) }] };
+    if (Object.keys({ ...images, ...meta }).length) p = await w.call('PUT', `products/${id}`, { json: { ...images, ...meta } });
+    const first = new Map<number, string>(); list.forEach((x, i) => { const v = at.get(x.sku.toLowerCase()); if (v && !first.has(v)) first.set(v, ids.get(i)!); });
+    for (const [v, picture] of first) await w.call('PUT', `products/${id}/variations/${v}`, { json: { image: { id: Number(picture) } } });
+    const result = { sent: todo.length, there: there.size, removed: Math.max(0, now.length - wanted.length), variations: first.size };
+    return { product: p, result, note: `, pictures: ${[`${result.sent} added`, result.there && `${result.there} there already`, result.removed && `${result.removed} removed`, result.variations && `${result.variations} for variations`].filter(Boolean).join(', ')}` };
+  });
+}
+/** A variation has one picture. */
+async function variationPicture(c: ExecCtx, w: Woo, place: Place, list: Picture[], mode: string): Promise<{ product?: any; result?: PictureResult; note: string }> {
+  if (list.length > 1) throw new Error(`A variation has one picture, and the list has ${list.length}. To give the product several, use the Id of the product`);
+  return pictureLock(c, `woocommerce:${w.site}:${place.parent}`, async () => {
+    const p = await w.call('GET', routeOf(place)), has = p.image?.id ? [{ id: String(p.image.id), alt: String(p.image.alt || ''), url: String(p.image.src || '') }] : [], same = alreadyThere(list, has, {}).size;
+    if (same || (has.length && mode !== 'replace')) return { note: '; its picture is left as it is' };
+    return { product: await w.call('PUT', routeOf(place), { json: { image: { src: list[0].src, ...(list[0].alt ? { alt: list[0].alt } : {}) } } }), result: { sent: 1, there: 0, removed: has.length, variations: 1 }, note: ', picture set' };
+  });
+}
+
 const run: Record<string, (c: ExecCtx, w: Woo) => Promise<Out>> = {
   'list orders': async (c, w) => {
     const status = listOf(c.v('statuses')).join(','), orders = (await w.list('orders', { status, search: text(c, 'search'), customer: text(c, 'customerId'), after: day(c, 'from', 'From'), before: day(c, 'to', 'To'), dates_are_gmt: true, orderby: 'date', order: 'desc' }, most(c))).map(shapeOrder);
@@ -295,15 +343,21 @@ const run: Record<string, (c: ExecCtx, w: Woo) => Promise<Out>> = {
   'get product': async (c, w) => { const p = await w.call('GET', routeOf(await placeOf(c, w))); return wrap({ ...shapeProduct(p), data: p }); },
   'create product': async (c, w) => {
     const name = text(c, 'name'), sku = text(c, 'sku'), about = text(c, 'description'); if (!name) throw new Error('Name is not set');
-    const { made: p, again } = await makeOnce(c, w, 'products', { name, status: text(c, 'productStatus') || 'draft', ...(sku ? { sku } : {}), ...(about ? { description: about } : {}), ...productFields({ price: text(c, 'price'), stock: text(c, 'quantity') }), ...object(c.v('fields'), 'More fields') });
-    return { out: { ...shapeProduct(p), data: p }, note: `Product ${p.id} ${again ? 'was made by an earlier try' : 'created'}` };
+    const list = wantedPictures(c); if (list.some(p => p.sku)) throw new Error('Pictures: a new product has no variations yet. Create it first, then add the pictures with sku to it');
+    const { made, again } = await makeOnce(c, w, 'products', { name, status: text(c, 'productStatus') || 'draft', ...(sku ? { sku } : {}), ...(about ? { description: about } : {}), ...productFields({ price: text(c, 'price'), stock: text(c, 'quantity') }), ...object(c.v('fields'), 'More fields') });
+    let p = made, more: Awaited<ReturnType<typeof putPictures>> = { note: '' };
+    if (list.length) try { more = await putPictures(c, w, p.id, list, 'missing'); p = more.product || p; } catch (e: any) { throw new Error(`Product ${p.id} was created, but not all its pictures: ${e.message}`); }
+    return { out: { ...shapeProduct(p), ...(more.result ? { pictureResult: more.result } : {}), data: p }, note: `Product ${p.id} ${again ? 'was made by an earlier try' : 'created'}${more.note}` };
   },
   'update product': async (c, w) => {
     const name = text(c, 'name'), about = text(c, 'description'), status = c.raw('newStatus') === 'leave as is' ? '' : text(c, 'newStatus');
     const json = { ...(name ? { name } : {}), ...(about ? { description: about } : {}), ...(status ? { status } : {}), ...productFields({ price: text(c, 'price'), stock: text(c, 'quantity') }), ...object(c.v('fields'), 'More fields') };
-    if (!Object.keys(json).length) throw new Error('Nothing to change: fill in at least one field');
-    const p = await w.call('PUT', routeOf(await placeOf(c, w)), { json });
-    return { out: { ...shapeProduct(p), data: p }, note: `Product ${p.id} changed` };
+    const list = wantedPictures(c), mode = String(c.raw('picturesWhen') || 'none');
+    if (!Object.keys(json).length && !list.length) throw new Error('Nothing to change: fill in at least one field');
+    if (list.length) { replaceWanted(mode, c.v('allowReplace')); if ((json as Json).images) throw new Error('Pictures and "images" under More fields are both set: use one of them'); }
+    const place = await placeOf(c, w); let p = Object.keys(json).length ? await w.call('PUT', routeOf(place), { json }) : undefined, more: Awaited<ReturnType<typeof putPictures>> = { note: '' };
+    if (list.length) { more = place.parent ? await variationPicture(c, w, place, list, mode) : await putPictures(c, w, place.id, list, mode); p = more.product || p || await w.call('GET', routeOf(place)); }
+    return { out: { ...shapeProduct(p), ...(more.result ? { pictureResult: more.result } : {}), data: p }, note: `Product ${p.id} changed${more.note}` };
   },
   'set stock': async (c, w) => {
     const quantity = number(c.v('quantity'), 'Quantity'), p = await w.call('PUT', routeOf(await placeOf(c, w)), { json: { manage_stock: true, stock_quantity: quantity } });
@@ -378,6 +432,9 @@ export const wooActivities: Activity[] = [
       F('price', 'Price', 'text', '', { tpl: true, ...when('op', 'create product', 'update product'), help: 'The regular price, with a point: 450.00. Empty = unchanged.' }),
       F('quantity', 'Quantity', 'text', '', { tpl: true, ...when('op', 'create product', 'update product', 'set stock'), help: 'The new number in stock, not the difference.' }),
       F('description', 'Description', 'textarea', '', { tpl: true, ...when('op', 'create product', 'update product') }),
+      F('pictures', 'Pictures', 'code', '', { tpl: true, ...when('op', 'create product', 'update product'), placeholder: '[{ "src": "https://cdn.example.com/assam.jpg", "alt": "Assam tea, 250 g" }]', help: 'One address, a list, or rows with src, alt and sku. The first one is the main picture. With sku the picture is also shown for that variation. The shop fetches the pictures itself, so it must reach the addresses. Up to 250.' }),
+      F('picturesWhen', 'When it has pictures', 'select', 'none', { ...when('op', 'update product'), options: Object.keys(PICTURES_WHEN).filter(x => x !== 'always'), optionLabels: PICTURES_WHEN, help: 'For a product that has pictures already. Add the missing ones: a picture that is there is known by its address or its file name. Replace all: the product then has exactly the pictures of the list, in that order.' }),
+      F('allowReplace', 'Allow replacing pictures', 'bool', false, { ...when('picturesWhen', 'replace'), help: 'Pictures that are not in the list are removed from the product. They stay in the media library of the shop.' }),
       F('email', 'Email', 'text', '', { tpl: true, ...when('op', 'create customer', 'update customer') }),
       F('firstName', 'First name', 'text', '', { tpl: true, ...when('op', 'create customer', 'update customer') }),
       F('lastName', 'Last name', 'text', '', { tpl: true, ...when('op', 'create customer', 'update customer') }),
@@ -394,7 +451,7 @@ export const wooActivities: Activity[] = [
       F('limit', 'At most', 'number', 50, { vars: true, ...when('op', ...LISTS), help: 'How many to read, up to 5,000.' }),
     ],
     outputHint: { ...ORDER, ...PRODUCT, count: 0, orders: [ORDER], products: [{ id: 0, status: '', ...PRODUCT }], customers: [{ id: 0, name: '', firstName: '', lastName: '', email: '', phone: '', company: '', paying: true, createdAt: '' }], coupons: [{ id: 0, code: '', type: '', amount: 0, used: 0, limit: 0, expiresAt: '', description: '' }], failedCount: 0, failed: [{ row: 1, id: 0, sku: '', ok: false, error: '' }], rows: [{ row: 1, id: 0, sku: '', ok: true, error: '' }], forCustomer: false, data: {} },
-    designCheck: cfg => [...(cfg.connection ? [] : ['Choose the WooCommerce shop']), ...(cfg.op === 'add note' && !String(cfg.note || '').trim() ? ['Note is empty'] : []), ...(cfg.op === 'create product' && !String(cfg.name || '').trim() ? ['Name is not set'] : []), ...(cfg.op === 'create coupon' && !String(cfg.code || '').trim() ? ['Code is not set'] : [])],
+    designCheck: cfg => [...(cfg.connection ? [] : ['Choose the WooCommerce shop']), ...(cfg.op === 'update product' && cfg.picturesWhen === 'replace' && String(cfg.pictures || '').trim() && !cfg.allowReplace ? ['Allow replacing pictures is off'] : []), ...(cfg.op === 'add note' && !String(cfg.note || '').trim() ? ['Note is empty'] : []), ...(cfg.op === 'create product' && !String(cfg.name || '').trim() ? ['Name is not set'] : []), ...(cfg.op === 'create coupon' && !String(cfg.code || '').trim() ? ['Code is not set'] : [])],
     execute: async c => {
       const op = String(c.raw('op') || 'list orders'), todo = Object.hasOwn(run, op) ? run[op] : undefined;
       if (!todo) throw new Error(`Unknown operation: ${op}`);

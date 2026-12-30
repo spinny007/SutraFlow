@@ -40,7 +40,7 @@ const until = async (what: string, ok: () => unknown, ms = 15000) => { for (cons
 const KEY = 'ck_0123456789abcdef', SECRET = 'cs_fedcba9876543210', HOOK = 'a long text of our own';
 type Any = Record<string, any>;
 const gmt = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 19);
-const shop = { orders: [] as Any[], products: [] as Any[], customers: [] as Any[], low: [] as number[], calls: [] as Any[], plain: false, readOnly: false, cut: false, lose: false, noise: false, password: false, nonces: new Set<string>(), next: 500 };
+const shop = { orders: [] as Any[], products: [] as Any[], customers: [] as Any[], low: [] as number[], calls: [] as Any[], plain: false, readOnly: false, cut: false, lose: false, noise: false, password: false, drop: 0, nonces: new Set<string>(), next: 500 };
 const php = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 const order = (o: Any): Any => { const id = shop.next++; const x = { id, number: String(id), status: 'processing', currency: 'INR', total: '900.00', customer_id: 0, billing: { first_name: 'Asha', last_name: 'Rao', email: 'asha@example.com' }, line_items: [{ id: 1, product_id: 31, variation_id: 0, sku: 'TEA-1', name: 'Assam tea', quantity: 2, price: 450, total: '900.00' }], meta_data: [{ key: 'gift', value: 'yes' }, { key: '_hidden', value: 'x' }], date_created_gmt: gmt(), date_modified_gmt: gmt(), ...o }; shop.orders.push(x); return x; };
 const product = (o: Any): Any => { const x = { id: shop.next++, parent_id: 0, type: 'simple', name: 'Tea', sku: '', status: 'publish', price: '450', regular_price: '450', sale_price: '', manage_stock: true, stock_quantity: 10, stock_status: 'instock', date_created_gmt: gmt(), date_modified_gmt: gmt(), ...o }; shop.products.push(x); return x; };
@@ -85,6 +85,10 @@ const server = http.createServer((req, res) => {
     if (req.method === 'POST' && one[1] === 'coupons') { const e = json.date_expires, at = e ? new Date(/T/.test(e) ? e : `${e}T00:00:00+05:30`).toISOString().slice(0, 19) : null; return say(201, { id: 5, ...json, date_expires_gmt: at }); }
     if (req.method === 'POST' && shop.lose) { shop.lose = false; (one[1] === 'orders' ? order : product)(json); req.socket.destroy(); return; }
     if (req.method === 'POST') return say(201, one[1] === 'orders' ? order({ ...json, status: json.status || 'pending' }) : one[1] === 'customers' ? { id: 77, ...json } : product(json));
+    // The whole list each time: a picture with an id stays, one with src is fetched and gets an id and a name of its own.
+    if (req.method === 'PUT' && json.images) { const bad = json.images.find((x: Any) => /broken/.test(x.src || '')); if (bad) return no('woocommerce_product_image_upload_error', `Error getting remote image ${bad.src}.`, 400); const old = t!.images || []; json.images = json.images.map((x: Any) => (x.id ? { ...old.find((y: Any) => y.id === x.id), ...x } : { id: shop.next++, src: `${url}/wp-content/uploads/${x.src.split('/').pop().replace('.jpg', old.some((y: Any) => y.src.endsWith(`/${x.src.split('/').pop()}`)) ? '-1.jpg' : '.jpg')}`, alt: x.alt || '' })); }
+    if (req.method === 'PUT' && json.image?.src) json.image = { id: shop.next++, ...json.image };
+    if (req.method === 'PUT' && shop.drop && !--shop.drop) { Object.assign(t!, json); req.socket.destroy(); return; }
     if (req.method === 'PUT') return say(200, Object.assign(t!, json, { date_modified_gmt: gmt() }));
     if (req.method === 'DELETE') return say(200, { ...t, status: 'trash' });
     if (one[2]) return say(200, t);
@@ -265,4 +269,30 @@ test('an order or a product whose answer was lost is found by the next try, and 
   shop.lose = true; const o = await step({ connection: c, op: 'create order', items: '[{"productId":31}]' }, {}, again); assert.equal(o.status, 'done', o.error); assert.equal(shop.orders.length, orders + 1); assert.equal(o.out.id, shop.orders.at(-1)!.id); assert.equal(o.out.fields._sutraflow_made, undefined, 'the mark is not shown');
   shop.lose = true; const p = await step({ connection: c, op: 'create product', name: 'No SKU' }, {}, again); assert.equal(p.status, 'done', p.error); assert.equal(shop.products.length, products + 1);
   shop.cut = true; setTimeout(() => (shop.cut = false), 300); const n = await step({ connection: c, op: 'create order', items: '[{"productId":31}]' }, {}, { retries: 1, retryDelayMs: 600 }); assert.equal(n.status, 'done', n.error); assert.equal(shop.orders.length, orders + 2, 'the first try never reached the shop: made now');
+});
+
+// 2.3.5: a field of its own for the pictures, with the same choices as the Shopify step.
+test('pictures: a new product, the missing ones, replacing, the order, and a break in between (2.3.5)', async () => {
+  const c = connection(), at = (n: string) => `https://cdn.example.com/${n}.jpg`, names = (p: Any) => p.images.map((x: Any) => x.src.split('/').pop().replace('.jpg', '')), puts = () => shop.calls.filter(x => x.method === 'PUT').length;
+  const made = await step({ connection: c, op: 'create product', name: 'Assam', pictures: JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ src: at(`p${i}`), alt: `P ${i}` }))) }); assert.equal(made.status, 'done', made.error);
+  const p = shop.products.find(x => x.id === made.out.id)!; assert.deepEqual(names(p), Array.from({ length: 12 }, (_, i) => `p${i}`)); assert.deepEqual(made.out.pictureResult, { sent: 12, there: 0, removed: 0, variations: 0 }); assert.equal(made.out.fields?._sutraflow_pictures, undefined);
+  const up = (list: unknown, mode: string, more: Any = {}, settings: Any = {}) => step({ connection: c, op: 'update product', id: String(p.id), pictures: JSON.stringify(list), picturesWhen: mode, ...more }, {}, settings);
+  let n = puts(), r = await up([at('x')], 'none'); assert.equal(r.status, 'done', r.error); assert.deepEqual([p.images.length, puts()], [12, n], 'left as they are');
+  r = await up([at('p3'), at('x')], 'missing'); assert.deepEqual([r.out.pictureResult.sent, r.out.pictureResult.there, p.images.length, names(p)[12]], [1, 1, 13, 'x'], r.error);
+  assert.match((await up([at('x')], 'replace')).error, /tick Allow replacing pictures/); assert.equal(p.images.length, 13);
+  const keep = p.images[3].id; r = await up([at('new'), { src: at('p3'), alt: 'Other text' }], 'replace', { allowReplace: true }); assert.equal(r.status, 'done', r.error); assert.deepEqual([names(p), p.images[1].id, p.images[1].alt, r.out.pictureResult.removed], [['new', 'p3'], keep, 'Other text', 12]);
+  n = puts(); r = await up([at('new'), { src: at('p3'), alt: 'Other text' }], 'replace', { allowReplace: true }); assert.equal(puts(), n, 'nothing to change, nothing sent');
+  // The answer to the second group is lost: the next try finds those pictures and goes on.
+  shop.drop = 2; r = await up(Array.from({ length: 12 }, (_, i) => at(`q${i}`)), 'missing', {}, { retries: 1, retryDelayMs: 5 }); assert.equal(r.status, 'done', r.error); assert.deepEqual(names(p), ['new', 'p3', ...Array.from({ length: 12 }, (_, i) => `q${i}`)]);
+  r = await up([at('ok'), at('broken')], 'missing'); assert.equal(r.status, 'failed'); assert.match(r.error, /Pictures 1 to 2: .*Error getting remote image/);
+  assert.match((await up(['C:/pics/a.jpg'], 'missing')).error, /is not a web address/); assert.match((await up([at('z')], 'missing', { fields: '{"images":[]}' })).error, /both set/);
+  const two = await Promise.all([up([at('t1'), at('t2')], 'missing'), up([at('t1'), at('t2')], 'missing')]); assert.deepEqual(two.map(x => x.out?.pictureResult.there).sort(), [0, 2]); assert.equal(names(p).filter((x: string) => /^t/.test(x)).length, 2);
+});
+
+test('pictures for variations: by SKU from the product, and one alone for a variation (2.3.5)', async () => {
+  const c = connection(), p = product({ type: 'variable', sku: 'V-1' }), v = product({ type: 'variation', parent_id: p.id, sku: 'V-1-BLUE' }), other = product({ type: 'variation', parent_id: 1, sku: 'O-1' }); void other; const src = 'https://cdn.example.com/blue.jpg', calls = shop.calls.length;
+  const no = await step({ connection: c, op: 'update product', id: String(p.id), pictures: JSON.stringify([{ src, sku: 'O-1' }]) }); assert.match(no.error, /no variation with the SKU "o-1"/); assert.ok(shop.calls.slice(calls).every(x => x.method === 'GET'));
+  const r = await step({ connection: c, op: 'update product', id: String(p.id), pictures: JSON.stringify([{ src, sku: 'V-1-BLUE' }]) }); assert.equal(r.status, 'done', r.error); assert.deepEqual([v.image.id, r.out.pictureResult.variations], [p.images[0].id, 1]);
+  const w = product({ type: 'variation', parent_id: p.id, sku: 'V-1-RED' }), red = (list: unknown) => step({ connection: c, op: 'update product', id: '', sku: 'V-1-RED', pictures: JSON.stringify(list) });
+  assert.equal((await red(['https://cdn.example.com/red.jpg'])).status, 'done'); assert.equal(w.image.src, 'https://cdn.example.com/red.jpg'); assert.match((await red([src, 'https://cdn.example.com/red.jpg'])).error, /A variation has one picture/);
 });

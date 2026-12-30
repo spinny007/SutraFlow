@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 2.3.3
+ * File version: 2.3.5
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -24,6 +24,7 @@ import { CALL_HELP, F, isObj, listOf, parseJsonText, timeoutField, timeoutOf, wh
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { fileField } from './send-files.js';
+import { MOST_PICTURES, type Picture, PICTURES_WHEN, alreadyThere, keepKnown, pictureLock, picturesOf, pictureTiming, readKnown, replaceWanted, sameName } from './shop-pictures.js';
 import { type Change, ServiceLimit, readPosition, savePosition, watchChanges } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
@@ -142,9 +143,10 @@ export const ASK = {
   createProduct: `mutation ($product: ProductCreateInput!, $media: [CreateMediaInput!]) { productCreate(product: $product, media: $media) { product { ${PRODUCT_FIELDS} sent: media(first: 250) { nodes { id } } } userErrors { field message } } }`, updateProduct: `mutation ($product: ProductUpdateInput!) { productUpdate(product: $product) { product { ${PRODUCT_FIELDS} } userErrors { field message } } }`,
   // The only change that answers with the pictures it has added itself, whatever others add to the product meanwhile.
   addMedia: 'mutation ($id: ID!, $media: [CreateMediaInput!]!, $marks: [MetafieldsSetInput!]!) { productCreateMedia(productId: $id, media: $media) { media { id } userErrors: mediaUserErrors { field message } } metafieldsSet(metafields: $marks) { problems: userErrors { message } } }',
+  known: `query ($id: ID!) { product(id: $id) { known: metafield(namespace: "${MARK.namespace}", key: "pictures") { value } } }`, setPictures: 'mutation ($id: ID!, $files: [FileSetInput!]!) { productSet(identifier: { id: $id }, input: { files: $files }, synchronous: true) { product { media(first: 250) { nodes { id } } } userErrors { field message } } }',
   sentMark: `query ($id: ID!, $key: String!) { product(id: $id) { mark: metafield(namespace: "${MARK.namespace}", key: $key) { value updatedAt } } }`, mark: 'mutation ($marks: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $marks) { userErrors { field message } } }', unmark: 'mutation ($marks: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $marks) { problems: userErrors { message } } }',
   made: `query ($after: String) { products(first: 50, after: $after, sortKey: CREATED_AT, reverse: true) { nodes { id createdAt mark: metafield(namespace: "${MARK.namespace}", key: "${MARK.key}") { value } } pageInfo { hasNextPage endCursor } } }`,
-  media: 'query ($id: ID!, $after: String) { product(id: $id) { media(first: 100, after: $after) { nodes { id alt mediaContentType status mediaErrors { code message details } ... on MediaImage { createdAt } } pageInfo { hasNextPage endCursor } } } }',
+  media: 'query ($id: ID!, $after: String) { product(id: $id) { media(first: 100, after: $after) { nodes { id alt mediaContentType status mediaErrors { code message details } preview { image { url } } } pageInfo { hasNextPage endCursor } } } }',
   upload: 'mutation ($input: [StagedUploadInput!]!) { stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { field message } } }',
   variants: `mutation ($id: ID!, $variants: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $id, variants: $variants) { productVariants { ${VARIANT_FIELDS} } userErrors { field message code } } }`,
   setStock: 'mutation ($input: InventorySetQuantitiesInput!, $key: String!) { inventorySetQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { field message code } } }', addStock: 'mutation ($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { field message code } } }',
@@ -204,14 +206,8 @@ const priceInput = (v: any, x: { price?: unknown; regularPrice?: unknown; sku?: 
 
 // ---------- pictures (2.3.3) ----------
 const PICTURE_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' };
-const MOST_PICTURES = 20, PICTURE_BYTES = 20 * 1048576;
-/** The pictures of the step: one address or file, a list of them (a comma inside an address, as in w_200,h_300, does not part it), or rows with src (or url or path) and alt, as WooCommerce gives them. */
-export function picturesOf(v: unknown): { src: string; alt: string }[] {
-  if (v === undefined || v === null || v === '') return [];
-  let got: unknown = v; if (typeof v === 'string') { const s = v.trim(); if (!s) return []; got = /^[[{"]/.test(s) ? parseJsonText(s, 'Pictures') : s.split(/\n|,\s+|,(?=https?:\/\/|[a-z]:[\\/]|\/)/i); }
-  const rows = (Array.isArray(got) ? got : [got]).map((x, i) => { const src = String(isObj(x) ? (x.src ?? x.url ?? x.path ?? x.file ?? '') : x ?? '').trim(), alt = isObj(x) ? String(x.alt ?? x.name ?? '').trim() : ''; if (isObj(x) && !src) throw new Error(`Pictures: row ${i + 1} has no src`); return { src, alt: alt.slice(0, 512) }; }).filter(x => x.src);
-  if (rows.length > MOST_PICTURES) throw new Error(`Pictures: ${rows.length} is more than ${MOST_PICTURES} for one product`); return rows;
-}
+const PICTURE_BYTES = 20 * 1048576;
+export { picturesOf };
 /** The address beginnings of Download from. Only these are fetched by the engine; a picture elsewhere goes to Shopify as its address. */
 const startsOf = (c: ExecCtx) => listOf(c.v('downloadFrom')).map(s => { let u: URL; try { u = new URL(s); } catch { throw new Error(`Download from: "${s.slice(0, 80)}" is not a web address`); } if (!/^https?:$/.test(u.protocol)) throw new Error('Download from: only http and https addresses'); return u; });
 const under = (u: URL, starts: URL[]) => starts.some(s => s.origin === u.origin && (u.pathname === s.pathname || u.pathname.startsWith(s.pathname.endsWith('/') ? s.pathname : `${s.pathname}/`)));
@@ -241,12 +237,12 @@ async function uploadPicture(w: Shop, file: string, alt: string, what: string, s
  * The media for a product. An https address that is not under Download from: Shopify fetches it. An address under
  * Download from, or a file on the server: the engine uploads it. Nothing is sent when one of them cannot be had.
  */
-async function mediaFor(c: ExecCtx, w: Shop): Promise<Json[]> {
-  const list = picturesOf(c.v('pictures')); if (!list.length) return [];
+async function mediaFor(c: ExecCtx, w: Shop, list: Picture[], only = list.map((_, i) => i)): Promise<Json[]> {
+  if (!only.length) return [];
   const starts = startsOf(c), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sutra-shopify-')), media: Json[] = [];
   try {
-    for (const [i, p] of list.entries()) {
-      const what = `Picture ${i + 1}`;
+    for (const i of only) {
+      const p = list[i], what = `Picture ${i + 1}`;
       if (/^[a-z][a-z0-9+.-]*:\/\//i.test(p.src)) {
         let u: URL; try { u = new URL(p.src); } catch { throw new Error(`${what} is not a web address`); }
         if (under(u, starts)) {
@@ -266,43 +262,87 @@ async function mediaFor(c: ExecCtx, w: Shop): Promise<Json[]> {
 }
 
 /** All pictures of a product, page after page, without its videos and models. */
-async function picturesAt(w: Shop, id: string): Promise<any[]> {
+async function picturesAt(w: Shop, id: string, videos = false): Promise<any[]> {
   const all: any[] = []; let after: string | null = null;
-  for (;;) { const m: any = (await w.ask('product', ASK.media, { id, after })).product?.media; all.push(...(m?.nodes || []).filter(isPicture)); if (!m?.pageInfo?.hasNextPage) return all; after = m.pageInfo.endCursor; }
+  for (;;) { const m: any = (await w.ask('product', ASK.media, { id, after })).product?.media; all.push(...(m?.nodes || []).filter((x: any) => videos || isPicture(x))); if (!m?.pageInfo?.hasNextPage) return all; after = m.pageInfo.endCursor; }
 }
-export type PictureResult = { sent: number; ready: number; processing: number; failed: number; errors: { picture: number; alt: string; error: string }[] };
+export type PictureResult = { sent: number; there: number; variations: number; ready: number; processing: number; failed: number; errors: { picture: number; alt: string; error: string }[] };
 /** Shopify takes a picture first and reads it afterwards, so only asking again shows whether it arrived. `ids` are the pictures this step has sent: others may be added at the same time. */
-async function settlePictures(c: ExecCtx, w: Shop, id: string, ids: string[]): Promise<PictureResult> {
-  const raw = c.v('picturesWait'), sent = ids.length, wait = raw === undefined || raw === null || String(raw).trim() === '' ? 60 : number(raw, 'Wait for pictures'); if (wait < 0 || wait > 600) throw new Error('Wait for pictures is between 0 and 600 seconds');
+const waitOf = (c: ExecCtx) => { const raw = c.v('picturesWait'), wait = raw === undefined || raw === null || String(raw).trim() === '' ? 60 : number(raw, 'Wait for pictures'); if (wait < 0 || wait > 600) throw new Error('Wait for pictures is between 0 and 600 seconds'); return wait; };
+async function settlePictures(c: ExecCtx, w: Shop, id: string, list: Picture[], sentIds: Map<number, string>, there: Map<number, string> = new Map()): Promise<PictureResult> {
+  const wait = waitOf(c), sent = sentIds.size, at = new Map([...sentIds].map(([i, x]) => [x, i])); let result: PictureResult; if (!sent) return { sent, there: there.size, variations: await linkVariations(c, w, id, list, there), ready: 0, processing: 0, failed: 0, errors: [] };
   const until = Date.now() + wait * 1000;
   for (let n = 0; ; n++) {
-    const mine = (await picturesAt(w, id)).filter(m => ids.includes(m.id)), states = mine.map(pictureState), ready = states.filter(s => s === 'ready').length, failed = states.filter(s => s === 'failed').length;
-    if (ready + failed >= sent || Date.now() >= until) return { sent, ready, processing: Math.max(0, sent - ready - failed), failed, errors: mine.flatMap((m, i) => (states[i] === 'failed' ? [{ picture: i + 1, alt: m.alt || '', error: (m.mediaErrors || []).map((e: any) => [e.message, e.details].filter(Boolean).join(': ') || e.code).filter(Boolean).join('; ') || 'Shopify gives no reason' }] : [])) };
+    const mine = (await picturesAt(w, id)).filter(m => at.has(m.id)).sort((a, b) => at.get(a.id)! - at.get(b.id)!), states = mine.map(pictureState), ready = states.filter(s => s === 'ready').length, failed = states.filter(s => s === 'failed').length;
+    if (ready + failed >= sent || Date.now() >= until) { result = { sent, there: there.size, variations: 0, ready, processing: Math.max(0, sent - ready - failed), failed, errors: mine.flatMap((m, i) => (states[i] === 'failed' ? [{ picture: at.get(m.id)! + 1, alt: m.alt || '', error: (m.mediaErrors || []).map((e: any) => [e.message, e.details].filter(Boolean).join(': ') || e.code).filter(Boolean).join('; ') || 'Shopify gives no reason' }] : [])) }; result.variations = await linkVariations(c, w, id, list, new Map([...there, ...mine.flatMap((m, i) => (states[i] === 'ready' ? [[at.get(m.id)!, m.id] as [number, string]] : []))])); return result; }
     await new Promise<void>((go, no) => { const stop = () => { clearTimeout(t); no(new Error('Cancelled')); }, t = setTimeout(() => { c.signal?.removeEventListener('abort', stop); go(); }, Math.max(50, Math.min(n < 3 ? 1000 : 3000, until - Date.now()))); if (c.signal?.aborted) stop(); else c.signal?.addEventListener('abort', stop, { once: true }); });
   }
 }
 /** What a step that makes a product or adds pictures keeps for its next try. */
-interface Progress { mark?: string; at?: number; id?: string; before?: string[]; key?: string; pictures?: string[] }
+interface Progress { mark?: string; at?: number; id?: string; pictures?: string[]; adding?: Adding; done?: [number, string][]; there?: [number, string][] }
+/** Pictures go one by one (2.3.5), so after a lost answer there is only one to ask about. `at`: the one on its way, -1 = none; `base`: what the product had before it. */
+interface Adding { key: string; at: number; base: string[]; todo: number[]; got: [number, string][] }
 /** The product that an earlier try has made, although its answer never came. */
 async function madeBefore(w: Shop, had: Progress): Promise<string> {
   let after: string | null = null; const from = had.at! - 600000;
   for (;;) { const l: any = (await w.ask('product', ASK.made, { after })).products, hit = l.nodes.find((p: any) => p.mark?.value === had.mark); if (hit) return hit.id; if (!l.pageInfo.hasNextPage || l.nodes.some((p: any) => Date.parse(p.createdAt) < from)) return ''; after = l.pageInfo.endCursor; }
 }
+const asThere = (all: any[]) => all.filter(m => pictureState(m) !== 'failed').map(m => ({ id: m.id as string, alt: String(m.alt || ''), url: String(m.preview?.image?.url || '') }));
+const knownAt = async (w: Shop, id: string) => Object.fromEntries(Object.entries(readKnown((await w.ask('product', ASK.known, { id })).product?.known?.value)).map(([k, x]) => [k, `gid://shopify/MediaImage/${x}`]));
+/** Keeps with the product which picture came from where, so that a later run knows it again. Without it the file names tell. */
+const remember = async (w: Shop, id: string, list: Picture[], ids: Map<number, string>, there: string[], known?: Record<string, string>) => { if (!ids.size) return; const all = keepKnown(known ?? await knownAt(w, id), list, ids, there); await w.ask('pictures', ASK.mark, { marks: [{ ownerId: id, namespace: MARK.namespace, key: 'pictures', type: 'json', value: JSON.stringify(Object.fromEntries(Object.entries(all).map(([k, x]) => [k, short(x)]))) }] }, { once: true }); };
+/** The variations that the rows name with their sku, looked up before anything is sent. */
+async function variationsOf(w: Shop, id: string, list: Picture[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>(); for (const sku of new Set(list.map(p => p.sku).filter(Boolean))) { const v = (await w.ask('variant', LIST.variants, { first: 50, q: `sku:${term(sku)}` })).list.nodes.find((x: any) => low(x.sku) === low(sku) && x.product.id === id); if (!v) throw new Error(`Pictures: the product has no variation with the SKU "${sku}"`); out.set(sku, v.id); } return out;
+}
+/** Gives each variation the picture of its row. Shopify takes only a picture that it has read. */
+async function linkVariations(c: ExecCtx, w: Shop, id: string, list: Picture[], ids: Map<number, string>): Promise<number> {
+  const rows = [...ids].filter(([i]) => list[i]?.sku); if (!rows.length) return 0; const at = await variationsOf(w, id, rows.map(([i]) => list[i])), first = new Map<string, string>(); for (const [i, media] of rows.sort((a, b) => a[0] - b[0])) if (!first.has(at.get(list[i].sku)!)) first.set(at.get(list[i].sku)!, media);
+  await w.ask('variation pictures', ASK.variants, { id, variants: [...first].map(([v, mediaId]) => ({ id: v, mediaId })) }, { once: true }); return first.size;
+}
 /**
- * After a lost answer: did the pictures of this step arrive, and which are they? The mark of the step goes to the product in
- * the same request as its pictures, so it tells. When something else added a picture with the same text meanwhile, the one
- * that came at the moment of the mark is the own one.
+ * After a lost answer: the picture that was on its way. The mark went to the product in the same request, and nothing but a
+ * new picture with its name can be it. When that does not settle it the step stops: it never guesses and never sends again (2.3.5).
  */
-async function sentBefore(w: Shop, id: string, had: Progress, now: any[], alts: string[]): Promise<string[]> {
-  const mark = had.key ? (await w.ask('product', ASK.sentMark, { id, key: had.key })).product?.mark : null; if (mark?.value !== '1') return [];
-  const far = (m: any) => Math.abs(Date.parse(m.createdAt) - Date.parse(mark.updatedAt)) || 0;
-  const word = (s: unknown) => String(s || '').trim(), came = now.filter(m => !had.before!.includes(m.id)), ids: string[] = [];
-  for (const x of alts.map(word)) { const m = came.filter(y => word(y.alt) === x && !ids.includes(y.id)).sort((a, b) => far(a) - far(b))[0]; if (!m) return []; ids.push(m.id); }
-  return ids;
+async function arrived(c: ExecCtx, w: Shop, id: string, a: Adding, p: Picture): Promise<string> {
+  for (let n = 0; ; n++) {
+    const sent = Number((await w.ask('product', ASK.sentMark, { id, key: a.key })).product?.mark?.value) === a.at + 1, url = (m: any) => String(m.preview?.image?.url || ''), same = (m: any) => String(m.alt || '').trim() === p.alt;
+    const fresh = (await picturesAt(w, id)).filter(m => !a.base.includes(m.id)), maybe = fresh.filter(m => (url(m) ? sameName(url(m), p.src) : same(m))), unread = maybe.some(m => !url(m));
+    if (sent && maybe.length === 1 && (fresh.length === 1 || !unread)) return maybe[0].id; if (sent && !maybe.length && fresh.length === 1 && same(fresh[0])) return fresh[0].id; if (!sent && !maybe.length) return '';
+    if (n >= 3) throw new Error(`Picture ${a.at + 1}: the answer of Shopify was lost, and the product does not show for certain whether the picture arrived. It is not sent again, so that it is not there twice. Look at the pictures of product ${short(id)}, then run the Sutra again with Add pictures set to Add the missing ones`);
+    await new Promise(r => setTimeout(r, pictureTiming.askMs)); c.signal?.throwIfAborted();
+  }
+}
+/** Adds pictures one after another. What is there already is kept with the step, so another try goes on with the next one. */
+async function addPictures(c: ExecCtx, w: Shop, id: string, list: Picture[], a: Adding, had: Progress, media: Map<number, Json>, signal: AbortSignal) {
+  const got = new Map(a.got), keep = () => c.save?.({ ...had, adding: { ...a, got: [...got] } }), marks = (value: string) => ({ marks: [{ ownerId: id, namespace: MARK.namespace, key: a.key, type: MARK.type, value }] }), left = a.todo.filter(i => !got.has(i));
+  // First the mark alone: when the shop does not take it, the step ends before a picture is sent, and nothing is unclear.
+  if (left.length) await w.ask('pictures', ASK.mark, marks('0'), { once: true });
+  for (const i of left) {
+    signal.throwIfAborted(); a.at = i; await keep(); let sent: any[] | undefined;
+    try { sent = (await w.ask('pictures', ASK.addMedia, { id, media: [media.get(i)!], ...marks(String(i + 1)) })).productCreateMedia.media; } catch (e: any) {
+      // The picture is there and only its mark failed: the answer names it, so all is well.
+      sent = e.data?.productCreateMedia?.media; if (!sent?.length) { if (e.codes) { const old = a.key; a.at = -1; a.key = newKey(); await keep(); await unmark(w, id, old); } throw new Error(`Picture ${i + 1}: ${e.message}${got.size ? `. ${got.size} of ${a.todo.length} are added; when this step is tried again, it goes on with the others` : ''}`); }
+    }
+    got.set(i, sent![0].id); a.base.push(sent![0].id); a.at = -1; await keep();
+  }
+  await unmark(w, id, a.key); return got;
+}
+const newKey = () => `p_${crypto.randomUUID().replace(/-/g, '')}`;
+/** Replaces all pictures in one request: those that are there already stay the same ones, the order is that of the list, and videos stay. */
+async function replacePictures(c: ExecCtx, w: Shop, id: string, list: Picture[], there: Map<number, string>, all: any[], has: any[]) {
+  const todo = list.map((_, i) => i).filter(i => !there.has(i)), wanted = list.map((_, i) => there.get(i)), media = new Map((await mediaFor(c, w, list, todo)).map((m, n) => [todo[n], m]));
+  const others = all.filter(m => !isPicture(m)).map(m => ({ id: m.id })), text = (i: number) => (list[i].alt && list[i].alt !== String(has.find(m => m.id === there.get(i))?.alt || '').trim() ? { alt: list[i].alt } : {});
+  if (!todo.length && has.length === list.length && has.every((m, i) => m.id === wanted[i]) && list.every((_, i) => !Object.keys(text(i)).length)) return new Map<number, string>();
+  if (list.length + others.length > MOST_PICTURES) throw new Error(`Pictures: with its videos the product would have more than ${MOST_PICTURES}`);
+  const files = list.map((p, i) => { const m = media.get(i); return m ? { originalSource: m.originalSource, contentType: 'IMAGE', ...(p.alt ? { alt: p.alt } : {}) } : { id: there.get(i), ...text(i) }; });
+  // The request names the whole set, so sending it again cannot make a second copy.
+  const nodes = (await w.ask('pictures', ASK.setPictures, { id, files: [...files, ...others] }, { once: true })).productSet.product.media.nodes as any[];
+  if (nodes.length < files.length) throw new Error(`Shopify shows ${nodes.length} of ${files.length} pictures`); return new Map(todo.map(i => [i, nodes[i].id as string]));
 }
 /** The mark is only for a lost answer; one that stays does no harm, and customers never see it. */
 const unmark = (w: Shop, id: string, key?: string) => (key ? w.ask('pictures', ASK.unmark, { marks: [{ ownerId: id, namespace: MARK.namespace, key }] }, { once: true }).catch(() => undefined) : undefined);
-const told = (r: PictureResult) => `, pictures: ${[`${r.ready} ready`, r.processing && `${r.processing} still being processed by Shopify`, r.failed && `${r.failed} FAILED (${r.errors.map(e => `picture ${e.picture}: ${e.error}`).join('; ').slice(0, 300)})`].filter(Boolean).join(', ')}`;
+const told = (r: PictureResult) => `, pictures: ${[(r.sent || !r.there) && `${r.ready} ready`, r.there && `${r.there} there already`, r.variations && `${r.variations} for variations`, r.processing && `${r.processing} still being processed by Shopify`, r.failed && `${r.failed} FAILED (${r.errors.map(e => `picture ${e.picture}: ${e.error}`).join('; ').slice(0, 300)})`].filter(Boolean).join(', ')}`;
 
 // ---------- operations ----------
 const OPS: Record<string, string> = {
@@ -355,39 +395,40 @@ const run: Record<string, (c: ExecCtx, w: Shop) => Promise<Out>> = {
   'list products': async (c, w) => { const s = listOf(c.v('statuses')).map(x => low(x)), sku = text(c, 'sku'), l = await w.list('products', LIST.products, { q: [text(c, 'search'), s.length ? `status:${s.join(',')}` : '', sku ? `sku:${term(sku)}` : ''].filter(Boolean).join(' ') || null, sort: 'ID', reverse: false }, most(c), 25); return { out: { count: l.rows.length, more: l.more, products: l.rows.map(shapeProduct) } }; },
   'get product': async (c, w) => { const sku = text(c, 'sku'), id = text(c, 'id') || !sku ? gid('Product', text(c, 'id'), 'Product') : (await variantOf(w, { sku })).product.id, p = (await w.ask('product', ASK.product, { id })).product; if (!p) throw new Error(`The shop has no product ${short(id)}`); return { out: { ...shapeProduct(p), data: p } }; },
   'create product': async (c, w) => {
-    const title = text(c, 'name'), about = text(c, 'description'), tags = listOf(c.v('tags')), sku = text(c, 'sku'), price = text(c, 'price'), n = text(c, 'quantity'); if (!title) throw new Error('Name is not set'); const at = n ? await locationOf(w, text(c, 'location')) : undefined, want = n ? count(n, 'Quantity') : 0; if (price) amountOf(price, 'Price');
+    const title = text(c, 'name'), about = text(c, 'description'), tags = listOf(c.v('tags')), sku = text(c, 'sku'), price = text(c, 'price'), n = text(c, 'quantity'); if (!title) throw new Error('Name is not set'); const list = picturesOf(c.v('pictures')), own = list.map(p => p.sku).find(x => x && low(x) !== low(sku)); if (own) throw new Error(`Pictures: a new product has no variation with the SKU "${own}" yet`); if (list.length) waitOf(c); const at = n ? await locationOf(w, text(c, 'location')) : undefined, want = n ? count(n, 'Quantity') : 0; if (price) amountOf(price, 'Price');
     // An earlier try of this step may have made the product and then failed: it is completed, and no second one is made.
     let had = c.saved as Progress | undefined, p: any, id = had?.id || (had?.mark ? await madeBefore(w, had) : ''); if (id) p = (await w.ask('product', ASK.product, { id })).product; if (!p) id = '';
     // Any other product with this SKU would be mixed up with the new one.
     if (!id && sku && (await w.ask('variant', LIST.variants, { first: 1, q: `sku:${term(sku)}` })).list.nodes.some((v: any) => low(v.sku) === low(sku))) throw new Error(`The shop has a product with the SKU "${sku}" already`);
     const again = !!id; if (again) { if (!had!.id) await c.save?.(had = { ...had, id, pictures: (await picturesAt(w, id)).map(m => m.id) }); } else {
       // The pictures are had first: a picture that cannot be read stops the step before anything is made.
-      const media = await mediaFor(c, w), more = object(c.v('fields'), 'More fields'); await c.save?.(had = { mark: crypto.randomUUID(), at: w.clock() ?? Date.now() });
+      const media = await mediaFor(c, w, list), more = object(c.v('fields'), 'More fields'); await c.save?.(had = { mark: crypto.randomUUID(), at: w.clock() ?? Date.now() });
       p = (await w.ask('product', ASK.createProduct, { product: { title, status: String(c.raw('productStatus') || 'DRAFT'), ...(about ? { descriptionHtml: about } : {}), ...(tags.length ? { tags } : {}), ...more, metafields: [...(Array.isArray(more.metafields) ? more.metafields : []), { ...MARK, value: had!.mark }] }, ...(media.length ? { media } : {}) })).productCreate.product;
       await c.save?.(had = { ...had, id: id = p.id, pictures: (p.sent?.nodes || []).map((m: any) => m.id) });
     }
     const v = { ...p.variants.nodes[0], product: { id: p.id } };
-    let pictureResult: PictureResult | undefined; try { if (sku || price) await w.ask('product', ASK.variants, { id: p.id, variants: [priceInput(v, { price, sku })] }, { once: true }); if (at) await stock(c, w, v, at, want, false, 'new'); if (had?.pictures?.length) pictureResult = await settlePictures(c, w, p.id, had.pictures); } catch (e: any) { throw new Error(`Product ${short(p.id)} was created, but not complete: ${e.message}. When this step is tried again, it completes this product`); } return { out: { ...shapeProduct((await w.ask('product', ASK.product, { id: p.id })).product), ...(pictureResult ? { pictureResult } : {}) }, note: `Product ${short(p.id)} ${again ? 'was made by an earlier try and is complete now' : 'created'}${pictureResult ? told(pictureResult) : ''}` };
+    let pictureResult: PictureResult | undefined; try { if (sku || price) await w.ask('product', ASK.variants, { id: p.id, variants: [priceInput(v, { price, sku })] }, { once: true }); if (at) await stock(c, w, v, at, want, false, 'new'); if (had?.pictures?.length) { const ids = new Map(had.pictures.map((x, i) => [i, x] as [number, string]).filter(([i]) => i < list.length)); await remember(w, p.id, list, ids, [], {}).catch(() => undefined); pictureResult = await settlePictures(c, w, p.id, list, ids); } } catch (e: any) { throw new Error(`Product ${short(p.id)} was created, but not complete: ${e.message}. When this step is tried again, it completes this product`); } return { out: { ...shapeProduct((await w.ask('product', ASK.product, { id: p.id })).product), ...(pictureResult ? { pictureResult } : {}) }, note: `Product ${short(p.id)} ${again ? 'was made by an earlier try and is complete now' : 'created'}${pictureResult ? told(pictureResult) : ''}` };
   },
   'update product': async (c, w) => {
     const name = text(c, 'name'), about = text(c, 'description'), status = String(c.raw('newStatus') || ''), price = text(c, 'price'), regular = text(c, 'regularPrice'), more = object(c.v('fields'), 'More fields'), money = !!(price || regular), v = money || !text(c, 'id') ? await variantOf(w, { id: text(c, 'id'), variantId: text(c, 'variantId'), sku: text(c, 'sku') }) : null, id = v ? v.product.id : gid('Product', text(c, 'id'), 'Product');
-    const product = { ...(name ? { title: name } : {}), ...(about ? { descriptionHtml: about } : {}), ...(status ? { status } : {}), ...more }, given = picturesOf(c.v('pictures')).length > 0; if (!Object.keys(product).length && !money && !given) throw new Error('Nothing to change: fill in at least one field');
-    // Pictures are added. By default only to a product that has none yet, so that a repeated step adds no copies. A video
-    // is no picture, and one that Shopify could not read does not count either.
-    let media: Json[] = [], kept = false, had = c.saved as Progress | undefined, ids = had?.pictures || []; if (given && !ids.length) { const has = await picturesAt(w, id); if (had?.before) { ids = await sentBefore(w, id, had, has, picturesOf(c.v('pictures')).map(p => p.alt)); if (ids.length) await c.save?.({ pictures: ids }); await unmark(w, id, had.key); } had = { before: has.map(m => m.id), key: `p_${crypto.randomUUID().replace(/-/g, '')}` }; if (!ids.length) { if (has.some(m => pictureState(m) !== 'failed') && c.raw('picturesWhen') !== 'always') kept = true; else media = await mediaFor(c, w); } }
-    if (Object.keys(product).length) await w.ask('product', ASK.updateProduct, { product: { ...product, id } }, { once: true }); if (money) await w.ask('product', ASK.variants, { id, variants: [priceInput(v, { price, regularPrice: regular })] }, { once: true });
-    if (media.length) {
-      const key = had!.key, marks = (value: string) => ({ marks: [{ ownerId: id, namespace: MARK.namespace, key, type: MARK.type, value }] }); await c.save?.(had);
-      // First the mark alone: when the shop does not take it, the step ends before a picture is sent, and nothing is unclear.
-      await w.ask('pictures', ASK.mark, marks('0'), { once: true });
-      let sent: any[] | undefined;
-      try { sent = (await w.ask('pictures', ASK.addMedia, { id, media, ...marks('1') })).productCreateMedia.media; } catch (e: any) {
-        // The pictures are there and only their mark failed: the answer names them, so all is well.
-        sent = e.data?.productCreateMedia?.media; if (!sent?.length) { if (e.codes) { await c.save?.({}); await unmark(w, id, key); } throw e; /* refused by Shopify: the mark is there, the pictures are not */ }
-      }
-      ids = sent!.map((m: any) => m.id); await c.save?.({ pictures: ids }); await unmark(w, id, key);
+    const product = { ...(name ? { title: name } : {}), ...(about ? { descriptionHtml: about } : {}), ...(status ? { status } : {}), ...more }, list = picturesOf(c.v('pictures')), mode = String(c.raw('picturesWhen') || 'none'); if (!Object.keys(product).length && !money && !list.length) throw new Error('Nothing to change: fill in at least one field');
+    const change = async () => { if (Object.keys(product).length) await w.ask('product', ASK.updateProduct, { product: { ...product, id } }, { once: true }); if (money) await w.ask('product', ASK.variants, { id, variants: [priceInput(v, { price, regularPrice: regular })] }, { once: true }); };
+    let kept = false, had = (c.saved || {}) as Progress, ids = new Map(had.done), there = new Map(had.there); if (!list.length) await change(); else {
+      replaceWanted(mode, c.v('allowReplace')); waitOf(c); await variationsOf(w, id, list);
+      if (had.done) await change(); else await pictureLock(c, `shopify:${w.shop}:${short(id)}`, async signal => {
+        const all = await picturesAt(w, id, true), has = all.filter(isPicture), good = asThere(has); let a = had.adding, known: Record<string, string> | undefined;
+        if (a && a.at >= 0) { const i = a.at, it = await arrived(c, w, id, a, list[i]); if (it) { a.got.push([i, it]); a.base.push(it); } a.at = -1; await c.save?.({ ...had, adding: a }); }
+        if (a) a.base = [...new Set([...a.base, ...has.map(m => m.id)])];
+        else if (mode === 'none' && good.length) { kept = true; return change(); }
+        else { if (mode === 'missing' || mode === 'replace') { known = await knownAt(w, id); there = alreadyThere(list, good, known); had = { ...had, there: [...there] }; } a = { key: newKey(), at: -1, base: has.map(m => m.id), todo: list.map((_, i) => i).filter(i => !there.has(i)), got: [] }; }
+        if (mode === 'replace') { ids = await replacePictures(c, w, id, list, there, all, has); await change(); } else {
+          // The pictures are had first: a picture that cannot be read stops the step before anything is changed.
+          const left = a.todo.filter(i => !a!.got.some(g => g[0] === i)), media = new Map((await mediaFor(c, w, list, left)).map((m, n) => [left[n], m])); await change(); ids = await addPictures(c, w, id, list, a, had, media, signal);
+        }
+        await c.save?.({ ...had, adding: undefined, done: [...ids] }); await remember(w, id, list, new Map([...there, ...ids]), mode === 'replace' ? [] : has.map(m => m.id), known).catch(() => undefined);
+      });
     }
-    let pictureResult: PictureResult | undefined; if (ids.length) try { pictureResult = await settlePictures(c, w, id, ids); } catch (e: any) { throw new Error(`Product ${short(id)} was changed and its pictures were sent, but not whether they arrived: ${e.message}`); }
+    let pictureResult: PictureResult | undefined; if (ids.size || there.size) try { pictureResult = await settlePictures(c, w, id, list, ids, there); } catch (e: any) { throw new Error(`Product ${short(id)} was changed and its pictures were sent, but not whether they arrived: ${e.message}`); }
     return { out: { ...shapeProduct((await w.ask('product', ASK.product, { id })).product), ...(pictureResult ? { pictureResult } : {}) }, note: `Product ${short(id)} changed${pictureResult ? told(pictureResult) : ''}${kept ? '; the pictures are left as they are, because it has some' : ''}` };
   },
   'set stock': (c, w) => oneStock(c, w, false), 'change stock': (c, w) => oneStock(c, w, true),
@@ -483,9 +524,10 @@ export const shopifyActivities: Activity[] = [
       F('payment', 'Payment', 'text', '', { tpl: true, ...when('op', 'list orders'), help: 'paid, pending, authorized, partially_paid, partially_refunded, refunded, voided; several with commas. Empty = all.' }), F('delivery', 'Delivery', 'text', '', { tpl: true, ...when('op', 'list orders'), help: 'unfulfilled, partial, fulfilled, on_hold; several with commas. Empty = all.' }), F('statuses', 'Status', 'text', '', { tpl: true, ...when('op', 'list products'), help: 'active, draft, archived; several with commas. Empty = all.' }), F('from', 'From', 'text', '', { tpl: true, ...when('op', 'list orders', 'list checkouts'), help: 'Made at or after this time, such as 2027-01-31.' }), F('to', 'To', 'text', '', { tpl: true, ...when('op', 'list orders') }),
       F('items', 'Items (JSON)', 'code', '', { tpl: true, ...when('op', 'create order', 'send order'), placeholder: '[{ "sku": "TEA-1", "quantity": 2 }]', help: 'New order: a row for each product, with sku, variantId or productId, and quantity; or name and price for something that is not in the shop. Mark as sent: empty = everything that is left.' }), F('customerId', 'Customer id', 'text', '', { tpl: true, ...when('op', 'create order') }),
       F('name', 'Name', 'text', '', { tpl: true, ...when('op', 'create product', 'update product') }), F('productStatus', 'Status', 'select', 'DRAFT', { ...when('op', 'create product'), options: ['DRAFT', 'ACTIVE'], optionLabels: { DRAFT: 'Draft', ACTIVE: 'Active' } }), F('newStatus', 'Set status', 'select', '', { ...when('op', 'update product'), options: ['', 'DRAFT', 'ACTIVE', 'ARCHIVED'], optionLabels: { '': 'Leave as is', DRAFT: 'Draft', ACTIVE: 'Active', ARCHIVED: 'Archived' } }), F('price', 'Price', 'text', '', { tpl: true, ...when('op', 'create product', 'update product'), help: 'With a point: 450.00.' }), F('regularPrice', 'Regular price', 'text', '', { tpl: true, ...when('op', 'update product'), help: 'Shown crossed out beside a lower Price.' }), F('quantity', 'Quantity', 'text', '', { tpl: true, ...when('op', 'create product', ...STOCK), help: 'Set the stock: the new number. Add to the stock: how many more; -2 takes two away.' }), F('location', 'Location', 'text', '', { tpl: true, ...when('op', 'create product', 'update many', ...STOCK), help: 'Its name or id. Empty when the shop has one.' }), F('description', 'Description', 'textarea', '', { tpl: true, ...when('op', 'create product', 'update product') }),
-      F('pictures', 'Pictures', 'code', '', { tpl: true, ...when('op', 'create product', 'update product'), placeholder: '[{ "src": "https://cdn.example.com/assam.jpg", "alt": "Assam tea, 250 g" }]', help: 'One address or file, a list, or rows with src and alt. The pictures of a WooCommerce product can go in as they are, such as {{input.images}}. Shopify fetches an https address itself. A file on this server, or an address under Download from, is uploaded by SutraFlow. Up to 20.' }),
+      F('pictures', 'Pictures', 'code', '', { tpl: true, ...when('op', 'create product', 'update product'), placeholder: '[{ "src": "https://cdn.example.com/assam.jpg", "alt": "Assam tea, 250 g" }]', help: 'One address or file, a list, or rows with src, alt and sku. The first one is the main picture. With sku the picture is also shown for that variation. The pictures of a WooCommerce product can go in as they are, such as {{input.images}}. Shopify fetches an https address itself. A file on this server, or an address under Download from, is uploaded by SutraFlow. Up to 250.' }),
       F('downloadFrom', 'Download from', 'text', '', { vars: true, ...when('op', 'create product', 'update product'), placeholder: 'http://127.0.0.1:8180/shop/wp-content/uploads/', help: 'The beginnings of addresses that SutraFlow downloads itself and uploads to Shopify, for a shop that Shopify cannot reach, such as one on your own network. Several with commas. Only these are downloaded, and a project property may hold them.' }),
-      F('picturesWhen', 'Add pictures', 'select', 'none', { ...when('op', 'update product'), options: ['none', 'always'], optionLabels: { none: 'Only when it has none yet', always: 'Always' }, help: 'Pictures are added, never replaced. Only when it has none yet: the step can run again without making copies. Videos do not count as pictures.' }),
+      F('picturesWhen', 'When it has pictures', 'select', 'none', { ...when('op', 'update product'), options: Object.keys(PICTURES_WHEN), optionLabels: PICTURES_WHEN, help: 'For a product that has pictures already. Add the missing ones: a picture that is there is known by its address or its file name. Replace all: the product then has exactly the pictures of the list, in that order; its videos stay.' }),
+      F('allowReplace', 'Allow replacing pictures', 'bool', false, { ...when('picturesWhen', 'replace'), help: 'Pictures that are not in the list are removed from the product. It cannot be undone.' }),
       F('picturesWait', 'Wait for pictures (seconds)', 'number', 60, { ...when('op', 'create product', 'update product'), help: 'Shopify takes a picture first and reads it afterwards. The step waits this long for the result and gives it as pictureResult. 0 = do not wait. Up to 600.' }),
       F('rows', 'Rows (JSON)', 'code', '{{input.rows}}', { tpl: true, ...when('op', 'update many'), help: 'A list with sku (or variantId) and stock, price or regularPrice. A row that fails does not stop the others; see failed.' }),
       F('email', 'Email', 'text', '', { tpl: true, ...when('op', 'create order', 'update order', 'save customer') }), F('phone', 'Phone', 'text', '', { tpl: true, ...when('op', 'save customer'), help: 'With + and the country.' }), F('firstName', 'First name', 'text', '', { tpl: true, ...when('op', 'create order', 'save customer') }), F('lastName', 'Last name', 'text', '', { tpl: true, ...when('op', 'create order', 'save customer') }), F('shipping', 'Delivery address (JSON)', 'code', '', { tpl: true, ...when('op', 'create order', 'update order'), placeholder: '{ "firstName": "Asha", "address1": "12 Mall Road", "city": "Lucknow", "state": "UP", "postcode": "226001", "country": "IN" }' }), F('billing', 'Billing address (JSON)', 'code', '', { tpl: true, ...when('op', 'create order') }),
@@ -494,7 +536,7 @@ export const shopifyActivities: Activity[] = [
       F('allowDelete', 'Allow deleting', 'bool', false, { ...when('op', 'delete'), help: 'It cannot be undone. Gentler: cancel an order, or set a product to archived.' }), F('query', 'Query', 'code', '{ shop { name } }', { tpl: true, ...when('op', 'query'), help: `GraphQL Admin API, version ${SHOPIFY_VERSION}.` }), F('variables', 'Variables (JSON)', 'code', '', { tpl: true, ...when('op', 'query') }), F('fields', 'More fields (JSON)', 'code', '', { tpl: true, group: 'More', ...when('op', 'create order', 'update order', 'create product', 'update product', 'save customer'), help: 'Any other field of the Shopify API, by its name there. It counts before the fields above.' }), F('limit', 'At most', 'number', 50, { vars: true, ...when('op', ...LISTS), help: 'How many to read, up to 5,000.' }),
     ],
     outputHint: { ...ORDER, ...PRODUCT, ...CUSTOMER, count: 0, more: false, created: true, sent: true, cancelled: true, refundId: '', amount: 0, already: false, found: true, link: '', orders: [ORDER], products: [PRODUCT], customers: [CUSTOMER], checkouts: [CHECKOUT], locations: [{ id: '', name: '', active: true }], location: '', failed: [{ row: 1, sku: '', error: '' }], failedCount: 0, rows: [{ row: 1, sku: '', ok: true, error: '' }], deleted: true, data: {} },
-    designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Shopify shop']), ...(cfg.op === 'refund' && !String(cfg.atMost ?? '').trim() ? ['At most is not set: the highest amount that may be given back'] : []), ...(cfg.op === 'delete' && cfg.allowDelete !== true ? ['Allow deleting is off'] : []), ...(cfg.op === 'create order' && !String(cfg.items || '').trim() ? ['Items is empty'] : []), ...(cfg.op === 'create product' && !String(cfg.name || '').trim() ? ['Name is not set'] : [])],
+    designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Shopify shop']), ...(cfg.op === 'refund' && !String(cfg.atMost ?? '').trim() ? ['At most is not set: the highest amount that may be given back'] : []), ...(cfg.op === 'update product' && cfg.picturesWhen === 'replace' && String(cfg.pictures || '').trim() && !cfg.allowReplace ? ['Allow replacing pictures is off'] : []), ...(cfg.op === 'delete' && cfg.allowDelete !== true ? ['Allow deleting is off'] : []), ...(cfg.op === 'create order' && !String(cfg.items || '').trim() ? ['Items is empty'] : []), ...(cfg.op === 'create product' && !String(cfg.name || '').trim() ? ['Name is not set'] : [])],
     execute: async c => { const op = String(c.raw('op') || 'list orders'), todo = Object.hasOwn(run, op) ? run[op] : undefined; if (!todo) throw new Error(`Unknown operation: ${op}`); const w = shopifyClient(requireResource(c.raw('connection'), 'shopify', 'Shopify shop'), (n, x) => c.secret(n, x), c.signal), out = await todo(c, w); for (const m of w.missing) c.log('warn', `Some fields are empty, because the app may not read them: ${m}`); return out; },
   },
   {
