@@ -70,8 +70,8 @@ const FILES = [
   'tools/migrate-to-postgres.mjs', 'tools/migrate-to-postgres.cmd', 'tools/migrate-to-postgres.sh',
   `docs/releases/${VERSION}-packages.md`,
 ];
-// A local settings file with a secret (the sample website's config.local.php) is never shipped.
-const skip = rel => /(^|\/)(node_modules|\.git)(\/|$)/.test(rel) || /\.(log|map)$/.test(rel) || /(^|\/)config\.local\.php$/.test(rel);
+// A local settings file with a secret (the sample website's config.local.php) or with the settings of this machine (sutraflow.env) is never shipped.
+const skip = rel => /(^|\/)(node_modules|\.git)(\/|$)/.test(rel) || /\.(log|map)$/.test(rel) || /(^|\/)config\.local\.php$/.test(rel) || /(^|\/)sutraflow\.env$/.test(rel);
 
 const files = [];
 const walk = rel => {

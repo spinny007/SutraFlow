@@ -43,10 +43,11 @@ Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/su
 | Shopify, *update product* with *Always*: a picture could be there twice when its mark and the answer were both lost | The step took the missing mark for a picture that never arrived | When a new picture could be its own, it stops instead of sending again |
 | Shopify: a product with 3 of its 5 pictures stayed without the other two, or got all five again | There were only the choices none and all | *Add the missing ones* |
 | Shopify: more than 20 pictures stopped the step | The limit was 20 for one product | The limit is 250 |
+| Release packages built on a developer's computer contained the file `deploy/laragon/sutraflow.env` with the settings of that computer. The packages on GitHub never had it | The builder took every file of the folder | It is left out |
 
 ## 2.3.5 release gate
 
-- GATE
+- Full suite, with PostgreSQL and MySQL: 1353 results, 1336 passed, 17 skipped (they need servers of their own), none failed.
 - **Shopify** was tried with a real shop: adding the missing ones, by what was kept and by file name; replacing with the same picture staying the same one, and variations and prices untouched; a picture for a variation; 25 pictures in one step; and answers that were cut off before and after the shop had the request.
 - **WooCommerce** was tried with a real shop (11.4.1): creating with pictures, adding the missing ones, replacing, pictures for a variation in both ways, and an address without a picture.
 - **Not tested with the real service**: two pictures that fit after a lost answer (stand-in only), and the lock with two engines (two steps on one engine only).

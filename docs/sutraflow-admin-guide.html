@@ -341,6 +341,12 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table></div>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.5: pictures of products</p>
+<ul>
+<li>You can upgrade to 2.3.5 directly from 2.1.0 or later. No table changes since 2.3.4. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>In a cluster</strong>, upgrade all engines before anybody deploys a Sutra that uses the new picture fields of Shopify or WooCommerce. The lock that lets one step at a time change the pictures of a product works only between engines of this version.</li>
+<li>Sutras that add pictures to Shopify products keep their choice. In the designer, <em>Add pictures</em> is now called <em>When it has pictures</em>.</li>
+</ul>
 <p class="h">Upgrading to 2.3.4: loops and retries</p>
 <ul>
 <li>You can upgrade to 2.3.4 directly from 2.1.0 or later. <strong>Tables change</strong>: the upgrade adds columns and one table. If you come from a version before 2.3.1, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
