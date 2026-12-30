@@ -58,6 +58,7 @@ const site = http.createServer((req, res) => {
   if (p === '/form') return say(page('Form', `<form onsubmit="document.title='Sent '+q.value+' '+s.value;return false"><input id=q value=old><select id=s><option>Small<option value=L>Large</select></form><a id=t target=_blank href="/shop?p=3">x</a><script>alert('hello')</script>`));
   if (p === '/spoof') return say(page('Spoof', '<p id=a>true text</p><script>Element.prototype.getAttribute=()=>"wrong";JSON.stringify=()=>"wrong";document.querySelectorAll=()=>[]</script>'));
   if (p === '/shop') return say(page(`Shop ${n}`, `<h1>Our teas</h1><p>Hello <b>you</b>, <a href="/about">about us</a>.</p><ul><li>one<li>two</ul><table><tr><th>Tea<th>Price<tr><td>A|B<td>10</table><p style="display:none">hidden words</p><div id=l></div>${n < 3 ? `<a rel=next href="/shop?p=${n + 1}">Next</a>` : ''}<script>setTimeout(()=>{l.innerHTML=[1,2].map(i=>'<div class=product data-id='+(${n}*10+i)+'><span class=name>Tea '+(${n}*10+i)+'</span><a href="/t/'+i+'">more</a></div>').join('')},150)</script>`));
+  if (p === '/late') return say(page('Late', `<div id=l></div>${n < 3 ? `<a rel=next href="/late?p=${n + 1}">Next</a>` : ''}<script>setTimeout(()=>{if(${n}<3)l.innerHTML='<p class=late>Tea ${n}</p>'},${n === 1 ? 0 : 1800})</script>`));
   if (p === '/buttons') return say(page('Buttons', `<div id=l class=row>1</div><button id=n onclick="let v=+l.textContent+1;setTimeout(()=>{l.textContent=v;if(v==3)n.disabled=true},50)">Next</button>`));
   say(page('Home', `<a href="/a#1">A</a><a href="/a#2">again</a><a href="https://other.example/">O</a><a href="mailto:a@b.c">M</a>`));
 });
@@ -115,6 +116,8 @@ test('a table over several pages, by links and by a button that is used up', rea
   const r = await good(all); assert.deepEqual([r.count, r.pages, r.truncated], [6, 3, false]); assert.deepEqual(r.rows[2], { name: 'Tea 21', link: `http://${at}/t/1`, id: '21', none: '' });
   const [few, max, b] = await Promise.all([good({ ...all, maxPages: 2 }), good({ ...all, max: 3 }), good({ url: '/buttons', op: 'rows', row: '.row', columns: [{ k: 'n', v: '' }, { k: 'c', v: '@class' }], next: '#n', maxPages: 9 })]);
   assert.deepEqual([few.count, few.pages, few.truncated], [4, 2, true]); assert.deepEqual([max.count, max.truncated], [3, true]); assert.deepEqual([b.pages, b.rows.map((x: Any) => x.c)], [3, ['row', 'row', 'row']]);
+  // 2.3.3: the second page draws its rows 1.8 seconds late, and the third has none. Before, the late rows were missing without a word.
+  const late = await good({ url: '/late', op: 'rows', row: '.late', columns: [{ k: 't', v: '' }], next: 'a[rel=next]' }); assert.deepEqual([late.rows.map((x: Any) => x.t), late.pages], [['Tea 1', 'Tea 2'], 3]);
 });
 
 test('type, choose, press and click; a window of the page does not stop it; a value cannot add an action', real, async () => {

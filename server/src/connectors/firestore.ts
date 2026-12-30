@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 2.3.0
+ * File version: 2.3.3
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -44,11 +44,16 @@ export function condition(key: string, value: unknown, written = false): Json {
 
 export function firestoreClient(r: Resource, secret: Secret, signal?: AbortSignal) {
   const sa = firebaseAccount(r, secret), db = String(r.config.database || '').trim() || '(default)', at = `${String(r.config.apiBase || 'https://firestore.googleapis.com').replace(/\/+$/, '')}/v1/`, name = `projects/${sa.project_id}/databases/${db}/documents`; let clock = 0;
+  /** What to do when the database is not there: Google knows the names of those that are (2.3.3). */
+  const others = async () => {
+    let names: string[] = []; try { const a = await httpCall({ method: 'GET', url: `${at}projects/${sa.project_id}/databases`, headers: { authorization: `Bearer ${await firebaseToken(r, sa, signal)}` }, timeoutMs: Math.min(10000, timeoutOf(r, 30000)), signal, parse: 'json' }); if (a.status < 400) names = (a.body?.databases || []).map((d: any) => String(d.name || '').split('/').pop()).filter(Boolean); } catch { /* the message without names is still right */ }
+    return names.length ? `It has ${names.length > 1 ? 'databases' : 'a database'} named ${names.slice(0, 10).join(', ')}: enter ${names.length > 1 ? 'one of them' : 'this name'} under Firestore database in the connection` : 'Create it in the Firebase console, or enter its name in the connection';
+  };
   const call = async (what: string, method: string, route: string, body?: unknown, safe = method === 'GET'): Promise<{ status: number; body: any }> => {
     const a = await httpCall({ method, url: at + route, headers: { authorization: `Bearer ${await firebaseToken(r, sa, signal)}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), timeoutMs: timeoutOf(r, 30000), signal, parse: 'json', retryConnect: true, retryReset: safe });
     if (a.headers.date) clock = Date.parse(a.headers.date) || clock;
     if (a.status < 400) return a; const f = googleFault(a.body);
-    if (a.status === 404 && /^The database .*does not exist/i.test(f.message)) throw new Error(`Firestore ${what}: project ${sa.project_id} has no Firestore database ${db}. Create it in the Firebase console, or enter its name in the connection`);
+    if (a.status === 404 && /^The database .*does not exist/i.test(f.message)) throw new Error(`Firestore ${what}: project ${sa.project_id} has no Firestore database ${db}. ${await others()}`);
     if (a.status === 404 && method === 'GET') return a;
     throw Object.assign(new Error(`Firestore ${what} failed (${a.status}${f.status ? `, ${f.status}` : ''}): ${f.message}`), { status: a.status, code: f.status });
   };

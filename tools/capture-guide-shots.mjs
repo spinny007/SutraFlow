@@ -34,10 +34,12 @@ const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=web the step Web page and what it read (needs a browser, and the gateway of a server of your own);
 // --only=refund a refund that the account cannot pay (needs a server whose Razorpay is a stand-in with a low balance);
 // --only=shop an order of a Shopify shop marked as sent, and its status in Firestore (nothing is called).
+// --only=google the connection and the steps for Google Sheets and Drive (needs a server that signs in the connection Shop Google
+// account by itself, and SUTRA_GUIDE_SHEET with the ID of a sheet with the columns sku, product, price and stock);
 // --only=board a ticket and the figures of a monday.com board (needs a server whose monday.com is a stand-in).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund|board|shop)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web, refund, board or shop.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund|board|shop|google)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web, refund, board, shop or google.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -644,6 +646,35 @@ async function main() {
         await open('Tickets in figures', 'Overview'); await shot('monday-report'); await run('Overview'); await shot('monday-report-result');
       } finally { await go('#designer'); await removeProject(project); }
     };
+    // Google Sheets and Drive: the connection, a row for each order, the sheet read, a file saved and a folder watched.
+    const googleShots = async () => {
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea shop sheets' });
+        await call('PUT', '/api/projects/' + p.id, { ...p, config: { ...p.config, variables: [{ name: 'GOOGLE_CLIENT_SECRET', type: 'secret', value: '' }, { name: 'SHOP_SHEET', type: 'string', value: ${JSON.stringify(process.env.SUTRA_GUIDE_SHEET || '')} }, { name: 'REPORTS_FOLDER', type: 'string', value: 'example' }] } });
+        await call('PUT', '/api/projects/' + p.id + '/variables/GOOGLE_CLIENT_SECRET/secret', { secretValue: 'only-for-the-picture', create: true });
+        const c = await call('POST', '/api/resources', { project_id: p.id, kind: 'oauthApp', name: 'Shop Google account', config: { provider: 'google', clientId: '123456789012-example.apps.googleusercontent.com', clientSecretSecret: '{{gv.GOOGLE_CLIENT_SECRET}}', scopes: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive' } });
+        const n = (id, type, name, x, y, config) => ({ id, type, name, x, y, config }), flow = (name, nodes) => call('POST', '/api/flows', { projectId: p.id, doc: { name, nodes, edges: nodes.slice(1).map((x, i) => ({ id: 'e' + i, from: nodes[i].id, port: nodes[i].type === 'googleDriveTrigger' ? 'added' : 'out', to: x.id })) } });
+        await flow('New product to the sheet', [n('s', 'start', 'Product', 60, 200, { payload: JSON.stringify({ items: [{ sku: 'SO-5', product: 'Masala chai', price: 180, stock: 40 }] }, null, 2) }), n('g', 'googleSheets', 'Add a row', 400, 200, { connection: c.id, op: 'append', spreadsheetId: '{{gv.SHOP_SHEET}}', range: 'Sheet1!A1:D', header: true, rows: '{{input.items}}', valueInput: 'USER_ENTERED' }), n('l', 'log', 'Note it', 740, 200, { message: 'Row {{input.updatedRange}}' })]);
+        await flow('Stock from the sheet', [n('s', 'start', 'Start', 60, 200, { payload: '{}' }), n('g', 'googleSheets', 'Read the stock', 400, 200, { connection: c.id, op: 'read', spreadsheetId: '{{gv.SHOP_SHEET}}', range: 'Sheet1!A1:D', header: true }), n('d', 'googleDrive', 'Get it as CSV', 740, 200, { connection: c.id, op: 'export', fileId: '{{gv.SHOP_SHEET}}', exportAs: 'text/csv', saveTo: 'step output' }), n('l', 'log', 'Note it', 1080, 200, { message: '{{input.size}} bytes' })]);
+        await flow('Report to Drive', [n('s', 'start', 'Report', 60, 200, { payload: JSON.stringify({ day: '2026-12-30', csv: 'sku,sold' }, null, 2) }), n('d', 'googleDrive', 'Save the report', 400, 200, { connection: c.id, op: 'upload', folderId: '{{gv.REPORTS_FOLDER}}', name: 'sales-{{trigger.day}}.csv', from: 'content', content: '{{trigger.csv}}', encoding: 'text', mimeType: 'text/csv', convert: false, overwrite: true })]);
+        await flow('Watch a folder', [n('t', 'googleDriveTrigger', 'New file in Drive', 60, 200, { connection: c.id, folderId: 'ID of the folder', mimeType: 'any', pollSeconds: 60 }), n('l', 'log', 'Note it', 460, 200, { message: 'New file: {{input.name}}' })]);
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      const fit = `document.querySelector('.react-flow__controls-fitview')?.click(); await wait(900);`;
+      const open = (flow, step, on) => js(`${H} if (!await openFlow('${flow}')) throw new Error('No Sutra'); document.querySelector('.react-flow__controls-fitview')?.click(); await wait(800); node('${step}').querySelector('.anode').click(); await wait(500); tab('${on}').click(); await wait(700); ${fit}`);
+      const run = step => js(`${H} btn('▶ Test')?.click(); for (let i = 0; i < 80 && !/Test run: (done|failed)/.test(document.body.innerText); i++) await wait(300); if (!/Test run: done/.test(document.body.innerText)) throw new Error('The test run did not finish'); await wait(400); node('${step}').querySelector('.anode').click(); await wait(400); tab('Output').click(); await wait(900); ${fit}`);
+      try {
+        await sleep(2500); await go('?google#designer'); await open('New product to the sheet', 'Add a row', 'Input'); await shot('google-sheets-append'); await run('Add a row'); await shot('google-sheets-append-result');
+        await open('Stock from the sheet', 'Read the stock', 'General'); await run('Read the stock'); await shot('google-sheets-result');
+        // The ID of the sheet does not belong into a picture.
+        await js(`${H} node('Get it as CSV').querySelector('.anode').click(); await wait(400); tab('Output').click(); await wait(700);
+          const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.data.includes('${process.env.SUTRA_GUIDE_SHEET}')) w.currentNode.data = 'ID of the sheet';`); await shot('google-drive-result');
+        await open('Report to Drive', 'Save the report', 'Input'); await shot('google-drive-upload');
+        await open('Watch a folder', 'New file in Drive', 'General'); await shot('google-drive-trigger');
+        await go('?google#resources');
+        await js(`${H} [...document.querySelectorAll('.list li button')].find(b => b.textContent.trim().startsWith('OAuth'))?.click(); await wait(700); [...document.querySelectorAll('button')].find(b => b.textContent.includes('Shop Google account'))?.click(); await wait(1500);`); await shot('google-connection');
+      } finally { await go('#designer'); await removeProject(project); }
+    };
     // An order of a Shopify shop marked as sent, and its status for the app of the customer. Nothing is called.
     const shopShots = async () => {
       const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
@@ -662,6 +693,7 @@ async function main() {
     };
     if (ONLY === 'shop') { await shopShots(); ws.close(); return; }
     if (ONLY === 'board') { await boardShots(); ws.close(); return; }
+    if (ONLY === 'google') { await googleShots(); ws.close(); return; }
     if (ONLY === 'web') { await webShots(); ws.close(); return; }
     if (ONLY === 'refund') { await refundShots(); ws.close(); return; }
     if (ONLY === 'answers') { await answerShots(); ws.close(); return; }

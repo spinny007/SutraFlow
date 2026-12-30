@@ -352,7 +352,7 @@ async function withItems<R>(s: SourceRow, signal: AbortSignal, use: (items: Item
       const files: any[] = [];
       let token = '';
       for (let page = 0; page < 100; page++) {
-        const query: Record<string, string> = { q: `'${String(c.folderId || 'root').replace(/'/g, "\\'")}' in parents and trashed = false`, fields: 'nextPageToken, files(id, name, mimeType, modifiedTime, size, webViewLink)', pageSize: '200' };
+        const query: Record<string, string> = { q: `'${String(c.folderId || 'root').replace(/'/g, "\\'")}' in parents and trashed = false`, fields: 'nextPageToken, files(id, name, mimeType, modifiedTime, size, webViewLink)', pageSize: '200', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' };
         if (token) query.pageToken = token;
         const b = (await apiCall(conn!.id, { method: 'GET', url: G, query, signal })).body;
         files.push(...(b.files || []));
@@ -366,10 +366,10 @@ async function withItems<R>(s: SourceRow, signal: AbortSignal, use: (items: Item
           // Google Docs, Sheets and Slides are exported as text; other files are downloaded and read.
           const native = String(f.mimeType).startsWith('application/vnd.google-apps.');
           const res = native ? await apiCall(conn!.id, { method: 'GET', url: `${G}/${f.id}/export`, query: { mimeType: f.mimeType.endsWith('spreadsheet') ? 'text/csv' : 'text/plain' }, parse: 'buffer', signal })
-            : await apiCall(conn!.id, { method: 'GET', url: `${G}/${f.id}`, query: { alt: 'media' }, parse: 'buffer', signal });
+            : await apiCall(conn!.id, { method: 'GET', url: `${G}/${f.id}`, query: { alt: 'media', supportsAllDrives: 'true' }, parse: 'buffer', signal });
           if (res.status >= 400) throw new Error(`${f.name}: Google Drive answered ${res.status}`);
           tooBig(f.name, res.buffer!.length, c);
-          const r = native ? { text: res.buffer!.toString('utf8') } : await documentText(res.buffer!, { name: f.name, contentType: f.mimeType });
+          const r = native ? { text: res.buffer!.toString('utf8').replace(/^\uFEFF/, '') } : await documentText(res.buffer!, { name: f.name, contentType: f.mimeType });
           return { text: r.text, meta: { file: f.name, url: f.webViewLink || '', modified: f.modifiedTime } };
         },
       })));

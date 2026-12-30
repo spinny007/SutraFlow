@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 2.2.7
+ * File version: 2.3.3
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -20,7 +20,7 @@ import { registerListener } from '../listeners.js';
 import { F, isObj, listOf, parseJsonText, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { siteUrl } from './cms.js';
+import { CA_HELP, siteAgent, siteUrl } from './cms.js';
 import { type Change, readPosition, savePosition, ServiceLimit, watchChanges } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
@@ -41,6 +41,7 @@ export const WOO_KIND: ResourceKind = {
     F('key', 'Consumer key', 'text', '', { help: 'WooCommerce > Settings > Advanced > REST API. Read is enough for lists and the trigger; Read/Write to change something. Begins with ck_.' }),
     F('secret', 'Consumer secret', 'secret', '', { help: 'Shown once, when the key is made. Begins with cs_.' }),
     F('webhookSecret', 'Webhook secret', 'secret', '', { help: 'Only for a trigger that the shop tells at once: a long random text of your own, typed again as the Secret of the webhook in WooCommerce > Settings > Advanced > Webhooks.' }),
+    F('caPem', 'CA certificate', 'code', '', { vars: true, help: CA_HELP }),
     timeoutField(60000, CALL_HELP),
   ],
 };
@@ -62,7 +63,7 @@ const plainLinks = new Set<string>();
 const ahead = new Map<string, number>();
 
 export function wooClient(r: Resource, secret: Secret, signal?: AbortSignal) {
-  const site = siteUrl(r.config.url), key = String(r.config.key || '').trim(), hidden = String(secret(r.config.secret, 'Consumer secret')).trim();
+  const site = siteUrl(r.config.url), key = String(r.config.key || '').trim(), hidden = String(secret(r.config.secret, 'Consumer secret')).trim(), dispatcher = siteAgent(r);
   if (!key) throw new Error('Consumer key is not set on the WooCommerce connection');
   const hide = (s: string) => (hidden.length > 6 ? s.split(hidden).join('***') : s);
   // A WordPress user with an application password works too; only keys of the shop can sign.
@@ -78,11 +79,13 @@ export function wooClient(r: Resource, secret: Secret, signal?: AbortSignal) {
     const base = plain ? `${site}/` : `${site}/wp-json${route}`;
     let params: Record<string, string> = plain ? { rest_route: route } : {};
     for (const [k, v] of Object.entries(o.query || {})) if (v !== undefined && v !== null && v !== '') params[k] = String(v);
-    if (sign) params = signed(method, base, params, key, hidden);
+    // WooCommerce checks the signature against its home address followed by what the request adds to it. At ?rest_route=
+    // the request adds nothing, so the address is signed without the closing slash that the request itself carries.
+    if (sign) params = signed(method, plain ? site : base, params, key, hidden);
     const query = Object.entries(params).map(([k, v]) => `${enc(k)}=${enc(v)}`).join('&');
     try {
       return await httpCall({
-        method, url: query ? `${base}?${query}` : base, timeoutMs: timeoutOf(r, 60000), signal, parse: 'auto',
+        dispatcher, method, url: query ? `${base}?${query}` : base, timeoutMs: timeoutOf(r, 60000), signal, parse: 'auto',
         // Asking may be repeated when the connection breaks. A change is not: the shop may have made it already.
         retryConnect: true, retryReset: method === 'GET',
         headers: { accept: 'application/json', 'user-agent': 'SutraFlow', ...(sign ? {} : { authorization: `Basic ${Buffer.from(`${key}:${hidden}`).toString('base64')}` }), ...(o.json === undefined ? {} : { 'content-type': 'application/json' }) },
@@ -145,7 +148,7 @@ export const shapeOrder = (o: any) => ({
 export const shapeProduct = (p: any) => ({
   id: p.id, parentId: p.parent_id || null, type: p.type || '', name: p.name || '', sku: p.sku || '', status: p.status || '', price: money(p.price), regularPrice: money(p.regular_price), salePrice: money(p.sale_price),
   managed: p.manage_stock === true || p.manage_stock === 'parent', stock: p.stock_quantity ?? null, inStock: p.stock_status !== 'outofstock', lowStockAt: p.low_stock_amount ?? null,
-  url: p.permalink || '', image: p.images?.[0]?.src || p.image?.src || '', categories: (p.categories || []).map((x: any) => x.name), createdAt: time(p.date_created_gmt), modifiedAt: time(p.date_modified_gmt),
+  url: p.permalink || '', image: p.images?.[0]?.src || p.image?.src || '', images: (p.images || (p.image ? [p.image] : [])).filter((x: any) => x?.src).map((x: any) => ({ src: x.src, alt: x.alt || '' })), categories: (p.categories || []).map((x: any) => x.name), createdAt: time(p.date_created_gmt), modifiedAt: time(p.date_modified_gmt),
 });
 const shapeCustomer = (u: any) => ({ id: u.id, name: words(u.first_name, u.last_name) || u.username || '', firstName: u.first_name || '', lastName: u.last_name || '', email: u.email || '', phone: u.billing?.phone || '', company: u.billing?.company || '', paying: !!u.is_paying_customer, billing: u.billing || {}, shipping: u.shipping || {}, createdAt: time(u.date_created_gmt) });
 const shapeCoupon = (x: any) => ({ id: x.id, code: x.code || '', type: x.discount_type || '', amount: money(x.amount), used: x.usage_count || 0, limit: x.usage_limit ?? null, expiresAt: time(x.date_expires_gmt), description: x.description || '' });
@@ -328,7 +331,7 @@ function person(c: ExecCtx): Json {
 const conn = F('connection', 'WooCommerce shop', 'resource', '', { resourceKind: 'woocommerce' });
 const LISTS = ['list orders', 'list products', 'list customers', 'list coupons'], PLACED = ['get product', 'update product', 'set stock'];
 const ORDER = { id: 0, number: '', status: '', createdAt: '', modifiedAt: '', paidAt: '', completedAt: '', currency: '', total: 0, tax: 0, shippingTotal: 0, discount: 0, customerId: 0, customer: '', email: '', phone: '', billing: {}, shipping: {}, payment: '', note: '', coupons: [''], fields: {}, items: [{ id: 0, productId: 0, variationId: 0, sku: '', name: '', quantity: 1, price: 0, total: 0 }] };
-const PRODUCT = { parentId: 0, type: '', name: '', sku: '', price: 0, regularPrice: 0, salePrice: 0, managed: true, stock: 0, inStock: true, lowStockAt: 0, url: '', image: '', categories: [''] };
+const PRODUCT = { parentId: 0, type: '', name: '', sku: '', price: 0, regularPrice: 0, salePrice: 0, managed: true, stock: 0, inStock: true, lowStockAt: 0, url: '', image: '', images: [{ src: '', alt: '' }], categories: [''] };
 const STATUSES = 'Names of the shop, separated by commas: pending, processing, on-hold, completed, cancelled, failed.';
 
 export const wooActivities: Activity[] = [

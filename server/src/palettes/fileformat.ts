@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 1.7.5
+ * File version: 2.3.3
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -333,8 +333,10 @@ export function buildContent(c: { raw(k: string): any; v(k: string): any }, sche
   const enc = c.raw('encoding') || 'utf-8';
   const eol = c.raw('lineEnding') === 'CRLF' ? '\r\n' : '\n';
   if (fmt === 'base64 (binary)') return Buffer.from(String(c.v('content') ?? ''), 'base64');
-  if (fmt === 'text') { const v = c.v('content'); return encode(typeof v === 'string' ? v : JSON.stringify(v, null, 2), enc); }
-  if (fmt === 'JSON') return encode(JSON.stringify(c.v('data'), null, 2), enc);
+  // Nothing at all is a mistake in the mapping, not an empty file (2.3.3). An empty text still gives an empty file.
+  const nothing = (k: string, what: string) => { const raw = c.raw(k); return new Error(`${what} is empty: ${typeof raw === 'string' && raw.trim() ? `${raw.trim().slice(0, 200)} found no value` : 'nothing is mapped to it'}`); };
+  if (fmt === 'text') { const v = c.v('content'); if (v === undefined) throw nothing('content', 'Content'); return encode(typeof v === 'string' ? v : JSON.stringify(v, null, 2), enc); }
+  if (fmt === 'JSON') { const v = c.v('data'); if (v === undefined) throw nothing('data', 'Data'); return encode(JSON.stringify(v, null, 2), enc); }
   if (fmt === 'XML') {
     const d = c.v('data');
     const doc = isObj(d) && Object.keys(d).length === 1 && !c.raw('xmlRoot') ? d : { [c.raw('xmlRoot') || 'root']: d };

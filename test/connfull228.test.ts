@@ -55,7 +55,8 @@ test('no more connections allowed: every run ends well, no step fails or runs tw
     assert.equal(Number(q.get<any>('select count(*) n from tasks where claim > 1 or attempt > 1 or error is not null')!.n), 0, 'no step again');
     assert.equal(Number(q.get<any>('select count(*) n from tasks')!.n), 240);
     assert.ok(poolFigures.total >= 1 && poolFigures.total <= 3, `${poolFigures.total} connections in the pool`);
-    const told = said.filter(x => /PostgreSQL allows no more connections/.test(x)); assert.equal(told.length, 1, said.join('\n')); assert.match(told[0], /goes on with [1-3] of its 8 connections/);
+    // Windows may lose the refusal of the server and only show the cut; both are told, once.
+    const told = said.filter(x => /PostgreSQL (allows no more connections|closed a new connection at once)/.test(x)); assert.equal(told.length, 1, said.join('\n')); assert.match(told[0], /goes on with [1-3] of its 8 connections/);
     const p = (await readConnections())!; assert.deepEqual([p.limitedBy, p.allowed, p.needed, p.level], ['account', 4, 10, 'red']); connectionPlan();
   } finally { console.error = was; }
 });

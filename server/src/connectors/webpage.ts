@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 2.2.10
+ * File version: 2.3.3
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -257,6 +257,12 @@ export const webpageActivities: Activity[] = [{
       if (op === 'rows') {
         const max = between(c.v('max'), 1000, 1, 100000), next = text(c, 'next'), most = next ? between(c.v('maxPages'), 5, 1, 100) : 1, first = await about(), rows: Json[] = [], known = new Set([last]); let pages = 1, before = '', more = false;
         for (;;) {
+          // A following page may draw its rows a moment after it has loaded, as the first one does. Without this wait they
+          // would be missing without an error. A page that has none, such as an empty last one, costs this time once.
+          if (pages > 1 && rows.length) {
+            for (const end = Date.now() + Math.min(loadMs, 5000); !(await inPage(page, 'has', row)) && Date.now() < end;) await rest(150, signal);
+            if (!(await inPage(page, 'has', row))) c.log('warn', `Page ${pages} has nothing that fits ${row}: ${last}`);
+          }
           const found = await inPage(page, 'rows', row, columns, max - rows.length + 1) as Json[], now = JSON.stringify(found);
           if (pages > 1 && now === before) { pages--; break; } before = now;
           more = found.length > max - rows.length; rows.push(...found.slice(0, max - rows.length)); if (more || !next) break;

@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 2.3.0
+ * File version: 2.3.3
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -88,7 +88,7 @@ type Client = ReturnType<typeof storageClient>;
 const TYPES: Record<string, string> = { '.json': 'application/json', '.xml': 'application/xml', '.csv': 'text/csv', '.html': 'text/html', '.txt': 'text/plain; charset=utf-8' };
 const typeOf = (key: string, given = '') => given || TYPES[path.posix.extname(key).toLowerCase()] || 'application/octet-stream';
 const text = (c: ExecCtx, k: string) => { const v = c.v(k); return v === undefined || v === null ? '' : String(v).trim(); };
-function checkBucket(given: string) { const b = given.replace(/^gs:\/\//, '').replace(/\/$/, ''); if (!b) throw new Error('Bucket is not set, neither here nor on the connection'); if (!/^[a-z0-9][a-z0-9._-]{1,220}$/.test(b)) throw new Error(`"${b}" is not the name of a bucket. Enter the name only, without folders`); return b; }
+export function checkBucket(given: string) { const b = given.replace(/^gs:\/\//, '').replace(/\/$/, ''); if (!b) throw new Error('Bucket is not set, neither here nor on the connection'); if (!/^[a-z0-9][a-z0-9._-]{1,220}$/.test(b)) throw new Error(`"${b}" is not the name of a bucket. Enter the name only, without folders`); return b; }
 const keyOf = (c: ExecCtx, k = 'key') => { const v = text(c, k).replace(/^\/+/, ''); if (!v) throw new Error('File is empty. Enter its name with the folders, such as orders/2026/order-1.pdf'); if (v.split('/').some(p => p === '.' || p === '..')) throw new Error(`File: "${v}" must not have . or .. as a folder`); return v; };
 const connect = (c: ExecCtx) => { const r = requireResource(c.raw('connection'), 'firebase', 'Firebase connection'), m = storageClient(r, (n, w) => c.secret(n, w), c.signal); return { m, bucket: checkBucket(text(c, 'bucket') || String(r.config.bucket || '').trim()) }; };
 const FILE = { bucket: '', key: '', name: '', folder: '', extension: '', size: 0, modifiedAt: '', etag: '', storageClass: '', generation: '' };

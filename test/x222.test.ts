@@ -194,7 +194,8 @@ test('the trigger starts once per new mention, not for the account itself nor fo
   const f = flows.saveFlow(undefined, { name: 'X alert', nodes: [trig, log], edges: [edge(trig, log, 'mention')] }, p);
   seen = []; flows.deploy(f.id);
   const state = () => [...listenerStatus.values()].find(s => s.flow === 'X alert');
-  assert.ok(await until(() => state()?.state === 'ok'), JSON.stringify(state())); assert.match(JSON.stringify(state()), /@ashatraders/);
+  // "Listening" stands there until the first check has asked for the account.
+  assert.ok(await until(() => state()?.state === 'ok' && /@ashatraders/.test(JSON.stringify(state()))), JSON.stringify(state()));
   assert.ok(Math.abs(Date.now() - Date.parse(seen.find(r => r.path.endsWith('/mentions'))!.url.searchParams.get('start_time')!)) < 20000, 'asks from now on');
   assert.equal(q.all('select id from runs where flow_id = ?', f.id).length, 0, 'the older mention starts nothing');
   more = true;

@@ -1,22 +1,73 @@
-# SutraFlow 2.3.2 release notes
+# SutraFlow 2.3.3 release notes
 
 Prepared 2026-12-30. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.2-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.2-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.2-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.2-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.2.zip` | The website of the chat sample |
+| `sutraflow-2.3.3-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.3-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.3-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.3-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.3.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.2`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.3`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.2 makes PDF files, and it tells you sooner when a token of Facebook or WhatsApp is not allowed to do what you need.
+2.3.3 brings pictures into your Shopify products, and it reaches WooCommerce, WordPress and Joomla sites with and without https.
 
 ## In short
+
+- **Shopify, pictures**: *create product* and *update product* add up to 20 pictures: from a web address, from a file on the server, or from a shop that Shopify cannot reach. When a product is changed, pictures are added only if it has none yet, so a Sutra can run twice without making copies. The step waits until Shopify has read the pictures, and `pictureResult` tells how many are ready, still being processed or failed, with the reason.
+- **WooCommerce, all pictures**: a product now has `images` with the address and the alt text of each picture. They go into the Shopify step as they are. The guide shows how to move products from one shop to the other.
+- **Clearer answers**: *Test connection* for Firebase tries the database, Firestore and the bucket. A table over several web pages loses no rows when a page is slow.
+- **Google Sheets and Drive**: tried with real Google data and corrected. Rows go into the right columns wherever the table stands, JSON text becomes rows, and an empty tab gets its column names. Drive lists every file, also in shared drives. The guide has an example with pictures, from the Google Cloud page to the finished sheet.
+- **With and without https**: the connections for WooCommerce, WordPress and Joomla have a *CA certificate*, for a site with a certificate of its own. The certificate is still checked. On the internet, https stays required.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.3 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
+
+**In a cluster, upgrade all engines** before you deploy a Sutra that sends pictures to Shopify.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.3
+
+| Seen | Cause | Now |
+|---|---|---|
+| WooCommerce: a shop without https and with plain links refused every call with "Invalid signature" | SutraFlow signed the address with a slash at the end. WooCommerce checks it without one. The stand-in of our tests did not check that part | The address is signed as WooCommerce expects it, and the stand-in now checks as the shop does |
+| WooCommerce, WordPress and Joomla: a site with a certificate of its own could not be reached ("self-signed certificate") | These connections had no field for the certificate, although the guide promised one for every connection with TLS | They have a *CA certificate* |
+| Web page, *rows* over several pages: rows of a later page could be missing without an error when that page was slow | Only the first page was given time until its rows appeared | Each following page is waited for too, for up to 5 seconds. The log says when a page has none |
+| Firebase: *Test connection* succeeded with a wrong database address, a Firestore database that does not exist or a wrong bucket | The test only signed in | It tries each part that is set, reading only, and names what is wrong |
+| Firestore: "has no Firestore database (default)", although the project has one with another name | The message did not say which names there are | It names them |
+| Writing a file (server, S3, Firebase, SFTP and others) failed with "The first argument must be of type string…" | The mapping found no value, and that was not checked | The message says so: "Content is empty: {{input.text}} found no value" |
+| WooCommerce: only the first picture of a product arrived | The step passed on only one | `images` has all of them; `image` is still the first |
+| Google Sheets: rows given as JSON text ended up in one cell, and the step reported success | The text was taken as one value | JSON text is read as rows. Broken JSON stops the step with the place of the mistake |
+| Google Sheets: the first row appended to an empty tab was missing when the tab was read | No column names were written, so the first row counted as the names | The names are written first |
+| Google Sheets: values were lost or stood in the wrong column when the table did not begin in column A | The names were always read from column A | They are read from the first column of the range |
+| Google Sheets: a range without a tab name, a nested value, or an update with fewer columns than the sheet failed | The step built a range that does not exist, or sent what Google does not accept | All three work. Nested values are written as JSON text |
+| Google Sheets: writing back what was read failed, or replaced the column names | The rows were written from the first row on | With *First row is a header*, they start below the names |
+| Google Sheets: *Rows* without a value reported success | It was not checked | "Rows is empty: {{input.items}} found no value" |
+| Google Drive: *list* gave 200 files at most without saying so, and a trigger on a folder with more than 1000 files could report changes that were none | Only the first page was read | All pages are read. *Files at most* sets the limit of the list, and `more` says whether there are further files |
+| Google Drive: the text of an exported Google Doc began with an invisible character, so comparing it failed | Google puts a mark at the start | It is removed |
+| Guides: in a narrow window the list of contents covered the text, and pages could be wider than the window | The list stayed on top, and long code did not break | The list scrolls away with the page, code breaks, and small pictures are no longer stretched |
+| Google Drive: files in shared drives were not found | Google leaves them out unless asked | They are included when a folder is given, also in the trigger and in the knowledge base source |
+
+## 2.3.3 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1290 results, 1273 passed, 17 skipped (they need servers of their own), none failed.
+- **WooCommerce and Joomla** were read on real local sites over http, over https with the certificate, and over https without it, which is refused. WordPress was tried this way against a stand-in.
+- **Shopify pictures** were tried with a real shop: a draft with one picture downloaded from WooCommerce and one from a file, an update that added no copies, broken addresses that Shopify refused with its reason, and another run that added the right picture. The products were deleted afterwards. The larger product query was measured there too: a page of 50 products counts as 261 points instead of 142.
+- **Google Sheets, Drive and the Drive trigger** were tried with a real account: rows read, appended, updated and cleared; files listed, uploaded, downloaded, overwritten and appended to, with one of 12 MB there and back unchanged; a CSV file made into a sheet and a text into a document; exports; and the renewal of the sign-in. Every operation was then run with *Test* in the designer, including values as `RAW`, a picture as base64, and a Google Doc as text, HTML, PDF and Word. A trigger was deployed there and started once each for a file added, changed and removed. It also started for a sheet whose edit Google reported about three minutes late; the guide says so.
+- **Firebase**: the new *Test connection* was tried with a real project, with right and with wrong settings.
+- **Not tested with the real service**: files in shared drives of Google; a whole move of a WooCommerce shop to Shopify, a product with only a video or a 3D model (tried against a stand-in), and Firebase Storage.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.2
+
+2.3.2 makes PDF files, and it tells you sooner when a token of Facebook or WhatsApp is not allowed to do what you need.
 
 - **Create PDF**, a new step: a text with a title, line breaks and page numbers, or pictures (JPEG, PNG) with one on each page. No browser or other program is needed on the server. The sample *Order confirmation as PDF* shows it.
 - **Facebook, Test connection** lists what the token may do: read and publish posts, read and answer comments, read statistics. It names each permission that is missing.
@@ -25,7 +76,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Guides**: a lasting WhatsApp token step by step with a picture, and in the Sutra Design Guide what to do when the bank says no to a payment.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade, 2.3.2
 
 Upgrade from 2.1.0 or later: unpack 2.3.2 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
 
@@ -33,7 +84,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.2 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.2
+### Fixes in 2.3.2
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -41,7 +92,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.2 in a folder of its own and run `bin/su
 | WhatsApp: the error of Meta did not say what to do | A number belongs to two accounts in the Meta settings, the WhatsApp account and the Messaging account, and the system user needs both | The message names both. The same token then works; a new one is not needed |
 | Facebook: *Test connection* succeeded, although the token could not publish or read statistics | The test did not look at the permissions | It lists each one as allowed or missing, or says when Meta does not tell |
 
-## 2.3.2 release gate
+### 2.3.2 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1272 results, 1255 passed, none failed, 17 skipped (they need servers of their own).
 - Files of *Create PDF* were read again with PDF.js and looked at as drawn pages: long texts, the sign of the rupee, Polish, Greek and Russian, all eight ways in which a phone can be held, transparent pictures and pictures in print colours.
@@ -49,7 +100,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.2 in a folder of its own and run `bin/su
 - **Not tested with the real service**: the list of permissions in the Facebook test (tried against a stand-in), signed messages sent by Facebook itself, video and audio in WhatsApp, PayPal's message about a payment refused later, and Firebase Storage.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.1
+## Earlier release: 2.3.1
 
 2.3.1 repairs WhatsApp and Facebook. In 2.3.0 and earlier, what SutraFlow read from Meta could stay empty without an error. **Does a Sutra of yours use WhatsApp or a Facebook Page? Then upgrade.**
 

@@ -774,6 +774,17 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.3: Shopify pictures and WooCommerce</p>
+<ul>
+<li>You can upgrade to 2.3.3 directly from 2.1.0 or later. No table changes. If you come from a version before 2.3.1, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>In a cluster</strong>, upgrade all engines before anybody deploys a Sutra that sends pictures to Shopify.</li>
+<li><strong>Sites with a certificate of their own</strong>: the connections for WooCommerce, WordPress and Joomla now take a <em>CA certificate</em>. Existing connections need no change.</li>
+<li><strong>Test connection for Firebase</strong> can now fail where it succeeded before, because it also tries the database and the bucket of the connection. Correct them, or clear the fields that you do not use.</li>
+<li><strong>Writing files</strong>: a step whose text or data finds no value stops as before, now with a message that names the mapping.</li>
+<li><strong>Google Sheets</strong>: check Sutras that append or update. A step whose <em>Rows</em> find no value now stops; before, it reported success. An update with <em>First row is a header</em> whose range begins in row 1 now writes the column names there and the rows below, so its range needs one row more. Appending to an empty tab writes the names first.</li>
+<li><strong>Google Drive</strong>: a trigger on a folder in a shared drive now sees its files.</li>
+<li><strong>Outgoing connections</strong>: for a picture from a file or from an address under <em>Download from</em>, the engine uploads it to the storage of Shopify. If your firewall allows only named addresses, allow <code>shopify-staged-uploads.storage.googleapis.com</code> too.</li>
+</ul>
 <p class="h">Upgrading to 2.3.2: PDF files</p>
 <ul>
 <li>You can upgrade to 2.3.2 directly from 2.1.0 or later. No table changes. If you come from a version before 2.3.1, also read the parts below. Listeners are paused after the upgrade, as described there.</li>

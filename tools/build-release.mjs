@@ -53,6 +53,7 @@ if (!fs.existsSync(path.join(HOME, 'dist', 'server', 'main.js'))) fail('Build fi
 execFileSync(process.execPath, [path.join(HOME, 'tools', 'check-vendor.mjs')], { cwd: HOME, stdio: 'inherit' });
 for (const f of ['RELEASE-NOTES.md', 'LICENSE', 'docs/sutraflow-user-guide.html', 'docs/sutraflow-admin-guide.html', 'docs/sutraflow-design-guide.html', 'docs/sutraflow-architecture.html']) if (!fs.existsSync(path.join(HOME, f))) fail(`Missing ${f}`);
 if (!fs.readFileSync(path.join(HOME, 'RELEASE-NOTES.md'), 'utf8').includes(VERSION)) fail(`RELEASE-NOTES.md does not describe ${VERSION}`);
+for (const f of ['RELEASE-NOTES.md', `docs/releases/${VERSION}-packages.md`]) { const p = path.join(HOME, f); if (fs.existsSync(p) && /@@[A-Z]+@@/.test(fs.readFileSync(p, 'utf8'))) fail(`${f} still has a placeholder (@@...@@): enter the result of the tests first`); }
 
 /** What the release holds: compiled/runtime folders and explicitly selected guides. */
 const shippedVendors = Object.entries(vendorPolicy.packages).filter(([, rule]) => rule.ship).map(([name]) => `vendor/${name}`);

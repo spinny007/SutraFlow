@@ -183,9 +183,19 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.2',
+    id: 'whats-new', title: 'What is new in 2.3.3',
     html: `
-<p>This chapter lists what changed in 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.3</p>
+<ul>
+<li><strong>Pictures for Shopify products.</strong> [[shopify]] now adds pictures when it creates or changes a product. They can come from a web address, from a file on your server, or from a shop that Shopify cannot reach. The step waits until Shopify has read them, and tells you which ones failed.</li>
+<li><strong>From WooCommerce to Shopify.</strong> [[woocommerce]] now gives all pictures of a product, not only the first. See <a href="#shop-move">how to move your products</a>.</li>
+<li><strong>WooCommerce shops without https and with plain links</strong> work now. Before, they refused every call.</li>
+<li><strong>Google Sheets and Drive</strong> were tried with a real account and corrected. [[googleSheets]] finds the right columns wherever your table stands, reads JSON text as rows, and writes the column names into an empty tab. [[googleDrive]] lists every file of a folder, also in shared drives. See <a href="#google-example">an example with pictures</a>.</li>
+<li><strong>With and without https.</strong> The connections for WooCommerce, WordPress and Joomla have a <em>CA certificate</em>. With it, SutraFlow also reaches a test site with a certificate of its own. See <a href="#site-https">with or without https</a>.</li>
+<li><strong>Test connection for Firebase</strong> now tries each part that you entered. When Firestore does not find your database, the message tells you the names of those that are there.</li>
+<li><strong>Tables over several web pages.</strong> [[webPage]] now also waits on the following pages until their rows appear, so none are missing when a page is slow.</li>
+</ul>
 <p class="h">New in 2.3.2</p>
 <ul>
 <li><strong>PDF files.</strong> [[pdfCreate]] makes a PDF from a text or from pictures, such as a letter for a customer or ten photos of receipts in one file. See <a href="#pdf">PDF files</a>. The new sample is called <em>Order confirmation as PDF</em>.</li>
@@ -2041,7 +2051,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <li>Open the Firebase console, click the gear beside <em>Project Overview</em>, and choose <em>Project settings</em>, then <em>Service accounts</em>.</li>
 <li>Click <em>Generate new private key</em>. A JSON file is downloaded. You get it only this once, so do not lose it.</li>
 <li>In SutraFlow, make a Secret property and paste the whole content of the file into it.</li>
-<li>Pick this property in the Firebase connection as <em>Service account key (JSON)</em>, and press <em>Test connection</em>. It tells you which project and which account it reached. You need the Realtime Database URL only if you use the Realtime Database.</li>
+<li>Pick this property in the Firebase connection as <em>Service account key (JSON)</em>, and press <em>Test connection</em>. It tells you which project and which account it reached. It also tries the Realtime Database, Firestore and the Storage bucket that you entered, and names what is wrong, such as a database in another region. Nothing is written. You need the Realtime Database URL only if you use the Realtime Database.</li>
 </ol>
 <p>The key opens your whole Firebase project, so keep it nowhere else, and use a different one for test and production.</p>
 <p>Firebase makes its parts only when you ask for them. Open each part that you want to use once in the Firebase console:</p>
@@ -2889,7 +2899,15 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li>In the designer, go to Resources &rarr; <strong>+</strong> &rarr; <em>WooCommerce shop</em>. Enter the address and the key, and pick the secret.</li>
 <li><strong>Test connection</strong> names your shop, and tells you whether the key may write.</li>
 </ol>
-<p>The shop needs https. Only a shop on this computer or in your own network may use http; SutraFlow then signs each request, so the secret itself is never sent.</p>
+<p class="h" id="site-https">With or without https</p>
+<p>This holds for WooCommerce, WordPress and Joomla:</p>
+<table class="t"><thead><tr><th>Your site</th><th>What to enter</th></tr></thead><tbody>
+<tr><td>On the internet, with https</td><td>The address with <code>https://</code>. Nothing else is needed.</td></tr>
+<tr><td>On this computer or in your own network, without https</td><td>The address with <code>http://</code>, such as <code>http://localhost/shop</code>.</td></tr>
+<tr><td>On this computer or in your own network, with a certificate of its own, as Laragon and XAMPP make it</td><td>The address with <code>https://</code>, and the certificate under <em>CA certificate</em>. In Laragon, this is the file <code>C:\\laragon\\etc\\ssl\\laragon.crt</code>.</td></tr>
+<tr><td>On the internet, without https</td><td>This is not possible. Anybody on the way could read your customers' data, and the password or token of WordPress and Joomla. Switch on https at your hosting company; it is usually free.</td></tr>
+</tbody></table>
+<p>Does the test say <em>answered with a redirect</em>? Then the site sends http calls on to https. Enter the https address. For a WooCommerce shop without https, SutraFlow signs each request with the key of the shop, so the secret itself is never sent.</p>
 <p class="h">When a new order should start your Sutra at once</p>
 <p>By default, [[woocommerceTrigger]] asks the shop every two minutes. The shop can also tell your server about each order itself. For this, the shop must be able to reach the address of your gateway:</p>
 <ol>
@@ -2922,6 +2940,17 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>By default, [[shopifyTrigger]] asks the shop every two minutes. When Shopify can reach your gateway from the internet, choose <em>Webhook and check</em>, enter a path such as <code>shopify</code>, and fill in <em>Public address</em>, such as <code>https://hooks.example.com</code>. SutraFlow then tells Shopify where to send its messages. You do not have to enter anything in Shopify.</p>
 <p>Your server checks the signature of each message and then reads the order from the shop. Every 15 minutes, it also looks by itself and finds what a message missed. Whichever way an order comes in, it starts one run.</p>
 <p>To begin, add the sample <em>Shopify: orders to a table and the team, and a reminder</em>. Do you have a second shop on WordPress? Then look at <em>One stock for a Shopify and a WooCommerce shop</em>.</p>
+<p class="h" id="shop-move">Moving products from WooCommerce to Shopify</p>
+<p>A small Sutra moves your products together with their pictures. Try it with one product first:</p>
+<ol>
+<li>Read the products with [[woocommerce]] and <em>list products</em>, and take them one by one in a loop.</li>
+<li>Add [[shopify]] with <em>create product</em>. Map the name, the SKU, the price and the stock.</li>
+<li>Map <code>images</code> of the WooCommerce product to <em>Pictures</em>. You do not have to change anything in it.</li>
+<li>Is the old shop on your own network, or without https? Then enter the beginning of its picture addresses under <em>Download from</em>, such as <code>http://shop.local/wp-content/uploads/</code>. From an https address, pictures come only when a public authority issued the certificate.</li>
+<li>After it, check <code>pictureResult.failed</code> with an [[if]] step. When it is not 0, <code>pictureResult.errors</code> names the picture and the reason.</li>
+<li>Run it. Each new product starts as a draft, so you can look at it in Shopify before a customer sees it.</li>
+</ol>
+<p>You may run it again. A product whose SKU is in the Shopify shop already is not created twice: the step stops with an error that says so. Give the step an error line, so that the loop goes on with the next product. Sizes and colours of a product are not moved. Create them in Shopify.</p>
 <p class="h" id="payments-setup">Razorpay and PayPal</p>
 <p>Both services have a test mode in which no real money moves. Begin there, and stay there until every way through your Sutra has been tried: paid, not paid, and given back. The customer always pays on the page of the service, so no card number ever comes to your server.</p>
 <p><strong>Razorpay</strong></p>
@@ -3169,7 +3198,9 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li><strong>Turn on the APIs.</strong> Open the menu &rarr; <em>APIs &amp; Services</em> &rarr; <em>Library</em>. Search for each API your Sutras use and press <em>Enable</em>: <em>Google Drive API</em>, <em>Google Sheets API</em>, <em>Google Docs API</em>, <em>YouTube Data API v3</em> or <em>YouTube Analytics API</em>.</li>
 <li><strong>Fill in the consent screen.</strong> It is under <em>APIs &amp; Services</em> &rarr; <em>OAuth consent screen</em>, or in newer consoles under <em>Google Auth Platform</em>. Choose <strong>Internal</strong> if you have Google Workspace and only accounts of your organisation will sign in. There is then no review, and the tokens do not end. Otherwise choose <strong>External</strong>. Enter the app name and a support email.</li>
 <li>With <em>External</em>, add the accounts that will sign in under <em>Audience</em> &rarr; <em>Test users</em> while the app is in <em>Testing</em>.</li>
-<li><strong>Create the client.</strong> Go to <em>APIs &amp; Services</em> &rarr; <em>Credentials</em> &rarr; <em>Create credentials</em> &rarr; <em>OAuth client ID</em>. The application type is <strong>Web application</strong>. Give it a name. Under <strong>Authorized redirect URIs</strong>, click <em>Add URI</em> and paste the redirect address of your connection. Do not confuse this with <em>Authorized JavaScript origins</em>, which accepts no path. Then press <em>Create</em>.</li>
+<li><strong>Create the client.</strong> Go to <em>APIs &amp; Services</em> &rarr; <em>Credentials</em> &rarr; <em>Create credentials</em> &rarr; <em>OAuth client ID</em>. The application type is <strong>Web application</strong>. Give it a name. Under <strong>Authorized redirect URIs</strong>, click <em>Add URI</em> and paste the redirect address of your connection. Do not confuse this with <em>Authorized JavaScript origins</em>, which accepts no path. Then press <em>Create</em>.
+[[img:google-redirect|The address belongs in the lower box, Authorized redirect URIs. The upper box stays empty. If Google says "Invalid Origin: URIs must not contain a path", you are in the upper one.]]
+Add one line for each designer that you connect from, with the address that you see in your browser, for example <code>http://localhost:4800/api/oauth/callback</code> on your computer. A server that you open through an SSH tunnel also counts as <code>localhost</code>, with the port of the tunnel. The address where your deployed Sutras answer is not needed here.</li>
 <li>Copy the <strong>Client ID</strong> and the <strong>Client secret</strong>, or use <em>Download JSON</em>. Put the secret into the vault and the ID into the connection.</li>
 <li>Scopes in the connection, space separated, only what the Sutras need:
 <table class="t"><thead><tr><th>Scope</th><th>Gives</th></tr></thead><tbody>
@@ -3181,10 +3212,48 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <tr><td><code>https://www.googleapis.com/auth/youtube.upload</code>, <code>.../youtube.readonly</code>, <code>.../yt-analytics.readonly</code></td><td>YouTube upload, reading, analytics</td></tr>
 <tr><td><code>https://www.googleapis.com/auth/calendar.events</code>, <code>.../calendar.readonly</code></td><td>Google Calendar: events; the list of calendars and busy times</td></tr>
 </tbody></table></li>
-<li>Back in the designer: <em>Connect account</em>, sign in, <em>Test connection</em>.</li>
+<li>Back in the designer: <em>Connect account</em>, sign in, <em>Test connection</em>.
+[[img:google-connection|The connection in SutraFlow. The client secret is picked from a Secret property, and the scopes are separated by a space.]]</li>
 </ol>
 [[note:Testing apps lose their sign-in after 7 days|While an External app has the publishing status Testing, Google ends its refresh tokens after seven days, and somebody has to sign in again. If your Sutra should run without you, use an Internal app, or press Publish app on the consent screen. Google has to verify an app that asks for the full drive scope and is used by more than 100 people outside your organisation. For your own accounts you can simply pass the warning page at sign-in (Advanced, Go to the app).]]
 <p><strong>Where do I find the ID of a folder or file?</strong> It is in the address bar. Open the folder in <a href="https://drive.google.com" target="_blank" rel="noopener">drive.google.com</a>, and the address ends with its ID: <code>https://drive.google.com/drive/folders/<strong>1bWYnLxM6Ea_YecThA1FUQyQXN1cWMWTq</strong></code>. For a file, it is <code>https://drive.google.com/file/d/<strong>FILE_ID</strong>/view</code>. For a Doc or a Sheet, look for <code>https://docs.google.com/document/d/<strong>ID</strong>/edit</code> or <code>/spreadsheets/d/<strong>ID</strong>/edit</code>. Folders on a shared drive work in the same way, and <code>root</code> means the top of My Drive. You can also let [[googleDrive]] do the work: with <em>List</em>, it shows the ID of every file in a folder. Keep folder IDs in project variables (<code>{{gv.DRIVE_INBOX}}</code>), so that test and production can have their own.</p>
+<p class="h" id="google-example">An example: products in a sheet, the list from Drive</p>
+<p>Asha keeps her products in a Google Sheet. The first row has the column names: <em>sku</em>, <em>product</em>, <em>price</em> and <em>stock</em>. Two small Sutras work with it.</p>
+<ol>
+<li><strong>Put the ID of the sheet into a property</strong>, here <code>SHOP_SHEET</code> under Project variables. The test server and the live server can then use different sheets.</li>
+<li><strong>Add a new product.</strong> Take [[googleSheets]] with the operation <em>append</em>. On the <em>Input</em> tab, set the ID, the range <code>Sheet1!A1:D</code> and the rows.
+[[img:google-sheets-append|The Input tab of Add a row. The rows come from the step before, and the sheet from a property.]]</li>
+<li><strong>Press Test.</strong> The step says where it wrote the row: <code>Sheet1!A6:D6</code>.
+[[img:google-sheets-append-result|The Sutra has run. Below Output you see the range that was written, and below Received the product that came in.]]</li>
+<li><strong>Look into the sheet.</strong> The new product is in row 6, each value below its column name.
+[[img:google-sheet|The sheet after the run, with Masala chai as the last row.]]</li>
+<li><strong>Read the sheet.</strong> The second Sutra uses the operation <em>read</em>. You get one object for each row, so the next steps can use <code>{{input.rows}}</code>.
+[[img:google-sheets-result|Read the stock has found five products.]]</li>
+<li><strong>Get the same sheet as a CSV file from Drive.</strong> [[googleDrive]] with the operation <em>export</em> and <em>text/csv</em> gives the text of the file. You can send it by email or save it.
+[[img:google-drive-result|Get it as CSV has fetched the sheet through Google Drive.]]</li>
+</ol>
+<p><strong>Codes with zeros in front.</strong> With <em>Values are</em> set to <em>USER_ENTERED</em>, Google treats a value as if you had typed it, so <code>007</code> becomes 7. Choose <em>RAW</em> to keep it as it is, for example for article numbers and postcodes.</p>
+[[img:google-sheets-raw|The same value 007, once as USER_ENTERED (7) and once as RAW (007).]]
+<p><strong>Saving a file to Drive.</strong> Choose the operation <em>upload</em>, and set the folder, the file name and the content. With a date in the name, each day gets a file of its own.</p>
+[[img:google-drive-upload|A report saved to a folder in Drive. The day becomes part of the file name.]]
+<p>After the run, <code>action</code> says what happened: <em>created</em>, <em>overwritten</em> or <em>appended</em>. The next steps can use the <code>id</code> of the file.</p>
+[[img:google-drive-files|A Sutra that uploads a file, gets it back, replaces it and adds to it. Upload has created the file.]]
+<p><strong>Starting when a file arrives.</strong> [[googleDriveTrigger]] watches a folder. Enter the ID of the folder, choose which type counts, and connect <em>added</em>, <em>modified</em> or <em>removed</em>. The trigger works once the Sutra is deployed.</p>
+[[img:google-drive-trigger|A Sutra that starts for each new file in a folder.]]
+[[img:google-drive-watch|Deployed, with a path of its own for each kind of change.]]
+[[note:Google may report an edit late|When somebody edits a Google Sheet or Doc, Google sometimes changes its time only seconds or a few minutes later. <em>modified</em> then starts later too. A file that is made and edited straight away can start the Sutra twice: once as <em>added</em> and once as <em>modified</em>.]]
+<p><strong>What the steps can do.</strong> Each operation was tried in the designer with a real Google account.</p>
+<table class="t"><tr><th>Step</th><th>Operation</th><th>What it does</th></tr>
+<tr><td>[[googleSheets]]</td><td><em>read</em></td><td>Gives the rows of a range, one object for each row</td></tr>
+<tr><td></td><td><em>append</em></td><td>Adds rows below the table</td></tr>
+<tr><td></td><td><em>update</em></td><td>Replaces the rows of a range</td></tr>
+<tr><td></td><td><em>clear</em></td><td>Empties a range; the sheet stays</td></tr>
+<tr><td>[[googleDrive]]</td><td><em>list</em></td><td>Gives the files of a folder</td></tr>
+<tr><td></td><td><em>upload</em></td><td>Saves a text, a picture (base64) or a server file. It can replace a file, add to its end, or make a Google Doc or Sheet of it</td></tr>
+<tr><td></td><td><em>download</em></td><td>Gets an ordinary file, into the result or onto the server</td></tr>
+<tr><td></td><td><em>export</em></td><td>Gets a Google Doc as text, HTML, PDF or Word, and a Google Sheet as CSV or PDF</td></tr>
+<tr><td>[[googleDriveTrigger]]</td><td><em>added, modified, removed</em></td><td>Starts the Sutra when a file arrives, changes or goes</td></tr>
+</table>
 <p><strong>Big files and slow connections.</strong> Choose <em>Save to: server file</em> for a download and <em>Upload from: server file</em> for an upload. The file is then passed on in small pieces, however large it is. If your connection is slow, raise <em>Wait for each call</em> (5 minutes unless you change it) and the time limit of the step (30 minutes).</p>
 
 <p class="h">Microsoft: SharePoint and OneDrive</p>

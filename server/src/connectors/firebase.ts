@@ -2,7 +2,7 @@
  * SutraFlow
  * Copyright (c) 2026-27 Surya Partap Singh
  * Developer: Surya Partap Singh | Website: MixAgile.com
- * File version: 1.7.5
+ * File version: 2.3.3
  * License: GNU Affero General Public License v3.0 only (AGPL-3.0-only); see LICENSE.
  * A commercial licence is available for use without the AGPL terms: see COMMERCIAL-LICENSE.md.
  * SPDX-License-Identifier: AGPL-3.0-only
@@ -305,5 +305,16 @@ export const firebaseActivities: Activity[] = [
 export async function testFirebase(r: Resource, secret: Secret): Promise<string> {
   const sa = firebaseAccount(r, secret);
   await googleServiceToken(sa, SCOPES, `test:${crypto.randomUUID()}`, undefined, timeoutOf(r, 30000));
-  return `Signed in to Firebase project ${sa.project_id} as ${sa.client_email}`;
+  // 2.3.3: signing in says nothing about the database, Firestore or the bucket. Each one that is set is asked for something
+  // that is not there; nothing is written. Firestore without a name may just not be used, so that is said but is no fault.
+  const NOTHING = 'sutraflow_connection_test', fine: string[] = [], wrong: string[] = [], said: string[] = [], address = String(r.config.databaseUrl || '').trim(), named = String(r.config.database || '').trim(), bucket = String(r.config.bucket || '').trim();
+  const look = async (what: string, ask: () => Promise<unknown>, needed = true) => { try { await ask(); fine.push(`✓ ${what}`); } catch (e: any) { const why = String(e.message).replace(/\.+$/, ''); (needed ? wrong : said).push(needed ? `✗ ${what}: ${why}` : `${what} is not ready, which matters only if you use it: ${why}`); } };
+  await Promise.all([
+    address && !address.includes('PROJECT-default') ? look('Realtime Database', async () => { const a = await call(r, secret, undefined, 'GET', `${place(r, NOTHING).url}?shallow=true`, undefined, true); if (a.status >= 400) throw new Error(`${googleFault(a.body).message} (${a.status})`); }) : undefined,
+    look(named ? `Firestore database ${named}` : 'Firestore', async () => { const { firestoreClient } = await import('./firestore.js'), m = firestoreClient(r, secret); await m.call('test', 'GET', m.route(m.doc(NOTHING, NOTHING))); }, !!named),
+    bucket ? look(`Storage bucket ${bucket}`, async () => { const { checkBucket, storageClient } = await import('./firebase-storage.js'), m = storageClient(r, secret); await m.json('test', 'GET', m.list(checkBucket(bucket), { maxResults: '1' })); }) : undefined,
+  ]);
+  const who = `Signed in to Firebase project ${sa.project_id} as ${sa.client_email}`, list = [...wrong, ...fine, ...said].join('. ');
+  if (wrong.length) throw new Error(`${who}, but not everything can be reached. ${list}`);
+  return `${who}. ${list}`;
 }
