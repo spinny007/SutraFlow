@@ -216,16 +216,20 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
       let used = 0;
       knowledgeText = hits.filter(h => (used += tokensOf(h.text)) <= window * 0.25).map(h => `[${h.source}#${h.chunk}] ${h.text}`).join('\n');
     }
+    // A call that is still running when the time is over is ended too: a slow model may take minutes for one answer.
+    const inTime = async <T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> => {
+      const over = AbortSignal.timeout(Math.max(1, Math.ceil(cfg.maxSeconds * 1000 - (Date.now() - st.started))));
+      try { return await fn(c.signal ? AbortSignal.any([c.signal, over]) : over); } catch (e) { if (over.aborted && !c.signal?.aborted) return undefined; throw e; }
+    };
     while (true) {
-      if (st.calls >= cfg.maxSteps || st.tokens >= cfg.maxTokens || Date.now() - st.started > cfg.maxSeconds * 1000) {
+      if (st.calls >= cfg.maxSteps || st.tokens >= cfg.maxTokens || Date.now() - st.started >= cfg.maxSeconds * 1000) {
         const reason = st.calls >= cfg.maxSteps ? `the step limit (${cfg.maxSteps})` : st.tokens >= cfg.maxTokens ? `the token limit (${cfg.maxTokens})` : `the time limit (${cfg.maxSeconds} s)`;
         // At the step limit with tool results in hand: one plain request for the answer, without tools.
         if (st.calls >= cfg.maxSteps && st.steps.some(s => !s.error) && st.tokens < cfg.maxTokens && Date.now() - st.started < cfg.maxSeconds * 1000) {
           const results = st.steps.filter(s => !s.error).map(s => `${s.tool} with ${short(s.input, 200)} returned ${short(s.result, 1500)}`).join('\n');
-          const last = await aiCall(cfg.provider, c.secret, { system: `${cfg.instructions}\nAnswer the user now in plain text, using only these tool results. No JSON.`, prompt: `Tool results:\n${results}\n\nuser: ${cfg.task}\n\nYour answer:`, effort: cfg.effort, signal: c.signal });
-          ais.push(last.ai);
-          st.tokens += last.ai.totalTokens ?? 0;
-          const answer = last.text.trim();
+          const last = await inTime(signal => aiCall(cfg.provider, c.secret, { system: `${cfg.instructions}\nAnswer the user now in plain text, using only these tool results. No JSON.`, prompt: `Tool results:\n${results}\n\nuser: ${cfg.task}\n\nYour answer:`, effort: cfg.effort, signal }));
+          if (last) { ais.push(last.ai); st.tokens += last.ai.totalTokens ?? 0; }
+          const answer = last?.text.trim();
           if (answer) {
             c.log('warn', `Agent reached ${reason}; answered from its tool results`);
             return await finish('done', { answer, thought: '', limitReached: true }, [{ role: 'user', content: cfg.task }, ...stepTurns(), { role: 'assistant', content: answer }]);
@@ -242,7 +246,8 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
       if (cfg.memory) memory = fitTurns(await loadSession(cfg.memory, c.secret, memoryKey(cfg.session, c.scope)), Math.max(200, window - fixed - stepsTokens));
       const { system, prompt } = buildPrompt(cfg, tools, memory, knowledgeText, st);
       st.calls++;
-      const res = await aiCall(cfg.provider, c.secret, { system, prompt, effort: cfg.effort, signal: c.signal, json: true });
+      const res = await inTime(signal => aiCall(cfg.provider, c.secret, { system, prompt, effort: cfg.effort, signal, json: true }));
+      if (!res) continue;
       ais.push(res.ai);
       st.tokens += res.ai.totalTokens ?? tokensOf(system) + tokensOf(prompt) + tokensOf(res.text);
       const a = normalise(jsonIn(res.text));
@@ -290,9 +295,10 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
       }
       const t0 = Date.now();
       try {
-        const result = tool.kind === 'knowledge'
-          ? (await searchKnowledge(cfg.knowledge!, c.secret, String(input.question ?? input.query ?? ''), { top: 5 }, c.signal)).map(h => ({ source: `${h.source}#${h.chunk}`, score: h.score, text: h.text }))
-          : await callMcpTool(cfg.mcp!, c.secret, tool.mcpName!, input, c.signal).then(r => (r.isError ? Promise.reject(new Error(r.text || 'The tool reported an error')) : r.result));
+        const result = await inTime(async signal => tool.kind === 'knowledge'
+          ? (await searchKnowledge(cfg.knowledge!, c.secret, String(input.question ?? input.query ?? ''), { top: 5 }, signal)).map(h => ({ source: `${h.source}#${h.chunk}`, score: h.score, text: h.text }))
+          : await callMcpTool(cfg.mcp!, c.secret, tool.mcpName!, input, signal).then(r => (r.isError ? Promise.reject(new Error(r.text || 'The tool reported an error')) : r.result)));
+        if (Date.now() - st.started >= cfg.maxSeconds * 1000 && result === undefined) throw new Error('Ended at the time limit of the agent');
         st.steps.push({ thought: a.thought, tool: name, input, result, ms: Date.now() - t0 });
       } catch (e: any) {
         st.steps.push({ thought: a.thought, tool: name, input, error: e.message, ms: Date.now() - t0 });

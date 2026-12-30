@@ -64,7 +64,7 @@ export const agentActivities: Activity[] = [
       F('answerFormat', 'Answer as', 'select', 'text', { options: ['text', 'JSON'] }),
       F('maxSteps', 'Maximum steps', 'number', 8, { group: 'Limits', help: 'Model calls in this run. Each tool use takes one.' }),
       F('maxTokens', 'Maximum tokens', 'number', 60000, { group: 'Limits', help: 'Tokens of all model calls in this run together.' }),
-      F('maxSeconds', 'Maximum time (seconds)', 'number', 600, { group: 'Limits' }),
+      F('maxSeconds', 'Maximum time (seconds)', 'number', 600, { group: 'Limits', help: 'A call to the model that is still running then is ended. A Sutra used as a tool runs to its end.' }),
       F('contextTokens', 'Context window without memory (tokens)', 'number', 8000, { group: 'Limits', help: 'With a memory store, its context window is used.' }),
       F('saveSteps', 'Keep tool results in memory', 'bool', true, { help: 'Later runs of the session see which tools were used and what they returned.' }),
       F('effort', 'Effort', 'select', 'medium', { options: ['low', 'medium', 'high'] }),

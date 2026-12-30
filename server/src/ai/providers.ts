@@ -170,11 +170,13 @@ async function aiRequest(r: Resource, secret: Secret, q: AiRequest): Promise<AiR
     case 'Ollama': {
       let body: any;
       const auth: Record<string, string> = r.config.apiKeySecret ? { authorization: `Bearer ${key('Ollama')}` } : {};
+      // Models that think do so before every answer unless they are told not to, which can take minutes on a small machine.
+      const how = String(r.config.thinking || 'automatic'), think = how === 'off' || (how !== 'on' && q.effort === 'low') ? { think: false } : how === 'on' ? { think: true } : {};
       try {
         body = ollamaApiOf(r) === 'generate'
-          ? await http(`${base}/api/generate`, auth, { model, stream: false, options: { num_predict: maxTokens }, prompt: q.prompt, ...(q.system ? { system: q.system } : {}), ...(q.json ? { format: 'json' } : {}) })
+          ? await http(`${base}/api/generate`, auth, { model, stream: false, ...think, options: { num_predict: maxTokens }, prompt: q.prompt, ...(q.system ? { system: q.system } : {}), ...(q.json ? { format: 'json' } : {}) })
           : await http(`${base}/api/chat`, auth, {
-            model, stream: false, options: { num_predict: maxTokens }, ...(q.json ? { format: 'json' } : {}),
+            model, stream: false, ...think, options: { num_predict: maxTokens }, ...(q.json ? { format: 'json' } : {}),
             messages: [...(q.system ? [{ role: 'system', content: q.system }] : []), { role: 'user', content: q.prompt }],
           });
       } catch (e: any) {
@@ -182,6 +184,7 @@ async function aiRequest(r: Resource, secret: Secret, q: AiRequest): Promise<AiR
         if (!/^Ollama error 404:/.test(e.message)) throw e;
         throw new Error(`Ollama could not use the selected model "${model}". Fetch models on the connection and select an installed model. No replacement was selected.`);
       }
+      if (!(body?.message?.content ?? body?.response) && (body?.message?.thinking || body?.thinking) && body?.done_reason === 'length') throw new Error(`The model "${model}" used all ${maxTokens} output tokens for thinking and gave no answer. Set Thinking to off on the AI provider, or raise Max output tokens`);
       return done(body?.message?.content ?? body?.response ?? '', body?.model, body?.prompt_eval_count, body?.eval_count);
     }
     default:

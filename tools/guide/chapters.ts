@@ -2209,6 +2209,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <p class="h">Adding models to Ollama, online or offline</p>
 <ul>
 <li><strong>Pull</strong> a model by name, such as <code>qwen3</code>, when the Ollama machine has internet.</li>
+<li><strong>Thinking.</strong> Some models, such as <code>qwen3</code>, think before each answer. On a small machine this can take minutes. Set <em>Thinking</em> to <em>off</em> on the connection when quick answers matter more, or choose the effort <em>low</em> in the step.</li>
 <li><strong>Import from a path on this server</strong> when it does not. Copy the files over (USB drive, share), then give their path: a <code>.gguf</code> file; a Modelfile (FROM file.gguf, with TEMPLATE, SYSTEM and PARAMETER); a Safetensors model folder; or an Ollama models folder copied from another machine (it holds <code>manifests</code> and <code>blobs</code>), with the model to take from it. SutraFlow sends the files to Ollama through its API and registers them under the name you choose.</li>
 </ul>
 <p class="h">One setting per environment</p>
