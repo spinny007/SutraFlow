@@ -633,7 +633,12 @@ function fnIndex() {
 export function misplacedFunctions(type: string, cfg: Record<string, any> | undefined): string[] {
   const out = new Set<string>(), look = (v: unknown, key: string, deep: number) => {
     if (deep > 12) return;
-    if (typeof v === 'string') { const m = (v.startsWith('=') || ['expr', 'forEach', 'ifCond', 'when'].includes(key)) && /(?:^|[^\w-])(browser-(?:wait|click|type|choose|press|scroll))\s*\(/i.exec(v); if (m) out.add(`${m[1].toLowerCase()} works only in Before reading of Web page. To pause a Sutra, use the step Wait`); }
+    if (typeof v === 'string') {
+      if (!/browser-/i.test(v) || !(v.startsWith('=') || ['expr', 'forEach', 'ifCond', 'when'].includes(key))) return;
+      // Its words are read as the formula language reads them: a text in quotes that only names such a function is a text.
+      let words: Tok[]; try { words = lex(v.replace(/^=/, '')); } catch { return; /* a mistake in the formula is reported elsewhere */ }
+      words.forEach((w, i) => { const name = w.k === 'id' && words[i + 1]?.v === '(' && words[i + 1].k === 'op' ? fnIndex().get(w.v.toLowerCase()) : undefined; if (name && FUNCTIONS[name].group === 'Web page') out.add(`${name} works only in Before reading of Web page. To pause a Sutra, use the step Wait`); });
+    }
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!(type === 'webPage' && deep === 0 && k === 'actions')) look(x, k, deep + 1);
   };
   look(cfg || {}, '', 0);

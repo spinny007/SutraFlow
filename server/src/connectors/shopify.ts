@@ -82,8 +82,8 @@ export function shopifyClient(r: Resource, secret: Secret, signal?: AbortSignal)
       // Without the right to see customers the rest of an order still arrives.
       if (denied && !change && a.body?.data && Object.values(a.body.data).some(v => v !== null)) { for (const e of errors) missing.add(String(e.message).slice(0, 200)); return a.body.data; }
       // The change is made and only its result may not be read: "failed" would invite somebody to repeat it.
-      if (denied && change && Object.values((a.body?.data || {}) as Json).some(v => v !== null)) throw Object.assign(new Error(`Shopify ${what}: the shop has made the change, but the app may not read the result. Do not repeat it. Ask for Protected customer data access in the Dev Dashboard (${said})`), { denied });
-      if (a.status >= 400 || errors.length || !a.body?.data) throw Object.assign(new Error(`Shopify ${what} failed${a.status >= 400 ? ` (${a.status})` : ''}: ${denied || a.status === 403 ? `${/protected-customer-data/.test(said) ? 'the app may not see customers and orders yet. In the Dev Dashboard, open Settings > Protected customer data access and choose the data. ' : 'the app has no right for this. Add it in the Dev Dashboard, release a version and update the app in the shop. '}` : ''}${a.status === 402 ? 'the shop is frozen. ' : a.status === 423 ? 'the shop is locked. ' : ''}${said || 'no reason given'}`), { denied });
+      if (denied && change && Object.values((a.body?.data || {}) as Json).some(v => v !== null)) throw Object.assign(new Error(`Shopify ${what}: the shop has made the change, but the app may not read the result. Do not repeat it. Ask for Protected customer data access in the Dev Dashboard (${said})`), { denied, data: a.body.data });
+      if (a.status >= 400 || errors.length || !a.body?.data) throw Object.assign(new Error(`Shopify ${what} failed${a.status >= 400 ? ` (${a.status})` : ''}: ${denied || a.status === 403 ? `${/protected-customer-data/.test(said) ? 'the app may not see customers and orders yet. In the Dev Dashboard, open Settings > Protected customer data access and choose the data. ' : 'the app has no right for this. Add it in the Dev Dashboard, release a version and update the app in the shop. '}` : ''}${a.status === 402 ? 'the shop is frozen. ' : a.status === 423 ? 'the shop is locked. ' : ''}${said || 'no reason given'}`), { denied, data: a.body?.data });
       const faults = Object.values(a.body.data as Json).flatMap((x: any) => [...(x?.userErrors || []), ...(x?.orderCancelUserErrors || [])]) as Json[];
       if (faults.length) { const same = [...new Set(faults.map(f => `${f.field?.length ? `${[f.field].flat().slice(-1)[0]}: ` : ''}${f.message}`))].join('; '); throw Object.assign(new Error(`Shopify ${what} failed: ${same}`), { codes: faults.map(f => f.code) }); }
       return a.body.data;
@@ -142,9 +142,9 @@ export const ASK = {
   createProduct: `mutation ($product: ProductCreateInput!, $media: [CreateMediaInput!]) { productCreate(product: $product, media: $media) { product { ${PRODUCT_FIELDS} sent: media(first: 250) { nodes { id } } } userErrors { field message } } }`, updateProduct: `mutation ($product: ProductUpdateInput!) { productUpdate(product: $product) { product { ${PRODUCT_FIELDS} } userErrors { field message } } }`,
   // The only change that answers with the pictures it has added itself, whatever others add to the product meanwhile.
   addMedia: 'mutation ($id: ID!, $media: [CreateMediaInput!]!, $marks: [MetafieldsSetInput!]!) { productCreateMedia(productId: $id, media: $media) { media { id } userErrors: mediaUserErrors { field message } } metafieldsSet(metafields: $marks) { problems: userErrors { message } } }',
-  sentMark: `query ($id: ID!, $key: String!) { product(id: $id) { mark: metafield(namespace: "${MARK.namespace}", key: $key) { value } } }`, unmark: 'mutation ($marks: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $marks) { problems: userErrors { message } } }',
+  sentMark: `query ($id: ID!, $key: String!) { product(id: $id) { mark: metafield(namespace: "${MARK.namespace}", key: $key) { value updatedAt } } }`, mark: 'mutation ($marks: [MetafieldsSetInput!]!) { metafieldsSet(metafields: $marks) { userErrors { field message } } }', unmark: 'mutation ($marks: [MetafieldIdentifierInput!]!) { metafieldsDelete(metafields: $marks) { problems: userErrors { message } } }',
   made: `query ($after: String) { products(first: 50, after: $after, sortKey: CREATED_AT, reverse: true) { nodes { id createdAt mark: metafield(namespace: "${MARK.namespace}", key: "${MARK.key}") { value } } pageInfo { hasNextPage endCursor } } }`,
-  media: 'query ($id: ID!, $after: String) { product(id: $id) { media(first: 100, after: $after) { nodes { id alt mediaContentType status mediaErrors { code message details } } pageInfo { hasNextPage endCursor } } } }',
+  media: 'query ($id: ID!, $after: String) { product(id: $id) { media(first: 100, after: $after) { nodes { id alt mediaContentType status mediaErrors { code message details } ... on MediaImage { createdAt } } pageInfo { hasNextPage endCursor } } } }',
   upload: 'mutation ($input: [StagedUploadInput!]!) { stagedUploadsCreate(input: $input) { stagedTargets { url resourceUrl parameters { name value } } userErrors { field message } } }',
   variants: `mutation ($id: ID!, $variants: [ProductVariantsBulkInput!]!) { productVariantsBulkUpdate(productId: $id, variants: $variants) { productVariants { ${VARIANT_FIELDS} } userErrors { field message code } } }`,
   setStock: 'mutation ($input: InventorySetQuantitiesInput!, $key: String!) { inventorySetQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { field message code } } }', addStock: 'mutation ($input: InventoryAdjustQuantitiesInput!, $key: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $key) { inventoryAdjustmentGroup { id } userErrors { field message code } } }',
@@ -290,13 +290,14 @@ async function madeBefore(w: Shop, had: Progress): Promise<string> {
 }
 /**
  * After a lost answer: did the pictures of this step arrive, and which are they? The mark of the step goes to the product in
- * the same request as its pictures, so it tells. A picture that something else added meanwhile with the same text cannot be
- * told apart from the own one, and need not be: what counts is that each was added once.
+ * the same request as its pictures, so it tells. When something else added a picture with the same text meanwhile, the one
+ * that came at the moment of the mark is the own one.
  */
 async function sentBefore(w: Shop, id: string, had: Progress, now: any[], alts: string[]): Promise<string[]> {
-  if (!had.key || !(await w.ask('product', ASK.sentMark, { id, key: had.key })).product?.mark) return [];
+  const mark = had.key ? (await w.ask('product', ASK.sentMark, { id, key: had.key })).product?.mark : null; if (mark?.value !== '1') return [];
+  const far = (m: any) => Math.abs(Date.parse(m.createdAt) - Date.parse(mark.updatedAt)) || 0;
   const word = (s: unknown) => String(s || '').trim(), came = now.filter(m => !had.before!.includes(m.id)), ids: string[] = [];
-  for (const x of alts.map(word)) { const m = came.find(y => word(y.alt) === x && !ids.includes(y.id)); if (!m) return []; ids.push(m.id); }
+  for (const x of alts.map(word)) { const m = came.filter(y => word(y.alt) === x && !ids.includes(y.id)).sort((a, b) => far(a) - far(b))[0]; if (!m) return []; ids.push(m.id); }
   return ids;
 }
 /** The mark is only for a lost answer; one that stays does no harm, and customers never see it. */
@@ -375,7 +376,17 @@ const run: Record<string, (c: ExecCtx, w: Shop) => Promise<Out>> = {
     // is no picture, and one that Shopify could not read does not count either.
     let media: Json[] = [], kept = false, had = c.saved as Progress | undefined, ids = had?.pictures || []; if (given && !ids.length) { const has = await picturesAt(w, id); if (had?.before) { ids = await sentBefore(w, id, had, has, picturesOf(c.v('pictures')).map(p => p.alt)); if (ids.length) await c.save?.({ pictures: ids }); await unmark(w, id, had.key); } had = { before: has.map(m => m.id), key: `p_${crypto.randomUUID().replace(/-/g, '')}` }; if (!ids.length) { if (has.some(m => pictureState(m) !== 'failed') && c.raw('picturesWhen') !== 'always') kept = true; else media = await mediaFor(c, w); } }
     if (Object.keys(product).length) await w.ask('product', ASK.updateProduct, { product: { ...product, id } }, { once: true }); if (money) await w.ask('product', ASK.variants, { id, variants: [priceInput(v, { price, regularPrice: regular })] }, { once: true });
-    if (media.length) { await c.save?.(had); try { ids = (await w.ask('pictures', ASK.addMedia, { id, media, marks: [{ ownerId: id, namespace: MARK.namespace, key: had!.key, type: MARK.type, value: '1' }] })).productCreateMedia.media.map((m: any) => m.id); } catch (e: any) { if (e.codes) { await c.save?.({}); await unmark(w, id, had!.key); } throw e; /* refused by Shopify: the mark is there, the pictures are not */ } await c.save?.({ pictures: ids }); await unmark(w, id, had!.key); }
+    if (media.length) {
+      const key = had!.key, marks = (value: string) => ({ marks: [{ ownerId: id, namespace: MARK.namespace, key, type: MARK.type, value }] }); await c.save?.(had);
+      // First the mark alone: when the shop does not take it, the step ends before a picture is sent, and nothing is unclear.
+      await w.ask('pictures', ASK.mark, marks('0'), { once: true });
+      let sent: any[] | undefined;
+      try { sent = (await w.ask('pictures', ASK.addMedia, { id, media, ...marks('1') })).productCreateMedia.media; } catch (e: any) {
+        // The pictures are there and only their mark failed: the answer names them, so all is well.
+        sent = e.data?.productCreateMedia?.media; if (!sent?.length) { if (e.codes) { await c.save?.({}); await unmark(w, id, key); } throw e; /* refused by Shopify: the mark is there, the pictures are not */ }
+      }
+      ids = sent!.map((m: any) => m.id); await c.save?.({ pictures: ids }); await unmark(w, id, key);
+    }
     let pictureResult: PictureResult | undefined; if (ids.length) try { pictureResult = await settlePictures(c, w, id, ids); } catch (e: any) { throw new Error(`Product ${short(id)} was changed and its pictures were sent, but not whether they arrived: ${e.message}`); }
     return { out: { ...shapeProduct((await w.ask('product', ASK.product, { id })).product), ...(pictureResult ? { pictureResult } : {}) }, note: `Product ${short(id)} changed${pictureResult ? told(pictureResult) : ''}${kept ? '; the pictures are left as they are, because it has some' : ''}` };
   },

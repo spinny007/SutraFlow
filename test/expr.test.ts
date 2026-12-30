@@ -136,4 +136,7 @@ test('the functions of Web page are refused outside Before reading', () => {
   assert.equal(bad('webPage', { actions: f, url: 'https://a' }), 0); assert.equal(bad('webPage', { url: f }), 1); assert.equal(bad('httpRequest', { actions: f }), 1);
   assert.equal(bad('map', { mapping: { rules: { a: { expr: "browser-click('#a')" }, b: { choose: [{ when: "BROWSER-WAIT('.a') = 1" }] } } } }), 2);
   assert.equal(bad('log', { message: "Say browser-wait('.a')", more: "=concat({input.browser-wait}, 'x')" }), 0, 'a text and a field name are not functions');
+  // A formula whose text only names such a function (from the review of 30 December 2026).
+  assert.equal(bad('log', { message: "=concat('Write browser-wait(''.a'') or browser-click(#b) there', {input.x})" }), 0); assert.equal(bad('map', { mapping: { rules: { a: { expr: '"browser-click(...)"' } } } }), 0);
+  assert.equal(bad('log', { message: "=concat('Say browser-wait(1)', Browser-Click ('#a'))" }), 1, 'also with a blank before the bracket'); assert.equal(bad('log', { message: "=concat('open browser-wait(" }), 0, 'a mistake in the formula is said elsewhere');
 });

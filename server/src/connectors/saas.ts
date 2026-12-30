@@ -234,9 +234,13 @@ export const saasActivities: Activity[] = [
         if (c.raw('saveTo') === 'server file') {
           const target = String(c.v('savePath') || '').trim();
           if (!target) throw new Error('Server file is not set');
-          const meta = (await call(c, { method: 'GET', url: `${DRIVE}/files/${id}`, query: { fields: 'id,name,mimeType,size,modifiedTime', ...SHARED } })).body;
           const q = new URLSearchParams(op === 'export' ? { mimeType: c.raw('exportAs') } : { alt: 'media', ...SHARED });
-          await fetchFile(c, `${url}?${q}`, target, { size: op === 'export' || meta.size === undefined ? undefined : Number(meta.size), version: `${id} ${meta.modifiedTime}` });
+          // Asked again before each going on. The checksum tells the content; a new name alone changes nothing.
+          const { meta } = await fetchFile(c, `${url}?${q}`, target, async () => {
+            const meta = (await call(c, { method: 'GET', url: `${DRIVE}/files/${id}`, query: { fields: 'id,name,mimeType,size,modifiedTime,md5Checksum,sha256Checksum', ...SHARED } })).body;
+            const sum = meta.sha256Checksum ? { how: 'sha256' as const, hex: String(meta.sha256Checksum).toLowerCase() } : meta.md5Checksum ? { how: 'md5' as const, hex: String(meta.md5Checksum).toLowerCase() } : undefined;
+            return { meta, sum, size: op === 'export' || meta.size === undefined ? undefined : Number(meta.size), version: `${id} ${sum?.hex || meta.modifiedTime}` };
+          });
           return { out: { fileId: c.v('fileId'), name: meta.name, mimeType: meta.mimeType, path: target, size: fs.statSync(target).size, modifiedTime: meta.modifiedTime } };
         }
         const r = await call(c, { method: 'GET', url, query: op === 'export' ? { mimeType: c.raw('exportAs') } : { alt: 'media', ...SHARED }, parse: 'buffer' });
