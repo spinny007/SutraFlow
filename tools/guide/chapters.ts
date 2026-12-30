@@ -189,7 +189,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <p class="h">New in 2.3.4</p>
 <ul>
 <li><strong>Loops keep their items apart.</strong> When [[forEach]] works on several items at once, each item now sees its own values in every step. Ten orders in a loop become ten orders.</li>
-<li><strong>Nothing is made twice.</strong> When a step fails in the middle and is tried again, it completes what it had begun. This holds for [[shopify]], [[woocommerce]], [[wix]] and uploads with [[youtube]].</li>
+<li><strong>A repeated step continues its work.</strong> When a step fails in the middle and is tried again, it completes what it had begun. When it cannot know whether a change was made, it stops and tells you what to check. This holds for [[shopify]], [[woocommerce]], [[wix]] and uploads with [[youtube]].</li>
 <li><strong>Single rows in Google Sheets.</strong> [[googleSheets]] can now find, change, insert and delete rows, add a row only if it is not there yet, and look after the tabs. See <a href="#google-rows">Changing single rows</a>.</li>
 <li><strong>YouTube, complete.</strong> [[youtube]] now also reads answers and held comments, looks after captions and playlists, and has many more reports. Lists go on over all pages. We tried it with a real channel and corrected what we found. See <a href="#youtube-example">an example with pictures</a>.</li>
 <li><strong>Descriptions of products.</strong> [[woocommerce]] and [[shopify]] now give the description and the short description of each product.</li>

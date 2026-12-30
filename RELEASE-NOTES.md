@@ -14,12 +14,12 @@ The Docker image is `ghcr.io/spinny007/sutraflow:2.3.4`, for amd64 and arm64, si
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.4 makes loops, retries and lost answers safe: each item keeps its own values, and nothing is made twice. It also lets you change single rows in Google Sheets.
+2.3.4 makes loops, retries and lost answers safe: each item keeps its own values, and a step that is tried again continues where it stopped. It also lets you change single rows in Google Sheets.
 
 ## In short
 
 - **Loops keep their items apart.** In a *For each* with several items at once, each item now sees its own values in every step, also after a *Merge* or an *If*. Orders, refunds, events, posts and documents made in a loop are no longer taken for repetitions of each other.
-- **Nothing is made twice.** When a step is tried again after a failure or a lost answer, it completes what it had begun. This holds for products and pictures in Shopify, orders and products in WooCommerce, articles, pictures, data and stock in Wix, and uploaded videos in YouTube.
+- **A repeated step continues its work.** The steps named here remember what they have done. When one is tried again after a failure or a lost answer, it completes what it had begun, instead of making it a second time. When it cannot know whether a change was made, it stops and says what to check. This holds for products and pictures in Shopify, orders and products in WooCommerce, articles, pictures, data and stock in Wix, and uploaded videos in YouTube.
 - **Google Sheets, single rows**: find, update, add or update, insert and delete rows, delete all rows, and list, add, rename or delete tabs. The guide has an example with pictures.
 - **YouTube, complete**: replies, held comments, listing, replacing, reading and translating captions, changing and deleting playlists, deleting own comments, and reports by city, operating system, playback location, age, gender, sharing service and audience retention. Lists go on over all pages, up to 1000 entries.
 - **Product descriptions**: products from WooCommerce and Shopify now come with their description and short description.
@@ -47,6 +47,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 | Shopify, *create product*: a second product when the step was tried again after a failure in the middle or a lost answer | The step did not remember what it had made | It remembers, and completes that product |
 | Shopify, pictures: two updates of one product at the same time counted each other's pictures | The step counted all new pictures of the product | Each step follows only the pictures it sent |
 | WooCommerce: a second order or product after a lost answer | The step could not know whether the first had arrived | Each new one has a mark. The next try looks for it |
+| Shopify, *update product*: when the answer to a picture was lost while something else added pictures to the same product, the step could take those for its own, or never send its own | It counted every picture that had come since | It tells them apart by their alternative text. When that does not settle it, it stops and says what to check |
 | Wix: a scheduled article, its picture, new data or an added stock could be made twice when the step was tried again | The step began from the start | It continues where it stopped. When it cannot know whether Wix made a change, it stops and says what to check |
 | YouTube, *upload video*: the video was uploaded again when only adding it to the playlist had failed | The step began from the start | The video is uploaded once |
 | YouTube, *update video*: changing the title also switched off embedding and the public numbers, and set back the licence | YouTube sets back what a change leaves out | They stay as they are |
