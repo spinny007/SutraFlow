@@ -183,9 +183,16 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.4',
+    id: 'whats-new', title: 'What is new in 2.3.5',
     html: `
-<p>This chapter lists what changed in 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.5</p>
+<ul>
+<li><strong>Pictures for WooCommerce products.</strong> [[woocommerce]] now has a field <em>Pictures</em>, with the same list as [[shopify]].</li>
+<li><strong>Only what is missing.</strong> When a product has pictures already, you choose: leave them, add the missing ones, or replace all. See <a href="#product-pictures">Pictures of a product</a>.</li>
+<li><strong>A picture for each size or colour.</strong> Add the SKU to a picture, and the shop shows it for that variation.</li>
+<li><strong>Many pictures.</strong> A product can have up to 250. When the connection breaks in the middle, the next try goes on where it stopped.</li>
+</ul>
 <p class="h">New in 2.3.4</p>
 <ul>
 <li><strong>Loops keep their items apart.</strong> When [[forEach]] works on several items at once, each item now sees its own values in every step. Ten orders in a loop become ten orders.</li>
@@ -2999,6 +3006,24 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li>After it, check <code>pictureResult.failed</code> with an [[if]] step. When it is not 0, <code>pictureResult.errors</code> names the picture and the reason.</li>
 <li>Run it. Each new product starts as a draft, so you can look at it in Shopify before a customer sees it.</li>
 </ol>
+<p class="h" id="product-pictures">Pictures of a product, in Shopify and WooCommerce</p>
+<p>Both steps take the same list under <em>Pictures</em>. One address is enough. For more, write one row for each picture:</p>
+<pre>[
+  { "src": "https://cdn.example.com/cup.jpg", "alt": "A cup of tea" },
+  { "src": "https://cdn.example.com/cup-blue.jpg", "alt": "The blue cup", "sku": "CUP-BLUE" }
+]</pre>
+<p>The first picture is the main one. <code>alt</code> is the text for people who cannot see the picture. With <code>sku</code>, the shop also shows the picture when a customer chooses that size or colour.</p>
+<p>When you update a product, <em>When it has pictures</em> decides what happens:</p>
+<table class="t"><tr><th>Choice</th><th>What the step does</th><th>Good for</th></tr>
+<tr><td>Leave them</td><td>It adds pictures only when the product has none yet.</td><td>The first move from another shop.</td></tr>
+<tr><td>Add the missing ones</td><td>It adds only the pictures that are not there yet. It knows a picture by its address or by its file name.</td><td>A Sutra that runs every night.</td></tr>
+<tr><td>Add all again</td><td>It adds every picture, also when it is there already. Only in the Shopify step.</td><td>A new picture under an old name.</td></tr>
+<tr><td>Replace all</td><td>Afterwards the product has exactly the pictures of your list, in that order.</td><td>A list elsewhere that is always right.</td></tr></table>
+<p><strong>Replacing removes pictures.</strong> So you must also tick <em>Allow replacing pictures</em>. An empty list removes nothing, so a mistake in an earlier step does not empty your shop.</p>
+<p>Look at <code>pictureResult</code> afterwards: <code>sent</code> is the number of new pictures, and <code>there</code> the number that the shop had already.</p>
+<p>Sometimes the connection breaks just when a picture is on its way. The next try then looks in the shop. Is it still not clear whether the picture arrived? Then the step stops and names the product, instead of adding the picture twice. Look at the product, and run the Sutra again with <em>Add the missing ones</em>.</p>
+<p>WooCommerce fetches the pictures itself, so its server must reach the addresses. A file on your SutraFlow server works only with Shopify.</p>
+<p class="h">Running the move again</p>
 <p>You may run it again. A product whose SKU is in the Shopify shop already is not created twice: the step stops with an error that says so. Give the step an error line, so that the loop goes on with the next product. Sizes and colours of a product are not moved. Create them in Shopify.</p>
 <p class="h" id="payments-setup">Razorpay and PayPal</p>
 <p>Both services have a test mode in which no real money moves. Begin there, and stay there until every way through your Sutra has been tried: paid, not paid, and given back. The customer always pays on the page of the service, so no card number ever comes to your server.</p>

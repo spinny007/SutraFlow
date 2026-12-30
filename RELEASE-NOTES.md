@@ -1,22 +1,61 @@
-# SutraFlow 2.3.4 release notes
+# SutraFlow 2.3.5 release notes
 
 Prepared 2026-12-30. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.4-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.4-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.4-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.4-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.4.zip` | The website of the chat sample |
+| `sutraflow-2.3.5-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.5-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.5-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.5-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.5.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.4`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.5`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.4 makes loops, retries and lost answers safe: each item keeps its own values, and a step that is tried again continues where it stopped. It also lets you change single rows in Google Sheets.
+2.3.5 looks after the pictures of your products in Shopify and WooCommerce: it adds only what is missing, replaces a whole gallery, gives a size or colour its own picture, and never guesses after a lost answer.
 
 ## In short
+
+- **WooCommerce, pictures**: *create product* and *update product* have a field *Pictures*, with the same list as the Shopify step.
+- **When it has pictures**: leave them, add the missing ones, or replace all. A picture that is there is known by its address or its file name. Replacing needs a tick of its own, because it removes pictures.
+- **Pictures for sizes and colours**: a row with `sku` also gives that variation its picture.
+- **Up to 250 pictures** for one product, instead of 20. When the step breaks off, the next try goes on with the picture that is missing.
+- **One step at a time** changes the pictures of a product, also when several engines run.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes since 2.3.4.
+
+**In a cluster, upgrade all engines** before you deploy a Sutra that uses the new fields.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+**Changed names**: in the Shopify step, *Add pictures* is now *When it has pictures*. *Only when it has none yet* is now *Leave them*, and *Always* is *Add all again*. Your Sutras keep their choice.
+
+## Fixes in 2.3.5
+
+| Seen | Cause | Now |
+|---|---|---|
+| Shopify, *update product*: when the answer to a picture was lost and somebody else added one with the same text at the same moment, the step could report on the wrong picture | It chose the picture nearest in time | Only a new picture with the right name counts. When two fit, the step stops, sends nothing again and says what to look at |
+| Shopify, *update product* with *Always*: a picture could be there twice when its mark and the answer were both lost | The step took the missing mark for a picture that never arrived | When a new picture could be its own, it stops instead of sending again |
+| Shopify: a product with 3 of its 5 pictures stayed without the other two, or got all five again | There were only the choices none and all | *Add the missing ones* |
+| Shopify: more than 20 pictures stopped the step | The limit was 20 for one product | The limit is 250 |
+
+## 2.3.5 release gate
+
+- GATE
+- **Shopify** was tried with a real shop: adding the missing ones, by what was kept and by file name; replacing with the same picture staying the same one, and variations and prices untouched; a picture for a variation; 25 pictures in one step; and answers that were cut off before and after the shop had the request.
+- **WooCommerce** was tried with a real shop (11.4.1): creating with pictures, adding the missing ones, replacing, pictures for a variation in both ways, and an address without a picture.
+- **Not tested with the real service**: two pictures that fit after a lost answer (stand-in only), and the lock with two engines (two steps on one engine only).
+- **Known limit**: *Replace all* in Shopify, and every change of pictures in WooCommerce, sends the whole list. A picture that another app or a person adds in the same second can be lost.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.4
+
+2.3.4 makes loops, retries and lost answers safe: each item keeps its own values, and a step that is tried again continues where it stopped. It also lets you change single rows in Google Sheets.
 
 - **Loops keep their items apart.** In a *For each* with several items at once, each item now sees its own values in every step, also after a *Merge* or an *If*. Orders, refunds, events, posts and documents made in a loop are no longer taken for repetitions of each other.
 - **A repeated step continues its work.** The steps named here remember what they have done. When one is tried again after a failure or a lost answer, it completes what it had begun, instead of making it a second time. When it cannot know whether a change was made, it stops and says what to check. This holds for products and pictures in Shopify, orders and products in WooCommerce, articles, pictures, data and stock in Wix, and uploaded videos in YouTube.
@@ -25,7 +64,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Product descriptions**: products from WooCommerce and Shopify now come with their description and short description.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade, 2.3.4
 
 Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/sutraflow upgrade` from there. **Tables change**: the upgrade adds columns and one table.
 
@@ -33,7 +72,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.4
+### Fixes in 2.3.4
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -79,7 +118,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 | WooCommerce and Shopify: products came without a description | The step did not pass it on | `description` and `shortDescription` are there |
 | RabbitMQ, *Publish message* to a queue that does not exist reported success, and the message was lost | The broker drops such a message without an error | The step fails and names the queue. For an exchange of your own without a matching queue, the log has a warning |
 
-## 2.3.4 release gate
+### 2.3.4 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1345 results, 1328 passed, 17 skipped (they need servers of their own), none failed. One of them runs every example of the function reference for *Web page* in a real browser.
 - **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. An answer to a picture was cut off after the shop had it: the picture is there once. That the picture never reached the shop was tried only against a stand-in. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
