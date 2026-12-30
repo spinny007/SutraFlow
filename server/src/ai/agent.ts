@@ -119,14 +119,14 @@ export function agentConfig(c: ExecCtx): AgentConfig {
   };
 }
 
-async function toolsFor(c: ExecCtx, cfg: AgentConfig): Promise<ToolRef[]> {
+async function toolsFor(c: ExecCtx, cfg: AgentConfig, signal: AbortSignal): Promise<ToolRef[]> {
   const testing = !Number(c.scope.run?.version);
   let tools: ToolRef[] = cfg.toolMode === 'none' ? [] : sutraTools(c.projectId || '', testing, c.scope.run?.flowId);
   if (cfg.toolMode === 'chosen tools') tools = tools.filter(t => cfg.toolNames.includes(t.name));
   if (cfg.knowledge) tools.push({ name: 'search_knowledge', description: `Searches the knowledge base "${cfg.knowledge.name}" and returns the passages closest to a question, with their sources. Use it for facts you do not know.`, inputSchema: { type: 'object', properties: { question: { type: 'string', description: 'What to look for' } }, required: ['question'] }, kind: 'knowledge' });
   if (cfg.mcp) {
     let list: McpToolInfo[] = [];
-    try { list = await listMcpTools(cfg.mcp, c.secret, c.signal); } catch (e: any) { c.log('warn', `MCP server ${cfg.mcp.name}: ${e.message}`); }
+    try { list = await listMcpTools(cfg.mcp, c.secret, signal); } catch (e: any) { c.log('warn', `MCP server ${cfg.mcp.name}: ${e.message}`); }
     const allow = String(cfg.mcp.config.allowTools || '').split(/[,\n]/).map(s => s.trim()).filter(Boolean);
     for (const t of list) {
       if (allow.length && !allow.includes(t.name)) continue;
@@ -195,11 +195,17 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
     c.log(c.resumed.status === 'done' ? 'info' : 'warn', `Tool ${p.tool} ${c.resumed.status === 'done' ? 'finished' : `failed: ${c.resumed.error}`}`);
   }
   const ais: AiResult['ai'][] = [];
+  // A call that is still running when the time is over is ended too: a slow model may take minutes for one answer.
+  const inTime = async <T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> => {
+    const over = AbortSignal.timeout(Math.max(1, Math.ceil(cfg.maxSeconds * 1000 - (Date.now() - st.started))));
+    try { return await fn(c.signal ? AbortSignal.any([c.signal, over]) : over); } catch (e) { if (over.aborted && !c.signal?.aborted) return undefined; throw e; }
+  };
   const finish = async (port: string, out: Record<string, any>, turns: { role: 'user' | 'assistant' | 'tool'; content: unknown; name?: string }[]) => {
     if (cfg.memory) {
       await appendTurns(cfg.memory, c.secret, key, turns);
       const s = settingsOf(cfg.memory);
-      await compact(cfg.memory, c.secret, key, Math.max(500, s.contextTokens - s.replyTokens) * 0.6, cfg.provider, c.signal).catch(e => c.log('warn', `Memory summary not updated: ${e.message}`));
+      const kept = await inTime(signal => compact(cfg.memory!, c.secret, key, Math.max(500, s.contextTokens - s.replyTokens) * 0.6, cfg.provider, signal)).catch(e => { c.log('warn', `Memory summary not updated: ${e.message}`); return null; });
+      if (kept === undefined) c.log('warn', 'Memory summary not updated: the time of the agent was over. The next answer updates it');
       unlockSession(cfg.memory, key, owner);
     }
     dropState(runId, nodeId);
@@ -207,20 +213,15 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
   };
   const stepTurns = () => (cfg.saveSteps ? st.steps.map(s => ({ role: 'tool' as const, name: s.tool, content: s.error ? `ERROR: ${s.error}` : short(s.result, 2000) })) : []);
   try {
-    const tools = await toolsFor(c, cfg);
+    const tools = await inTime(signal => toolsFor(c, cfg, signal)) || [];
     // Context window: what memory and knowledge may use after the instructions, tools and this run's steps.
     const window = cfg.memory ? Math.max(512, settingsOf(cfg.memory).contextTokens - settingsOf(cfg.memory).replyTokens) : cfg.contextTokens;
     let knowledgeText = '';
     if (cfg.knowledge && cfg.autoKnowledge > 0 && !st.steps.length && !st.calls) {
-      const hits = await searchKnowledge(cfg.knowledge, c.secret, cfg.task, { top: cfg.autoKnowledge }, c.signal);
+      const hits = await inTime(signal => searchKnowledge(cfg.knowledge!, c.secret, cfg.task, { top: cfg.autoKnowledge }, signal)) || [];
       let used = 0;
       knowledgeText = hits.filter(h => (used += tokensOf(h.text)) <= window * 0.25).map(h => `[${h.source}#${h.chunk}] ${h.text}`).join('\n');
     }
-    // A call that is still running when the time is over is ended too: a slow model may take minutes for one answer.
-    const inTime = async <T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T | undefined> => {
-      const over = AbortSignal.timeout(Math.max(1, Math.ceil(cfg.maxSeconds * 1000 - (Date.now() - st.started))));
-      try { return await fn(c.signal ? AbortSignal.any([c.signal, over]) : over); } catch (e) { if (over.aborted && !c.signal?.aborted) return undefined; throw e; }
-    };
     while (true) {
       if (st.calls >= cfg.maxSteps || st.tokens >= cfg.maxTokens || Date.now() - st.started >= cfg.maxSeconds * 1000) {
         const reason = st.calls >= cfg.maxSteps ? `the step limit (${cfg.maxSteps})` : st.tokens >= cfg.maxTokens ? `the token limit (${cfg.maxTokens})` : `the time limit (${cfg.maxSeconds} s)`;
