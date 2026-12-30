@@ -180,9 +180,9 @@ export const processActivities: Activity[] = [
         ? `insert into counters(project_id, name, value, updated_at) values(?, ?, ?, ?) on conflict(project_id, name) do update set value = counters.value + excluded.value, updated_at = excluded.updated_at`
         : `insert into counters(project_id, name, value, updated_at) values(?, ?, ?, ?) on conflict(project_id, name) do update set value = excluded.value, updated_at = excluded.updated_at`;
       const v = op === 'increment' ? by : op === 'decrement' ? -by : op === 'set' ? Number(c.raw('value')) || 0 : 0;
-      q.run(sql, pid, name, v, now());
-      const value = q.get<{ value: number }>('select value from counters where project_id = ? and name = ?', pid, name)!.value;
-      return { out: { name, value, previous: prev } };
+      // The number comes from the same statement, so two engines that count at the same moment never get the same one.
+      const value = Number(q.get<{ value: number }>(`${sql} returning value`, pid, name, v, now())!.value);
+      return { out: { name, value, previous: op === 'increment' || op === 'decrement' ? value - v : prev } };
     },
   },
 ];

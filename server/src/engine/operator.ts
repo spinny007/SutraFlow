@@ -65,11 +65,11 @@ export class Operator {
       run.state.logs.push({ t: now(), level: 'info', msg: `Run again from ${failed.map(x => run.doc.nodes.find(n => n.id === x.node_id)?.name || x.node_id).join(', ')} by ${by}` });
       for (const task of failed) {
         await tx.run(`update tasks set status = 'resubmitted' where id = ?`, task.id);
-        await tx.run(`insert into tasks(run_id, node_id, input, status, not_before) values(?, ?, ?, 'pending', 0)`, runId, task.node_id, task.input);
+        await tx.run(`insert into tasks(run_id, node_id, input, status, not_before, branch, progress) values(?, ?, ?, 'pending', 0, ?, ?)`, runId, task.node_id, task.input, task.branch ?? null, task.progress ?? null);
       }
       for (const task of await tx.all<TaskRow>(`select * from tasks where run_id = ? and status = 'cancelled'`, runId)) {
         await tx.run(`update tasks set status = 'resubmitted' where id = ?`, task.id);
-        await tx.run(`insert into tasks(run_id, node_id, input, status, not_before) values(?, ?, ?, 'pending', 0)`, runId, task.node_id, task.input);
+        await tx.run(`insert into tasks(run_id, node_id, input, status, not_before, branch, progress) values(?, ?, ?, 'pending', 0, ?, ?)`, runId, task.node_id, task.input, task.branch ?? null, task.progress ?? null);
       }
       await tx.run(`update runs set status = 'running', error = null, finished_at = null, state = ? where id = ?`, JSON.stringify(run.state), runId);
     });

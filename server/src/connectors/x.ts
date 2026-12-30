@@ -272,7 +272,7 @@ export const xActivities: Activity[] = [
       const who = String(c.raw('whoCanReply') || 'everyone');
       if (who !== 'everyone') body.reply_settings = who;
       let same: unknown = body, kept = '';
-      const keyOf = (what: unknown) => crypto.createHash('sha256').update([c.runId, c.node.id, JSON.stringify(what)].join('\n')).digest('hex');
+      const keyOf = (what: unknown) => crypto.createHash('sha256').update([c.runId, c.node.id, ...(c.item ? [c.item] : []), JSON.stringify(what)].join('\n')).digest('hex');
       if (MEDIA_OPS.includes(op)) {
         const lines = op === 'post video' ? [{ file: String(c.v('video') ?? '').trim(), alt: '' }] : String(c.v('images') ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const [file, ...alt] = l.split('|'); return { file: file.trim(), alt: alt.join('|').trim() }; });
         if (!lines.length || lines.length > 20) throw new Error(`Set one to twenty images, but ${lines.length} are set`);

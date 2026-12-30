@@ -125,7 +125,9 @@ export class Scheduler {
        returning *`;
     const rows: ClaimedTask[] = db.backend === 'postgres' && this.options.skipLocked()
       ? await db.all<ClaimedTask>(`with t as (${update}) select t.*, row_to_json(r) as run_row,
-          (select json_object_agg(o.name, o.out) from run_outputs o where o.run_id = t.run_id) as run_outs
+          case when t.branch is null then (select json_object_agg(o.name, o.out) from run_outputs o where o.run_id = t.run_id)
+            else (select json_agg(x) from (select o.name, o.out, o.branch, 0 as own from run_outputs o where o.run_id = t.run_id
+              union all select b.name, b.out, b.branch, 1 as own from branch_outputs b where b.run_id = t.run_id and (b.branch = t.branch or substr(t.branch, 1, length(b.branch) + 1) = b.branch || '/')) x) end as run_outs
           from t left join runs r on r.id = t.run_id order by t.priority desc, t.id`, now(), this.options.engineId, Date.now(), limit)
       : (await db.all<TaskRow>(update, now(), this.options.engineId, Date.now(), limit)).sort((a, b) => Number(a.id) - Number(b.id));
     const admitted: ClaimedTask[] = [];

@@ -183,6 +183,19 @@ export interface StepResult {
 export interface ExecCtx {
   node: FlowNode;
   runId: string;
+  /**
+   * Which item of a loop the step works for (2.3.4): the same when it is tried again, another for every
+   * other item, and empty outside of loops. A key that keeps work from being done twice needs it next to
+   * runId and the step: without it the items of a For each take each other for a repetition.
+   */
+  item: string;
+  /** What this step kept with save() in an earlier try, also after a restart or "Run again". Each round of the step's own loop has its own. */
+  saved?: any;
+  /**
+   * Keeps what the step has done so far (2.3.4), such as the id of what it has just made, so that another
+   * try goes on from there instead of making it twice. Await it before the next call that may fail. No secrets.
+   */
+  save?(value: any): Promise<void>;
   input: any;
   /** Raw config value. */
   raw(k: string): any;
@@ -204,7 +217,8 @@ export interface ExecCtx {
   secret(name: string, what?: string): string;
   /** Send the reply for request/response triggers (REST, SOAP). */
   reply(r: ReplyPayload): void;
-  setVar(name: string, value: any): void;
+  /** add: the value is a record whose fields are added to the one of that name, instead of replacing it. */
+  setVar(name: string, value: any, add?: boolean): void;
   /**
    * Sends one output on a port now, while the step goes on (streaming a big file in batches): the steps
    * connected to that port start with it at once. The step's own result still ends it as usual.

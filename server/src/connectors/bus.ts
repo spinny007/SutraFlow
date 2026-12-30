@@ -180,6 +180,9 @@ async function publisher(b: Broker, r: Resource, secret: Secret) {
         // The broker closes only the channel when it refuses a message (an exchange that does not exist).
         const channelGone = () => { forget(); conn.close().catch(() => {}); };
         ch.on('error', channelGone); ch.on('close', channelGone);
+        // Messages that reached no queue: RabbitMQ gives them back before it confirms them.
+        ch.nowhere = new Set<string>();
+        ch.on('return', (m: any) => ch.nowhere.add(JSON.stringify([m.fields.exchange, m.fields.routingKey, m.properties.messageId])));
         return ch;
       }
       const { conn } = amqpConnect(r, secret, true, `publisher-${process.pid}`);
@@ -289,8 +292,13 @@ export const busActivities: Activity[] = [
       if (b === 'rabbitmq') {
         const topic = c.raw('destinationType') === 'topic';
         const exchange = String(c.v('exchange') || '') || (topic ? 'amq.topic' : '');
-        pub.publish(exchange, dest, buf, { persistent, priority, expiration: ttl ? String(ttl) : undefined, messageId, correlationId, replyTo, type: jmsType, contentType, headers: { ...props, ...(sequenceKey ? { JMSXGroupID: sequenceKey } : {}) }, timestamp: Math.floor(Date.now() / 1000) });
+        // Without mandatory, RabbitMQ throws a message for a missing queue away and still confirms it. A topic may have nobody who listens.
+        pub.publish(exchange, dest, buf, { mandatory: !topic, persistent, priority, expiration: ttl ? String(ttl) : undefined, messageId, correlationId, replyTo, type: jmsType, contentType, headers: { ...props, ...(sequenceKey ? { JMSXGroupID: sequenceKey } : {}) }, timestamp: Math.floor(Date.now() / 1000) });
         await pub.waitForConfirms();
+        if (pub.nowhere?.delete(JSON.stringify([exchange, dest, messageId]))) {
+          if (!exchange) throw new Error(`RabbitMQ has no queue ${dest}, so the message was not kept. Create the queue, or deploy the Sutra that receives from it with "Create the queue if missing"`);
+          c.log('warn', `No queue is bound to the exchange ${exchange} for ${dest}, so RabbitMQ did not keep the message`);
+        }
         return { out: { messageId, destination: exchange ? `${exchange}/${dest}` : dest } };
       }
       const address = amqpAddress(r, c.raw('destinationType'), dest);

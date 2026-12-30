@@ -203,7 +203,9 @@ create index if not exists ws_connections_path on ws_connections(path, engine_id
 create table if not exists ws_outbox(id integer primary key autoincrement, engine_id text not null, connection_id text not null, path text not null, item text not null, created_at integer not null);
 create index if not exists ws_outbox_engine on ws_outbox(engine_id, id);
 create table if not exists run_outputs(
-  run_id text not null, name text not null, out text, primary key(run_id, name));
+  run_id text not null, name text not null, out text, branch text, primary key(run_id, name));
+create table if not exists branch_outputs(
+  run_id text not null, branch text not null, name text not null, out text, primary key(run_id, branch, name));
 create table if not exists payloads(
   id text primary key, run_id text not null, size integer not null, data text not null, created_at integer not null);
 create index if not exists payloads_run on payloads(run_id);
@@ -427,6 +429,12 @@ function migrate(d = getDb()) {
   d.exec('create index if not exists runs_stage on runs(stage, started_at)');
   fillRunStages(d);
   add('tasks', 'released', 'released integer not null default 0');
+  // 2.3.4: the item of a For each (or the batch) a step works for, and which one wrote an output last (engine/branches.ts).
+  add('tasks', 'branch', 'branch text');
+  // 2.3.4: what a step has done so far, for its next try (ExecCtx.save).
+  add('tasks', 'progress', 'progress text');
+  add('run_outputs', 'branch', 'branch text');
+  add('callbacks', 'branch', 'branch text');
   add('tasks', 'owner', 'owner text');
   // 2.2.2: what the step did, in a line (the check an If made, the text a Log wrote), beside the data it passed on.
   add('tasks', 'note', 'note text');

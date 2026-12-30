@@ -26,7 +26,7 @@ import { keyFrom } from './tls-files.js';
 import { registerListener } from '../listeners.js';
 import { readPosition, savePosition } from './trigger-state.js';
 import { getSetting, setSetting } from '../db.js';
-import { F, when, writeFields, writeMode, appended } from '../palettes/common.js';
+import { F, when, writeFields, writeMode, appended, alone } from '../palettes/common.js';
 import { readFields, writeFormatFields, parseValidatedContent, contentShape, buildValidatedContent } from '../palettes/fileformat.js';
 import { wildcard, streamFields, streaming, batchShape } from '../palettes/file.js';
 import { streamRows } from '../palettes/fileformat.js';
@@ -305,7 +305,7 @@ export const remoteActivities: Activity[] = [
     desc: 'Writes text, CSV built from rows, lines, JSON, XML or bytes to a file on an SFTP or FTP server; appends or overwrites; creates folders as needed.',
     fields: [...connFields(), F('path', 'File (relative to the base folder)', 'text', "=concat('outbox/report-', current-timestamp('YYYYMMDD'), '.csv')", { tpl: true }), ...writeFormatFields(), ...writeFields()],
     outputSchema: () => ({ name: 'out', type: 'object', children: [...infoShape, { name: 'action', type: 'string', enum: ['created', 'overwritten', 'appended'] }, { name: 'bytesWritten', type: 'integer' }] }),
-    execute: async c => withRemote(resourceOf(c), secretOf(c), async x => {
+    execute: async c => alone(`remote ${resourceOf(c).id} ${path.posix.normalize(String(c.v('path') ?? ''))}`, () => withRemote(resourceOf(c), secretOf(c), async x => {
       const p = remotePath(x.base, String(c.v('path') ?? ''));
       const data = await buildValidatedContent(c, schemaOf(c));
       await x.mkdirp(path.posix.dirname(p));
@@ -319,7 +319,7 @@ export const remoteActivities: Activity[] = [
         await x.append(p, add);
       } else await x.put(p, data);
       return { out: { ...info(await x.stat(p), x.base, x.host), action: !exists ? 'created' : mode === 'append' ? 'appended' : 'overwritten', bytesWritten: data.length } };
-    }),
+    })),
   },
   {
     type: 'remoteMove', palette: 'remote', name: 'Move / copy / delete remote file', glyph: '⇄', ports: ['out'], timeoutMs: 600000,

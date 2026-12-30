@@ -55,7 +55,7 @@ export const callbackActivities: Activity[] = [
       const sign = from === 'system' && c.raw('signed') === true;
       if (sign) c.secret(String(c.raw('secret') || ''), 'Signing secret');   // Fails here, not when the answer comes.
       const made = await createCallback({
-        runId: c.runId, nodeId: c.node.id, projectId: c.projectId, name: c.node.name, waitMs, base,
+        runId: c.runId, item: c.item, nodeId: c.node.id, projectId: c.projectId, name: c.node.name, waitMs, base,
         options: {
           from, ...(from === 'person' ? { title: String(c.v('title') ?? ''), message: String(c.v('message') ?? ''), choices, comment: c.raw('comment') === true } : { schema: String(c.raw('schema') || '') || undefined }),
           ...(sign ? { secret: String(c.raw('secret')), header: String(c.raw('header') || 'X-Signature').trim(), algorithm: String(c.raw('algorithm') || 'sha256'), encoding: c.raw('encoding') === 'base64' ? 'base64' as const : 'hex' as const, prefix: String(c.raw('prefix') || ''), timestampHeader: String(c.raw('timestampHeader') || '').trim() || undefined } : {}),
@@ -70,7 +70,7 @@ export const callbackActivities: Activity[] = [
     type: 'callbackWait', palette: 'flow', name: 'Wait for callback', glyph: '⏳', ports: ['answered', 'expired'],
     desc: 'Pauses the run until the answer arrives at its callback address, or until the time is over. The wait is saved and survives a restart.',
     fields: [
-      F('callback', 'Callback', 'text', '', { tpl: true, help: 'The id or url of a Callback address step. Empty uses the newest address of this run.' }),
+      F('callback', 'Callback', 'text', '', { tpl: true, help: 'The id or url of a Callback address step. Empty uses the newest address of this run; in a loop, the one of the same item.' }),
       F('schema', 'Answer schema', 'schema', '', { schemaKinds: ['json', 'xsd'], help: 'Optional. Only shows the fields of the answer to later steps. To check answers, set the schema on Callback address.' }),
     ],
     outputHint: { id: '', answer: {}, answeredAt: '', expired: false },
@@ -80,7 +80,7 @@ export const callbackActivities: Activity[] = [
     },
     execute: async c => {
       const given = String(c.v('callback') ?? '').trim();
-      let row = await findCallback(c.runId, given);
+      let row = await findCallback(c.runId, given, c.item);
       if (row.state === 'open' && row.expires_at > Date.now()) {
         await waitAt(row.id, c.node.id);
         return { deferUntil: row.expires_at, callback: row.id };

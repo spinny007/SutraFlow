@@ -240,7 +240,8 @@ export function lockSession(r: Resource, session: string, runId: string) {
     if (!q.get('select 1 from ai_session_queue where store_id = ? and session = ? and run_id = ?', r.id, session, runId)) {
       q.run('insert into ai_session_queue(store_id, session, run_id, at) values(?, ?, ?, ?)', r.id, session, runId, now());
     }
-    q.run(`delete from ai_session_queue where store_id = ? and session = ? and run_id not in (select id from runs where status in ('running', 'waiting', 'paused', 'queued'))`, r.id, session);
+    q.run(`delete from ai_session_queue where store_id = ? and session = ? and run_id not in (select id from runs where status in ('running', 'waiting', 'paused', 'queued'))
+      and not exists (select 1 from runs where status in ('running', 'waiting', 'paused', 'queued') and substr(ai_session_queue.run_id, 1, length(runs.id) + 1) = runs.id || '@')`, r.id, session); // run@item: an agent in a loop
     const head = q.get<{ run_id: string }>('select run_id from ai_session_queue where store_id = ? and session = ? order by seq limit 1', r.id, session);
     mine = head?.run_id === runId;
     if (mine) q.run('update ai_sessions set lock_run = ?, lock_until = ? where store_id = ? and session = ?', runId, Date.now(), r.id, session);

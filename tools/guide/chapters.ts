@@ -824,7 +824,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <p>A few special cases:</p>
 <ul>
 <li>A line back to an earlier step (a loop back) does not make the later steps count as before.</li>
-<li>Inside a For each loop, read the item from <code>{input}</code> or <code>{iteration.value}</code>.</li>
+<li>Inside a [[forEach]] loop, <code>{steps.Step name}</code> gives the value of the same item, never that of another one. A step after <em>done</em> does not see the steps inside the loop.</li>
 <li>The [[catch]] Error handler sees every step, because it runs after the failure.</li>
 <li>A condition on a line can use the step it leaves and the steps before that step.</li>
 </ul>
@@ -1078,7 +1078,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>A step can run twice.</strong> If an engine dies in the middle of a step, another one runs it again. So a step that inserts an order, sends money or posts a message should be safe to repeat. Use the run id or an order number as an idempotency key, or check first whether the work is done.</li>
 <li><strong>You may wait as long as you like.</strong> Approvals, people and long timers cost nothing while they wait, so there is no need to avoid them.</li>
 <li><strong>Outputs are kept for the run.</strong> Every step's output stays available to later steps for the rest of the run, and takes database space and time to read. Pass large data as a file or a table name, or stream it, instead of carrying it from step to step.</li>
-<li><strong>Names matter.</strong> <code>{steps.Step name}</code> holds the latest output of that step. In parallel branches (For each), read the item from <code>{input}</code>, or call a Sutra for each item.</li>
+<li><strong>Names matter.</strong> <code>{steps.Step name}</code> holds the latest output of that step. In a [[forEach]], every item has outputs of its own, although the items run side by side. Local variables are different: all items share them. To keep a value for one item, use the output of a step, or give [[setVar]] a <em>Record ID</em> of the item.</li>
 </ul>`,
   },
   {
@@ -1135,7 +1135,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <p class="h">Errors and reliability</p>
 <p>Something will go wrong one day, and it is rarely your fault. A network drops, or a partner restarts a server. These habits keep a small problem small:</p>
 <ul>
-<li><strong>Try again.</strong> A step that reads from another system gets retries in its Settings. Three, with one second before the first, is a good start. Be careful with steps that send, post or pay, because a second attempt could do it twice.</li>
+<li><strong>Try again.</strong> A step that reads from another system gets retries in its Settings. Three, with one second before the first, is a good start. Be careful with steps that send, post or pay, because a second attempt could do it twice. The guide says for each activity when a second attempt is safe.</li>
 <li><strong>Have a plan B.</strong> Connect the <strong>error output</strong> where you can do something useful, such as using an older value, telling the caller, or writing the input to the log.</li>
 <li><strong>Catch the rest in one place.</strong> An <strong>Error handler</strong> can log every other failure, alert you, and answer 500 to a caller who is waiting.</li>
 <li><strong>Make it safe to repeat.</strong> A step that changes something may run twice. Use <code>insert ... on conflict do nothing</code> with an order number, or look first whether the work is done. Some APIs accept an idempotency key, and the run id is a good one.</li>
@@ -3210,6 +3210,7 @@ Add one line for each designer that you connect from, with the address that you 
 <tr><td><code>https://www.googleapis.com/auth/spreadsheets</code></td><td>Google Sheets</td></tr>
 <tr><td><code>https://www.googleapis.com/auth/documents</code></td><td>Google Docs</td></tr>
 <tr><td><code>https://www.googleapis.com/auth/youtube.upload</code>, <code>.../youtube.readonly</code>, <code>.../yt-analytics.readonly</code></td><td>YouTube upload, reading, analytics</td></tr>
+<tr><td><code>https://www.googleapis.com/auth/youtube.force-ssl</code></td><td>YouTube: reading, uploading and changing videos, playlists, comments and captions. The reports need yt-analytics.readonly as well.</td></tr>
 <tr><td><code>https://www.googleapis.com/auth/calendar.events</code>, <code>.../calendar.readonly</code></td><td>Google Calendar: events; the list of calendars and busy times</td></tr>
 </tbody></table></li>
 <li>Back in the designer: <em>Connect account</em>, sign in, <em>Test connection</em>.
@@ -3232,6 +3233,23 @@ Add one line for each designer that you connect from, with the address that you 
 <li><strong>Get the same sheet as a CSV file from Drive.</strong> [[googleDrive]] with the operation <em>export</em> and <em>text/csv</em> gives the text of the file. You can send it by email or save it.
 [[img:google-drive-result|Get it as CSV has fetched the sheet through Google Drive.]]</li>
 </ol>
+<p class="h" id="google-rows">Changing single rows</p>
+<p>After a sale, Asha wants a new number in the stock column, and nothing else in the sheet should change. Her list now stands in a tab named <em>Stock</em>. SutraFlow finds a row by a <strong>key column</strong>, here <em>sku</em>, so it does not matter where the row stands.</p>
+<ol>
+<li><strong>Find a row.</strong> Take the operation <em>find rows</em>, and set the key column and the value. You get the row, its number in the sheet, and <code>found</code>, which tells you whether there is one.
+[[img:google-sheets-find-result|Find the tea has found Darjeeling in row 3.]]</li>
+<li><strong>Change it.</strong> Take <em>update rows</em>. Give the key and only the fields that change, for example <code>[{"sku": "SO-2", "stock": 17}]</code>. The price, and any formula in the row, stay as they are.
+[[img:google-sheets-update|The Input tab of Change the stock. The rows hold the key and the new stock.]]
+[[img:google-sheets-update-result|One row was changed. The field missing would list the products that are not in the sheet.]]</li>
+<li><strong>Bring in a whole list.</strong> With <em>add or update rows</em>, products that are there are changed, and new ones are added below. You can run it again without making copies.
+[[img:google-sheets-upsert-result|A new price list: Assam in row 2 was changed, and SO-7 was added.]]</li>
+<li><strong>Remove a product.</strong> <em>delete rows</em> removes the row with this value. If several rows have it, the step stops and deletes nothing, unless you tick <em>Delete every row found</em>.
+[[img:google-sheets-delete|Remove a tea. The key column and the value are on the Input tab.]]</li>
+<li><strong>Start again with an empty list.</strong> <em>delete all rows</em> removes every row and keeps the column names.
+[[img:google-sheets-delete-all|Empty the list. First row is a header stays on, so the names are kept.]]</li>
+</ol>
+[[note:Deleting takes the whole row|A row is removed across the whole tab, also the cells to the right of your table. Keep only one table in a tab. If something was deleted by mistake, open the sheet in Google and choose <em>File</em>, <em>Version history</em>.]]
+<p>For a long list, give the step all rows at once. Google allows about 60 reads and 60 changes in a minute for one account, and a [[forEach]] with a call for each row reaches that quickly.</p>
 <p><strong>Codes with zeros in front.</strong> With <em>Values are</em> set to <em>USER_ENTERED</em>, Google treats a value as if you had typed it, so <code>007</code> becomes 7. Choose <em>RAW</em> to keep it as it is, for example for article numbers and postcodes.</p>
 [[img:google-sheets-raw|The same value 007, once as USER_ENTERED (7) and once as RAW (007).]]
 <p><strong>Saving a file to Drive.</strong> Choose the operation <em>upload</em>, and set the folder, the file name and the content. With a date in the name, each day gets a file of its own.</p>
@@ -3247,7 +3265,14 @@ Add one line for each designer that you connect from, with the address that you 
 <tr><td>[[googleSheets]]</td><td><em>read</em></td><td>Gives the rows of a range, one object for each row</td></tr>
 <tr><td></td><td><em>append</em></td><td>Adds rows below the table</td></tr>
 <tr><td></td><td><em>update</em></td><td>Replaces the rows of a range</td></tr>
+<tr><td></td><td><em>find rows</em></td><td>Gives the rows with a value in the key column, and their row numbers</td></tr>
+<tr><td></td><td><em>update rows</em></td><td>Changes the given fields of the rows with the same key</td></tr>
+<tr><td></td><td><em>add or update rows</em></td><td>Changes the rows that are there and adds the others</td></tr>
+<tr><td></td><td><em>insert rows</em></td><td>Puts new rows in at a row number</td></tr>
+<tr><td></td><td><em>delete rows</em>, <em>delete rows by number</em></td><td>Removes rows by the value in the key column, or by their numbers</td></tr>
+<tr><td></td><td><em>delete all rows</em></td><td>Removes every row and keeps the column names</td></tr>
 <tr><td></td><td><em>clear</em></td><td>Empties a range; the sheet stays</td></tr>
+<tr><td></td><td><em>list, add, rename, delete tab</em></td><td>Manages the tabs of the spreadsheet</td></tr>
 <tr><td>[[googleDrive]]</td><td><em>list</em></td><td>Gives the files of a folder</td></tr>
 <tr><td></td><td><em>upload</em></td><td>Saves a text, a picture (base64) or a server file. It can replace a file, add to its end, or make a Google Doc or Sheet of it</td></tr>
 <tr><td></td><td><em>download</em></td><td>Gets an ordinary file, into the result or onto the server</td></tr>

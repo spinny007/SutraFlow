@@ -121,7 +121,7 @@ export const calendarActivities: Activity[] = [
       if (op === 'create') {
         const body = clean(fields(true)), meet = c.raw('meet') === true || c.raw('meet') === 'true';
         // The id comes from the run and the event, so a step that runs again after a crash finds its event and makes no second one.
-        const own = crypto.createHash('sha256').update(JSON.stringify([c.runId, c.node.id, c.scope.iteration?.index ?? '', id, body])).digest('hex').slice(0, 40);
+        const own = crypto.createHash('sha256').update(JSON.stringify([c.runId, c.node.id, c.item, id, body])).digest('hex').slice(0, 40);
         try {
           const e = (await call({ method: 'POST', path, query: { ...notify, ...(meet ? { conferenceDataVersion: '1' } : {}) }, ...json({ id: own, ...body, ...(meet ? { conferenceData: { createRequest: { requestId: own, conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}) }) })).body;
           return { out: { ...shapeEvent(e), existed: false }, note: 'Event created' };

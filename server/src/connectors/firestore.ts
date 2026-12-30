@@ -71,7 +71,7 @@ const object = (v: unknown, what = 'Data') => { const o = typeof v === 'string' 
 const pairs = (c: ExecCtx, k: string) => ((c.raw(k) as Json[]) || []).filter(x => String(x?.k || '').trim()).map(x => [String(x.k).trim(), c.resolve(x.v)] as [string, any]);
 const fields = (o: Json) => toFirestore(o).mapValue.fields;
 /** The same id when the step is repeated in its run, so a second try does not add a second document. */
-const steadyId = (c: ExecCtx, extra: string) => crypto.createHash('sha256').update(`${c.runId}:${c.node.id}:${extra}`).digest('hex').slice(0, 20);
+const steadyId = (c: ExecCtx, extra: string) => crypto.createHash('sha256').update(`${c.runId}:${c.node.id}:${c.item ? `${c.item}:` : ''}${extra}`).digest('hex').slice(0, 20);
 const number = (v: unknown, what: string) => { const n = Number(v); if (v === '' || v === null || v === undefined || !Number.isFinite(n)) throw new Error(`${what} is not a number: ${JSON.stringify(v)}`); return n; };
 
 function structured(c: ExecCtx, m: Client) {

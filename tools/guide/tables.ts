@@ -28,7 +28,7 @@ export const TABLE_TEXT: Record<string, string> = {
   flow_versions: 'Published, unchangeable versions of each Sutra.',
   deployments: 'Which version of each Sutra is deployed, and whether it is enabled.',
   runs: 'One row per run: the Sutra document it started with, status, trigger input, state (outputs, variables, branch tokens, logs) and times.',
-  tasks: 'One row per step execution: status, attempt, not-before time, owner engine and claim number (counted up at each claim, for fencing), input, output, port, wait details, error and duration. The work queue.',
+  tasks: 'One row per step execution: status, attempt, not-before time, owner engine and claim number (counted up at each claim, for fencing), input, output, port, wait details, what the step keeps for its next try (progress), error and duration. The work queue.',
   resources: 'Connections, security profiles, API policies, AI providers and MCP servers (secret names only).',
   secrets: 'The vault: encrypted values with their IV and tag.',
   settings: 'Server settings and policies, gateway and TLS settings, Engine properties, the deploy generation.',
@@ -82,6 +82,7 @@ export const TABLE_TEXT: Record<string, string> = {
   approval_votes: 'Each approver\'s decision on an approval: the step\'s task, the username, approved or not, the comment, when, and whether an administrator decided on behalf of the approvers.',
   payloads: "Large parts of a run's input (over 256 KB: a broker message body, a file's content), stored once; the run's data carries a reference to them and each step gets the whole value back.",
   run_outputs: 'The output of each step of a run, one row per step name (a later pass of a loop replaces it), read by the steps after it. Kept apart from the run state so a step writes only its own output.',
+  branch_outputs: 'The outputs of the steps inside a For each (or of a file read in batches), one row per item and step name, so that every item reads its own. The rows of an item are deleted when its last step has ended.',
   replay_guard: 'Signatures of HMAC-signed requests seen recently, so a replay to any engine is refused; each row expires after twice the allowed age.',
   acme_challenges: 'Short-lived HTTP-01 tokens and public key authorisations for a Let\'s Encrypt order, shared so any gateway engine can answer the challenge.',
   sso_states: 'One-time SAML browser or API-client sign-in requests: random state, request id, callback and return path, shared by every engine and paired with a signed client cookie; removed when used or expired.',
@@ -99,7 +100,7 @@ export const TABLE_TEXT: Record<string, string> = {
 /** The tables by what they are for, in the order the guide shows them. */
 export const TABLE_GROUPS: [string, string[]][] = [
   ['Projects and Sutras', ['projects', 'flows', 'flow_versions', 'deployments', 'resources', 'schemas', 'schema_files', 'schema_versions', 'folders', 'counters', 'mem_rows', 'mem_meta']],
-  ['Runs and the work queue', ['runs', 'tasks', 'start_keys', 'callbacks', 'connection_permits', 'connection_waits', 'connection_usage', 'rate_use', 'rate_waits', 'run_outputs', 'payloads', 'approval_votes']],
+  ['Runs and the work queue', ['runs', 'tasks', 'start_keys', 'callbacks', 'connection_permits', 'connection_waits', 'connection_usage', 'rate_use', 'rate_waits', 'run_outputs', 'branch_outputs', 'payloads', 'approval_votes']],
   ['Releases and the cluster', ['package_deployments', 'property_added', 'engines', 'engine_settings', 'leases', 'file_listener_state', 'file_listener_files', 'trigger_state', 'trigger_holds', 'bus_messages']],
   ['People, access and audit', ['users', 'roles', 'grants', 'api_tokens', 'sso_states', 'audit']],
   ['Vault and server settings', ['secrets', 'settings']],
@@ -119,6 +120,7 @@ export const TABLE_NOTES: Record<string, { encrypted?: string; grows?: string }>
   runs: { grows: 'one row per run; housekeeping deletes runs older than the retention days (Admin Console > Engines > Tuning)' },
   tasks: { grows: 'one row per step; deleted with their run' },
   run_outputs: { grows: 'one row per step name of a run; deleted with their run' },
+  branch_outputs: { grows: 'one row per step of the items at work; deleted when the item ends, and with their run' },
   payloads: { grows: 'one row per large input part of a run; deleted with their run' },
   replay_guard: { grows: 'one row per signed request; housekeeping deletes expired rows' },
   acme_challenges: { grows: 'one row per active HTTP-01 proof; removed after validation, with expired rows removed before the next order' },

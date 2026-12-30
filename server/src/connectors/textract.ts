@@ -160,7 +160,7 @@ export const textractActivities: Activity[] = [
         }
         if (paged && what !== 'identity documents') {
           // The same token gives the same job: a step that is done again after a crash does not begin a second one.
-          const token = crypto.createHash('sha256').update(`${c.runId}|${c.node.id}|${name}|${JSON.stringify(c.input ?? null)}|${what}`).digest('hex');
+          const token = crypto.createHash('sha256').update(`${c.runId}|${c.node.id}|${c.item ? `${c.item}|` : ''}${name}|${JSON.stringify(c.input ?? null)}|${what}`).digest('hex');
           const a = await w.textract((JOB[what] || ['StartDocumentAnalysis'])[0], { DocumentLocation: doc, ClientRequestToken: token, ...how }).catch(plain) as Json;
           return { deferUntil: Date.now() + 3000, keep: { job: String(a.JobId), until: Date.now() + Math.max(1, Number(c.v('waitMinutes')) || 60) * 60000, tries: 0 } satisfies Kept };
         }

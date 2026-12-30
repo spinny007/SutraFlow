@@ -180,9 +180,10 @@ const sumAi = (a: AiResult['ai'][], provider: Resource) => ({
 /** One activation of the agent step: runs until it finishes, asks, hits a limit, or calls a tool Sutra. */
 export async function runAgent(c: ExecCtx): Promise<StepResult> {
   const cfg = agentConfig(c);
-  const runId = c.runId, nodeId = c.node.id;
+  // In a loop every item has a state and a place in the session's queue of its own (2.3.4).
+  const runId = c.runId, nodeId = c.item ? `${c.node.id}@${c.item}` : c.node.id, owner = c.item ? `${runId}@${c.item}` : runId;
   const key = memoryKey(cfg.session, c.scope);
-  if (cfg.memory && !lockSession(cfg.memory, key, runId)) {
+  if (cfg.memory && !lockSession(cfg.memory, key, owner)) {
     if (!loadState(runId, nodeId)) c.log('info', `Session ${cfg.session} is busy with another run; waiting`);
     return { deferUntil: Date.now() + 1000 };
   }
@@ -199,7 +200,7 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
       await appendTurns(cfg.memory, c.secret, key, turns);
       const s = settingsOf(cfg.memory);
       await compact(cfg.memory, c.secret, key, Math.max(500, s.contextTokens - s.replyTokens) * 0.6, cfg.provider, c.signal).catch(e => c.log('warn', `Memory summary not updated: ${e.message}`));
-      unlockSession(cfg.memory, key, runId);
+      unlockSession(cfg.memory, key, owner);
     }
     dropState(runId, nodeId);
     return { port, out: { ...out, session: cfg.session || null, steps: st.steps, toolCalls: st.steps.length, tokens: st.tokens, seconds: Math.round((Date.now() - st.started) / 1000), ai: sumAi(ais, cfg.provider) } };
@@ -301,7 +302,7 @@ export async function runAgent(c: ExecCtx): Promise<StepResult> {
   } catch (e) {
     saveState(runId, nodeId, st);
     // A retry keeps its place in the session queue; after the last attempt the next message may go.
-    if (cfg.memory && c.attempt >= (Number(c.node.settings?.retries) || 0)) unlockSession(cfg.memory, memoryKey(cfg.session, c.scope), runId);
+    if (cfg.memory && c.attempt >= (Number(c.node.settings?.retries) || 0)) unlockSession(cfg.memory, memoryKey(cfg.session, c.scope), owner);
     throw e;
   }
 }
@@ -335,4 +336,4 @@ function unwrapTool(v: any) {
 }
 
 /** The agent's progress in a run, for the Runs view. */
-export const agentProgress = (runId: string) => q.all<any>('select node_id, state, updated_at from ai_agent_state where run_id = ?', runId).map(r => ({ nodeId: r.node_id, ...JSON.parse(r.state), updatedAt: r.updated_at }));
+export const agentProgress = (runId: string) => q.all<any>('select node_id, state, updated_at from ai_agent_state where run_id = ?', runId).map(r => ({ nodeId: String(r.node_id).replace(/@[^@]*[|#][^@]*$/, ''), ...JSON.parse(r.state), updatedAt: r.updated_at }));

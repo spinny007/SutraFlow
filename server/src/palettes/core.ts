@@ -321,10 +321,8 @@ const flow: Activity[] = [
         c.log('info', `${id ? `${id}.` : ''}${r.k} = ${typeof value === 'string' ? value : JSON.stringify(value)}`);
         set.push([`${id ? `${id}.` : ''}${r.k}`, value]);
       }
-      if (id) {
-        const before = c.scope.vars?.[id];
-        c.setVar(id, { ...(before && typeof before === 'object' && !Array.isArray(before) ? before : {}), ...record });
-      }
+      // Added to the record as it is when the step ends: another lane may have added a field meanwhile.
+      if (id) c.setVar(id, record, true);
       return { out: c.input, note: mask => set.map(([name, value]) => `${name} = ${shown(mask(value))}`).join('\n') || 'No variables to set' };
     },
   },
