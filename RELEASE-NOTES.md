@@ -54,6 +54,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 | YouTube, *analytics report* by device or traffic source always failed with "not supported" | The suggested metrics include some that Google does not allow there | The step leaves those out and names them |
 | YouTube: lists ended after 50 entries without saying so | Only one page was read | All pages are read, and `more` says when there are further entries |
 | YouTube, *my videos*: private and new videos could be missing | The step used the search, which is late and limited to 100 a day | It reads the list of uploads |
+| YouTube, *search*: titles contained codes such as `&#39;` instead of an apostrophe | Only the search answers with web code | The titles have their real signs |
 | YouTube: a title such as "SutraFlow 2.2.10" lost its last number | It was taken for the ending of a file | Only endings of video files are removed |
 | YouTube: a long description in Hindi or another script was refused | YouTube counts bytes, the step counted letters | The text is cut at the limit of YouTube |
 | YouTube: error messages contained web code, and did not name the video that a playlist refused | The text was passed on as it came | Only the words are shown, with the video and what was done before it |
@@ -67,12 +68,12 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 
 ## 2.3.4 release gate
 
-- Full suite, with PostgreSQL and MySQL: @@SUITE@@
+- Full suite, with PostgreSQL and MySQL: 1322 results, 1305 passed, 17 skipped (they need servers of their own), none failed.
 - **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. All test data was deleted afterwards. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
 - **Google Sheets**: every new operation was run with a real sheet. Firestore and MongoDB were run in loops with real databases.
 - **Brokers**: ActiveMQ, RabbitMQ, Kafka and MQTT were tested with real brokers.
-- **YouTube** was tried with a real channel for the first time: upload, change, preview picture, captions, delete, lists, search and reports.
-- **Not tested with the real service**: Wix (stand-ins only); comments, playlists and the trigger of YouTube; several items appending at once over SFTP, Drive or Dropbox; Counter with two engines; Kafka with several partitions.
+- **YouTube** was tried with a real channel for the first time: every operation, all 17 kinds of report, and the trigger, which a real comment started once. The trigger for new public videos and comments of other people held for review were not tried.
+- **Not tested with the real service**: Wix (stand-ins only); several items appending at once over SFTP, Drive or Dropbox; Counter with two engines; Kafka with several partitions.
 - **Known limit**: chat messages, email, Jira, GitHub, monday.com, LinkedIn, Facebook, WordPress and Joomla have no such protection yet. They can send twice when *Retries on failure* is on and an answer is lost.
 - The 24-hour soak is still to come.
 

@@ -37,11 +37,12 @@ const BASE = ARGS.find(a => !a.startsWith('--')) || 'http://127.0.0.1:4800';
 // --only=google the connection and the steps for Google Sheets and Drive (needs a server that signs in the connection Shop Google
 // account by itself, and SUTRA_GUIDE_SHEET with the ID of a sheet with the columns sku, product, price and stock);
 // --only=sheets single rows of a sheet: found, changed, inserted and deleted (needs SUTRA_GUIDE_SHEET, a sheet with a tab Stock, and
-// SUTRA_GUIDE_TOKEN_URL, an address that gives an access token for it);
+// SUTRA_GUIDE_TOKEN_URL, an address that gives an access token for it); --only=youtube a video uploaded, a report and the trigger
+// (needs SUTRA_GUIDE_YOUTUBE, the address of a stand-in for Google, and SUTRA_GUIDE_VIDEOS, a folder with darjeeling.mp4 and .srt);
 // --only=board a ticket and the figures of a monday.com board (needs a server whose monday.com is a stand-in).
 const ONLY = (ARGS.find(a => a.startsWith('--only=')) || '').slice(7);
-const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund|board|shop|google|sheets)$/.test(a));
-if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web, refund, board, shop, google or sheets.`); process.exit(1); }
+const wrong = ARGS.filter(a => a.startsWith('-') && !/^--only=(api|raml|import|connectors|social|sites|mongodb|answers|web|refund|board|shop|google|sheets|youtube)$/.test(a));
+if (wrong.length) { console.error(`Unknown option: ${wrong.join(' ')}. Use --only=api, raml, import, connectors, social, sites, mongodb, answers, web, refund, board, shop, google, sheets or youtube.`); process.exit(1); }
 const OUT = path.join(root, 'docs', 'guide-images');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -700,6 +701,30 @@ async function main() {
         await open('Start the list again', 'Empty the list', 'General'); await shot('google-sheets-delete-all');
       } finally { await go('#designer'); await removeProject(project); }
     };
+    // YouTube: a video uploaded with its captions, a report by device, and the trigger for comments. A stand-in answers.
+    const youtubeShots = async () => {
+      const at = process.env.SUTRA_GUIDE_YOUTUBE, folder = process.env.SUTRA_GUIDE_VIDEOS;
+      if (!at || !folder) throw new Error('Set SUTRA_GUIDE_YOUTUBE and SUTRA_GUIDE_VIDEOS');
+      const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
+        const call = async (m, u, b) => { const r = await fetch(u, { method: m, headers: h, body: b === undefined ? undefined : JSON.stringify(b) }); if (!r.ok) throw new Error(u + ' ' + r.status + ' ' + await r.text()); return r.json(); };
+        const p = await call('POST', '/api/projects', { name: 'Tea shop videos' });
+        await call('PUT', '/api/projects/' + p.id, { ...p, config: { ...p.config, variables: [{ name: 'GOOGLE_SIGN_IN', type: 'secret', value: '' }, { name: 'VIDEOS', type: 'string', value: ${JSON.stringify(folder)} }, { name: 'TEA_PLAYLIST', type: 'string', value: 'PLteaTasting01' }] } });
+        await call('PUT', '/api/projects/' + p.id + '/variables/GOOGLE_SIGN_IN/secret', { secretValue: 'only-for-the-picture', create: true });
+        const c = await call('POST', '/api/resources', { project_id: p.id, kind: 'oauthApp', name: 'Shop YouTube channel', config: { provider: 'google', clientId: 'example', refreshTokenSecret: '{{gv.GOOGLE_SIGN_IN}}', tokenUrl: ${JSON.stringify(at + '/token')}, apiBase: ${JSON.stringify(at)}, scopes: 'https://www.googleapis.com/auth/youtube.force-ssl https://www.googleapis.com/auth/yt-analytics.readonly' } });
+        const n = (id, type, name, x, config) => ({ id, type, name, x, y: 200, config }), flow = (name, port, nodes) => call('POST', '/api/flows', { projectId: p.id, doc: { name, nodes, edges: nodes.slice(1).map((x, i) => ({ id: 'e' + i, from: nodes[i].id, port: i ? 'out' : port, to: x.id })) } });
+        await flow('Publish a video', 'out', [n('s', 'start', 'New video', 60, { payload: JSON.stringify({ file: 'darjeeling', title: 'How we taste Darjeeling' }, null, 2) }), n('u', 'youtube', 'Upload it', 400, { connection: c.id, op: 'upload video', from: 'server file', filePath: '{{gv.VIDEOS}}/{{input.file}}.mp4', title: '{{input.title}}', description: 'Asha shows how she tastes a new tea.', tags: 'tea, darjeeling', categoryId: '26', privacy: 'private', publishAt: '', madeForKids: false, addToPlaylist: '{{gv.TEA_PLAYLIST}}', notify: true }), n('c', 'youtube', 'Add the captions', 740, { connection: c.id, op: 'upload captions', videoIds: '{{input.videoId}}', captionsPath: '{{gv.VIDEOS}}/{{trigger.file}}.srt', language: 'en', captionsName: 'English' }), n('l', 'log', 'Note it', 1080, { message: '{{steps.Upload it.url}}' })]);
+        await flow('How people watch', 'out', [n('s', 'start', 'Start', 60, { payload: '{}' }), n('r', 'youtube', 'Views by device', 400, { connection: c.id, op: 'analytics report', startDate: "=format-date('YYYY-MM-DD', add-to-date(current-date(), 0, 0, -28))", endDate: '=current-date()', metrics: 'views,estimatedMinutesWatched,averageViewDuration,likes,subscribersGained', dimensions: 'deviceType', filters: '' }), n('l', 'log', 'Note it', 740, { message: '{{input.count}} devices' })]);
+        await flow('Answer comments', 'comment', [n('t', 'youtubeTrigger', 'New comment', 60, { connection: c.id, onComment: true, onVideo: false, pollSeconds: 300 }), n('r', 'youtube', 'Say thank you', 400, { connection: c.id, op: 'reply to comment', commentId: '{{trigger.commentId}}', text: 'Thank you, {{trigger.author}}! We answer you today.' })]);
+        localStorage.setItem('sutra.project', p.id); localStorage.setItem('sutra.left', 'palette'); return p.id;`);
+      const fit = `document.querySelector('.react-flow__controls-fitview')?.click(); await wait(900);`;
+      const open = (flow, step, on) => js(`${H} if (!await openFlow('${flow}')) throw new Error('No Sutra'); ${fit} node('${step}').querySelector('.anode').click(); await wait(500); tab('${on}').click(); await wait(900); ${fit}`);
+      const run = step => js(`${H} btn('▶ Test')?.click(); for (let i = 0; i < 80 && !/Test run: (done|failed)/.test(document.body.innerText); i++) await wait(300); if (!/Test run: done/.test(document.body.innerText)) throw new Error('The test run did not finish'); await wait(400); node('${step}').querySelector('.anode').click(); await wait(400); tab('Output').click(); await wait(900); ${fit}`);
+      try {
+        await go('?youtube#designer'); await open('Publish a video', 'Upload it', 'Input'); await shot('youtube-upload'); await run('Upload it'); await shot('youtube-upload-result');
+        await open('How people watch', 'Views by device', 'General'); await js(`${H} [...document.querySelectorAll('.side label')].find(l => l.textContent.trim().startsWith('Operation'))?.scrollIntoView({ block: 'start' }); await wait(500);`); await shot('youtube-report'); await run('Views by device'); await shot('youtube-report-result');
+        await open('Answer comments', 'New comment', 'General'); await shot('youtube-trigger');
+      } finally { await go('#designer'); await removeProject(project); }
+    };
     // An order of a Shopify shop marked as sent, and its status for the app of the customer. Nothing is called.
     const shopShots = async () => {
       const project = await js(`const h = { 'content-type': 'application/json', 'x-sutra': '1' };
@@ -718,6 +743,7 @@ async function main() {
     };
     if (ONLY === 'shop') { await shopShots(); ws.close(); return; }
     if (ONLY === 'board') { await boardShots(); ws.close(); return; }
+    if (ONLY === 'youtube') { await youtubeShots(); ws.close(); return; }
     if (ONLY === 'sheets') { await sheetShots(); ws.close(); return; }
     if (ONLY === 'google') { await googleShots(); ws.close(); return; }
     if (ONLY === 'web') { await webShots(); ws.close(); return; }

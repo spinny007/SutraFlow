@@ -191,6 +191,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>Loops keep their items apart.</strong> When [[forEach]] works on several items at once, each item now sees its own values in every step. Ten orders in a loop become ten orders.</li>
 <li><strong>Nothing is made twice.</strong> When a step fails in the middle and is tried again, it completes what it had begun. This holds for [[shopify]], [[woocommerce]], [[wix]] and uploads with [[youtube]].</li>
 <li><strong>Single rows in Google Sheets.</strong> [[googleSheets]] can now find, change, insert and delete rows, add a row only if it is not there yet, and look after the tabs. See <a href="#google-rows">Changing single rows</a>.</li>
+<li><strong>YouTube, complete.</strong> [[youtube]] now also reads answers and held comments, looks after captions and playlists, and has many more reports. Lists go on over all pages. We tried it with a real channel and corrected what we found. See <a href="#youtube-example">an example with pictures</a>.</li>
 <li><strong>Descriptions of products.</strong> [[woocommerce]] and [[shopify]] now give the description and the short description of each product.</li>
 <li><strong>Clearer errors.</strong> A message to a RabbitMQ queue that does not exist is no longer lost without a word: the step fails and names the queue.</li>
 </ul>
@@ -2839,6 +2840,21 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>Would you like to try it yourself? Two steps are enough: [[facebookTrigger]] with <em>New comments</em>, and [[facebookPage]] with <em>reply to comment</em>. Write a comment with your own profile, because comments of the Page itself are left out. At intervals, the comment arrives within the time you set. The other way, <em>signed messages</em>, is <strong>under development</strong>, because Meta sends them only for a published app.</p>
 [[img:facebook-answer|A comment on the Page starts the Sutra, and the second step writes the answer below it.]]
 [[img:youtube-comments|The sample YouTube comment helper: AI drafts, a person decides, and only then the answer is posted.]]
+<p class="h" id="youtube-example">An example: Asha's videos on YouTube</p>
+<p>Asha films how she tastes her teas. Three small Sutras do the rest. The connection is a Google account with the scope <code>youtube.force-ssl</code>, and <code>yt-analytics.readonly</code> for the figures.</p>
+<ol>
+<li><strong>Upload a video.</strong> Take [[youtube]] with <em>upload video</em>. The file lies on the server. The title comes from the step before, and the playlist from a property. Leave <em>Privacy</em> on <em>private</em> until you have looked at the video.
+[[img:youtube-upload|The Input tab of Upload it. The file, the title and the playlist come from the Sutra and its properties.]]</li>
+<li><strong>Press Test.</strong> The step gives the address of the video. The next step adds the captions with <em>upload captions</em>.
+[[img:youtube-upload-result|The Sutra has run. Below Output you see the ID and the address of the new video.]]</li>
+<li><strong>Look at the figures.</strong> The operation <em>analytics report</em> tells you how people watch. Choose under <em>By</em> how the figures are split, here by device.
+[[img:youtube-report|The settings of a report by device, for the last four weeks.]]</li>
+<li>Google does not give likes and subscribers for each device. The step leaves them out and names them in <code>leftOut</code>.
+[[img:youtube-report-result|Most people watch on their phone.]]</li>
+<li><strong>Answer comments.</strong> [[youtubeTrigger]] starts the Sutra for each new comment. Google counts every check, so once in five minutes is a good start.
+[[img:youtube-trigger|The trigger looks for new comments every 300 seconds.]]</li>
+</ol>
+<p>When you have looked at the video, publish it with <em>update video</em> and the privacy <em>public</em>. In a new Google project, YouTube may keep uploaded videos private until Google has checked the project. Then set the video to public in YouTube Studio.</p>
 <p class="h">Videos from Google Drive to YouTube</p>
 <p>YouTube uploads a file on the server. For videos kept in Google Drive, put [[googleDrive]] first with <em>download</em> and <em>Save to: server file</em> (streamed, so large videos are fine), then [[youtube]] <em>upload video</em> with <code>{{input.path}}</code>. The sample <em>Publish Drive videos to YouTube</em> does it for every new video in a Drive folder and removes the server copy afterwards. Upload as private, check, then publish with <em>update video</em> or <em>Publish at</em>.</p>
 <p class="h">Templates</p>
