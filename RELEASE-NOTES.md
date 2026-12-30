@@ -47,10 +47,12 @@ Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/su
 | Release packages built on a developer's computer contained the file `deploy/laragon/sutraflow.env` with the settings of that computer. The packages on GitHub never had it | The builder took every file of the folder | It is left out |
 | *Web page*, *Before reading*: the list showed two kinds of `wait` without saying how they differ, and only with a price | The help was too short | The list and the guide say what each one does, and that any element works |
 | *Web page*, *Before reading*: `wait {{trigger.waitFor}` with a brace too few looked right in the designer, and failed only in the run | Nothing checked the braces of a line | The preview and the step show what is missing |
+| *Publish message* to a RabbitMQ queue that does not exist: of two messages sent at the same moment with the same message ID, one could be reported as done although it was lost | Returned messages were told apart only by their ID | Each returned message is counted, and its content is compared too. Every one of them gives an error |
 
 ## 2.3.5 release gate
 
-- Full suite, with PostgreSQL and MySQL: 1354 results, 1337 passed, 17 skipped (they need servers of their own), none failed.
+- Full suite, with PostgreSQL and MySQL: 1355 results, 1338 passed, 17 skipped (they need servers of their own), none failed.
+- **Real servers**, tests that the full suite skips: RabbitMQ (15), ActiveMQ (15), Kafka (11), MQTT (6), MongoDB Atlas (10), remote PostgreSQL and MySQL (6), message fields and selectors (14), and RabbitMQ and ActiveMQ over REST (3): all passed. Kafka over REST was not run.
 - **Shopify** was tried with a real shop: adding the missing ones, by what was kept and by file name; replacing with the same picture staying the same one, and variations and prices untouched; a picture for a variation; 25 pictures in one step; and answers that were cut off before and after the shop had the request.
 - **WooCommerce** was tried with a real shop (11.4.1): creating with pictures, adding the missing ones, replacing, pictures for a variation in both ways, and an address without a picture.
 - **Not tested with the real service**: two pictures that fit after a lost answer (stand-in only), and the lock with two engines (two steps on one engine only).
