@@ -81,7 +81,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 
 ## 2.3.4 release gate
 
-- Full suite, with PostgreSQL and MySQL: 1342 results, 1325 passed, 17 skipped (they need servers of their own), none failed. A test added afterwards runs every example of the function reference for *Web page* in a real browser; it passed too.
+- Full suite, with PostgreSQL and MySQL: 1345 results, 1328 passed, 17 skipped (they need servers of their own), none failed. One of them runs every example of the function reference for *Web page* in a real browser.
 - **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. An answer to a picture was cut off after the shop had it: the picture is there once. That the picture never reached the shop was tried only against a stand-in. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
 - **AI steps** were run with real models. With Gemini: prompt, classify, router, extract, summarize, translate, sentiment, knowledge, and an agent with knowledge and memory. With `qwen3.5:4b` and `phi4-mini` on Ollama: agents in a loop, an agent with a tool, and the time limit. A published agent was used through its chat page, an MCP client, the OpenAI-compatible API and A2A. It handed over to two other agents and to a person, and one of them used a public MCP server.
 - **Google Sheets**: every new operation was run with a real sheet. Firestore and MongoDB were run in loops with real databases.
