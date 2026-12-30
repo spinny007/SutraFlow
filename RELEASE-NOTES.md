@@ -70,17 +70,18 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 | Set Local Variable with a *Record ID*: fields were lost when several lanes wrote the same record | Each wrote the whole record | Only the given fields change |
 | Counter: two engines could give the same number | Reading and adding were two steps | Each call gets a number of its own |
 | WooCommerce with plain links: a change that was the first call failed with 405 | The step tried the other form of the address with the change itself | It finds the right address with a read. A change is never sent twice |
+| Web page: *Before reading* understands words such as `wait` and `click`, but neither the designer nor the guide listed them | They were only in the short help under the field | The panel beside the field begins with *Actions*. A click adds one as a line. The guide has a table of all of them |
 | WooCommerce and Shopify: products came without a description | The step did not pass it on | `description` and `shortDescription` are there |
 | RabbitMQ, *Publish message* to a queue that does not exist reported success, and the message was lost | The broker drops such a message without an error | The step fails and names the queue. For an exchange of your own without a matching queue, the log has a warning |
 
 ## 2.3.4 release gate
 
-- Full suite, with PostgreSQL and MySQL: 1336 results, 1319 passed, 17 skipped (they need servers of their own). Two failures of the first run came from the tests themselves (a missing licence header, and a write past the engine). Both tests were corrected and passed when repeated.
+- Full suite, with PostgreSQL and MySQL: 1338 results, 1321 passed, 17 skipped (they need servers of their own), none failed.
 - **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. An answer to a picture was cut off after the shop had it: the picture is there once. That the picture never reached the shop was tried only against a stand-in. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
 - **AI steps** were run with real models. With Gemini: prompt, classify, router, extract, summarize, translate, sentiment, knowledge, and an agent with knowledge and memory. With `qwen3.5:4b` and `phi4-mini` on Ollama: agents in a loop, an agent with a tool, and the time limit. A published agent was used through its chat page, an MCP client, the OpenAI-compatible API and A2A. It handed over to two other agents and to a person, and one of them used a public MCP server.
 - **Google Sheets**: every new operation was run with a real sheet. Firestore and MongoDB were run in loops with real databases.
 - **Brokers**: ActiveMQ, RabbitMQ, Kafka and MQTT were tested with real brokers.
-- **YouTube** was tried with a real channel for the first time: every operation, all 17 kinds of report, and the trigger, which a real comment and a new public video started once each. Comments of other people held for review were not tried.
+- **YouTube** was tried with a real channel for the first time: every operation, all 17 kinds of report, and the trigger, which a real comment and a new public video started once each. Comments of other people held for review were not tried. A video of 1.9 GB was uploaded to it at about 10 MB a second; the server was restarted in the middle, and the upload went on at 46%.
 - **Not tested with the real service**: Wix (stand-ins only); several items appending at once over SFTP, Drive or Dropbox; Counter with two engines; Kafka with several partitions.
 - **Known limit**: chat messages, email, Jira, GitHub, monday.com, LinkedIn, Facebook, WordPress and Joomla have no such protection yet. They can send twice when *Retries on failure* is on and an answer is lost.
 - The 24-hour soak is still to come.

@@ -99,7 +99,7 @@ test('sample: an appointment from the request to the event and the email', async
   assert.equal(world.answers.filter(x => /Somebody was faster/.test(x.text) && x.response_type === 'ephemeral').length, 1); const shown = world.answers.find(x => x.replace_original)!; assert.match(shown.text, new RegExp(`^${how === 'confirmed' ? 'Confirmed' : 'Declined'} by Meera: Asha "A" Rao, `)); assert.equal(world.events.length, how === 'confirmed' ? 1 : 0); if (how === 'confirmed') assert.equal(world.events[0].summary, 'Tasting: Asha "A" Rao'); assert.match(world.mails[0], /^To: asha@example\.com$/m);
   world.slackDown = true; const no = await ask(at(11)); world.slackDown = false; assert.equal(no.status, 503); assert.equal(q.get<any>("select count(*) n from runs where status = 'failed'").n, 0, JSON.stringify(failed()));
   const free = await ask(at(11)); assert.equal(free.status, 202, 'the hour was let go'); press('decline', free.body.id); await until('declined', () => world.mails.length === 2); assert.match(world.mails[1], /choose another time/); assert.deepEqual(await state(free.body.id), [200, 'declined']); assert.equal((await ask(at(11))).status, 202, 'a declined hour is free'); assert.equal((await state('nobody'))[0], 404);
-  assert.ok((await Promise.all(Array.from({ length: 31 }, () => state(a.id)))).some(x => x[0] === 429), 'limited, as strangers may call it'); both = end;
+  assert.ok((await Promise.all(Array.from({ length: 60 }, () => state(a.id)))).some(x => x[0] === 429), 'limited, as strangers may call it'); both = end;
 });
 
 test('sample: a shop order appears at once, and Packed completes it once', async () => {

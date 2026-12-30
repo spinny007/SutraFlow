@@ -3098,6 +3098,19 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 [[img:webpage-result|After a test, the output shows the table: three teas with their prices.]]
 <p>Each step gets a fresh browser without cookies and without your logins, and everything is removed afterwards. Two browsers run at the same moment, and further steps wait for their turn.</p>
 <p>Does the address come from outside, for example from an email? Then list the sites that may be opened under <em>Only these sites</em>. Pages in your own network are always refused, even when a page on the internet leads there. If you need one, such as your intranet, enter it under <em>Allowed in your own network</em>.</p>
+<p class="h" id="before-reading">What the browser does before it reads</p>
+<p>Many pages are not ready when they open: a script still writes the prices, or a list opens only after a click. In the field <em>Before reading</em> of [[webPage]], you tell the browser what to do first. Write one action in each line. The browser does them from top to bottom.</p>
+<table><tr><th>Word</th><th>Example</th><th>What it does</th></tr>
+<tr><td>wait</td><td><code>wait .price</code></td><td>Waits until this element is on the page. The step fails when it does not come in time.</td></tr>
+<tr><td>wait with a number</td><td><code>wait 2000</code></td><td>Waits 2 seconds. The number is in milliseconds, at most 60000.</td></tr>
+<tr><td>click</td><td><code>click #more</code></td><td>Clicks a button or a link.</td></tr>
+<tr><td>type</td><td><code>type #search = {{trigger.word}}</code></td><td>Types a text into a field.</td></tr>
+<tr><td>choose</td><td><code>choose #size = Large</code></td><td>Picks an entry of a list.</td></tr>
+<tr><td>press</td><td><code>press Enter</code></td><td>Presses Enter, Tab or Escape.</td></tr>
+<tr><td>scroll</td><td><code>scroll 3</code></td><td>Scrolls down three times, for pages that load more on the way. At most 50.</td></tr></table>
+<p>You do not need to remember them. When you click the field on the <em>Input</em> tab, the panel on the right begins with <em>Actions</em>. A click on one adds it as a new line and marks the part that you overwrite.</p>
+<p><code>.price</code> is a class on the page, and <code>#more</code> is an ID. To find them, press the right mouse button on the value in your own browser and choose <em>Inspect</em>. A line that begins with <code>//</code> is a note for yourself.</p>
+<p>These words are not functions, and they work only in this field. A function or a pipe changes a value; an action moves the browser. To let a whole Sutra pause, use the step [[wait]].</p>
 <p>The step follows the file robots.txt of a site and does not get around blocks. When a site offers an API, use that: it is faster, and it does not break when the page gets a new look.</p>
 <p>To begin, add the sample <em>Prices from a web page</em>. It brings a small shop page of its own, and a second Sutra that keeps a page as text, PDF and picture.</p>
 <p class="h" id="mailchimp-setup">Mailchimp</p>

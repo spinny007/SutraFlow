@@ -133,6 +133,8 @@ export interface Field {
   emptyAllowed?: boolean;
   /** A text field whose values the connection of the step can list (2.2.3): shown as a dropdown, a value or variable can still be typed. */
   choices?: 'pages';
+  /** Words of its own that this text field understands, one in each line (2.3.4), such as the actions of Web page: the designer offers them beside the field. `mark` is the part to overwrite. */
+  words?: { use: string; mark: string; help: string }[];
   placeholder?: string;
   required?: boolean;
   /** For type mapping: the sibling schema field that defines the target tree. */

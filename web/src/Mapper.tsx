@@ -661,9 +661,11 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
   const [preview, setPreview] = useState<{ ok: boolean; value?: any; error?: string; unavailable?: boolean } | null>(null);
   const expr = isMap ? rule.expr ?? '' : String(value ?? '');
   // Text with {{ }} takes pipes; formulas take functions. An empty field starts a formula.
-  const wantsPipes = !isMap && expr.trim() !== '' && !isFormula(expr);
+  // A field with words of its own (Web page: Before reading) is always text, and offers those first.
+  const words = (!isMap && t.kind === 'field' && !isFormula(expr) && t.field.words) || [];
+  const wantsPipes = !isMap && (expr.trim() !== '' || words.length > 0) && !isFormula(expr);
   const tools = wantsPipes
-    ? pipes.map(p => ({ kind: 'pipe' as const, name: p.name, group: p.group, use: p.use, help: p.help, example: `${JSON.stringify(p.from)} → ${JSON.stringify(p.to)}`, title: `${p.help}\n{{input.x | ${p.use}}}` }))
+    ? [...words.map(w => ({ kind: 'word' as const, name: w.use, group: 'Actions', use: w.use, help: w.help, example: '', title: w.help })), ...pipes.map(p => ({ kind: 'pipe' as const, name: p.name, group: p.group, use: p.use, help: p.help, example: `${JSON.stringify(p.from)} → ${JSON.stringify(p.to)}`, title: `${p.help}\n{{input.x | ${p.use}}}` }))]
     : functions.map(f => ({ kind: 'function' as const, name: f.name, group: f.group, use: f.name, help: f.help, example: '', title: `${f.sig}\n${f.help}${f.example ? '\n' + f.example : ''}` }));
   const groups = [...new Set(tools.map(f => f.group))];
   const shownGroup = groups.includes(group) ? group : groups[0];
@@ -686,10 +688,19 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
     } else update(focusKey as keyof MapRule, next);
     requestAnimationFrame(() => { el.focus(); const c = s + text.length - (text.endsWith('()') ? 1 : 0); try { el.setSelectionRange(c, c); } catch { /* ignore */ } });
   };
+  /** Puts a word of the field in a line of its own, below the line with the cursor, and marks the part to overwrite. */
+  const addWord = (use: string) => {
+    const el = refs.current.expr; if (!el) return;
+    const v = el.value, at = el.selectionEnd ?? v.length, found = v.indexOf('\n', at), end = found < 0 ? v.length : found, start = end ? v.lastIndexOf('\n', end - 1) + 1 : 0;
+    const lead = v.slice(start, end).trim() ? v.slice(0, end) + '\n' : v.slice(0, start), mark = words.find(w => w.use === use)?.mark || '', from = lead.length + use.length - mark.length;
+    setToolNote(''); setVal(lead + use + v.slice(end));
+    requestAnimationFrame(() => { el.focus(); try { el.setSelectionRange(from, from + mark.length); } catch { /* ignore */ } });
+  };
   /** Puts a pipe or function on the reference at a position, or says why it cannot. */
   const applyTool = (tool: Tool, at: number, key: string) => {
     const el = refs.current[key] || refs.current.expr;
     if (!el) return;
+    if (tool.kind === 'word') { addWord(tool.use); return; }
     const edit = tool.kind === 'pipe' ? addPipe(el.value, at, tool.use) : wrapWith(el.value, at, tool.use, isMap);
     if (!edit) {
       if (tool.kind === 'function' && (isMap || !el.value.trim() || isFormula(el.value))) { setToolNote(''); insert(`${!isMap && !el.value.trim() ? '=' : ''}${tool.use}()`, key); return; }
@@ -803,7 +814,7 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
           : <div className={preview.unavailable ? 'hint' : 'errbox mono'}>{preview.error}</div>)}
       </div>
       <div className="fe-fns">
-        <b className="fe-tools">{wantsPipes ? 'Pipes' : 'Functions'}<span className="muted">Drag onto a value, or click</span></b>
+        <b className="fe-tools">{words.length ? 'Actions and pipes' : wantsPipes ? 'Pipes' : 'Functions'}<span className="muted">{words.length && shownGroup === 'Actions' ? 'Click to add a line' : 'Drag onto a value, or click'}</span></b>
         <input className="inp" placeholder={wantsPipes ? 'Search pipes' : 'Search functions'} aria-label={wantsPipes ? 'Search pipes' : 'Search functions'} value={fnFilter} onChange={e => setFnFilter(e.target.value)} />
         {!fnFilter && <div className="fgroups">{groups.map(g => <button key={g} className={g === shownGroup ? 'act' : ''} onClick={() => setGroup(g)}>{g}</button>)}</div>}
         <ul className="flist">

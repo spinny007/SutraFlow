@@ -19,7 +19,7 @@ import { refSpans, type RefSource, type RefSpan } from './ref-edit';
 
 /** A pipe or function dragged from the panel. */
 export const TOOL_MIME = 'application/x-sutra-tool';
-export interface Tool { kind: 'pipe' | 'function'; use: string }
+export interface Tool { kind: 'pipe' | 'function' | 'word'; use: string }
 
 const COLOURS = ['blue', 'orange', 'purple', 'teal', 'pink', 'green', 'gold', 'slate'];
 /** The colour of a step number. The number is always shown with it, so colour is never the only sign. */

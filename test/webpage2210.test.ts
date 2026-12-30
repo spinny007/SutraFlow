@@ -35,7 +35,7 @@ const { saveResource } = await import('../server/src/resources.js');
 const { testResource } = await import('../server/src/resourceTest.js');
 const { AddressGuard, isPublicAddress, parseAllowed } = await import('../server/src/security/webfilter.js');
 const { findBrowser, openBrowser } = await import('../server/src/connectors/browser.js');
-const { parseActions, robotsAllow } = await import('../server/src/connectors/webpage.js');
+const { ACTION_WORDS, parseActions, robotsAllow } = await import('../server/src/connectors/webpage.js');
 const setSecret = await engineSecrets();
 type Any = Record<string, any>;
 let found = true; try { findBrowser(); } catch { found = false; }
@@ -101,6 +101,9 @@ test('robots.txt: our own name before the star, the longest rule, Allow on a tie
 
 test('actions are read line by line, and mistakes are named', () => {
   assert.deepEqual(parseActions('wait .a\n\n// note\ntype input[name=q] = x = y\npress enter\nscroll 3'), [{ what: 'wait', target: '.a', value: '' }, { what: 'type', target: 'input[name=q]', value: 'x = y' }, { what: 'press', target: 'Enter', value: '' }, { what: 'scroll', target: '', value: '3' }]);
+  // What the designer offers is what the step understands, and every word is offered.
+  for (const w of ACTION_WORDS) { assert.equal(parseActions(w.use).length, 1); assert.ok(w.use.endsWith(w.mark) && w.help); }
+  assert.deepEqual([...new Set(ACTION_WORDS.map(w => parseActions(w.use)[0].what))], ['wait', 'click', 'type', 'choose', 'press', 'scroll']);
   for (const [l, why] of [['jump .a', /begin with wait/], ['click', /needs an element/], ['type #a', /type #field = value/], ['press F5', /Enter, Tab and Escape/], ['scroll 99', /at most 50/]] as const) assert.throws(() => parseActions(l), why);
 });
 

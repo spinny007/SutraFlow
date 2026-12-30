@@ -112,6 +112,16 @@ async function pause(host: string, ms: number, signal: AbortSignal) {
 
 // ---------- actions ----------
 export interface Action { what: 'wait' | 'click' | 'type' | 'choose' | 'press' | 'scroll'; target: string; value: string }
+/** The words of Before reading, as the designer offers them. */
+export const ACTION_WORDS = [
+  { use: 'wait .price', mark: '.price', help: 'Waits until this element is on the page. The step fails when it does not come.' },
+  { use: 'wait 2000', mark: '2000', help: 'Waits this many milliseconds, at most 60000.' },
+  { use: 'click #more', mark: '#more', help: 'Clicks a button or a link.' },
+  { use: 'type #search = tea', mark: '#search = tea', help: 'Types a text into a field. After the = you can use a value from Sutra Data.' },
+  { use: 'choose #size = Large', mark: '#size = Large', help: 'Picks an entry of a list.' },
+  { use: 'press Enter', mark: 'Enter', help: 'Presses Enter, Tab or Escape.' },
+  { use: 'scroll 3', mark: '3', help: 'Scrolls down so many times, at most 50, for pages that load more on the way.' },
+];
 const KEYS: Record<string, [number, string]> = { Enter: [13, '\r'], Tab: [9, ''], Escape: [27, ''] };
 /** One action in each line. Read before the variables are filled in, so a value from outside cannot add an action. */
 export function parseActions(text: unknown): Action[] {
@@ -195,7 +205,7 @@ export const webpageActivities: Activity[] = [{
     F('connection', 'Browser', 'resource', '', { resourceKind: 'browser' }),
     F('url', 'Address', 'text', '', { tpl: true, help: 'Such as https://example.com/prices. For a service with an API, Send HTTP request is faster and more reliable.' }),
     F('op', 'What to get', 'select', 'read', { options: ['read', 'rows', 'links', 'picture', 'pdf'], optionLabels: { read: 'The text', rows: 'A table', links: 'The links', picture: 'A picture', pdf: 'A PDF' } }),
-    F('actions', 'Before reading', 'textarea', '', { tpl: true, help: 'One action in each line: wait .price · click #more · type #search = {{input.word}} · choose #size = Large · press Enter · scroll 3. Elements are CSS selectors. Empty = only wait until the page has loaded.' }),
+    F('actions', 'Before reading', 'textarea', '', { tpl: true, words: ACTION_WORDS, help: 'What the browser does before it reads the page, one action in each line, from top to bottom: wait, click, type, choose, press or scroll. They belong to this field only; they are not functions. Actions beside the field shows each with an example. .price is a class on the page, #more an ID. Empty = only wait until the page has loaded.' }),
     F('as', 'Text as', 'select', 'text', { ...when('op', 'read'), options: ['text', 'markdown', 'html'], optionLabels: { text: 'Plain text', markdown: 'Markdown', html: 'HTML' }, help: 'Markdown keeps headings, lists, tables and links, and suits AI steps best.' }),
     F('part', 'Part of the page', 'text', '', { tpl: true, ...when('op', 'read', 'links', 'picture'), help: 'A CSS selector, such as main or #content. Empty = the whole page.' }),
     F('maxChars', 'At most (characters)', 'number', 200000, { tpl: true, ...when('op', 'read'), help: 'The rest is left out, and truncated in the output is true.' }),
