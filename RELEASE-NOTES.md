@@ -23,6 +23,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Pictures for sizes and colours**: a row with `sku` also gives that variation its picture.
 - **Up to 250 pictures** for one product, instead of 20. When the step breaks off, the next try goes on with the picture that is missing.
 - **One step at a time** changes the pictures of a product, also when several engines run.
+- **Web page, wait with a limit**: `wait .price 5000`, or `=browser-wait({trigger.waitFor}, 5000)`, waits for any element, but at most so long.
 - No new npm packages were needed.
 
 ## Install and upgrade
@@ -44,10 +45,12 @@ Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/su
 | Shopify: a product with 3 of its 5 pictures stayed without the other two, or got all five again | There were only the choices none and all | *Add the missing ones* |
 | Shopify: more than 20 pictures stopped the step | The limit was 20 for one product | The limit is 250 |
 | Release packages built on a developer's computer contained the file `deploy/laragon/sutraflow.env` with the settings of that computer. The packages on GitHub never had it | The builder took every file of the folder | It is left out |
+| *Web page*, *Before reading*: the list showed two kinds of `wait` without saying how they differ, and only with a price | The help was too short | The list and the guide say what each one does, and that any element works |
+| *Web page*, *Before reading*: `wait {{trigger.waitFor}` with a brace too few looked right in the designer, and failed only in the run | Nothing checked the braces of a line | The preview and the step show what is missing |
 
 ## 2.3.5 release gate
 
-- Full suite, with PostgreSQL and MySQL: 1353 results, 1336 passed, 17 skipped (they need servers of their own), none failed.
+- Full suite, with PostgreSQL and MySQL: 1354 results, 1337 passed, 17 skipped (they need servers of their own), none failed.
 - **Shopify** was tried with a real shop: adding the missing ones, by what was kept and by file name; replacing with the same picture staying the same one, and variations and prices untouched; a picture for a variation; 25 pictures in one step; and answers that were cut off before and after the shop had the request.
 - **WooCommerce** was tried with a real shop (11.4.1): creating with pictures, adding the missing ones, replacing, pictures for a variation in both ways, and an address without a picture.
 - **Not tested with the real service**: two pictures that fit after a lost answer (stand-in only), and the lock with two engines (two steps on one engine only).

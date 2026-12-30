@@ -35,7 +35,7 @@ const { saveResource } = await import('../server/src/resources.js');
 const { testResource } = await import('../server/src/resourceTest.js');
 const { AddressGuard, isPublicAddress, parseAllowed } = await import('../server/src/security/webfilter.js');
 const { findBrowser, openBrowser } = await import('../server/src/connectors/browser.js');
-const { ACTION_WORDS, parseActions, robotsAllow } = await import('../server/src/connectors/webpage.js');
+const { ACTION_WORDS, parseActions, robotsAllow, waitFor } = await import('../server/src/connectors/webpage.js');
 const setSecret = await engineSecrets();
 type Any = Record<string, any>;
 let found = true; try { findBrowser(); } catch { found = false; }
@@ -105,20 +105,25 @@ test('actions are read line by line, and mistakes are named', () => {
   // What the designer offers is what the step understands, and every word is offered.
   for (const w of ACTION_WORDS) { assert.equal(parseActions(w.use).length, 1); assert.ok(w.use.endsWith(w.mark) && w.help); }
   assert.deepEqual([...new Set(ACTION_WORDS.map(w => parseActions(w.use)[0].what))], ['wait', 'click', 'type', 'choose', 'press', 'scroll']);
-  for (const [l, why] of [['jump .a', /begin with wait/], ['click', /needs an element/], ['type #a', /type #field = value/], ['press F5', /Enter, Tab and Escape/], ['scroll 99', /at most 50/]] as const) assert.throws(() => parseActions(l), why);
+  for (const [l, why] of [['jump .a', /begin with wait/], ['click', /needs an element/], ['type #a', /type #field = value/], ['press F5', /Enter, Tab and Escape/], ['scroll 99', /at most 50/], ['wait {{trigger.a}', /missing a brace/], ['type #a = {{trigger.b', /missing a brace/]] as const) assert.throws(() => parseActions(l), why);
+  assert.equal(parseActions('wait {{trigger.a}} {{trigger.ms}}').length, 1); assert.equal(parseActions('type #a = {{x', true)[0].value, '{{x', 'the lines of a formula are final');
+  assert.deepEqual(['.a', '.a 500', 'ul li:nth-child(2)', '[data-x="a 5"]', '.a > b  99999', '2000'].map(waitFor), [{ element: '.a' }, { element: '.a', ms: 500 }, { element: 'ul li:nth-child(2)' }, { element: '[data-x="a 5"]' }, { element: '.a > b', ms: 60000 }, { element: '2000' }]);
 });
 
 test('a formula may write the actions, and a text from outside cannot add one', real, async () => {
   const r = await good({ url: '/shop', actions: "=concat(browser-wait('.product'), browser-scroll())" }); assert.match(r.text, /Tea 11/);
   await bad({ url: '/shop', actions: "=concat('jump', ' .a')" }, /begin with wait/);
   await bad({ url: '/shop', actions: "=browser-wait('')" }, /the first value is empty/);
+  // The number behind an element is the longest wait: the rest goes on at once, and what does not come fails in time.
+  const began = Date.now(); await good({ url: '/shop', actions: 'wait .product 50000' }); assert.ok(Date.now() - began < 30000);
+  await bad({ url: '/shop', actions: 'wait .never 400' }, /wait did not find \.never within 400 ms/); await bad({ url: '/shop', actions: "=browser-wait('.never', 300)" }, /\.never within 300 ms/);
 });
 
 test('every example of the function reference for Web page does what the guide says', real, async () => {
-  const { WEB_PAGE_EXAMPLES } = await import('../tools/guide/function-notes.js'), given: Any = { waitFor: '.price', word: 'tea', all: true }, sees = [/Price 10/, /Price 10/, /Price 10/, /Moved/, /Found tea/, /Whole list/, /Last entry/];
+  const { WEB_PAGE_EXAMPLES } = await import('../tools/guide/function-notes.js'), given: Any = { waitFor: '.price', word: 'tea', all: true }, sees = [/Price 10/, /Price 10/, /Price 10/, /Price 10/, /Moved/, /Found tea/, /Whole list/, /Last entry/];
   assert.equal(WEB_PAGE_EXAMPLES.length, sees.length, 'an example has no check here');
   for (const [i, [want, formula]] of WEB_PAGE_EXAMPLES.entries()) assert.match((await good({ url: '/prices', actions: formula }, 'own', i === 2 ? {} : given)).text, sees[i], want);
-  assert.doesNotMatch((await good({ url: '/prices', actions: WEB_PAGE_EXAMPLES[5][1] }, 'own', {})).text, /Whole list/, 'not asked for');
+  assert.doesNotMatch((await good({ url: '/prices', actions: WEB_PAGE_EXAMPLES[6][1] }, 'own', {})).text, /Whole list/, 'not asked for');
 });
 
 test('a page built by scripts is read as text, Markdown and HTML, without hidden words', real, async () => {

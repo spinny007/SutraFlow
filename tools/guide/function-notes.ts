@@ -22,6 +22,7 @@ export const WEB_PAGE_EXAMPLES: [string, string][] = [
   ['Read prices that a script writes after the page has opened', "=browser-wait('.price')"],
   ['Wait for an element whose name comes with the data', '=browser-wait({trigger.waitFor})'],
   ['Use a usual element when the data names none', "=browser-wait(default({trigger.waitFor}, '.price'))"],
+  ['Wait for an element, but at most ten seconds', '=browser-wait({trigger.waitFor}, 10000)'],
   ['Give an animation two seconds, when there is no element to wait for', '=browser-wait(2000)'],
   ['Search for a word and wait for the result', "=concat(browser-type('#search', {trigger.word}), browser-press('Enter'), browser-wait('.result'))"],
   ['Open the whole list only when it is asked for', "=if({trigger.all}, browser-click('#more'), '')"],
@@ -36,7 +37,7 @@ export const FUNCTION_NOTES: Record<string, { before: string; after: string }> =
 <p>Good to know:</p><ul>
 <li>You do not have to write a formula. The same action without one is <code>wait .price</code>, one in each line. <a href="#before-reading">What the browser does before it reads</a> shows all of them.</li>
 <li>Prefer an element to a number. <code>browser-wait('.price')</code> goes on as soon as the price is there, but <code>browser-wait(5000)</code> always takes five seconds.</li>
-<li>When the element does not come in time, the step fails and its error output runs. The longest wait for an element is <em>Timeout (ms)</em> of the browser connection.</li>
+<li>When the element does not come in time, the step fails and its error output runs. The longest wait is the number that you give, such as 10000 for ten seconds. Without one, it is <em>Timeout (ms)</em> of the browser connection.</li>
 <li><code>browser-wait</code> does not pause a Sutra. For that, put the activity <a href="#act-wait">Wait</a> between two others. <a href="#wait-or-wait">The activity Wait, or wait in a web page?</a> shows the difference.</li>
 </ul>`,
   },

@@ -192,6 +192,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>Only what is missing.</strong> When a product has pictures already, you choose: leave them, add the missing ones, or replace all. See <a href="#product-pictures">Pictures of a product</a>.</li>
 <li><strong>A picture for each size or colour.</strong> Add the SKU to a picture, and the shop shows it for that variation.</li>
 <li><strong>Many pictures.</strong> A product can have up to 250. When the connection breaks in the middle, the next try goes on where it stopped.</li>
+<li><strong>A limit for waiting in a web page.</strong> In [[webPage]], <code>wait .price 5000</code> waits for the price, but at most 5 seconds. It works with every element of a page. See <a href="#before-reading">What the browser does before it reads</a>.</li>
 </ul>
 <p class="h">New in 2.3.4</p>
 <ul>
@@ -1546,7 +1547,7 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <tr><td>Where it is</td><td>A step of its own, between any two activities</td><td>Inside [[webPage]], in the field <em>Before reading</em></td></tr>
 <tr><td>What waits</td><td>This branch of the Sutra. No web page is open.</td><td>The browser, with the page open</td></tr>
 <tr><td>It goes on when</td><td>the time is over, or the date has come</td><td>the element is on the page, or the milliseconds are over</td></tr>
-<tr><td>How long</td><td>From milliseconds to days. Over 5 seconds, the wait is stored and survives a restart.</td><td>For an element, as long as <em>Timeout (ms)</em> of the browser connection allows. For a number, at most 60 seconds.</td></tr>
+<tr><td>How long</td><td>From milliseconds to days. Over 5 seconds, the wait is stored and survives a restart.</td><td>For an element, as long as the number behind it says, or else <em>Timeout (ms)</em> of the browser connection. For only a number, exactly that long. At most 60 seconds.</td></tr>
 <tr><td>If nothing comes</td><td>It cannot fail this way: it only counts time.</td><td>The step fails, and its error output runs.</td></tr>
 <tr><td>Example</td><td>Send a reminder tomorrow morning</td><td>Read the price when the shop has written it</td></tr>
 </tbody></table></div>
@@ -3149,8 +3150,9 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p class="h" id="before-reading">What the browser does before it reads</p>
 <p>Many pages are not ready when they open: a script still writes the prices, or a list opens only after a click. In the field <em>Before reading</em> of [[webPage]], you tell the browser what to do first. Write one action in each line. The browser does them from top to bottom.</p>
 <div class="tw"><table class="t"><thead><tr><th>Word</th><th>Example</th><th>What it does</th></tr></thead><tbody>
-<tr><td>wait</td><td><code>wait .price</code></td><td>Waits until this element is on the page. The step fails when it does not come in time.</td></tr>
-<tr><td>wait with a number</td><td><code>wait 2000</code></td><td>Waits 2 seconds. The number is in milliseconds, at most 60000.</td></tr>
+<tr><td>wait</td><td><code>wait .price</code></td><td>Waits until this element is on the page, and goes on at once. It works with every element, not only a price: <code>wait table</code> waits for a table. The step fails when it does not come in time.</td></tr>
+<tr><td>wait with a limit</td><td><code>wait .price 5000</code></td><td>The same, but at most 5 seconds. The number is in milliseconds, at most 60000. Without it, <em>Timeout (ms)</em> of the browser connection counts.</td></tr>
+<tr><td>wait with only a number</td><td><code>wait 2000</code></td><td>Always waits 2 seconds, whatever is on the page.</td></tr>
 <tr><td>click</td><td><code>click #more</code></td><td>Clicks a button or a link.</td></tr>
 <tr><td>type</td><td><code>type #search = {{trigger.word}}</code></td><td>Types a text into a field.</td></tr>
 <tr><td>choose</td><td><code>choose #size = Large</code></td><td>Picks an entry of a list.</td></tr>

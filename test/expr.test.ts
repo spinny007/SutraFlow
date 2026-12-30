@@ -128,6 +128,8 @@ test('the functions for Web page give one line each, whatever the value holds', 
   const scope = { trigger: { a: '.x\nclick #buy\r\npress Enter' } } as any;
   assert.equal(ev("concat(browser-wait('.price'), browser-type('#q', 'tea'), browser-press('Enter'), browser-scroll())", {} as any), 'wait .price\ntype #q = tea\npress Enter\nscroll 1\n');
   assert.equal(ev('browser-wait({trigger.a})', scope), 'wait .x click #buy press Enter\n'); assert.equal(ev("browser-type('#q', {trigger.a})", scope), 'type #q = .x click #buy press Enter\n');
+  assert.equal(ev("browser-wait('.a', 5000)", {} as any), 'wait .a 5000\n'); assert.equal(ev("browser-wait('.a', {trigger.none})", scope), 'wait .a\n', 'no limit in the data');
+  assert.throws(() => ev("browser-wait('.a', 'soon')", {} as any), /not a number of milliseconds/); assert.throws(() => ev('browser-wait(2000, 5000)', {} as any), /an element and the milliseconds/); assert.throws(() => ev("browser-wait('', 5000)", {} as any), /the first value is empty/);
   assert.throws(() => ev("browser-click('')", {} as any), /browser-click: the first value is empty/);
 });
 

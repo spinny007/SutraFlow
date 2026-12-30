@@ -19,7 +19,7 @@ import { get, post } from './api';
 import { PropertyType, visible } from './Fields';
 import { useCatalog } from './ui';
 import { renameMappingField, addMappingField } from './mapping-fields';
-import { dropInWords, mappingSources, mappingDisplayRef, mappingRunContext, mappingPreviewNeedsRun, refsIn } from './mapping-sources';
+import { dropInWords, mappingSources, mappingDisplayRef, mappingRunContext, mappingPreviewNeedsRun, openRef, refsIn } from './mapping-sources';
 export { refsIn } from './mapping-sources';
 import type { RefSource } from './ref-edit';
 import { addPipe, inputToStepValue, isFormula, refSource, refSpans, ruleRefs, stepNumbers, stepPath, valueRefs, wrapWith } from './ref-edit';
@@ -723,6 +723,7 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
   // Live preview of the main formula against the last run's data.
   useEffect(() => {
     if (!expr.trim()) { setPreview(null); return; }
+    if (words.length && openRef(expr)) { setPreview({ ok: false, error: 'A value is missing a brace. Write it as {{trigger.waitFor}}, with two at each end.' }); return; }
     if (mappingPreviewNeedsRun(isMap ? '=' + expr : expr, scope)) {
       setPreview({ ok: false, unavailable: true, error: 'Preview needs a selected test run for these runtime references. No previous-run values or substitute data are used.' });
       return;
@@ -735,7 +736,7 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
         .catch(e => { if (current) setPreview({ ok: false, error: e.message }); });
     }, 300);
     return () => { current = false; clearTimeout(timer); };
-  }, [expr, isMap, scope]);
+  }, [expr, isMap, scope, words.length]);
 
   const dropText = (key: string) => ({
     onFocus: () => setFocusKey(key),
@@ -810,7 +811,7 @@ function FormulaEditor({ t, value, setVal, scope, functions, pipes, relativize, 
             {t.field.help && <div className="hint">{t.field.help}</div>}
             <RefField fieldRef={el => { refs.current.expr = el; }} source={source} aria-label={label} onToolDrop={(tool, at) => applyTool(tool, at, 'expr')} rows={t.kind === 'field' && (t.field.type === 'code' || t.field.type === 'textarea') ? 6 : 3}
               placeholder={t.kind === 'field' ? t.field.placeholder : undefined} value={String(value ?? '')} onChange={e => setVal(e.target.value)} {...dropText('expr')} />
-            {words.length ? <div className="hint">One action in each line. Click one under <b>Actions</b>, or drop a value from Sutra Data on an empty line to wait for it. A formula works too: <code>{'=browser-wait({trigger.waitFor})'}</code></div> : <div className="hint">Start with <code>=</code> for a formula, e.g. <code>{"=concat('Order ', {input.id})"}</code>; plain text may contain <code>{'{{input.x}}'}</code> templates.</div>}
+            {words.length ? <div className="hint">One action in each line. Click one under <b>Actions</b>, or drop a value from Sutra Data on an empty line to wait for it. A formula works too: <code>{'=browser-wait({trigger.waitFor}, 5000)'}</code></div> : <div className="hint">Start with <code>=</code> for a formula, e.g. <code>{"=concat('Order ', {input.id})"}</code>; plain text may contain <code>{'{{input.x}}'}</code> templates.</div>}
           </div>
         )}
         <SourceList refs={usedRefs} source={source}>
