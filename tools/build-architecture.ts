@@ -478,6 +478,7 @@ const FILES: Group[] = [
       ['tools/build-architecture.ts', 'Builds this page (<code>npm run architecture</code>) and fails when a source file has no description.'],
       ['tools/guide/settings.ts', 'Engine and Sutra tuning in plain words, for the administration guide and this page; names, ranges and defaults come from the program.'],
       ['tools/guide/plain-version.ts', 'Leaves the version tags of the source descriptions out of the guides and this page.'],
+      ['tools/guide/function-notes.ts', 'What the functions of Web page are for, with examples that a test runs, for the function reference.'],
       ['tools/guide/glossary.ts', 'The glossary of every sutra and sutraflow command, for the administration guide.'],
       ['tools/architecture/diagrams.ts', 'The diagrams on this page, as inline SVG.'],
     ],

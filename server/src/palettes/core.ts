@@ -267,7 +267,7 @@ const flow: Activity[] = [
   },
   {
     type: 'wait', palette: 'flow', name: 'Wait', glyph: '⏸', ports: ['out'],
-    desc: 'Pauses the branch. Waits over 5 seconds are durable and survive a restart.',
+    desc: 'Pauses the branch. Waits over 5 seconds are durable and survive a restart. To wait for a part of a web page, use Before reading of Web page.',
     fields: [F('ms', 'Wait (milliseconds)', 'number', 1000), F('until', 'Or until (date/time)', 'text', '', { tpl: true, help: 'ISO date such as {{input.dueAt}}. Overrides the wait above.' })],
     passThrough: true,
     execute: async c => {

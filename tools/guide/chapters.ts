@@ -1533,6 +1533,18 @@ curl http://127.0.0.1:8080/orders/A-1001 -H "Authorization: Bearer ACCESS_TOKEN"
 <tr><td>An answer from another system</td><td>[[callbackWait]]</td><td>A long wait in the hope that the answer has come</td></tr>
 <tr><td>A decision of a person</td><td>[[approval]]</td><td></td></tr>
 </tbody></table></div>
+<p class="h" id="wait-or-wait">The activity Wait, or wait in a web page?</p>
+<p>Both are called wait, but they do different jobs. The activity [[wait]] pauses your Sutra. The action <code>wait</code> and the function <code>browser-wait</code> let the browser of [[webPage]] look at the open page until something is there.</p>
+<div class="tw"><table class="t"><thead><tr><th></th><th>The activity Wait</th><th><code>wait</code> or <code>browser-wait</code></th></tr></thead><tbody>
+<tr><td>Where it is</td><td>A step of its own, between any two activities</td><td>Inside [[webPage]], in the field <em>Before reading</em></td></tr>
+<tr><td>What waits</td><td>This branch of the Sutra. No web page is open.</td><td>The browser, with the page open</td></tr>
+<tr><td>It goes on when</td><td>the time is over, or the date has come</td><td>the element is on the page, or the milliseconds are over</td></tr>
+<tr><td>How long</td><td>From milliseconds to days. Over 5 seconds, the wait is stored and survives a restart.</td><td>For an element, as long as <em>Timeout (ms)</em> of the browser connection allows. For a number, at most 60 seconds.</td></tr>
+<tr><td>If nothing comes</td><td>It cannot fail this way: it only counts time.</td><td>The step fails, and its error output runs.</td></tr>
+<tr><td>Example</td><td>Send a reminder tomorrow morning</td><td>Read the price when the shop has written it</td></tr>
+</tbody></table></div>
+<p>A common mistake is to put the activity Wait in front of [[webPage]] so that the page has time to load. That does not help, because the page opens only when [[webPage]] starts. Use <code>wait .price</code> inside it.</p>
+<p>You may need both. To look at a price every ten minutes, for example, the activity Wait makes the pause between two visits, and <code>wait .price</code> makes sure that the price is there on each visit.</p>
 <p>The actions of <em>Before reading</em> and the functions that begin with <code>browser-</code> work only in [[webPage]], because only that step has a browser. If you use such a function elsewhere, the designer shows an error on the step.</p>
 <p class="h">Time-outs in order: an API that calls another one</p>
 <p>Often the Sutra behind your API has to ask another service before it can reply. Three clocks are then running, one inside the other. Each has to run longer than the one inside it. Otherwise your side gives up while the other service still has time, and the caller gets a 504 although the answer was on its way.</p>
@@ -3111,18 +3123,18 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <p>Does the address come from outside, for example from an email? Then list the sites that may be opened under <em>Only these sites</em>. Pages in your own network are always refused, even when a page on the internet leads there. If you need one, such as your intranet, enter it under <em>Allowed in your own network</em>.</p>
 <p class="h" id="before-reading">What the browser does before it reads</p>
 <p>Many pages are not ready when they open: a script still writes the prices, or a list opens only after a click. In the field <em>Before reading</em> of [[webPage]], you tell the browser what to do first. Write one action in each line. The browser does them from top to bottom.</p>
-<table><tr><th>Word</th><th>Example</th><th>What it does</th></tr>
+<div class="tw"><table class="t"><thead><tr><th>Word</th><th>Example</th><th>What it does</th></tr></thead><tbody>
 <tr><td>wait</td><td><code>wait .price</code></td><td>Waits until this element is on the page. The step fails when it does not come in time.</td></tr>
 <tr><td>wait with a number</td><td><code>wait 2000</code></td><td>Waits 2 seconds. The number is in milliseconds, at most 60000.</td></tr>
 <tr><td>click</td><td><code>click #more</code></td><td>Clicks a button or a link.</td></tr>
 <tr><td>type</td><td><code>type #search = {{trigger.word}}</code></td><td>Types a text into a field.</td></tr>
 <tr><td>choose</td><td><code>choose #size = Large</code></td><td>Picks an entry of a list.</td></tr>
 <tr><td>press</td><td><code>press Enter</code></td><td>Presses Enter, Tab or Escape.</td></tr>
-<tr><td>scroll</td><td><code>scroll 3</code></td><td>Scrolls down three times, for pages that load more on the way. At most 50.</td></tr></table>
+<tr><td>scroll</td><td><code>scroll 3</code></td><td>Scrolls down three times, for pages that load more on the way. At most 50.</td></tr></tbody></table></div>
 <p>You do not need to remember them. When you click the field on the <em>Input</em> tab, the panel on the right begins with <em>Actions</em>. A click on one adds it as a new line and marks the part that you overwrite. When you drop a value from <em>Sutra Data</em> on an empty line, it becomes <code>wait {{…}}</code>.</p>
 <p>When do you need it? Leave the field empty first and test the step. If the text or the prices are missing although you see them in your own browser, a script writes them later. Then add <code>wait</code> with the element that is missing. The log of the step also reminds you when it found nothing.</p>
 <p><code>.price</code> is a class on the page, and <code>#more</code> is an ID. To find them, press the right mouse button on the value in your own browser and choose <em>Inspect</em>. A line that begins with <code>//</code> is a note for yourself.</p>
-<p>Would you rather write a formula? Begin the field with <code>=</code> and use the functions under <em>Web page</em>: <code>browser-wait</code>, <code>browser-click</code>, <code>browser-type</code>, <code>browser-choose</code>, <code>browser-press</code> and <code>browser-scroll</code>. For example, <code>=browser-wait({trigger.waitFor})</code>. With <code>concat</code> you put several together: <code>=concat(browser-type('#search', {trigger.word}), browser-press('Enter'), browser-wait('.price'))</code>. A formula is handy when an action depends on something, such as <code>=if({trigger.more}, browser-click('#more'), '')</code>.</p>
+<p>Would you rather write a formula? Begin the field with <code>=</code> and use the functions under <em>Web page</em>: <code>browser-wait</code>, <code>browser-click</code>, <code>browser-type</code>, <code>browser-choose</code>, <code>browser-press</code> and <code>browser-scroll</code>. For example, <code>=browser-wait({trigger.waitFor})</code>. With <code>concat</code> you put several together: <code>=concat(browser-type('#search', {trigger.word}), browser-press('Enter'), browser-wait('.price'))</code>. A formula is handy when an action depends on something, such as <code>=if({trigger.more}, browser-click('#more'), '')</code>. The <a href="#fn-web-page">function reference</a> has more examples.</p>
 <p>These functions remove line breaks from a value, so a text from outside cannot add an action of its own. All of this works only in this field. To let a whole Sutra pause, use the step [[wait]].</p>
 <p>The step follows the file robots.txt of a site and does not get around blocks. When a site offers an API, use that: it is faster, and it does not break when the page gets a new look.</p>
 <p>To begin, add the sample <em>Prices from a web page</em>. It brings a small shop page of its own, and a second Sutra that keeps a page as text, PDF and picture.</p>
