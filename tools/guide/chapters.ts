@@ -183,9 +183,17 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.3',
+    id: 'whats-new', title: 'What is new in 2.3.4',
     html: `
-<p>This chapter lists what changed in 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.4</p>
+<ul>
+<li><strong>Loops keep their items apart.</strong> When [[forEach]] works on several items at once, each item now sees its own values in every step. Ten orders in a loop become ten orders.</li>
+<li><strong>Nothing is made twice.</strong> When a step fails in the middle and is tried again, it completes what it had begun. This holds for [[shopify]], [[woocommerce]], [[wix]] and uploads with [[youtube]].</li>
+<li><strong>Single rows in Google Sheets.</strong> [[googleSheets]] can now find, change, insert and delete rows, add a row only if it is not there yet, and look after the tabs. See <a href="#google-rows">Changing single rows</a>.</li>
+<li><strong>Descriptions of products.</strong> [[woocommerce]] and [[shopify]] now give the description and the short description of each product.</li>
+<li><strong>Clearer errors.</strong> A message to a RabbitMQ queue that does not exist is no longer lost without a word: the step fails and names the queue.</li>
+</ul>
 <p class="h">New in 2.3.3</p>
 <ul>
 <li><strong>Pictures for Shopify products.</strong> [[shopify]] now adds pictures when it creates or changes a product. They can come from a web address, from a file on your server, or from a shop that Shopify cannot reach. The step waits until Shopify has read them, and tells you which ones failed.</li>

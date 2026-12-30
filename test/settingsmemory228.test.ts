@@ -42,7 +42,7 @@ before(async () => {
   projects.settingsCache.ms = 100;
   secrets.setSecret('SM_KEY', 'very-secret-value');
   shop = projects.saveProject({ name: 'Memory shop', config: { variables: [{ name: 'PLACE', type: 'string', value: 'Pune-value' }, { name: 'API_KEY', type: 'secret', value: 'SM_KEY' }] } } as any).id;
-  await until('the counter is watched', () => projects.keepMs() === 60000); await sleep(250);
+  await until('the counter is watched', () => projects.keepMs() === 60000); await sleep(1500);
 });
 after(async () => { projects.settingsCache.ms = keep; await srv.stop(); });
 

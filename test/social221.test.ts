@@ -9,9 +9,9 @@
  */
 /* @sutra-file-overview
  * File: test/social221.test.ts
- * Purpose/support: Regression coverage: WhatsApp: text, a quoted answer, a file sent by its ID, and a template with its values; WhatsApp: location, buttons, a list, a reaction, read, a saved file and the templates; WhatsApp: limits are explained before sending, errors are plain, and no token shows; WhatsApp: a valid token without access to the account is explained, and Test connection finds it; Facebook: Test connection shows what the token may do; WhatsApp trigger: the account is linked to the app at each start, and a refused link stops nothing; WhatsApp trigger: Meta\'s check of the address, signatures, one run for each message, and nothing twice; every setting of the new steps and connections can be a project variable; Telegram: a long message goes out in parts; buttons, edit, delete, album, location and a saved file; Telegram trigger: what is sent while the server restarts is not lost, nothing comes twice, and a pressed button is answered; Meta: one current API version, another one from the connection, and a note when Meta no longer offers it; Facebook sign-in: the first token is exchanged for a long one, and a Page keeps working after it ends; Facebook with a long-lived token kept as a secret: no sign-in, any of the three kinds, and a changed secret counts at once; Facebook Page: posts now and later, photos, a video, comments and answers; a withdrawn token is renewed once; Facebook statistics: long spans go in parts, a day is counted once, and a figure Meta withdrew is left out; Facebook trigger: new comments at intervals, once, across a restart and without the Page\'s own; signed messages too; YouTube: changing the title of a video leaves embedding, licence, numbers and language as they are (2.3.4); YouTube: comments, playlists without doubles, captions and deleting; YouTube trigger: a comment released from review later still counts, and an empty allowance waits; the four samples are complete, and the WhatsApp and Telegram ones answer. Uses isolated test fixtures; not a runtime activity.
+ * Purpose/support: Regression coverage: WhatsApp: text, a quoted answer, a file sent by its ID, and a template with its values; WhatsApp: location, buttons, a list, a reaction, read, a saved file and the templates; WhatsApp: limits are explained before sending, errors are plain, and no token shows; WhatsApp: a valid token without access to the account is explained, and Test connection finds it; Facebook: Test connection shows what the token may do; WhatsApp trigger: the account is linked to the app at each start, and a refused link stops nothing; WhatsApp trigger: Meta\'s check of the address, signatures, one run for each message, and nothing twice; every setting of the new steps and connections can be a project variable; Telegram: a long message goes out in parts; buttons, edit, delete, album, location and a saved file; Telegram trigger: what is sent while the server restarts is not lost, nothing comes twice, and a pressed button is answered; Meta: one current API version, another one from the connection, and a note when Meta no longer offers it; Facebook sign-in: the first token is exchanged for a long one, and a Page keeps working after it ends; Facebook with a long-lived token kept as a secret: no sign-in, any of the three kinds, and a changed secret counts at once; Facebook Page: posts now and later, photos, a video, comments and answers; a withdrawn token is renewed once; Facebook statistics: long spans go in parts, a day is counted once, and a figure Meta withdrew is left out; Facebook trigger: new comments at intervals, once, across a restart and without the Page\'s own; signed messages too; YouTube: lists go on over all pages up to the limit and say when there is more; own videos come from the uploads, private ones too (2.3.4); YouTube: each kind of report asks only for what Google allows there (2.3.4); YouTube: captions are listed, replaced, read and deleted; comments and playlists too; messages without web code (2.3.4); YouTube: playlists name the video that failed and those already there (2.3.4); YouTube: a report by month asks for whole months, as Google wants it; by day the dates stay (2.3.4); YouTube: changing the title of a video leaves embedding, licence, numbers and language as they are (2.3.4); YouTube: comments, playlists without doubles, captions and deleting; YouTube trigger: a comment released from review later still counts, and an empty allowance waits; the four samples are complete, and the WhatsApp and Telegram ones answer. Uses isolated test fixtures; not a runtime activity.
  * Connects to (static imports): node:test, node:assert/strict, node:crypto, node:fs, node:http, node:path, ./helpers.js
- * Functions/entry points (static scan): run, res, whatsapp, telegram, signedIn, status, outputs, deployed, signed, file, sentOk, incoming, page
+ * Functions/entry points (static scan): run, res, whatsapp, telegram, signedIn, status, outputs, deployed, signed, file, sentOk, incoming, page, paged
  * Maintenance: generated by tools/file-overviews.mjs from architecture descriptions and declarations; update source descriptions, then regenerate. Detailed runtime contracts remain beside implementations.
  * @end-sutra-file-overview */
 import { test, before, after } from 'node:test';
@@ -433,6 +433,74 @@ test('Facebook trigger: new comments at intervals, once, across a restart and wi
 });
 
 // ---------- YouTube ----------
+/** A list of the stand-in over pages of the size asked for. */
+const paged = (all: any[]) => (r: Seen) => { const at = Number(r.q.get('pageToken') || 0), n = Number(r.q.get('maxResults')); return { body: { items: all.slice(at, at + n), ...(at + n < all.length ? { nextPageToken: String(at + n) } : {}) } }; };
+test('YouTube: lists go on over all pages up to the limit and say when there is more; own videos come from the uploads, private ones too (2.3.4)', async () => {
+  const c = signedIn('google').id, go = (config: any) => run('youtube', { connection: c, ...config });
+  const all = Array.from({ length: 120 }, (_, i) => ({ id: `p${i}`, snippet: { title: `V${i}`, publishedAt: '2026-12-01T00:00:00Z' }, contentDetails: { videoId: `v${i}` }, status: { privacyStatus: i ? 'public' : 'private' } }));
+  const list = paged(all);
+  answer = r => (r.path.endsWith('/channels') ? { body: { items: [{ id: 'UC1', snippet: { title: 'Asha' }, contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] } } : list(r));
+  seen = []; let r = await go({ op: 'my videos', max: 110 }); assert.ok(r.ok, r.error);
+  assert.deepEqual([r.out.count, r.out.more, r.out.items[0], r.out.items[109].id], [110, true, { id: 'v0', title: 'V0', publishedAt: '2026-12-01T00:00:00Z', channel: 'Asha', privacy: 'private' }, 'v109']);
+  assert.deepEqual(seen.slice(1).map(x => [x.path.split('/').pop(), x.q.get('playlistId'), x.q.get('maxResults')]), [['playlistItems', 'UU1', '50'], ['playlistItems', 'UU1', '50'], ['playlistItems', 'UU1', '10']]);
+  r = await go({ op: 'playlist videos', playlistId: 'PL1', max: 500 }); assert.deepEqual([r.out.count, r.out.more], [120, false]);
+  assert.match((await go({ op: 'playlist videos', playlistId: ' ' })).error, /Playlist id is not set/);
+  const channel = answer; answer = r => (r.path.endsWith('/channels') ? channel(r) : { status: 404, body: { error: { message: 'The playlist cannot be found.' } } });
+  r = await go({ op: 'my videos' }); assert.deepEqual([r.ok, r.out?.count], [true, 0], 'a channel without videos');
+  answer = q => ({ body: { items: q.q.get('id')!.split(',').filter(x => x !== 'gone').map(id => ({ id, snippet: {}, status: {} })) } });
+  seen = []; r = await go({ op: 'video stats', videoIds: [...Array.from({ length: 60 }, (_, i) => `v${i}`), 'gone'].join(', ') });
+  assert.deepEqual([r.out.count, r.out.missing, seen.length], [60, ['gone'], 2]);
+});
+
+test('YouTube: each kind of report asks only for what Google allows there (2.3.4)', async () => {
+  const c = signedIn('google').id, go = (dimensions: string, more = {}) => { seen = []; return run('youtube', { connection: c, op: 'analytics report', startDate: '2026-12-01', endDate: '2026-12-28', metrics: 'views,estimatedMinutesWatched,averageViewDuration,likes,subscribersGained', dimensions, ...more }); };
+  answer = () => ({ body: { columnHeaders: [], rows: [] } });
+  const sent = () => ['metrics', 'sort', 'maxResults', 'filters'].map(k => seen[0].q.get(k));
+  let r = await go('deviceType'); assert.deepEqual(r.out.leftOut, ['likes', 'subscribersGained']); assert.deepEqual(sent(), ['views,estimatedMinutesWatched,averageViewDuration', '-views', null, null]);
+  await go('ageGroup'); assert.deepEqual(sent(), ['viewerPercentage', 'ageGroup', null, null]);
+  await go('city', { reportRows: 900 }); assert.equal(seen[0].q.get('maxResults'), '250'); await go('video', { reportRows: 900 }); assert.equal(seen[0].q.get('maxResults'), '200');
+  await go('none'); assert.deepEqual([seen[0].q.get('dimensions'), seen[0].q.get('metrics')!.split(',').length], [null, 5]);
+  assert.match((await go('insightTrafficSourceDetail')).error, /needs a filter, such as insightTrafficSourceType==YT_SEARCH/); assert.equal(seen.length, 0);
+  assert.match((await go('elapsedVideoTimeRatio', { filters: 'video==a,b' })).error, /with one video/);
+  await go('elapsedVideoTimeRatio', { filters: 'video==a-1' }); assert.deepEqual(sent(), ['audienceWatchRatio,relativeRetentionPerformance', 'elapsedVideoTimeRatio', null, 'video==a-1']);
+});
+
+test('YouTube: captions are listed, replaced, read and deleted; comments and playlists too; messages without web code (2.3.4)', async () => {
+  const c = signedIn('google').id, go = (config: any) => { seen = []; return run('youtube', { connection: c, ...config }); };
+  const tracks = [{ id: 'auto', snippet: { language: 'en', name: '', trackKind: 'asr' } }, { id: 'cap1', snippet: { language: 'en', name: 'en', trackKind: 'standard' } }];
+  answer = r => (r.path === '/youtube/v3/captions' && r.method === 'GET' ? { body: { items: tracks } } : r.path.startsWith('/youtube/v3/captions/') ? { raw: '\uFEFF1\nनमस्ते' } : r.method === 'DELETE' ? { status: 204, raw: '' } : { body: { id: 'cap1', snippet: {} } });
+  const f = file('en.srt', '1\n00:00:01,000 --> 00:00:02,000\nHello');
+  let r = await go({ op: 'list captions', videoIds: 'v1' }); assert.deepEqual(r.out.items.map((x: any) => [x.id, x.kind]), [['auto', 'asr'], ['cap1', 'standard']]);
+  r = await go({ op: 'upload captions', videoIds: 'v1', captionsPath: f, language: 'en', captionsReplace: true }); assert.deepEqual([r.out.replaced, seen[1].method], [true, 'PUT']); assert.match(seen[1].body, /"id":"cap1"/);
+  r = await go({ op: 'upload captions', videoIds: 'v1', captionsPath: f, language: 'hi', captionsReplace: true }); assert.deepEqual([r.out.replaced, seen[1].method], [false, 'POST']);
+  r = await go({ op: 'download captions', captionsId: 'cap1', captionsFormat: 'vtt', translateTo: 'hi' }); assert.equal(r.out.text, '1\nनमस्ते'); assert.deepEqual([...seen[0].q], [['tfmt', 'vtt'], ['tlang', 'hi']]);
+  for (const [op, field, path] of [['delete captions', 'captionsId', 'captions'], ['delete comment', 'commentId', 'comments'], ['delete playlist', 'playlistId', 'playlists']]) {
+    r = await go({ op, [field]: 'x1' }); assert.ok(r.ok && r.out.deleted, r.error); assert.deepEqual([seen[0].method, seen[0].path, seen[0].q.get('id')], ['DELETE', `/youtube/v3/${path}`, 'x1']);
+    assert.match((await go({ op, [field]: '' })).error, /is not set/); assert.equal(seen.length, 0);
+  }
+  answer = r => (r.method === 'GET' ? { body: { items: [{ id: 'PL1', snippet: { title: 'Teas', description: 'All', defaultLanguage: 'en' }, status: { privacyStatus: 'public' } }] } } : { body: { id: 'PL1', snippet: r.json.snippet, status: r.json.status } });
+  r = await go({ op: 'update playlist', playlistId: 'PL1', title: 'New teas', privacy: 'as it is' }); assert.ok(r.ok, r.error);
+  assert.deepEqual(seen[1].json, { id: 'PL1', snippet: { title: 'New teas', description: 'All', defaultLanguage: 'en' }, status: { privacyStatus: 'public' } });
+  answer = () => ({ status: 403, body: { error: { message: 'The <code><a href="/x#y">videoId</a></code> has disabled comments.' } } });
+  r = await go({ op: 'comments', videoIds: 'v1' }); assert.match(r.error, /The videoId has disabled comments\. YouTube has no comments on private videos/); assert.doesNotMatch(r.error, /</);
+});
+
+test('YouTube: playlists name the video that failed and those already there (2.3.4)', async () => {
+  const c = signedIn('google').id;
+  answer = r => (r.method === 'GET' ? { body: { items: r.q.get('videoId') === 'old' ? [{ id: 'i1' }] : [] } } : r.json.snippet.resourceId.videoId === 'bad' ? { status: 404, body: { error: { message: 'Video not found.' } } } : { body: {} });
+  let r = await run('youtube', { connection: c, op: 'add to playlist', playlistId: 'PL1', videoIds: 'old,new' }); assert.deepEqual([r.out.videoIds, r.out.unchanged], [['new'], ['old']]);
+  r = await run('youtube', { connection: c, op: 'add to playlist', playlistId: 'PL1', videoIds: 'new,bad' }); assert.match(r.error, /Video bad: .*Video not found\.\. Done before it: new/);
+});
+
+test('YouTube: a report by month asks for whole months, as Google wants it; by day the dates stay (2.3.4)', async () => {
+  const c = signedIn('google').id;
+  answer = () => ({ body: { columnHeaders: [{ name: 'month' }, { name: 'views' }], rows: [['2026-12', 50]] } });
+  for (const [dimensions, from, to] of [['month', '2026-11-01', '2026-12-01'], ['day', '2026-11-17', '2026-12-28']]) {
+    seen = []; const r = await run('youtube', { connection: c, op: 'analytics report', startDate: '2026-11-17', endDate: '2026-12-28', metrics: 'views', dimensions }); assert.ok(r.ok, r.error);
+    assert.deepEqual([seen[0].q.get('startDate'), seen[0].q.get('endDate')], [from, to], dimensions);
+  }
+});
+
 test('YouTube: changing the title of a video leaves embedding, licence, numbers and language as they are (2.3.4)', async () => {
   const c = signedIn('google').id;
   answer = r => (r.method === 'GET' ? { body: { items: [{ id: 'v1', snippet: { title: 'Old', description: 'D', tags: ['tea'], categoryId: '26', defaultAudioLanguage: 'hi', channelId: 'UC1' }, status: { privacyStatus: 'public', embeddable: true, license: 'creativeCommon', publicStatsViewable: true, madeForKids: false, selfDeclaredMadeForKids: false, uploadStatus: 'processed' } }] } } : { body: { id: 'v1', snippet: r.json.snippet, status: r.json.status } });

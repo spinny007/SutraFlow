@@ -1,22 +1,84 @@
-# SutraFlow 2.3.3 release notes
+# SutraFlow 2.3.4 release notes
 
 Prepared 2026-12-30. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.3-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.3-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.3-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.3-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.3.zip` | The website of the chat sample |
+| `sutraflow-2.3.4-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.4-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.4-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.4-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.4.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.3`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.4`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.3 brings pictures into your Shopify products, and it reaches WooCommerce, WordPress and Joomla sites with and without https.
+2.3.4 makes loops, retries and lost answers safe: each item keeps its own values, and nothing is made twice. It also lets you change single rows in Google Sheets.
 
 ## In short
+
+- **Loops keep their items apart.** In a *For each* with several items at once, each item now sees its own values in every step, also after a *Merge* or an *If*. Orders, refunds, events, posts and documents made in a loop are no longer taken for repetitions of each other.
+- **Nothing is made twice.** When a step is tried again after a failure or a lost answer, it completes what it had begun. This holds for products and pictures in Shopify, orders and products in WooCommerce, articles, pictures, data and stock in Wix, and uploaded videos in YouTube.
+- **Google Sheets, single rows**: find, update, add or update, insert and delete rows, delete all rows, and list, add, rename or delete tabs. The guide has an example with pictures.
+- **YouTube, complete**: replies, held comments, listing, replacing, reading and translating captions, changing and deleting playlists, deleting own comments, and reports by city, operating system, playback location, age, gender, sharing service and audience retention. Lists go on over all pages, up to 1000 entries.
+- **Product descriptions**: products from WooCommerce and Shopify now come with their description and short description.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/sutraflow upgrade` from there. **Tables change**: the upgrade adds columns and one table.
+
+**In a cluster, upgrade all engines together.** An engine of an older version does not keep the items of a loop apart.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.4
+
+| Seen | Cause | Now |
+|---|---|---|
+| For each with several items at once: a step used values of another item | The results of the steps were kept once for the run, not for each item | They are kept for each item. After *done*, the values of the last item are there, as before |
+| Merge, or a branch that an *If* did not take, inside a For each: items were mixed or waited for the wrong ones | Both were counted for the whole run | They are counted for each item. The same holds for a file that is read in batches |
+| In a loop, only the first item made an order, a refund, a stock change, a document, an event or a post (Shopify, Firestore, Google Calendar, X), and Textract could give the result of another item | The key that prevents a second one did not contain the item | Each item has a key of its own. A repeated batch keeps the key of its content |
+| A line that leads back to an earlier step: the second round counted as a repetition of the first | The key did not contain the round | Each round counts for itself |
+| For each inside For each, many levels deep: items could share values without a message | The name of the item became too long and was dropped | There is room for about twice as many levels. After that, the run stops and says why |
+| *Wait for callback* in a loop: an answer could reach another item | The waiting step was found by the run only | Each item has its own |
+| AI agent in a loop: the items shared one conversation | The state was kept for the run | Each item has its own |
+| Shopify, *create product*: a second product when the step was tried again after a failure in the middle or a lost answer | The step did not remember what it had made | It remembers, and completes that product |
+| Shopify, pictures: two updates of one product at the same time counted each other's pictures | The step counted all new pictures of the product | Each step follows only the pictures it sent |
+| WooCommerce: a second order or product after a lost answer | The step could not know whether the first had arrived | Each new one has a mark. The next try looks for it |
+| Wix: a scheduled article, its picture, new data or an added stock could be made twice when the step was tried again | The step began from the start | It continues where it stopped. When it cannot know whether Wix made a change, it stops and says what to check |
+| YouTube, *upload video*: the video was uploaded again when only adding it to the playlist had failed | The step began from the start | The video is uploaded once |
+| YouTube, *update video*: changing the title also switched off embedding and the public numbers, and set back the licence | YouTube sets back what a change leaves out | They stay as they are |
+| YouTube, *analytics report* by month failed: "Date range … does not align" | Google takes only the first day of a month there | The step asks for whole months |
+| YouTube, *analytics report* by device or traffic source always failed with "not supported" | The suggested metrics include some that Google does not allow there | The step leaves those out and names them |
+| YouTube: lists ended after 50 entries without saying so | Only one page was read | All pages are read, and `more` says when there are further entries |
+| YouTube, *my videos*: private and new videos could be missing | The step used the search, which is late and limited to 100 a day | It reads the list of uploads |
+| YouTube: a title such as "SutraFlow 2.2.10" lost its last number | It was taken for the ending of a file | Only endings of video files are removed |
+| YouTube: a long description in Hindi or another script was refused | YouTube counts bytes, the step counted letters | The text is cut at the limit of YouTube |
+| YouTube: error messages contained web code, and did not name the video that a playlist refused | The text was passed on as it came | Only the words are shown, with the video and what was done before it |
+| Append in Write file, SFTP, FTP, Google Drive and Dropbox: lines were lost when several items wrote at once | Each read the file, added its line and wrote it back | On one engine they write one after the other |
+| Google Sheets: the column names were written more than once when several items wrote to an empty tab | Each item found the tab empty | One after the other, on one engine |
+| Set Local Variable with a *Record ID*: fields were lost when several lanes wrote the same record | Each wrote the whole record | Only the given fields change |
+| Counter: two engines could give the same number | Reading and adding were two steps | Each call gets a number of its own |
+| WooCommerce with plain links: a change that was the first call failed with 405 | The step tried the other form of the address with the change itself | It finds the right address with a read. A change is never sent twice |
+| WooCommerce and Shopify: products came without a description | The step did not pass it on | `description` and `shortDescription` are there |
+| RabbitMQ, *Publish message* to a queue that does not exist reported success, and the message was lost | The broker drops such a message without an error | The step fails and names the queue. For an exchange of your own without a matching queue, the log has a warning |
+
+## 2.3.4 release gate
+
+- Full suite, with PostgreSQL and MySQL: @@SUITE@@
+- **Shopify** was tried with a real shop: a product whose creation failed in the middle and was tried again (one product), two updates with pictures at the same time, and orders made in a loop. All test data was deleted afterwards. **WooCommerce** was tried with a real local shop; a lost answer was tried against a stand-in.
+- **Google Sheets**: every new operation was run with a real sheet. Firestore and MongoDB were run in loops with real databases.
+- **Brokers**: ActiveMQ, RabbitMQ, Kafka and MQTT were tested with real brokers.
+- **YouTube** was tried with a real channel for the first time: upload, change, preview picture, captions, delete, lists, search and reports.
+- **Not tested with the real service**: Wix (stand-ins only); comments, playlists and the trigger of YouTube; several items appending at once over SFTP, Drive or Dropbox; Counter with two engines; Kafka with several partitions.
+- **Known limit**: chat messages, email, Jira, GitHub, monday.com, LinkedIn, Facebook, WordPress and Joomla have no such protection yet. They can send twice when *Retries on failure* is on and an answer is lost.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.3
+
+2.3.3 brings pictures into your Shopify products, and it reaches WooCommerce, WordPress and Joomla sites with and without https.
 
 - **Shopify, pictures**: *create product* and *update product* add up to 20 pictures: from a web address, from a file on the server, or from a shop that Shopify cannot reach. When a product is changed, pictures are added only if it has none yet, so a Sutra can run twice without making copies. The step waits until Shopify has read the pictures, and `pictureResult` tells how many are ready, still being processed or failed, with the reason.
 - **WooCommerce, all pictures**: a product now has `images` with the address and the alt text of each picture. They go into the Shopify step as they are. The guide shows how to move products from one shop to the other.
@@ -25,7 +87,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **With and without https**: the connections for WooCommerce, WordPress and Joomla have a *CA certificate*, for a site with a certificate of its own. The certificate is still checked. On the internet, https stays required.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade, 2.3.3
 
 Upgrade from 2.1.0 or later: unpack 2.3.3 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes.
 
@@ -33,7 +95,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.3 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.3
+### Fixes in 2.3.3
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -55,7 +117,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.3 in a folder of its own and run `bin/su
 | Guides: in a narrow window the list of contents covered the text, and pages could be wider than the window | The list stayed on top, and long code did not break | The list scrolls away with the page, code breaks, and small pictures are no longer stretched |
 | Google Drive: files in shared drives were not found | Google leaves them out unless asked | They are included when a folder is given, also in the trigger and in the knowledge base source |
 
-## 2.3.3 release gate
+### 2.3.3 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1290 results, 1273 passed, 17 skipped (they need servers of their own), none failed.
 - **WooCommerce and Joomla** were read on real local sites over http, over https with the certificate, and over https without it, which is refused. WordPress was tried this way against a stand-in.
@@ -65,7 +127,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.3 in a folder of its own and run `bin/su
 - **Not tested with the real service**: files in shared drives of Google; a whole move of a WooCommerce shop to Shopify, a product with only a video or a 3D model (tried against a stand-in), and Firebase Storage.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.2
+## Earlier release: 2.3.2
 
 2.3.2 makes PDF files, and it tells you sooner when a token of Facebook or WhatsApp is not allowed to do what you need.
 

@@ -21,7 +21,7 @@
  */
 const whole = 'Not tried with a real account yet.';
 export const IN_TEST: Record<string, string> = {
-  googleDrive: 'Files in shared drives were not tried with the real service.', msFiles: whole, msFilesTrigger: whole, dropbox: whole, youtube: whole, youtubeTrigger: whole, twitch: whole, twitchLiveTrigger: whole,
+  googleDrive: 'Files in shared drives were not tried with the real service.', msFiles: whole, msFilesTrigger: whole, dropbox: whole, youtube: 'Comments, playlists and publishing were not tried with a real account yet.', youtubeTrigger: whole, twitch: whole, twitchLiveTrigger: whole,
   discord: whole, discordTrigger: whole, whatsapp: 'Text, buttons, lists, templates, pictures, documents, locations and saving a received picture were tried with a real test number. Video and audio were not.', facebookPage: 'Pictures, reading posts and comments, answering a comment, and the statistics of a Page and a post were tried with real Pages. Videos and planned posts were not.', facebookTrigger: 'New comments at intervals were tried with a real Page. Signed messages are under development: Meta sends them only for a published app, so they were tried only with messages signed by ourselves.', teamsCard: whole, wix: 'The key was accepted by a real account, but no real site was there to try the operations on.', wixTrigger: whole,
   textract: whole, adfRun: whole, adfMonitor: whole, adfRunTrigger: whole, databricksRun: whole, databricksCommand: whole, databricksSql: whole,
   firebaseStorage: whole, firebaseStorageRead: whole, firebaseStorageWrite: whole, firebaseStorageTrigger: whole,
