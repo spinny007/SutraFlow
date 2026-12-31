@@ -774,6 +774,13 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.8: look at your Google Drive uploads</p>
+<ul>
+<li>You can upgrade to 2.3.8 directly from 2.1.0 or later. Tables do not change after 2.3.6. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>Google Drive uploads without a <em>Folder id</em></strong> now look for the file only at the top of My Drive. Before, they looked in every folder and could overwrite a file of the same name in the wrong one. If a step is meant to update a file in a folder, enter the id of this folder. Otherwise it makes a new file at the top of My Drive.</li>
+<li><strong>WooCommerce, <em>Update an order</em>:</strong> a step that already holds an address or a customer note in its settings now sends it to the shop. Before, it was ignored. Empty these settings where you do not want this.</li>
+<li><strong>Required settings</strong> that are empty now stop a step before it sends anything, and the message names the setting. Before, the service refused the call, or did more than you wanted: clearing a Google sheet without a range emptied the first sheet.</li>
+</ul>
 <p class="h">Upgrading to 2.3.7: security update</p>
 <ul>
 <li>You can upgrade to 2.3.7 directly from 2.1.0 or later. Tables and settings do not change after 2.3.6. If you come from an older version, also read the parts below.</li>

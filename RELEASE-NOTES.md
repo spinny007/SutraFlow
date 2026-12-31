@@ -1,22 +1,74 @@
-# SutraFlow 2.3.7 release notes
+# SutraFlow 2.3.8 release notes
 
 Prepared 2026-12-31. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.7-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.7-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.7-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.7-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.7.zip` | The website of the chat sample |
+| `sutraflow-2.3.8-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.8-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.8-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.8-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.8.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.7`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.8`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-SutraFlow 2.3.7 updates the WebSocket library `ws` from 8.23.1 to 8.23.4, addressing four high-severity denial-of-service vulnerabilities. **Administrators should upgrade all exposed gateways and engines promptly.** 2.3.7 also lets people write conditions in words.
+SutraFlow 2.3.8 shows every setting and every result field of the connectors in the designer, and marks what has to be filled. It also corrects a Google Drive upload that could change a file in the wrong folder.
+
+**Do you upload to Google Drive with an empty *Folder id*? Then upgrade soon**, or enter the folder in those steps now.
 
 ## In short
+
+- **Google Drive**: an upload without a folder goes to the top of My Drive, and never touches a file of the same name in another folder.
+- **Required**: a setting that must be filled has the word *Required*, in steps and in connections. An empty one stops the step before anything is sent, and the message names it.
+- **About 60 new settings** in the connectors, such as storage class and caching for cloud storage, or repeats and reminders for calendars.
+- **More fields (JSON)** takes any other field of a service. It only adds: it cannot replace what the step sets itself.
+- **Results**: the output of every connector lists the fields that the service gives, so you can drag them into the next step.
+- **Shopify**: *Mark as paid* for an order that waits for its payment. `paidNow`, `paidBefore` and `unclear` say how it went.
+- **AI**: *Automatic* with Ollama takes the first model that can answer.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.8 in a folder of its own and run `bin/sutraflow upgrade` from there. Tables do not change after 2.3.6. If you come from a version before 2.3.6, read *Upgrading to 2.3.6* in the Administration Guide first, because formulas became strict there.
+
+Look at two kinds of steps:
+
+- **Google Drive uploads without a *Folder id*.** If such a step updated a file in some folder until now, it makes a new file at the top of My Drive after the upgrade. Enter the id of the folder in the step.
+- **WooCommerce, *Update an order*.** A step that already holds an address or a customer note in its settings now sends it to the shop.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.8
+
+| Seen | Cause | Now |
+|---|---|---|
+| An upload to Google Drive without a *Folder id* could overwrite, or add to, a file of the same name in another folder (also in 2.3.7) | Without a folder, the step looked for the file everywhere the account can look, although a new file goes to the top of My Drive | It looks only at the top of My Drive, and writes there. Uploads with a folder were never affected |
+| Google Sheets *clear* without a range emptied the first sheet | An empty range counted as the whole sheet | The step stops and says that the range is not set |
+| An empty file id, path, title, branch, emoji, date or chat message was sent to Google Drive, Dropbox, GitHub, SharePoint, YouTube, Slack or Twitch, and the answer was hard to understand | The step did not check the setting | It stops before it sends anything and names the setting |
+| Dropbox listed only the first part of a long folder | The step did not ask for the rest | It reads to the end, up to *At most*, and `more` says whether there is more |
+| The Ollama samples failed on a new server | They named a model that was not there | They take the first model that can answer |
+| *Automatic* could choose a model that only makes embeddings | The first model of the list was taken | Such models are left out |
+| A broker, server or database that cannot be reached gave only `AggregateError` | Node.js puts the reasons inside the error | The message gives the address and the reason |
+| WooCommerce ignored `set_paid` for an order on hold | The shop does so for bank transfers | The help and the guide say to change the status to *processing* |
+| The designer said that a setting is required although the step did not show it, such as *Video file* of YouTube | It looked only at the nearest condition of a setting | A setting counts only while it is shown |
+| Two uploads of one server file to Google Drive at the same moment could make two files of one name | Only uploads from content waited for each other | Both wait, for each folder and name, within one engine, also with two connections to the same folder |
+| With *Automatic*, a renamed embedding model of Ollama could be chosen | Only the name was looked at | What Ollama says about the model counts; the name only with an older Ollama |
+
+## 2.3.8 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1491 results, 1474 passed, 17 skipped (they need servers of their own), none failed.
+- **Google Drive**: a test showed the wrong file being changed before the correction. It is left alone now: from content, from a server file and with *Append*, with full and with restricted access. Four uploads at the same moment through two connections made one file.
+- **Settings and results of the connectors**: tested with stand-ins that record what is sent. The new settings were not yet tried with the real services.
+- **Several engines**: a limit of 1 on a connection was tested with two engines. The lock for files works within one engine; the guide says what to do with several.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.7
+
+SutraFlow 2.3.7 updates the WebSocket library `ws` from 8.23.1 to 8.23.4, addressing four high-severity denial-of-service vulnerabilities. **Administrators should upgrade all exposed gateways and engines promptly.** 2.3.7 also lets people write conditions in words.
+
+### In short
 
 - **Security**: the libraries for WebSockets and for serving files are updated. `npm audit` finds no known weakness.
 - **`if ... then ... else ...`** in formulas, also with `else if`. It is the same as `if()` and `when()`, and every existing formula stays as it is.
@@ -24,7 +76,7 @@ SutraFlow 2.3.7 updates the WebSocket library `ws` from 8.23.1 to 8.23.4, addres
 - *Sample: Functions* shows the new form.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade
 
 Upgrade from 2.1.0 or later: unpack 2.3.7 in a folder of its own and run `bin/sutraflow upgrade` from there. Tables and settings do not change after 2.3.6. If you come from a version before 2.3.6, read *Upgrading to 2.3.6* in the Administration Guide first, because formulas became strict there.
 
@@ -32,7 +84,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.7 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.7
+### Fixes in 2.3.7
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -41,7 +93,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.7 in a folder of its own and run `bin/su
 | `npm audit` named four moderate weaknesses in the libraries that find the files of the web pages | `glob` 14.0.7, `minimatch` 11.0.10 and a part of it | `glob` 15.0.20 and `minimatch` 11.0.31 |
 | `if (...) then 'a' else 'b'` ended with *Unexpected "then"* | Only the form with brackets and commas was known | Both forms work |
 
-## 2.3.7 release gate
+### 2.3.7 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1461 results, 1444 passed, 17 skipped (they need servers of their own), none failed.
 - **Conditions**: `when()`, `if()`, `if ... then ... else`, *else if* and nested conditions gave the same value or the same message in 27,931 formulas, with 31 kinds of values as condition and as result. Mapping, For-Each, connections, step fields and real runs, durable and in memory, were tested with all forms, and the Expression Builder in a real browser.
@@ -49,7 +101,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.7 in a folder of its own and run `bin/su
 - **Real servers** were tested with 2.3.6. Their steps did not change.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.6
+## Earlier release: 2.3.6
 
 2.3.6 lets people build formulas by clicking and dragging, adds up columns, and stops with a clear message where a formula used to give a wrong number. It also keeps the database small.
 

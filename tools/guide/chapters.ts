@@ -183,9 +183,17 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.7',
+    id: 'whats-new', title: 'What is new in 2.3.8',
     html: `
-<p>This chapter lists what changed in 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.8</p>
+<ul>
+<li><strong>You see what must be filled.</strong> A setting that a step or a connection needs has the word <em>Required</em>. If it is empty, the step stops before it sends anything and tells you which one. See <a href="#required-fields">Required settings</a>.</li>
+<li><strong>More settings for your connectors.</strong> About 60 are new, and <em>More fields</em> takes any other field that the service knows. See <a href="#more-fields">More fields</a>.</li>
+<li><strong>More to drag.</strong> The results of every connector now show the fields that the service gives, such as the address of a WooCommerce order.</li>
+<li><strong>Paid orders in Shopify.</strong> [[shopify]] can mark an order as paid, and tells you whether it was paid now or before.</li>
+<li><strong>Safer uploads to Google Drive.</strong> Without a folder, [[googleDrive]] saves at the top of My Drive. A file of the same name in another folder stays as it is.</li>
+</ul>
 <p class="h">New in 2.3.7</p>
 <ul>
 <li><strong>If, then, else in words.</strong> You can now write <code>if {input.amount} &gt; 1000 then 'bulk' else 'retail'</code>, also with <em>else if</em>. It does the same as <code>if()</code> and <code>when()</code>, and what you have written stays as it is. See <a href="#when-else-if">If, else if, else</a>.</li>
