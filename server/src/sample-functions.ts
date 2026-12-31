@@ -202,6 +202,7 @@ export const FUNCTION_SAMPLE: Record<string, Record<string, string>> = {
   },
   Conditions: {
     'if': "if({trigger.qty} > 10, 'bulk', 'retail')",
+    'if in words': "if {trigger.qty} >= 100 then 'director' else if {trigger.qty} >= 10 then 'manager' else 'automatic'",
     'when': "when({trigger.qty} >= 100, 'director', {trigger.qty} >= 10, 'manager', 'automatic')",
     'when with a date': "when({trigger.date} > '2026-12-31', 'next year', 'this year')",
     'when with a text': "when(starts-with({trigger.email}, 'asha'), concat('Hello ', capitalize(normalize-space({trigger.name}))), 'Hello')",

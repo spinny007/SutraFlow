@@ -28,6 +28,7 @@ export { ExprError };
  *   format-date('DD-MM-YY', {steps.Parse XML.Order.date})
  *   string-to-base64(upper-case(substring-before({input.email}, '@')))
  *   if({input.amount} > 1000, 'big', 'small')
+ *   if {input.amount} > 1000 then 'big' else 'small'
  *
  * {path} reads data (same paths as {{ }} templates: input, steps.<Step>, trigger, vars, gv,
  * secret, run, item, index). Functions nest freely; a "tib:" prefix is accepted and ignored.
@@ -170,8 +171,38 @@ export function parse(src: string, itemFields = false, open = false): Node {
     }
     return base;
   };
+  /** After "if": true when its "then" follows. if(condition, a, b) is the function; if (a) and (b) then … is not. */
+  const worded = () => {
+    let depth = 0, first = isOp('(');
+    for (let i = p; toks[i].k !== 'eof'; i++) {
+      const t = toks[i];
+      if (t.k === 'op' && (t.v === '(' || t.v === '[')) depth++;
+      else if (t.k === 'op' && (t.v === ')' || t.v === ']')) { if (--depth < 0) return false; if (!depth) first = false; }
+      else if (t.k === 'op' && t.v === ',' && (!depth || (first && depth === 1))) return false;
+      else if (!depth && t.k === 'id' && t.v.toLowerCase() === 'then') return true;
+    }
+    return false;
+  };
+  /** if … then … else if … then … else …: the same as if() and when(), written in words. Without else it is null. */
+  const choice = (at: number): Node => {
+    const args: Node[] = [];
+    for (;;) {
+      args.push(or());
+      const t = next();
+      if (t.k !== 'id' || t.v.toLowerCase() !== 'then') throw new ExprError(`Expected "then" but found "${t.v || 'end'}"`, t.at);
+      args.push(or());
+      if (isWord('elseif', 'elsif')) { next(); continue; }
+      if (!isWord('else')) break;
+      next();
+      if (isWord('if')) { next(); if (worded()) continue; p--; }
+      args.push(or());
+      break;
+    }
+    return { t: 'call', name: args.length > 3 ? 'when' : 'if', args, at };
+  };
   const primary = (): Node => {
     const t = next();
+    if (t.k === 'id' && t.v.toLowerCase() === 'if' && worded()) return choice(t.at);
     if (t.k === 'num') return { t: 'lit', v: Number(t.v) };
     if (t.k === 'str') return { t: 'lit', v: t.v };
     if (t.k === 'open') return { t: 'lit', v: undefined, open: t.v };
@@ -201,6 +232,7 @@ export function parse(src: string, itemFields = false, open = false): Node {
       if (low === 'false') return { t: 'lit', v: false };
       if (low === 'null') return { t: 'lit', v: null };
       if (inPred) return { t: 'ref', path: `item.${t.v}`, parts: ['item', ...parsePath(t.v)], column: t.v, at: t.at };
+      if (low === 'if') throw new ExprError("After if, a then is missing: if {input.amount} > 1000 then 'big' else 'small'", t.at);
       throw new ExprError(`"${t.v}" is not a function call or value. Put field references in braces, e.g. {input.${t.v}}`, t.at);
     }
     throw new ExprError(t.k === 'eof' ? 'The expression ends too early' : `Unexpected "${t.v}"`, t.at);
@@ -856,7 +888,7 @@ export const FUNCTIONS: Record<string, FnDef> = Object.fromEntries([
   def('Check data', 'parse-number', "parse-number(text, decimal separator)", "Reads a number with ',' or '.' as its decimal separator.", 2, 2, (v, sep) => parseNumber(v, sep), "parse-number('1.234,50', ',') = 1234.5"),
   def('Check data', 'try-number', 'try-number(value, fallback)', 'The number, or the fallback when the value is none.', 2, 2, (v, other) => { const n = tryNumber(v); return Number.isNaN(n) ? other : n; }, "try-number('abc', 0) = 0"),
   // Logical
-  ['if', { group: 'Conditions', sig: 'if(condition, then, else)', help: 'Chooses a value; only the chosen side is evaluated.', min: 2, max: 3, example: "if({input.qty} > 10, 'bulk', 'retail')",
+  ['if', { group: 'Conditions', sig: 'if(condition, then, else)', help: 'Chooses a value; only the chosen side is evaluated. The same in words: if … then … else …', min: 2, max: 3, example: "if({input.qty} > 10, 'bulk', 'retail')",
     lazy: (a, ctx) => { if (a.length < 2) throw new ExprError('if() needs a condition and a value'); return truthy(evaluate(a[0], ctx)) ? evaluate(a[1], ctx) : a[2] ? evaluate(a[2], ctx) : null; } }],
   ['when', { group: 'Conditions', sig: 'when(condition, value, condition 2, value 2, ..., otherwise)', help: 'If, else if, else: the value of the first condition that is true. Only that value is worked out.', min: 2, example: "when({input.amount} >= 100000, 'director', {input.amount} >= 10000, 'manager', 'automatic')",
     lazy: (a, ctx) => { let i = 0; for (; i + 1 < a.length; i += 2) if (truthy(evaluate(a[i], ctx))) return evaluate(a[i + 1], ctx); return i < a.length ? evaluate(a[i], ctx) : null; } }],

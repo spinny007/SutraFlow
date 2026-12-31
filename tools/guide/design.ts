@@ -182,7 +182,7 @@ const BASE: Chapter[] = [
 <tr><td>Conversion</td><td>Text to number or boolean and back</td><td>Convert at the door; a number held as text sorts as text (<code>"10"</code> before <code>"9"</code>).</td></tr>
 <tr><td>Dates and times</td><td>Format, add days, compare, parse partner formats</td><td>Keep and send times in UTC with an offset (ISO 8601); convert to local time only for people. State the time zone of every partner field.</td></tr>
 <tr><td>Numbers</td><td>Totals, tax, rounding</td><td>Round money once, at the end, to the currency's places; never add rounded parts. Keep amounts and currency together. A text that is not a number stops the step.</td></tr>
-<tr><td>Conditions</td><td><code>if</code>, <code>when</code>, comparisons, <code>empty</code>, <code>exists</code></td><td>An empty text, a missing field and <code>null</code> are different; test the one you mean.</td></tr>
+<tr><td>Conditions</td><td><code>if</code>, <code>when</code>, <code>if … then … else</code>, comparisons, <code>empty</code>, <code>exists</code></td><td>An empty text, a missing field and <code>null</code> are different; test the one you mean.</td></tr>
 <tr><td>Lists and sequences</td><td>Count, sum, join, distinct, position</td><td>For per-item work in a mapping use For-Each (with Where, Sort by, Group by), not formulas over indexes.</td></tr>
 <tr><td>Encoding</td><td>Base64, URL encoding, hashes</td><td>A hash is not encryption; secrets come from the vault, never built in formulas.</td></tr>
 <tr><td>Variables and utility</td><td>Run id, UUIDs, current time, properties</td><td>Use the run id as a correlation id and as an idempotency key for calls that accept one.</td></tr>

@@ -183,9 +183,14 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.6',
+    id: 'whats-new', title: 'What is new in 2.3.7',
     html: `
-<p>This chapter lists what changed in 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.7</p>
+<ul>
+<li><strong>If, then, else in words.</strong> You can now write <code>if {input.amount} &gt; 1000 then 'bulk' else 'retail'</code>, also with <em>else if</em>. It does the same as <code>if()</code> and <code>when()</code>, and what you have written stays as it is. See <a href="#when-else-if">If, else if, else</a>.</li>
+<li><strong>Safer WebSockets.</strong> Some libraries were updated because of new security warnings. Upgrade soon when people can reach your server from the internet.</li>
+</ul>
 <p class="h">New in 2.3.6</p>
 <ul>
 <li><strong>The Expression Builder.</strong> Build a formula by clicking and dragging, and see its result while you work. You find the button beside every formula. See <a href="#expression-builder">The Expression Builder</a>.</li>
@@ -790,6 +795,15 @@ max({input.rows}[Customer = 'Asha'], 'Amount')</pre>
 <pre>if({input.amount} &gt; 1000, 'bulk', 'retail')
 when({input.amount} &gt;= 100000, 'Director', {input.amount} &gt;= 10000, 'Manager', 'Automatic')</pre>
 <p>An amount of 24,500 gives <code>Manager</code>. Without a last value, the result is null.</p>
+<p>Do you prefer words? Then write the same like this. Take the way that you read more easily, because the result is the same:</p>
+<pre>if {input.amount} &gt; 1000 then 'bulk' else 'retail'
+if {input.amount} &gt;= 100000 then 'Director' else if {input.amount} &gt;= 10000 then 'Manager' else 'Automatic'</pre>
+<p>A condition can also stand inside another one: <code>if {input.vip} then if {input.amount} &gt; 1000 then 'Gift' else 'Card' else 'Thanks'</code>. Each <code>else</code> belongs to the nearest <code>if</code> that has none yet.</p>
+[[img:expression-builder-if|An if with an else if. The upper part reads the formula to you, line by line, and shows the result with your test data.]]
+<ul>
+<li>In the Expression Builder, you find <em>If</em>, <em>When</em> and <em>If then else</em> in the group <strong>Conditions</strong>. <em>Else if</em> adds one more condition where the cursor stands.</li>
+<li>The last value reaches to the end of the formula. To calculate with the result, put brackets around it: <code>(if {input.vip} then 0.9 else 1) * {input.price}</code>.</li>
+</ul>
 <p>Conditions and values can be of any type: a text, a number, a date, true or false, null, a list, a field, or another function. This one greets John by his full name, and writes <code>oh</code> for everybody else:</p>
 <pre>when({input.firstname} = 'John', concat({input.firstname}, ' ', {input.lastname}), 'oh')</pre>
 <p>In the Expression Builder, click the place <code>‹otherwise›</code> and type what you want there. Write a text in quotes, and a number without: <code>0</code> is a number you can calculate with, and <code>'0'</code> is a text.</p>

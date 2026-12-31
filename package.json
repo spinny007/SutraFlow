@@ -1,6 +1,6 @@
 {
   "name": "sutraflow",
-  "version": "2.3.6",
+  "version": "2.3.7",
   "description": "SutraFlow: visual integration designer and engine (palettes, mapping, SOAP/WS-Security, REST, exposed secured APIs, TLS/Let's Encrypt).",
   "private": true,
   "license": "AGPL-3.0-only",
@@ -66,7 +66,7 @@
     "ssh2-sftp-client": "^11.0.0",
     "undici": "^8.11.2",
     "unpdf": "^1.9.0",
-    "ws": "^8.22.0",
+    "ws": "^8.23.4",
     "xml-crypto": "^6.3.3",
     "xmllint-wasm": "5.3.0",
     "yaml": "^2.9.1"
@@ -111,8 +111,8 @@
     },
     "@fastify/static": {
       "glob": {
-        ".": "14.0.7",
-        "minimatch": "11.0.10"
+        ".": "15.0.20",
+        "minimatch": "11.0.31"
       }
     }
   },

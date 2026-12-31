@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- SutraFlow 2.3.6 | Copyright (c) 2026-27 Surya Partap Singh | Developer: Surya Partap Singh | Website: MixAgile.com | License: GNU AGPL v3.0 only (SPDX-License-Identifier: AGPL-3.0-only) -->
+<!-- SutraFlow 2.3.7 | Copyright (c) 2026-27 Surya Partap Singh | Developer: Surya Partap Singh | Website: MixAgile.com | License: GNU AGPL v3.0 only (SPDX-License-Identifier: AGPL-3.0-only) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -69,7 +69,7 @@ mark{background:rgba(255,204,0,.45);color:inherit;border-radius:3px}
 <body>
 <div class="wrap">
 <header class="top"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PHBhdGggZD0iTTUgMjJjNC0xMCA4LTEwIDExLTRzNyA2IDExLTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzBFN0E2MiIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48Y2lyY2xlIGN4PSI1IiBjeT0iMjIiIHI9IjIuNiIgZmlsbD0iIzNFNkE4NiIvPjxjaXJjbGUgY3g9IjE2IiBjeT0iMTciIHI9IjIuNiIgZmlsbD0iI0M4OEEwMCIvPjxjaXJjbGUgY3g9IjI3IiBjeT0iMTQiIHI9IjIuNiIgZmlsbD0iI0IwNDM1RiIvPjwvc3ZnPg==" alt=""><div><h1>Sutra Design Guide</h1></div></header>
-<p class="sub1">Version 2.3.6 &middot; Design standards for Sutras: functions, APIs, web services, integration processes and microservices</p>
+<p class="sub1">Version 2.3.7 &middot; Design standards for Sutras: functions, APIs, web services, integration processes and microservices</p>
 <div class="layout">
 <nav class="toc">
   <div id="gsearch"><input id="gq" type="search" placeholder="Search activities, settings, chapters" aria-label="Search the guide" autocomplete="off"><div id="gres"></div></div>
@@ -224,7 +224,7 @@ mark{background:rgba(255,204,0,.45);color:inherit;border-radius:3px}
 <tr><td>Conversion</td><td>Text to number or boolean and back</td><td>Convert at the door; a number held as text sorts as text (<code>"10"</code> before <code>"9"</code>).</td></tr>
 <tr><td>Dates and times</td><td>Format, add days, compare, parse partner formats</td><td>Keep and send times in UTC with an offset (ISO 8601); convert to local time only for people. State the time zone of every partner field.</td></tr>
 <tr><td>Numbers</td><td>Totals, tax, rounding</td><td>Round money once, at the end, to the currency's places; never add rounded parts. Keep amounts and currency together. A text that is not a number stops the step.</td></tr>
-<tr><td>Conditions</td><td><code>if</code>, <code>when</code>, comparisons, <code>empty</code>, <code>exists</code></td><td>An empty text, a missing field and <code>null</code> are different; test the one you mean.</td></tr>
+<tr><td>Conditions</td><td><code>if</code>, <code>when</code>, <code>if … then … else</code>, comparisons, <code>empty</code>, <code>exists</code></td><td>An empty text, a missing field and <code>null</code> are different; test the one you mean.</td></tr>
 <tr><td>Lists and sequences</td><td>Count, sum, join, distinct, position</td><td>For per-item work in a mapping use For-Each (with Where, Sort by, Group by), not formulas over indexes.</td></tr>
 <tr><td>Encoding</td><td>Base64, URL encoding, hashes</td><td>A hash is not encryption; secrets come from the vault, never built in formulas.</td></tr>
 <tr><td>Variables and utility</td><td>Run id, UUIDs, current time, properties</td><td>Use the run id as a correlation id and as an idempotency key for calls that accept one.</td></tr>
@@ -1195,7 +1195,7 @@ GROUP BY customer_group</pre>
 <tr><td>Release</td><td>In Git; one package promoted; breaking changes versioned; database changes scripted; way back known</td><td><a href="#ch-dg-release">Releases</a></td></tr>
 </tbody></table></div>
 <div class="tip"><strong>If you remember only one thing</strong><p>Imagine the bad day while the design is still a drawing. Ask what happens when the answer is late, when the message comes twice, and when Meera has to explain it on the phone.</p></div>
-<footer>&copy; 2026 SutraFlow &middot; generated from SutraFlow 2.3.6</footer>
+<footer>&copy; 2026 SutraFlow &middot; generated from SutraFlow 2.3.7</footer>
 </main>
 </div>
 </div>

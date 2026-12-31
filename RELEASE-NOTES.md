@@ -1,22 +1,58 @@
-# SutraFlow 2.3.6 release notes
+# SutraFlow 2.3.7 release notes
 
 Prepared 2026-12-31. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.6-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.6-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.6-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.6-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.6.zip` | The website of the chat sample |
+| `sutraflow-2.3.7-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.7-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.7-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.7-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.7.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.6`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.7`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.6 lets people build formulas by clicking and dragging, adds up columns, and stops with a clear message where a formula used to give a wrong number. It also keeps the database small.
+2.3.7 is a security update for WebSockets. It also lets people write conditions in words. **Upgrade soon when your gateway can be reached from the internet.**
 
 ## In short
+
+- **Security**: the libraries for WebSockets and for serving files are updated. `npm audit` finds no known weakness.
+- **`if ... then ... else ...`** in formulas, also with `else if`. It is the same as `if()` and `when()`, and every existing formula stays as it is.
+- **Expression Builder**: *If then else* in the group *Conditions*. *Else if* works in all three forms.
+- *Sample: Functions* shows the new form.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.7 in a folder of its own and run `bin/sutraflow upgrade` from there. Tables and settings do not change after 2.3.6. If you come from a version before 2.3.6, read *Upgrading to 2.3.6* in the Administration Guide first, because formulas became strict there.
+
+**In a cluster, upgrade all engines before anyone uses `if ... then ... else`.** An older version cannot read it.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.7
+
+| Seen | Cause | Now |
+|---|---|---|
+| Someone outside could overload an engine through a WebSocket connection | Weaknesses in the library `ws` up to 8.23.3, published at the end of December 2026 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). All earlier versions of SutraFlow have them | `ws` 8.23.4 |
+| `npm audit` named four moderate weaknesses in the libraries that find the files of the web pages | `glob` 14.0.7, `minimatch` 11.0.10 and a part of it | `glob` 15.0.20 and `minimatch` 11.0.31 |
+| `if (...) then 'a' else 'b'` ended with *Unexpected "then"* | Only the form with brackets and commas was known | Both forms work |
+
+## 2.3.7 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1461 results, 1444 passed, 17 skipped (they need servers of their own), none failed.
+- **Conditions**: `when()`, `if()`, `if ... then ... else`, *else if* and nested conditions gave the same value or the same message in 27,931 formulas, with 31 kinds of values as condition and as result. Mapping, For-Each, connections, step fields and real runs, durable and in memory, were tested with all forms, and the Expression Builder in a real browser.
+- **Libraries**: all 496 installed packages have the version that is recorded, and `npm audit` finds nothing.
+- **Real servers** were tested with 2.3.6. Their steps did not change.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.6
+
+2.3.6 lets people build formulas by clicking and dragging, adds up columns, and stops with a clear message where a formula used to give a wrong number. It also keeps the database small.
+
+### In short
 
 - **Expression Builder**: a window for every formula, with the data, the functions, the formula in readable words, its live result with your test data, and checks. Nothing changes before *Apply*.
 - **Column functions** for rows of Excel, CSV, JSON and databases: Sum, Average, Count, Count all, Count empty, Count different, Max and Min, also with a condition, as SUMIF and COUNTIF do in Excel.
@@ -29,7 +65,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Samples**: new *Order totals* and *Delivery dates*; *Sample: Functions* also shows the new functions.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade
 
 Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/sutraflow upgrade` from there. **Tables change**: one column and one index are added.
 
@@ -41,7 +77,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.6
+### Fixes in 2.3.6
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -83,7 +119,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/su
 | Designer: a quick drag of a field or function was refused now and then | The drop was allowed only after the mouse had rested on the field | It is accepted at once |
 | Designer: Ctrl+Z after inserting a function could leave a broken formula | The text was set past the browser's own undo | It takes back the insertion |
 
-## 2.3.6 release gate
+### 2.3.6 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1440 results, 1423 passed, 17 skipped (they need servers of their own), none failed. The count of samples in the README was corrected after the run, and its test repeated with the documentation tests.
 - **Compatibility check** before the release: 1,729 formulas of 316 Sutras on three servers were read, and nothing was changed there. Of these, 348 had data of recorded runs. The old and the new rules gave the same result for all of them. For the other 1,381 there was no complete data, so their result is not known.
@@ -95,7 +131,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/su
 - **Not tested with the real service** in this release: online services such as Shopify, WooCommerce and Google. Their steps did not change.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.5
+## Earlier release: 2.3.5
 
 2.3.5 looks after the pictures of your products in Shopify and WooCommerce: it adds only what is missing, replaces a whole gallery, gives a size or colour its own picture, and never guesses after a lost answer.
 
@@ -142,7 +178,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/su
 - **Known limit**: *Replace all* in Shopify, and every change of pictures in WooCommerce, sends the whole list. A picture that another app or a person adds in the same second can be lost.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.4
+## Earlier release: 2.3.4
 
 2.3.4 makes loops, retries and lost answers safe: each item keeps its own values, and a step that is tried again continues where it stopped. It also lets you change single rows in Google Sheets.
 
