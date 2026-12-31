@@ -87,10 +87,10 @@ const time = (s: unknown) => { const t = Date.parse(String(s || '')); return Num
 export const hashOf = (email: string) => crypto.createHash('md5').update(email.toLowerCase()).digest('hex');
 export const shapeContact = (m: Json, listId = '') => ({
   id: String(m.id || ''), email: String(m.email_address || ''), name: String(m.full_name || '').trim(), firstName: String(m.merge_fields?.FNAME || ''), lastName: String(m.merge_fields?.LNAME || ''), status: String(m.status || ''),
-  tags: (m.tags || []).map((t: any) => String(t?.name ?? t)), fields: m.merge_fields || {}, language: String(m.language || ''), subscribedAt: time(m.timestamp_opt), changedAt: time(m.last_changed), reason: String(m.unsubscribe_reason || ''), audience: String(m.list_id || listId),
+  tags: (m.tags || []).map((t: any) => String(t?.name ?? t)), fields: m.merge_fields || {}, language: String(m.language || ''), vip: m.vip === true, subscribedAt: time(m.timestamp_opt), changedAt: time(m.last_changed), reason: String(m.unsubscribe_reason || ''), audience: String(m.list_id || listId),
 });
 const shapeCampaign = (x: Json) => ({ id: String(x.id || ''), subject: String(x.settings?.subject_line || ''), title: String(x.settings?.title || ''), sentAt: time(x.send_time), sentTo: Number(x.emails_sent) || 0, url: String(x.long_archive_url || ''), audience: String(x.recipients?.list_id || '') });
-const CONTACT = { id: '', email: '', name: '', firstName: '', lastName: '', status: 'subscribed', tags: [''], fields: {}, language: '', subscribedAt: '', changedAt: '', reason: '', audience: '' };
+const CONTACT = { id: '', email: '', name: '', firstName: '', lastName: '', status: 'subscribed', tags: [''], fields: {}, language: '', vip: false, subscribedAt: '', changedAt: '', reason: '', audience: '' };
 
 const text = (c: ExecCtx, k: string) => { const v = c.v(k); return v === undefined || v === null ? '' : String(v).trim(); };
 function emailOf(c: ExecCtx) { const e = text(c, 'email'); if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(e)) throw new Error(`Email is not an email address: ${JSON.stringify(e.slice(0, 100))}`); return e; }
