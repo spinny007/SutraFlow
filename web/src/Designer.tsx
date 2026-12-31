@@ -52,8 +52,8 @@ const IN_Y = 28, PORT_Y0 = 70, PORT_GAP = 24;
 const ActivityNode = memo(function ActivityNode({ data, selected }: NodeProps<ANode>) {
   const meta = useContext(MetaCtx)!;
   const vars = useContext(VarsCtx);
-  const miss = missingInNode(data.n, vars.project, vars.resources);
   const a = meta.activities.find(x => x.type === data.n.type);
+  const miss = missingInNode(data.n, vars.project, vars.resources, a?.fields);
   const ports = portsOf(a, data.n.config);
   const fam = a ? famOf(meta, a.palette) : 'fam-general';
   const height = ports.length ? PORT_Y0 + 18 + (ports.length - 1) * PORT_GAP : 62;

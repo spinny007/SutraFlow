@@ -425,7 +425,7 @@ const data: Activity[] = [
     fields: [
       F('schema', 'Target schema', 'schema', '', { help: 'Optional. Without one, add target fields in the Input tab.' }),
       F('validateSchema', 'Strict target validation', 'bool', false, { help: 'On checks the completed transformed target against its selected schema. Source and target field names may differ. Off leaves this generic Map target descriptive; typed Map JSON/XML targets retain their own checks.' }),
-      F('mapping', 'Target', 'mapping', { rules: { orderId: { expr: '{input.orderId}' } } }, { schemaField: 'schema' }),
+      F('mapping', 'Target', 'mapping', { rules: {} }, { schemaField: 'schema' }),
       F('start', 'Start from', 'select', 'empty', { options: ['empty', 'input'], help: 'input: keep the incoming fields and add or replace the mapped ones.' }),
     ],
     outputSchema: (cfg, h) => {

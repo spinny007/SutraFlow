@@ -774,6 +774,12 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.9: a small release</p>
+<ul>
+<li>You can upgrade to 2.3.9 directly from 2.1.0 or later. Tables do not change after 2.3.6. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>Existing Sutras stay as they are.</strong> A <em>Map data</em> step made before 2.3.9 may still hold the example rule <code>orderId</code>. Remove it in the <em>Input</em> tab if you do not need it.</li>
+<li><strong>Sutras kept stopped because of <code>DOWNLOADS</code>:</strong> if the step does not save a file, the variable is no longer asked for. Start the Sutra under <em>Applications</em>.</li>
+</ul>
 <p class="h">Upgrading to 2.3.8: look at your Google Drive uploads</p>
 <ul>
 <li>You can upgrade to 2.3.8 directly from 2.1.0 or later. Tables do not change after 2.3.6. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>

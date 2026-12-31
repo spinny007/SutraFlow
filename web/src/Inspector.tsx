@@ -127,8 +127,8 @@ export function Inspector(p: Props) {
 }
 
 function NodeVariables({ node }: { node: FlowNode }) {
-  const { project, resources } = useCatalog();
-  const miss = missingInNode(node, project, resources);
+  const { project, resources, meta } = useCatalog();
+  const miss = missingInNode(node, project, resources, meta?.activities.find(a => a.type === node.type)?.fields);
   return <MissingVariables names={miss.map(m => m.name)} via={Object.fromEntries(miss.filter(m => m.via).map(m => [m.name, m.via]))} />;
 }
 

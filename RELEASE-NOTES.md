@@ -1,24 +1,63 @@
-# SutraFlow 2.3.8 release notes
+# SutraFlow 2.3.9 release notes
 
 Prepared 2026-12-31. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.8-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.8-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.8-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.8-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.8.zip` | The website of the chat sample |
+| `sutraflow-2.3.9-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.9-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.9-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.9-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.9.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.8`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.9`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
+
+SutraFlow 2.3.9 is a small release. New steps start clean, without example rules or variables that nobody asked for. Checks read only the settings that a step shows. And dates in Joomla work in every usual form.
+
+## In short
+
+- **Map data** starts empty.
+- **No variable is chosen for you.** *Server file* (Telegram, WhatsApp, Google Drive) and *Queue / topic name* (message brokers) start empty, are marked *Required*, and show an example in grey. Once you use a variable, the check tells you when it is not defined.
+- **Fewer false warnings.** A setting that the chosen operation does not show is no longer checked. Before, this could keep a deployed Sutra stopped.
+- **Joomla**: *Publish from* and *Publish until* take a date with or without a time, and with a time zone.
+- **Mailchimp**: the result says whether a contact is a VIP.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.9 in a folder of its own and run `bin/sutraflow upgrade` from there. Tables do not change after 2.3.6. If you come from 2.3.7 or earlier, read *Upgrading to 2.3.8* in the Administration Guide first, because of Google Drive uploads without a folder. If you come from a version before 2.3.6, also read *Upgrading to 2.3.6*.
+
+Your steps stay as they are. A *Map data* step made before 2.3.9 may still hold the example rule `orderId`: remove it in the *Input* tab if you do not need it.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.9
+
+| Seen | Cause | Now |
+|---|---|---|
+| A Telegram, WhatsApp or Google Drive step warned "project variable DOWNLOADS is not defined" although it saved no file. A deployed release with such a step stayed stopped until the variable was added | A step keeps a value for every setting, and the checks also read those that its operation hides | The check of the Sutra, the mark in the designer and the check before a start read only the settings that are shown |
+| A new step for files or messages asked for the variable `DOWNLOADS` or `ORDERS_QUEUE`, which nobody had chosen | The example was the starting value | The setting starts empty and is marked *Required*. The example is shown in grey |
+| The check of a new *Map data* step warned about `input.orderId`, and the result had an `orderId` when the input had one | The step started with an example rule | It starts empty |
+| A Joomla step with *Publish from* or *Publish until* failed with "Internal server error" when the date was written like `2027-01-05T10:00:00Z` | Joomla takes only `2027-01-05 10:00:00` | Every usual form is turned into that one, in UTC. What is no date is refused with the name of the setting, and nothing is changed |
+| The result of a Mailchimp step did not say whether a contact is a VIP | The field was missing | The result has `vip` |
+
+## 2.3.9 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1501 results, 1484 passed, 17 skipped (they need servers of their own), none failed.
+- **Joomla**: 19 checks on a real site, with eight ways to write a date, updates and wrong dates.
+- **The settings that were new in 2.3.8** were tried with the real services: Google Calendar, GitHub, WooCommerce, YouTube (search), Amazon S3, email, Mailchimp, urlscan, WordPress, Shopify, Telegram and Slack. Not tried for want of an account or an approval: Discord, Dropbox, Microsoft, Twitch, Wix, LinkedIn, X and ntfy.
+- **Google Drive**: the correction of 2.3.8 was tried with a real account. An upload without a folder left the file of the same name in another folder alone.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.8
 
 SutraFlow 2.3.8 shows every setting and every result field of the connectors in the designer, and marks what has to be filled. It also corrects a Google Drive upload that could change a file in the wrong folder.
 
 **Do you upload to Google Drive with an empty *Folder id*? Then upgrade soon**, or enter the folder in those steps now.
 
-## In short
+### In short
 
 - **Google Drive**: an upload without a folder goes to the top of My Drive, and never touches a file of the same name in another folder.
 - **Required**: a setting that must be filled has the word *Required*, in steps and in connections. An empty one stops the step before anything is sent, and the message names it.
@@ -29,7 +68,7 @@ SutraFlow 2.3.8 shows every setting and every result field of the connectors in 
 - **AI**: *Automatic* with Ollama takes the first model that can answer.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade
 
 Upgrade from 2.1.0 or later: unpack 2.3.8 in a folder of its own and run `bin/sutraflow upgrade` from there. Tables do not change after 2.3.6. If you come from a version before 2.3.6, read *Upgrading to 2.3.6* in the Administration Guide first, because formulas became strict there.
 
@@ -40,7 +79,7 @@ Look at two kinds of steps:
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.8
+### Fixes in 2.3.8
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -56,7 +95,7 @@ Look at two kinds of steps:
 | Two uploads of one server file to Google Drive at the same moment could make two files of one name | Only uploads from content waited for each other | Both wait, for each folder and name, within one engine, also with two connections to the same folder |
 | With *Automatic*, a renamed embedding model of Ollama could be chosen | Only the name was looked at | What Ollama says about the model counts; the name only with an older Ollama |
 
-## 2.3.8 release gate
+### 2.3.8 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1491 results, 1474 passed, 17 skipped (they need servers of their own), none failed.
 - **Google Drive**: a test showed the wrong file being changed before the correction. It is left alone now: from content, from a server file and with *Append*, with full and with restricted access. Four uploads at the same moment through two connections made one file.

@@ -197,7 +197,7 @@ export const saasActivities: Activity[] = [
       F('delimiter', 'Delimiter', 'select', ',', { options: [',', ';', 'tab', '|'], showIf: { k: 'rowsFormat', in: ['CSV rows'] } }),
       F('header', 'First row has column names', 'bool', true, { showIf: { k: 'rowsFormat', in: ['CSV rows'] } }),
       F('batchSize', 'Rows per batch', 'number', 1000, when('saveTo', 'rows in batches')),
-      F('savePath', 'Server file', 'text', "=concat({gv.DOWNLOADS}, '/', {input.name})", { tpl: true, ...when('saveTo', 'server file'), help: 'Full path of the file to write; its folder is made when missing.' }),
+      must(F('savePath', 'Server file', 'text', '', { tpl: true, placeholder: "=concat({gv.DOWNLOADS}, '/', {input.name})", ...when('saveTo', 'server file'), help: 'Full path of the file to write; its folder is made when missing.' })),
       F('exportAs', 'Export as', 'select', 'text/plain', { options: ['text/plain', 'text/html', 'application/pdf', 'text/csv', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], ...when('op', 'export') }),
       F('name', 'File name', 'text', 'report.csv', { tpl: true, ...when('op', 'upload'), ...need('from', 'content'), help: 'With Upload from server file: empty = the name of the file.' }),
       F('from', 'Upload from', 'select', 'content', { options: ['content', 'server file'], ...when('op', 'upload'), help: 'server file: streamed from disk in a resumable upload, for big files; the content is never held in memory. content: the Content below.' }),

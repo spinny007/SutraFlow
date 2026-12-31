@@ -183,9 +183,16 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.8',
+    id: 'whats-new', title: 'What is new in 2.3.9',
     html: `
-<p>This chapter lists what changed in 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.9, 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.9</p>
+<ul>
+<li><strong>New steps start clean.</strong> [[mapper]] starts empty, and no step chooses a variable for you any more. Where a file or a queue is needed, you see an example in grey and write your own.</li>
+<li><strong>Fewer false warnings.</strong> A step is checked only for the settings you see. If you use a variable that is not there yet, the check names it, and once you add it the warning is gone.</li>
+<li><strong>Dates in Joomla.</strong> In [[joomla]] you can write when an article appears with or without a time, and with a time zone.</li>
+<li><strong>VIP contacts.</strong> [[mailchimp]] tells you whether a contact is a VIP.</li>
+</ul>
 <p class="h">New in 2.3.8</p>
 <ul>
 <li><strong>You see what must be filled.</strong> A setting that a step or a connection needs has the word <em>Required</em>. If it is empty, the step stops before it sends anything and tells you which one. See <a href="#required-fields">Required settings</a>.</li>

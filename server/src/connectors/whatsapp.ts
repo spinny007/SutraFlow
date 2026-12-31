@@ -144,7 +144,7 @@ export const whatsappActivities: Activity[] = [
       F('emoji', 'Emoji', 'text', '👍', { tpl: true, ...when('op', 'send reaction') }),
       F('typing', 'Show "typing" until the answer', 'bool', false, { ...when('op', 'mark as read'), help: 'For at most 25 seconds.' }),
       must(F('fileId', 'File ID', 'text', '{{trigger.file.id}}', { tpl: true, ...when('op', 'save file') }), 'save file'),
-      must(F('saveTo', 'Server file', 'text', "=concat({gv.DOWNLOADS}, '/', {trigger.file.id}, '-', {trigger.file.name})", { tpl: true, ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }), 'save file'),
+      must(F('saveTo', 'Server file', 'text', '', { tpl: true, placeholder: "=concat({gv.DOWNLOADS}, '/', {trigger.file.id}, '-', {trigger.file.name})", ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }), 'save file'),
       F('limit', 'Up to', 'number', 100, { ...when('op', 'list templates'), help: 'At most 1000.' }),
     ],
     outputHint: { fileId: '', name: '', read: true, messageId: '', to: '', path: '', bytes: 0, mimeType: '', items: [{ id: '', name: '', language: '', status: '', category: '', text: '' }], count: 0 },
