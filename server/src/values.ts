@@ -75,7 +75,7 @@ export function setPath(obj: Record<string, any>, path: string, val: unknown) {
 }
 
 export const asText = (v: unknown): string =>
-  v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  v == null ? '' : v instanceof Date && !isNaN(v.getTime()) ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v);
 
 export function toNumber(x: unknown): number {
   if (typeof x === 'number') return x;

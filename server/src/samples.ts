@@ -65,6 +65,7 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'validation', name: 'JSON/XML schema validation and strict file reads', palettes: 'Data & mapping, Files, HTTP, Triggers', desc: 'Valid and intentionally invalid contracts, typed mapping, Parse/Render, Validate fields, strict JSON/XML file reads, REST/HTTP and SOAP services. Every activity explains its validation outcome.', needs: 'Writable project VALIDATION_FOLDER for file samples; deploy the REST service before the HTTP client. Services are local demonstrations without authentication.' },
   { id: 'functions', name: 'Functions', palettes: 'Data & mapping, General', desc: 'Every function of the formula language on one order: a Map data step per group (text, conversion, encoding, variables, utility, dates, numbers, logic, sequences, lists), each followed by a Log of its results.' },
   { id: 'ordertotals', name: 'Order totals', palettes: 'Data & mapping, DB Ops', desc: 'The orders of a day as CSV: finds the rows whose amount is not a number, adds up the others with the Column functions (Sum, Average, Count, totals with a condition), decides who approves with when(), and keeps the day in a table. Nothing to install.' },
+  { id: 'deliverydates', name: 'Delivery dates', palettes: 'Data & mapping, General', desc: 'Orders with delivery dates written as 31/01/2027: finds days that do not exist, says with when() which deliveries are in the future, today or past, adds one month, and takes the lines out of each order for packing. No connection required.' },
   { id: 'foreach', name: 'For-Each mapping', palettes: 'Data & mapping', desc: 'Invoice lines from order lines: Where, Sort by, position(), and a For-Each grouped by country.' },
   { id: 'loops', name: 'Loop on an activity', palettes: 'Data & mapping, General', desc: 'One activity run per order, and a counter repeated while below 3, like polling a job.' },
   { id: 'subsutra', name: 'Sub-Sutra (Call Sutra and Return)', palettes: 'Flow control', desc: 'A reusable tax Sutra and an invoice Sutra that calls it and logs its result or its failure.' },
@@ -494,6 +495,49 @@ export function addSamples(projectId: string, ids?: string[]) {
       D(N('l', 'log', 'Write the result', 1580, 180, { level: 'info', message: "=concat({steps.Totals.orders}, ' orders on ', {steps.Totals.day}, ', total ', {steps.Totals.total}, ', approval: ', {steps.Totals.approval}, '. Kept so far: ', {input.first.days}, ' days')" }), 'The figures of the day and how many days are kept.'),
     ],
     edges: [E('s', 'p'), E('p', 'w'), E('w', 't'), { ...E('w', 'x'), label: 'Wrong rows', when: 'when', condition: '=count({input.wrong}) > 0' }, E('t', 'k'), E('k', 'q'), E('q', 'l')],
+  });
+
+  // 2.3.6: dates in another form, days that do not exist, before and after today, and lines inside an object.
+  const deliveryDates = want('deliverydates') && save({
+    name: 'Sample: Delivery dates',
+    description: 'A partner sends orders with dates such as 31/01/2027. Check the dates reads them with parse-date and is-date: one day does not exist (30 February) and one order has no date yet, so both go to a person instead of becoming another day. Plan the deliveries says what is in the future, today or past, and when to ask for a review: one month after 31 January is 28 February. Lines to pack takes the lines out of the basket of each order. Open a Map data step and press Expression Builder to see each formula with its result.',
+    nodes: [
+      D(N('s', 'start', 'Orders of a partner', 60, 220, { payload: JSON.stringify({ today: '2027-01-31', orders: [
+        { No: 1041, Customer: 'Asha', Delivery: '04/02/2027', Basket: { Lines: [{ Sku: 'TEA-01', Qty: 2 }, { Sku: 'MUG-02', Qty: 1 }] } },
+        { No: 1042, Customer: 'Ravi', Delivery: '31/01/2027', Basket: { Lines: [{ Sku: 'TEA-01', Qty: 5 }] } },
+        { No: 1043, Customer: 'Meera', Delivery: '28/01/2027', Basket: { Lines: [{ Sku: 'PEN-03', Qty: 3 }] } },
+        { No: 1044, Customer: 'Asha', Delivery: '30/02/2027', Basket: { Lines: [{ Sku: 'TEA-01', Qty: 1 }] } },
+        { No: 1045, Customer: 'Ravi', Delivery: '', Basket: null },
+      ] }, null, 2) }), 'Five orders. The field today is fixed, so the sample gives the same result on every day. In your own Sutra, write current-date() instead.'),
+      D(N('c', 'mapper', 'Check the dates', 320, 220, { start: 'empty', schema: '', mapping: { rules: {
+        good: { expr: "{input.orders}[is-date(Delivery, 'DD/MM/YYYY')]" },
+        wrong: { expr: "{input.orders}[not(empty(Delivery)) and not(is-date(Delivery, 'DD/MM/YYYY'))]" },
+        withoutDate: { expr: '{input.orders}[empty(Delivery)]' },
+      } } }), 'Three lists: orders with a real day, orders with a day that does not exist, and orders without a date.'),
+      D(N('x', 'log', 'Ask about the date', 600, 400, { level: 'warn', message: "=concat('Please correct the delivery date of: ', string-join(pluck({input.wrong}, 'No'), ', '), '. Still without a date: ', string-join(pluck({input.withoutDate}, 'No'), ', '))" }), 'Taken when a date is wrong. The other orders go on. In your own Sutra, send an email or a chat message here.'),
+      D(N('p', 'mapper', 'Plan the deliveries', 600, 180, { start: 'empty', schema: '', mapping: {
+        fields: ['Plan[]/No', 'Plan[]/Customer', 'Plan[]/Day', 'Plan[]/When', 'Plan[]/DaysLeft', 'Plan[]/AskForReview'],
+        rules: {
+          Plan: { forEach: '{input.good}' },
+          'Plan/No': { expr: '{item.No}' },
+          'Plan/Customer': { expr: '{item.Customer}' },
+          'Plan/Day': { expr: "xs:date(parse-date('DD/MM/YYYY', {item.Delivery}))" },
+          'Plan/When': { expr: "when(parse-date('DD/MM/YYYY', {item.Delivery}) > {trigger.today}, 'Future', parse-date('DD/MM/YYYY', {item.Delivery}) < {trigger.today}, 'Past', 'Today')" },
+          'Plan/DaysLeft': { expr: "days-between({trigger.today}, parse-date('DD/MM/YYYY', {item.Delivery}))" },
+          'Plan/AskForReview': { expr: "xs:date(add-to-date(parse-date('DD/MM/YYYY', {item.Delivery}), 0, 1, 0))" },
+        } } }), 'parse-date says how the partner writes a date: without it, 04/02 could be April or February, and the formula stops. when() has a last value, Today, for everything that is neither later nor earlier.'),
+      D(N('l', 'mapper', 'Lines to pack', 880, 180, { start: 'empty', schema: '', mapping: {
+        fields: ['Pieces', 'Pack[]/Order', 'Pack[]/Sku', 'Pack[]/Qty'],
+        rules: {
+          Pieces: { expr: "sum(flatten({steps.Check the dates.good}, 'Basket.Lines'), 'Qty')" },
+          Pack: { forEach: "flatten({steps.Check the dates.good}, 'Basket.Lines')" },
+          'Pack/Order': { expr: '{item._parent.No}' },
+          'Pack/Sku': { expr: '{item.Sku}' },
+          'Pack/Qty': { expr: '{item.Qty}' },
+        } } }), 'flatten makes one list of the lines of all orders. The path Basket.Lines leads into the object, and _parent holds the order that each line belongs to.'),
+      D(N('w', 'log', 'Write the plan', 1160, 180, { level: 'info', message: "=concat(count({steps.Plan the deliveries.Plan}[When = 'Future']), ' delivery in the future, ', count({steps.Plan the deliveries.Plan}[When = 'Today']), ' today; ', {input.Pieces}, ' pieces to pack')" }), 'The plan in one line.'),
+    ],
+    edges: [E('s', 'c'), E('c', 'p'), { ...E('c', 'x'), label: 'Wrong dates', when: 'when', condition: '=count({input.wrong}) > 0' }, E('p', 'l'), E('l', 'w')],
   });
 
   // XML: parse with attributes, map repeating lines, render XML.
@@ -2887,7 +2931,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
-  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, orderPdf, zipFiles, ...validationFlows, ...apiContractFlows, functions, orderTotals, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
+  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, orderPdf, zipFiles, ...validationFlows, ...apiContractFlows, functions, orderTotals, deliveryDates, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
     toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, payLink, payPage, payTake, askByLink, jiraComment, invoiceScan, s3Report, linkCheck, pricePage, pagePrices, keepPage, mailJoin, newsJoin, boardOrder, boardOk, boardWeek, appStatus, appDone, appPage, sfOrder, sfRemind, twoA, twoB, twoPush, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
@@ -2896,7 +2940,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
 /** Where each sample's Sutras go: Samples/<topic>. */
 const FOLDERS: Record<string, string[]> = {
-  'Data and mapping': ['mappingtyped', 'validation', 'functions', 'ordertotals', 'foreach', 'loops', 'xml', 'transform', 'textformats'],
+  'Data and mapping': ['mappingtyped', 'validation', 'functions', 'ordertotals', 'deliverydates', 'foreach', 'loops', 'xml', 'transform', 'textformats'],
   'Flow control': ['subsutra', 'trycatch', 'routing', 'conditions', 'counter', 'channels', 'tracing', 'askbylink'],
   'REST and microservices': ['apicontracts', 'quoteapi', 'rest', 'microservices'],
   'Dashboards': ['dashboard', 'dashboarddb', 'dashboardjson'],
@@ -2924,7 +2968,7 @@ for (const s of SAMPLES) s.folder = folderOf(s.id);
 /** Sample Sutras by folder, to file the ones added before folders existed. A test keeps this list in step with addSamples(). */
 export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
-  'Samples/Data and mapping': ['Typed JSON mapping', 'Order totals', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
+  'Samples/Data and mapping': ['Typed JSON mapping', 'Order totals', 'Delivery dates', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Ask a person by link', 'Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
   'Samples/Websites and services': ['Answer a Jira comment', 'Check a link from an email', 'Shop page with prices', 'Prices from a web page', 'Keep a web page', 'New subscriber to the team', 'Newsletter sign-up', 'Order to a monday.com board', 'Approval on the board', 'Board week in figures', 'Shopify order to table and team', 'Reminder for an abandoned checkout', 'Shopify sale to the stock table', 'WooCommerce sale to the stock table', 'Stock table to both shops', 'GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Order status to the app', 'Delivery confirmed in the app', 'Page that receives messages', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],

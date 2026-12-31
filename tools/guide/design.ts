@@ -787,7 +787,7 @@ const BASE: Chapter[] = [
 <tr><td>Join customers and orders</td><td><code>JOIN</code> in the query</td><td>Two queries and a lookup for each row</td></tr>
 <tr><td>A large CSV file</td><td><em>Stream in batches</em>. Write each batch to a table, then let the database add up</td><td>Read the whole file. It needs 5 to 8 times its size in memory</td></tr>
 <tr><td>Many rows to another system</td><td>Page by page, by key, with the last key saved</td><td>One query for everything</td></tr>
-<tr><td>Prices and codes that every run needs</td><td>A <a href="#ch-memory">memory table</a> with the few columns you use</td><td>The same query in every run. Also not a memory table with a million rows</td></tr>
+<tr><td>Prices and codes that every run needs</td><td>A <a href="#ch-memory">memory table</a> with the few columns you use</td><td>The same query in every run, or a memory table with a million rows</td></tr>
 <tr><td>Large files from one place to another</td><td>[[fileMove]] or the SFTP steps, which pass the bytes on</td><td>Read the file into a step and write it again</td></tr>
 <tr><td>AI</td><td>A model in the cloud</td><td>A local model on the same machine</td></tr>
 <tr><td>Reports and other heavy work</td><td>At night, one after the other</td><td>All at eight in the morning</td></tr>

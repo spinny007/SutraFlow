@@ -87,12 +87,12 @@ function asDate(n: number, kind: number, d1904: boolean): Cell {
   const s = d.toISOString();
   return kind === 2 && n < 1 ? s.slice(11, 19) : ms % DAY ? s.slice(0, 19) : s.slice(0, 10);
 }
-const toDate = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?(Z|[+-]\d\d:?\d\d)?$/;
+const toDate = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?)?(Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?$/;
 /** The number of Excel for a date, or null. The wall clock of the text is kept as it is written. */
 function serial(s: string, d1904: boolean): { n: number; time: boolean } | null {
   const m = toDate.exec(s); if (!m) return null;
   const at = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)), d = new Date(at);
-  if (d.getUTCDate() !== +m[3] || +m[1] < 1901 || +(m[4] || 0) > 23) return null;
+  if (d.getUTCMonth() + 1 !== +m[2] || d.getUTCDate() !== +m[3] || +m[1] < 1901 || +(m[4] || 0) > 23 || +(m[5] || 0) > 59 || +(m[6] || 0) > 59) return null;
   return { n: (at - (d1904 ? EPOCH_1904 : EPOCH)) / DAY, time: m[4] !== undefined };
 }
 

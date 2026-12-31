@@ -99,11 +99,12 @@ function mapped(tree: SNode, m: MappingValue | undefined, scope: Record<string, 
     try { return evalExpression(src, sc, itemFields); } catch (e: any) { throw new MappingError(path, e.message); }
   };
   /** Where, Group by and Sort by: a column that no row has is an error, and so is a row that cannot be judged. */
-  const each = <T>(path: string, src: string, rows: any[], what: string, one: (row: any, i: number) => T, all = rows): T[] => {
-    try { checkColumns(src, rows, what); } catch (e: any) { throw new MappingError(path, e.message); }
+  const each = <T>(path: string, src: string, rows: any[], what: string, one: (row: any, i: number, absent: ReturnType<typeof checkColumns>) => T, all = rows): T[] => {
+    let absent: ReturnType<typeof checkColumns>;
+    try { absent = checkColumns(src, rows, what, scope); } catch (e: any) { throw new MappingError(path, e.message); }
     const out: T[] = [];
     for (let i = 0; i < rows.length; i++) {
-      try { out.push(one(rows[i], i)); } catch (e: any) { throw new MappingError(path, `${what}, ${inRow(e, all, all === rows ? i : all.indexOf(rows[i])).message}`); }
+      try { out.push(one(rows[i], i, absent)); } catch (e: any) { if (e.ofAllRows) throw new MappingError(path, e.message); throw new MappingError(path, `${what}, ${inRow(e, all, all === rows ? i : all.indexOf(rows[i])).message}`); }
     }
     return out;
   };
@@ -153,11 +154,11 @@ function mapped(tree: SNode, m: MappingValue | undefined, scope: Record<string, 
         let items = v == null ? [] : Array.isArray(v) ? v : [v];
         const at = (item: any, i: number, n: number, extra: Record<string, any> = {}) => ({ ...sc, outer: sc.item, item, index: i + 1, __size: n, ...extra });
         const all = items;
-        if (r.where) { const keep = each(path, r.where, all, 'Where', (item, i) => truthy(evalExpression(r.where!, at(item, i, all.length), true))); items = all.filter((_, i) => keep[i]); }
+        if (r.where) { const keep = each(path, r.where, all, 'Where', (item, i, __absent) => truthy(evalExpression(r.where!, { ...at(item, i, all.length), __absent }, true))); items = all.filter((_, i) => keep[i]); }
         let units: { item: any; group?: { key: any; items: any[]; count: number } }[] = items.map(item => ({ item }));
         if (r.groupBy) {
           const m = new Map<string, { key: any; items: any[] }>();
-          const keys = each(path, r.groupBy, items, 'Group by', (item, i) => evalExpression(r.groupBy!, at(item, i, items.length), true), all);
+          const keys = each(path, r.groupBy, items, 'Group by', (item, i, __absent) => evalExpression(r.groupBy!, { ...at(item, i, items.length), __absent }, true), all);
           items.forEach((item, i) => {
             const key = keys[i], k = typeof key === 'object' ? JSON.stringify(key) : String(key);
             (m.get(k) || m.set(k, { key, items: [] }).get(k)!).items.push(item);
@@ -165,7 +166,7 @@ function mapped(tree: SNode, m: MappingValue | undefined, scope: Record<string, 
           units = [...m.values()].map(g => ({ item: g.items[0], group: { ...g, count: g.items.length } }));
         }
         if (r.sortBy) {
-          const keys = each(path, r.sortBy, units.map(u => u.item), 'Sort by', (item, i) => evalExpression(r.sortBy!, at(item, i, units.length, units[i].group ? { group: units[i].group } : {}), true), all);
+          const keys = each(path, r.sortBy, units.map(u => u.item), 'Sort by', (item, i, __absent) => evalExpression(r.sortBy!, { ...at(item, i, units.length, units[i].group ? { group: units[i].group } : {}), __absent }, true), all);
           const keyed = units.map((u, i) => ({ u, k: keys[i] }));
           keyed.sort((a, b) => compareForSort(a.k, b.k) * (r.sortDesc ? -1 : 1));
           units = keyed.map(k => k.u);

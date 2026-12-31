@@ -32,7 +32,7 @@ export type ExprMode = 'formula' | 'where' | 'by';
 interface Piece { k: 'fn' | 'value' | 'word' | 'text' | 'open'; t: string; at?: number }
 interface Explained {
   ok: boolean; value?: any; refs: string[]; problem?: 'open' | 'formula' | 'data'; error?: string; at?: number; column?: boolean;
-  uses: { columns: boolean; numbers: boolean }; readable?: Piece[][]; read?: { rows: number; empty: number; sign?: string }; kept?: number;
+  uses: { columns: boolean; numbers: boolean }; readable?: Piece[][]; read?: { rows: number; empty: number; sign?: string }; kept?: number; unread?: string[];
 }
 export interface Live { result?: Explained; /** Rows of the longest list, when only the first ones were read. */ of: number; busy: boolean; unavailable?: boolean; failed?: string; all(): void }
 
@@ -99,8 +99,9 @@ function Validation({ live, expr, fix }: { live: Live; expr: string; fix?: React
     <ul className="xb-checks">
       {whole}
       {without ? line('none', 'Not checked with data: no run is selected') : <>
-        {r.uses.columns && line(r.column ? 'no' : 'yes', r.column ? r.error! : `Column exists${part}`)}
+        {r.uses.columns && !r.unread && line(r.column ? 'no' : 'yes', r.column ? r.error! : `Column exists${part}`)}
         {r.problem === 'data' && !r.column ? line('no', `This test data does not fit. ${r.error}`) : r.ok && r.uses.numbers ? line('yes', `Numbers are valid${part}`) : null}
+        {r.unread?.map(c => line('open', `No row${part} has a column ${c}, and no row needed it. Check the spelling`))}
       </>}
       {fix && <li>{fix}</li>}
     </ul>
@@ -152,7 +153,7 @@ export function ExpressionBuilder(p: BuilderProps) {
   const [past, setPast] = useState<{ list: Placed[]; at: number }>({ list: [{ text: p.value, caret: p.value.length }], at: 0 });
   const now = past.list[past.at], text = now.text, typed = useRef(0);
   const area = useRef<HTMLTextAreaElement | null>(null), box = useRef<HTMLDivElement>(null), sel = useRef<[number, number]>([p.value.length, p.value.length]);
-  const [note, setNote] = useState(''), [leaving, setLeaving] = useState(false);
+  const [note, setNote] = useState(''), [leaving, setLeaving] = useState(false), [applying, setApplying] = useState(false), [unready, setUnready] = useState(false);
   const isText = !p.rule && text.trim() !== '' && !text.startsWith('='), expr = isText ? '' : p.rule ? text : text.replace(/^=/, '');
   const live = useLive(expr, p.scope, p.mode, p.rows);
   const changed = text !== p.value;
@@ -160,7 +161,7 @@ export function ExpressionBuilder(p: BuilderProps) {
   /** by: a click or a drop is one step of Undo; typing without a pause is one step too. */
   const change = (to: Placed, by: 'click' | 'type') => {
     const joined = by === 'type' && Date.now() - typed.current < 700;
-    typed.current = by === 'type' ? Date.now() : 0; setNote(''); setLeaving(false);
+    typed.current = by === 'type' ? Date.now() : 0; setNote(''); setLeaving(false); setUnready(false); setApplying(false);
     setPast(h => { const list = [...h.list.slice(0, joined && h.at > 0 ? h.at : h.at + 1), to].slice(-200); return { list, at: list.length - 1 }; });
     if (by === 'click') sel.current = [to.caret, to.to ?? to.caret];
   };
@@ -178,8 +179,16 @@ export function ExpressionBuilder(p: BuilderProps) {
   useLayoutEffect(() => { /* the cursor starts at the end, or on the first open place */ const o = openPlaces(p.value)[0]; if (o) sel.current = [o.start, o.end]; focusAt(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const back = useRef<Element | null>(document.activeElement);
   useEffect(() => () => { (back.current as HTMLElement | null)?.focus?.(); }, []);
-  const close = () => { if (changed && !leaving) setLeaving(true); else p.onClose(); };
-  const apply = () => { p.onApply(text === '=' ? '' : text); p.onClose(); };
+  const close = () => { if (changed && !leaving) { setUnready(false); setLeaving(true); } else p.onClose(); };
+  /** A formula with an open place or a mistake is applied only when the person says so; data that does not fit does not matter here. */
+  const applyNow = () => { p.onApply(text === '=' ? '' : text); p.onClose(); };
+  const apply = () => setApplying(true);
+  useEffect(() => {
+    if (!applying || live.busy) return; // The check of what was typed last is still on its way.
+    setApplying(false);
+    const problem = expr.trim() && !live.failed ? live.result?.problem : undefined;
+    if (problem === 'open' || problem === 'formula') { setLeaving(false); setUnready(true); } else applyNow();
+  });
   const keys = (e: KeyboardEvent) => {
     e.stopPropagation();
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, search = (e.target as HTMLElement).tagName === 'INPUT';
@@ -244,6 +253,7 @@ export function ExpressionBuilder(p: BuilderProps) {
         </div>
         <footer className="acts">
           {leaving && <span className="xb-leave" role="alert">Your changes are not applied yet. <button type="button" className="btn small danger" onClick={p.onClose}>Discard changes</button></span>}
+          {unready && <span className="xb-leave" role="alert">{live.result?.problem === 'formula' ? 'The formula has a mistake.' : 'The formula is not complete.'} The step will fail until it is corrected. <button type="button" className="btn small" onClick={applyNow}>Apply anyway</button></span>}
           <button type="button" className="btn" onClick={leaving ? () => setLeaving(false) : close}>{leaving ? 'Keep editing' : 'Cancel'}</button>
           <button type="button" className="btn primary" onClick={apply} disabled={!changed} title="Apply (Ctrl+Enter)">Apply</button>
         </footer>

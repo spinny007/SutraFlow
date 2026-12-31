@@ -28,7 +28,8 @@
 |---|---|
 | Boot | `server/src/index.ts`, `server/src/main.ts` |
 | Engine | `server/src/engine/engine.ts`, `types.ts` |
-| Mapping expressions | `server/src/template.ts` |
+| Mapping expressions | `server/src/template.ts`, `expr.ts`, `numbers.ts`, `columns.ts` |
+| Data of finished runs | `server/src/run-data.ts`, `housekeeping.ts` |
 | Palettes | `server/src/palettes/*.ts` |
 | Outbound auth, TLS, HTTP | `server/src/security/outbound.ts` |
 | WS-Security build/verify | `server/src/security/wss.ts` |
@@ -80,6 +81,8 @@ Results a step can return:
 **Locks on PostgreSQL.** Each write transaction about a run takes an advisory lock for that run (`run:<id>`), or for a Sutra's queue when it has a Runs at once limit; other writes take one shared lock. Engines therefore save different runs at the same time. Engines claim tasks with `for update skip locked`.
 
 **In memory.** A Sutra tuned to run in memory goes to a second engine in the same process, whose runs and tasks live in a private in-memory SQLite database. The run row and its task rows are written to the database in one transaction when the run ends. Steps cost no database writes, but a run open when the process stops is lost, and steps that wait (approvals, Call Sutra with wait) are refused. Tests and debugging always run durable.
+
+**After a run.** *Step data in history* decides what a finished run keeps. All its data goes in one transaction together with the mark on the run, so nothing is left behind when an engine stops in between. A failure is tried again and never holds up the end of the run or the queued runs. Deleting a run also deletes its approval decisions; the audit log stays.
 
 **Request/reply.** The gateway registers a reply handle for the run. The first Send HTTP response or SOAP reply step answers the caller, and the Sutra may continue afterwards. If the run ends without a reply step, the caller receives the last output (200) or the error (500 or a SOAP fault). Callers wait at most `SUTRA_REPLY_TIMEOUT_MS`; the run itself continues after that.
 

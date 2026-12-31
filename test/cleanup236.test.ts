@@ -77,7 +77,7 @@ test('step data, Clean up runs and the size of the database on PostgreSQL', { sk
     const r = await run(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', '--test', '--test-force-exit', '--test-reporter=spec', 'test/rundata236.test.ts'], { cwd: root, env, maxBuffer: 1e7 })
       .catch((e: any) => ({ stdout: String(e.stdout) }));
     assert.match(r.stdout, /fail 0\b/, r.stdout.replaceAll(u.toString(), '(database)').slice(-3000));
-    assert.match(r.stdout, /pass 12\b/);
+    assert.ok(Number(/pass (\d+)/.exec(r.stdout)?.[1]) >= 18 && /skipped 0\b/.test(r.stdout), 'every check of rundata236 ran');
   } finally {
     await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
     await admin.end();

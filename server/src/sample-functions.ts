@@ -151,6 +151,7 @@ export const FUNCTION_SAMPLE: Record<string, Record<string, string>> = {
     'month-from-date': 'month-from-date({trigger.date})',
     'day-from-date': 'day-from-date({trigger.date})',
     'from-timestamp': 'from-timestamp(1793180000000)',
+    'end of a month': "xs:date(add-to-date('2027-01-31', 0, 1, 0))",
   },
   Number: {
     'number': 'number({trigger.amount})',
@@ -202,6 +203,8 @@ export const FUNCTION_SAMPLE: Record<string, Record<string, string>> = {
   Conditions: {
     'if': "if({trigger.qty} > 10, 'bulk', 'retail')",
     'when': "when({trigger.qty} >= 100, 'director', {trigger.qty} >= 10, 'manager', 'automatic')",
+    'when with a date': "when({trigger.date} > '2026-12-31', 'next year', 'this year')",
+    'when with a text': "when(starts-with({trigger.email}, 'asha'), concat('Hello ', capitalize(normalize-space({trigger.name}))), 'Hello')",
     'coalesce': "coalesce({trigger.mobile}, {trigger.phone}, 'n/a')",
     'not': 'not(empty({trigger.orders}))',
     'equals-ignore-case': "equals-ignore-case('VIP', item-at({trigger.tags}, 2))",

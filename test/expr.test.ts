@@ -53,7 +53,7 @@ test('date and time', () => {
   assert.equal(ev("format-time('hh:mm A', {input.date}, 'UTC')", ctx), '09:05 AM');
   assert.equal(ev("parse-date('DD/MM/YYYY', '31/12/2026')", ctx), '2026-12-31T00:00:00.000Z');
   assert.equal(ev("parse-date('DD MMM YYYY hh:mm A', '05 Jan 2026 02:30 PM')", ctx), '2026-01-05T14:30:00.000Z');
-  assert.equal(ev("add-to-date('2026-01-31', 0, 1, 0)", ctx), '2026-03-03T00:00:00.000Z');
+  assert.equal(ev("add-to-date('2026-01-31', 0, 1, 0)", ctx), '2026-02-28T00:00:00.000Z');
   assert.equal(ev("days-between('2026-01-01', '2026-03-01')", ctx), 59);
 });
 

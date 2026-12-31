@@ -28,7 +28,7 @@
 export type Ctx = Record<string, any>;
 
 import { getPath, parsePath, readRef, setPath, asText, toNumber, isObj } from './values.js';
-import { evalExpression } from './expr.js';
+import { evalExpression, toDate, written } from './expr.js';
 import { needNumber, result, roundTo, ExprError } from './numbers.js';
 import { numbersOf } from './columns.js';
 export { getPath, parsePath, setPath, asText, toNumber };
@@ -110,8 +110,8 @@ export const PIPES: Record<string, { fn: Pipe; help: string }> = {
   xmlescape: { fn: v => xmlEsc(asText(v)), help: 'Escape for XML' },
   date: {
     fn: (v, f = 'iso') => {
-      const d = v == null || v === '' ? new Date() : new Date(typeof v === 'number' || /^\d+$/.test(String(v)) ? Number(v) : String(v));
-      if (isNaN(d.getTime())) return '';
+      // The same reading as in formulas: 01/02/2026 and a word are errors, not another day and not an empty text.
+      const d = v == null || v === '' ? new Date() : f === 'date' || f === 'time' ? written(v) : toDate(v);
       if (f === 'epoch') return d.getTime();
       if (f === 'date') return d.toISOString().slice(0, 10);
       if (f === 'time') return d.toISOString().slice(11, 19);

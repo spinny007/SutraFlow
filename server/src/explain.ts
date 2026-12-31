@@ -77,6 +77,7 @@ function readable(n: Node): Piece[][] {
   let i = 0;
   for (; i + 1 < n.args.length; i += 2) out.push([{ k: 'fn', t: i ? 'Else if' : n.name === 'if' ? 'If' : 'When', at: n.at }, ...pieces(n.args[i]), { k: 'word', t: '→' }, ...pieces(n.args[i + 1])]);
   if (i < n.args.length) out.push([{ k: 'fn', t: 'Otherwise', at: n.at }, { k: 'word', t: '→' }, ...pieces(n.args[i])]);
+  else out.push([{ k: 'fn', t: 'Otherwise', at: n.at }, { k: 'word', t: '→' }, { k: 'value', t: 'null' }]); // not written, so it is said
   return out;
 }
 
@@ -86,6 +87,8 @@ export interface Explained {
   problem?: 'open' | 'formula' | 'data'; error?: string; at?: number;
   /** The problem is a column that no row has. */
   column?: boolean;
+  /** Columns in no row of this data, which no row needed: right, or a spelling mistake that shows later. */
+  unread?: string[];
   /** The formula names a column or compares and calculates, so the data was checked for it. */
   uses: { columns: boolean; numbers: boolean };
   readable?: Piece[][];
@@ -119,6 +122,8 @@ export function explain(src: string, scope: Record<string, any>, mode: 'formula'
     out.readable = readable(tree);
   } catch (e: any) { return { ...out, problem: 'formula', error: e.message, at: e.at }; }
   if (!whole) return { ...out, problem: 'open', at: src.indexOf('‹') };
+  const unread = new Set<string>();
+  scope = { ...scope, __unread: unread };
   try {
     if (mode === 'formula') out.value = evalExpression(src, scope);
     else {
@@ -129,6 +134,7 @@ export function explain(src: string, scope: Record<string, any>, mode: 'formula'
       else out.value = list.slice(0, 5).map((item, i) => evaluate(compile(src, true), { ...scope, outer: scope.item, item, index: i + 1, __size: list.length }));
     }
     out.ok = true;
+    if (unread.size) out.unread = [...unread];
     if (out.value === undefined) out.value = null;
   } catch (e: any) { return { ...out, problem: 'data', error: e.message, at: e instanceof ExprError ? e.at : undefined, column: /no row has a column/.test(e.message) }; }
   if (mode === 'formula' && tree.t === 'call' && (TOTALS.has(tree.name) || tree.name === 'count') && tree.args.length <= 2) {

@@ -26,7 +26,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Exact decimals**: `0.1 + 0.2` is 0.3.
 - **Fast on a small server**: totals of the same column share one reading. On a server with one processor and 1 GB, eight totals of 100,000 rows took about 10 ms, and four with a condition about 60 ms.
 - **Clean up runs** and **Database size** in the Admin Console under Engines, and as `sutra runs cleanup` and `sutra engines database`.
-- **Samples**: new *Order totals*; *Sample: Functions* also shows the new functions.
+- **Samples**: new *Order totals* and *Delivery dates*; *Sample: Functions* also shows the new functions.
 - No new npm packages were needed.
 
 ## Install and upgrade
@@ -60,6 +60,23 @@ Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/su
 | An open alert was closed when its check failed | A failed check counted as "all clear" | The alert stays open and says that it could not be checked |
 | *Step data in history* on *none* or *errors only*: the data of the steps was still in the database | Only one of several copies was cleared | All copies are cleared when the run has ended, also of older runs |
 | *Run again from the failed step* started the step with an empty input when the data had not been kept | Nothing checked for it | It is refused, with the reason |
+| *Step data in history* on *none*: the message and details of an approval, the answer to *Ask a person*, the answer of a callback of a failed run, and what an upload kept while it waited were still in the database | They are stored apart from the data of the steps | They are cleared too. Who decided an approval, when, and the comment stay |
+| `round(1234567890123456, 0)` gave 1234567890123460, and `format-number` wrote the same wrong digits | Every number was first cut to 15 digits | Whole numbers stay exact, up to 9,007,199,254,740,991 |
+| `{input.date} > current-date()` gave a wrong answer for 31/12/2026, for a word, and for a date value from a database or Excel | Dates were compared letter by letter, as texts | Dates are compared as dates, also with different time zones. A text that is no date is an error that names `parse-date` |
+| `date('01/02/2026')` gave 2026-01-01 in India, and `date('Feb 1, 2026')` the day before | The month was read first, and the day began at midnight of the server but was written in UTC | 01/02/2026 is an error that names `parse-date`. A day without a time stays the day it is, in every time zone. The same holds for the `date` pipe, *Wait until* and dates in charts |
+| `date('Feb 30, 2026')` gave 2 March, and 2026/02/30 too | Only days written like 2026-02-30 were checked. For other forms the day ran over into the next month | An error in every form |
+| A time zone such as +99:00 was accepted when dates were compared, and by `parse-date` and `is-date` with a format | The time zone was not checked | An error |
+| `flatten(rows, 'Order.Lines')` gave an empty list | The lines were looked for only under a column with exactly that name | Lines inside an object are found, and so is a column with a dot in its name |
+| `sum(rows, 'Order.Nr')` with a misspelled name gave 0 when one row had an empty *Order* | The empty value counted as proof that the column exists | An error that names the columns inside *Order*. Only when *Order* is empty in every row is there no error, because nothing shows what it holds |
+| *Step data in history*: when the database was away for a moment, a part of the data could stay for good, a calling Sutra got no answer, and waiting runs did not start | The data was cleared in several parts, and the run was marked as cleared after the first | All parts are cleared together or not at all, and tried again. The end of the run no longer depends on it. One run that cannot be cleared does not stop the others |
+| Deleting a run left the decisions of its approvals in the database | They are stored apart from the run | They are deleted with it, also the ones left by older versions. The audit log keeps who decided and when |
+| A message passed the check of its schema although a required date, number or yes/no was empty | An empty value was not checked | An error. An optional field may be empty, and so may a required text |
+| A date field of a schema accepted 2026-02-30, and an Excel file turned the time 10:75 into 11:15 and month 13 into January | Only the form of the text was checked | The schema check reports the date, and Excel keeps such a value as text |
+| One month after 31 January was 3 March | The day was kept and ran over into the next month | 28 February, or 29 in a leap year, as in Excel and SQL. **Check your formulas with `add-to-date` if you relied on it** |
+| A time in seconds, or a quantity, became a day in January 1970 | Every number was taken as milliseconds | An error. For seconds it names `from-timestamp` |
+| `'Asha' = true` and `'no' = true` were true | Every text that is not empty counted as true | Only true, yes, y and 1 are true; false, no, n, 0 and an empty text are false |
+| `flatten(rows, 'Lnies')` gave an empty list, `merge` left texts and lists out, and `count-filled(rows, name)` with an empty name counted the rows | The wrong value was passed over | An error that says what is wrong |
+| `concat('On ', date)` wrote a date value with quotes around it | It was written the way JSON does | It is written without them |
 | After a failed run was deleted, the saved progress of its AI agent stayed in the database | The table was forgotten | It is deleted too |
 | XML: a list with an empty value in the middle was written with the empty one first | The XML writer groups them | The order stays |
 | SQLite and MySQL: a query with a parameter whose field was missing failed, but not with PostgreSQL | The drivers treat a missing value differently | It is NULL with every database |
@@ -68,10 +85,10 @@ Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/su
 
 ## 2.3.6 release gate
 
-- Full suite, with PostgreSQL and MySQL: 1417 results, 1400 passed, 17 skipped (they need servers of their own), none failed.
+- Full suite, with PostgreSQL and MySQL: 1440 results, 1423 passed, 17 skipped (they need servers of their own), none failed. The count of samples in the README was corrected after the run, and its test repeated with the documentation tests.
 - **Compatibility check** before the release: 1,729 formulas of 316 Sutras on three servers were read, and nothing was changed there. Of these, 348 had data of recorded runs. The old and the new rules gave the same result for all of them. For the other 1,381 there was no complete data, so their result is not known.
 - **Browser**: the Expression Builder with mouse, drag, keyboard, light and dark, and at 420 pixels; undo and redo; both sample Sutras; *Clean up runs* and *Database size*.
-- **All 182 Sutras of the samples** were run by 2.3.5 and by 2.3.6 with the same data and without outside accounts. 176 of the 179 that could be compared gave the same result in every step; 77 of all stop at a step that needs an outside account or server, in both versions. *Functions* differs because it is new, one shows another row number and one another time of day.
+- **All 183 Sutras of the samples** were run by 2.3.6, and those of 2.3.5 by both versions, with the same data and without outside accounts. 177 of the 179 that could be compared gave the same result in every step; 77 of all stop at a step that needs an outside account or server, in both versions. *Functions* differs because it has new lines, and one sample shows another row number.
 - **Every function** was called with odd values in every place (18,000 calls): each gives a value, null or a clear message.
 - **Real servers**, tests that the full suite skips: RabbitMQ (15), ActiveMQ (15), Kafka (11), MQTT (6), MongoDB Atlas (10), remote PostgreSQL and MySQL (6), message fields and selectors (14), and RabbitMQ and ActiveMQ over REST (3): all passed. Kafka over REST was not run.
 - **Small server** (1 processor, 1 GB): the total of 100,000 database rows took 0.02 seconds in the query and 1.3 seconds with all rows in memory.

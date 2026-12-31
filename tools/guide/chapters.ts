@@ -195,7 +195,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li><strong>A condition on a line that cannot be checked</strong> stops the run. It no longer goes the way of <em>Otherwise</em>.</li>
 <li><strong>Exact decimals.</strong> <code>0.1 + 0.2</code> is 0.3, and <code>round(1.005, 2)</code> is 1.01.</li>
 <li><strong>Less in the database.</strong> With <em>Step data in history</em> on <em>none</em> or <em>errors only</em>, the data of a finished run is now really removed. Administrators can also delete many runs at once.</li>
-<li><strong>New sample:</strong> <em>Order totals</em> finds wrong rows, adds up the good ones and decides who approves. <em>Sample: Functions</em> shows the new functions too.</li>
+<li><strong>New samples:</strong> <em>Order totals</em> finds wrong rows, adds up the good ones and decides who approves. <em>Delivery dates</em> compares dates with today and finds days that do not exist. <em>Sample: Functions</em> shows the new functions too.</li>
 </ul>
 <p class="h">New in 2.3.5</p>
 <ul>
@@ -669,7 +669,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>Press <strong>Test</strong> and look at the Output tab. Is everything where you expected it?</li>
 </ol>
 <p>When there are many lines on the screen, click any field. The lines that belong to it light up and the others fade.</p>
-[[img:mapper-highlight|A selected source field: its mapping line is highlighted and the others fade.]]
+[[img:mapper-highlight|The field <em>today</em> is selected. The lines to the two fields that use it are highlighted, and the others fade.]]
 <p><strong>What are the names with a dollar sign?</strong> At the top of Sutra Data you find <code>$_projectVariables</code> and <code>$_sengineVariables</code>, the properties of the project and the engine, <code>$_sutraVariables</code>, the variables of this Sutra, and <code>$_sutraContext</code>, facts about this run such as its id and name. Open them and drag from them like from any other source.</p>
 <p><strong>Do you miss a step on the left?</strong> Only the steps that come before this one on a connected path are listed, because only their results are certain to be there. <a href="#ch-paths">What a step can see</a> explains it with a picture. <strong>Trigger data (trigger)</strong> is always listed, on every step.</p>
 <p><strong>Are you using Render JSON or Render XML?</strong> Choose <strong>Build from: mapping</strong> on the General tab first, and the mapper appears.</p>
@@ -747,8 +747,9 @@ const ALL_CHAPTERS: Chapter[] = [
 <li>Open a group under <strong>Functions</strong> and click a function, for example <em>Sum</em>. You can also search. It knows the names of Excel too, such as SUMIF or COUNTA.</li>
 <li>The function has places to fill, shown as <code>‹rows›</code>. Click or drag a field from <strong>Sutra Data</strong> into the marked place. When you drop a column on <em>Sum</em>, the list and the name of the column are written for you.</li>
 <li>Look at <strong>Result with the test data</strong>. It shows the value, the number of rows and how many cells were empty. With a long list it takes the first 1,000 rows and says so. <strong>Work out all rows</strong> takes them all.</li>
-<li>Press <strong>Apply</strong>. Until then, nothing in your Sutra changes. <strong>Cancel</strong> leaves everything as it was.</li>
+<li>Press <strong>Apply</strong>. Until then, nothing in your Sutra changes. If a place is still open or the formula has a mistake, the builder tells you and asks before it applies it. <strong>Cancel</strong> leaves everything as it was.</li>
 </ol>
+[[img:expression-builder-open|Three places are still open. Apply says so and asks, instead of saving a formula that cannot work.]]
 <p><strong>Validation</strong> tells you what was checked. It keeps two things apart: a mistake in the formula, which you correct here, and test data that does not fit, although the formula is right. Without a test run it says <em>Not checked</em>.</p>
 [[img:expression-builder-wrong|A word stands in the column of amounts. The message names the row, and one click leaves such rows out.]]
 <ul>
@@ -789,6 +790,23 @@ max({input.rows}[Customer = 'Asha'], 'Amount')</pre>
 <pre>if({input.amount} &gt; 1000, 'bulk', 'retail')
 when({input.amount} &gt;= 100000, 'Director', {input.amount} &gt;= 10000, 'Manager', 'Automatic')</pre>
 <p>An amount of 24,500 gives <code>Manager</code>. Without a last value, the result is null.</p>
+<p>Conditions and values can be of any type: a text, a number, a date, true or false, null, a list, a field, or another function. This one greets John by his full name, and writes <code>oh</code> for everybody else:</p>
+<pre>when({input.firstname} = 'John', concat({input.firstname}, ' ', {input.lastname}), 'oh')</pre>
+<p>In the Expression Builder, click the place <code>‹otherwise›</code> and type what you want there. Write a text in quotes, and a number without: <code>0</code> is a number you can calculate with, and <code>'0'</code> is a text.</p>
+<h4 id="compare-dates">Comparing dates</h4>
+<p>Is a date still to come? Compare it with today:</p>
+<pre>when({input.date} &gt; current-date(), 'Future', 'No future')</pre>
+[[img:expression-builder-dates|The partner writes 31/12/2099, so parse-date says which part is the day. The formula is also shown in words, and its result stands below.]]
+<ul>
+<li>Today itself is not in the future. To include it, write <code>&gt;=</code>.</li>
+<li>Dates from a database, from Excel, and texts such as <code>2026-12-31</code> can be compared as they are. For another way of writing, say which one it is: <code>parse-date('DD/MM/YYYY', {input.date}) &gt; current-date()</code>. Without it you get an error, because SutraFlow cannot know whether 01/02 is January or February.</li>
+<li>A day begins at midnight, so 31 December, 15:00 is later than 31 December. If your dates have a time, compare them with <code>current-dateTime()</code> to know whether the moment has passed.</li>
+<li>One month after 31 January is 28 February, as in Excel: <code>add-to-date({input.date}, 0, 1, 0)</code> never jumps into the month after.</li>
+<li>With <code>&lt;</code> and <code>&gt;</code>, 10:00 in London and 15:30 in India are the same moment. With <code>=</code>, two texts are equal only when they are written in the same way.</li>
+<li>A day that does not exist, such as 30 February, is an error.</li>
+<li>Is your time a number in seconds? Write <code>from-timestamp({input.time} * 1000)</code>.</li>
+<li>An empty date is neither before nor after today, so it gets the <em>otherwise</em> value.</li>
+</ul>
 <h4 id="wrong-data">When a value is wrong or missing</h4>
 <p>A total that is wrong without a word is worse than a step that stops. So a formula stops when it cannot be sure, and tells you where: <em>sum: row 3, column Amount: "abc" is not a number.</em></p>
 <table class="t"><thead><tr><th>The value</th><th>What happens</th></tr></thead><tbody>
@@ -798,15 +816,21 @@ when({input.amount} &gt;= 100000, 'Director', {input.amount} &gt;= 10000, 'Manag
 <tr><td>Another text, a list or an object where a number belongs</td><td>Error</td></tr>
 <tr><td><code>1.234,50</code>, with a comma for the decimals</td><td>Error. Write <code>parse-number({input.price}, ',')</code></td></tr>
 <tr><td>A column that no row has</td><td>Error, with the names of the columns there are</td></tr>
+<tr><td>The same, but no row needs it, as in <code>{input.rows}[Type = 'Premium' and Discount &gt; 5]</code> on a day without a Premium order</td><td>No error. The Expression Builder names the column, so you notice a spelling mistake</td></tr>
 <tr><td>Division by zero</td><td>Error</td></tr>
+<tr><td>A text compared with true or false</td><td>true, yes, y and 1 are true. false, no, n, 0 and an empty text are false. Any other text is neither</td></tr>
+<tr><td>A list or an object with less than or greater than</td><td>Error</td></tr>
 <tr><td>Less than or greater than with null</td><td>False</td></tr>
+<tr><td>A date compared with a text such as <code>31/12/2026</code> or <code>soon</code></td><td>Error. Write <code>parse-date('DD/MM/YYYY', {input.date})</code></td></tr>
 </tbody></table>
+<p>A spelling mistake is found inside an object too. When <em>Order</em> is empty in one row, the other rows still show which names it has. Only when it is empty in every row is there no error, because nothing shows what belongs there.</p>
+[[img:expression-builder-column|The name of the column is misspelled. The message lists the names that Order really has.]]
 <p>Do you expect wrong values? Then say what should happen with them:</p>
 <table class="t"><thead><tr><th>You want to</th><th>Write</th></tr></thead><tbody>
 <tr><td>Leave wrong rows out</td><td><code>sum({input.rows}[is-number(Amount)], 'Amount')</code></td></tr>
 <tr><td>Find the wrong rows</td><td><code>{input.rows}[not(empty(Amount)) and not(is-number(Amount))]</code></td></tr>
 <tr><td>Use 0 instead</td><td><code>try-number({input.price}, 0)</code></td></tr>
-<tr><td>Check a date</td><td><code>is-date({input.date})</code>. 31 February is false</td></tr>
+<tr><td>Check a date</td><td><code>is-date({input.date})</code>. It gives false for 31 February</td></tr>
 </tbody></table>
 <h4 id="null-in-files">Null, empty and missing</h4>
 <p>Null means that there is no value. An empty text is a value with nothing in it. Often the difference does not matter, so <code>= null</code> is true for both. When it does matter, <code>exists()</code> is true for an empty text and false for null, and <code>is-null()</code> is true only for null or a missing field.</p>
@@ -902,11 +926,13 @@ when({input.amount} &gt;= 100000, 'Director', {input.amount} &gt;= 10000, 'Manag
 <li><strong>Writing files.</strong> JSON and XML are checked before the file is made or replaced.</li>
 <li><strong>Calling and answering.</strong> [[httpRequest]] checks the body before it is sent and the answer before you get it, and [[httpResponse]] checks before it replies. REST and SOAP starters refuse a wrong request with 400 or a SOAP Client fault, and your Sutra does not even start. For SOAP, the XSD has to declare the real namespace of the service.</li>
 </ul>
+<p><strong>Empty values.</strong> In XML, an empty element is how a missing value is written. So an optional date or number may be empty. A required one may not: <code>&lt;Day/&gt;</code> is an error when the schema asks for a date. A required text may be empty, unless the schema lists the allowed values.</p>
 <p>Without a schema, nothing is checked. When a check fails, the activity takes its error output. Trying again rarely helps, because the data or the schema has to be corrected.</p>
 <p>If one XSD includes another, both have to be in the same project, and the name has to be exactly the one in <code>schemaLocation</code>, for example <code>common.xsd</code>. Web addresses, paths to other folders and DTDs are refused. An XML document may have up to 4 MB, and a set of schemas up to 32 files and 1 MB. Four documents are checked at the same time, and 64 more can wait. Split larger XML into records first. Large CSV files are streamed and are not affected.</p>
 <p>To look at XML more comfortably, choose <em>Show XML tree</em> in the Output tab or the preview. It works up to 1 MB.</p>
 <p class="h">Samples that show all of this</p>
-<p>Under <em>New Sutra &rarr; Samples</em>, <strong>Order totals</strong> shows the totals of a column, wrong rows and <code>when()</code>. Three more samples run without any connection. <strong>Typed JSON and XML mapping</strong> is the best one to begin with. <strong>XML in and out</strong> brings an XSD for an order and an invoice, and <strong>Parse JSON and CSV text</strong> shows both directions.</p>
+<p>Under <em>New Sutra &rarr; Samples</em>, <strong>Order totals</strong> shows the totals of a column, wrong rows and <code>when()</code>. <strong>Delivery dates</strong> reads dates such as 31/01/2027, finds a day that does not exist, tells future from past, and takes the lines out of each order. Three more samples run without any connection. <strong>Typed JSON and XML mapping</strong> is the best one to begin with. <strong>XML in and out</strong> brings an XSD for an order and an invoice, and <strong>Parse JSON and CSV text</strong> shows both directions.</p>
+[[img:sample-delivery-dates|The sample Delivery dates. The order with a wrong date goes to a person, and the others are planned and packed.]]
 <p>If you want to see the checks, add <strong>JSON/XML schema validation and strict file reads</strong>. It brings ten small Sutras with their schemas:</p>
 <ul>
 <li><strong>JSON schema validation pipeline</strong> takes one contract through parsing, mapping, checking and writing.</li>
