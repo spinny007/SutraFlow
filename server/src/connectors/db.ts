@@ -110,12 +110,14 @@ export const namedParameterWarnings = (sql: unknown, rows: unknown, subject = 'S
 export function bindFor(driver: Driver, sql: string, params: Record<string, any>) {
   const ps = namedParams(sql);
   for (const p of ps) if (!(p.name in params)) throw new Error(`SQL parameter :${p.name} has no value. Add it under Parameters.`);
-  if (driver === 'oracle' || driver === 'sqlite') return { sql, values: Object.fromEntries(ps.map(p => [p.name, params[p.name]])) };
+  // A field that is not there is NULL with every driver (2.3.6); SQLite and MySQL refused it, PostgreSQL did not.
+  const value = (name: string) => (params[name] === undefined ? null : params[name]);
+  if (driver === 'oracle' || driver === 'sqlite') return { sql, values: Object.fromEntries(ps.map(p => [p.name, value(p.name)])) };
   let out = '', last = 0;
   const values: any[] = [];
   ps.forEach((p, i) => {
     out += sql.slice(last, p.start) + (driver === 'postgres' ? `$${i + 1}` : driver === 'mssql' ? `@${p.name}` : '?');
-    values.push(params[p.name]);
+    values.push(value(p.name));
     last = p.end;
   });
   return { sql: out + sql.slice(last), values };
@@ -283,7 +285,7 @@ async function open(r: Resource, secret: (n: string, w?: string) => string): Pro
       await pool.connect();
       const run = async (req: any, s: string, p: Record<string, any>): Promise<DbResult> => {
         const b = bindFor(driver, s, p);
-        for (const n of namedParams(s)) req.input(n.name, p[n.name]);
+        for (const n of namedParams(s)) req.input(n.name, p[n.name] ?? null);
         const res = await req.query(b.sql);
         return { ...toRows(res.recordset || []), rowCount: res.recordset ? res.recordset.length : (res.rowsAffected || []).reduce((a: number, x: number) => a + x, 0) };
       };

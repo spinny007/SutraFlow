@@ -19,7 +19,7 @@ import { resolveSetting } from '../server/src/settings.js';
 import { resolveResourceConfig } from '../server/src/settings.js';
 
 test('every palette uses the common project-variable resolver for General settings', () => {
-  const scope = { gv: { CHECK: 'project-value', BOOL: false }, ev: { CHECK: 'engine-value' } };
+  const scope = { gv: { CHECK: 'project-value', BOOL: false, NUM: '1,200' }, ev: { CHECK: 'engine-value' } };
   // Read for each message, with the message and the properties (2.2.6): filled in at the start, they were empty.
   const perMessage = allActivities.flatMap(a => a.fields.filter(f => f.perMessage).map(f => `${a.type}.${f.k}`)).sort();
   assert.deepEqual(perMessage, ['busSubscribe.duplicateKey', 'busSubscribe.filter', 'mqttTrigger.duplicateKey', 'mqttTrigger.filter']);
@@ -31,13 +31,13 @@ test('every palette uses the common project-variable resolver for General settin
       for (const field of activity.fields) {
         if (field.tpl || (!['text', 'number', 'bool', 'list', 'select', 'kv'].includes(field.type) && !field.vars)) continue;
         covered++;
-        const value = field.type === 'list' ? ['{{gv.CHECK}}', '{{ev.CHECK}}'] : field.type === 'kv' ? [{ k: 'name', v: '{{gv.CHECK}}' }] : field.type === 'bool' ? '{{gv.BOOL}}' : '{{gv.CHECK}}';
+        const value = field.type === 'list' ? ['{{gv.CHECK}}', '{{ev.CHECK}}'] : field.type === 'kv' ? [{ k: 'name', v: '{{gv.CHECK}}' }] : field.type === 'bool' ? '{{gv.BOOL}}' : field.type === 'number' ? '{{gv.NUM}}' : '{{gv.CHECK}}';
         const got = resolveSetting(field, value, scope);
         if (field.perMessage) { assert.equal(got, value, `${activity.type}.${field.k} keeps its text`); continue; }
         if (field.type === 'list') assert.deepEqual(got, ['project-value', 'engine-value'], `${activity.type}.${field.k}`);
         else if (field.type === 'kv') assert.deepEqual(got, [{ k: 'name', v: 'project-value' }], `${activity.type}.${field.k}`);
         else if (field.type === 'bool') assert.equal(got, false, `${activity.type}.${field.k}`);
-        else if (field.type === 'number') assert.ok(Number.isNaN(got), `${activity.type}.${field.k} converts resolved numeric settings`);
+        else if (field.type === 'number') assert.equal(got, 1200, `${activity.type}.${field.k} converts resolved numeric settings`);
         else assert.equal(got, 'project-value', `${activity.type}.${field.k}`);
       }
     }

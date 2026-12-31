@@ -115,7 +115,7 @@ export function Runs() {
               <h2 style={{ margin: 0 }}>{open.flowName} <span className={`badge ${open.status}`}>{open.status}</span></h2>
               <div className="row">
                 {['running', 'waiting'].includes(open.status) && <button className="btn danger small" onClick={() => post(`/api/runs/${open.id}/cancel`).then(() => openRun(open.id))}>Cancel run</button>}
-                {open.status === 'failed' && <button className="btn small" title="Runs the failed step again with the same input; the earlier steps' results are kept" onClick={() => post(`/api/runs/${open.id}/resubmit`).then(() => openRun(open.id)).catch((e: any) => alert(e.message))}>Run again from the failed step</button>}
+                {open.status === 'failed' && <button className="btn small" disabled={open.trimmed} title={open.trimmed ? 'The data of this run was not kept (Step data in history), so it cannot run again' : "Runs the failed step again with the same input; the earlier steps' results are kept"} onClick={() => post(`/api/runs/${open.id}/resubmit`).then(() => openRun(open.id)).catch((e: any) => alert(e.message))}>Run again from the failed step</button>}
                 <button className="btn small" onClick={() => openRun(open.id)}>Refresh</button>
                 <button className="btn small" onClick={() => setOpen(null)}>Close</button>
               </div>

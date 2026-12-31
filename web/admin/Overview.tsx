@@ -30,7 +30,7 @@ interface OverviewData {
   sutras: { running: number; stopped: number };
   runs24h: { done: number; failed: number; running: number; cancelled: number };
   approvals: number;
-  failures: { id: string; flowName: string; error: string; startedAt: string; source: string; projectId: string }[];
+  failures: { id: string; flowName: string; error: string; startedAt: string; source: string; projectId: string; trimmed?: number | null }[];
   gateway: { http: string; https: string; error: string; certExpires: string | null };
   alerts: { open: number; firing: number; critical: number; warning: number; acknowledged: number; latest: AlertRow[] };
   runsTimeline: { at: string; done: number; failed: number; other: number }[];
@@ -126,7 +126,7 @@ export function Overview({ go }: { go(p: any): void }) {
                 <td><strong>{f.flowName}</strong></td>
                 <td>{f.source}</td>
                 <td className="c-err">{f.error}</td>
-                <td className="right">{can(me, 'operate', f.projectId) && f.source !== 'test' && f.source !== 'debug' && <button className="btn small" onClick={() => resubmit(f.id)}>Resubmit</button>}</td>
+                <td className="right">{can(me, 'operate', f.projectId) && f.source !== 'test' && f.source !== 'debug' && <button className="btn small" disabled={!!f.trimmed} title={f.trimmed ? 'The data of this run was not kept (Step data in history), so it cannot run again' : undefined} onClick={() => resubmit(f.id)}>Resubmit</button>}</td>
               </tr>
             ))}</tbody>
           </table></div>

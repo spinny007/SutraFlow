@@ -183,9 +183,20 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.5',
+    id: 'whats-new', title: 'What is new in 2.3.6',
     html: `
-<p>This chapter lists what changed in 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.3.6</p>
+<ul>
+<li><strong>The Expression Builder.</strong> Build a formula by clicking and dragging, and see its result while you work. You find the button beside every formula. See <a href="#expression-builder">The Expression Builder</a>.</li>
+<li><strong>Totals of a column.</strong> Sum, Average, Count, Count empty, Count different, Max and Min work on the rows of Excel, CSV, JSON and databases, also with a condition, as SUMIF does. See <a href="#column-totals">Totals of a column</a>.</li>
+<li><strong>If, else if, else</strong> in one formula: <code>when()</code> takes the first condition that is true.</li>
+<li><strong>Wrong data is an error.</strong> A word in a column of amounts, a misspelled column or a division by zero now stops the step and names the row. Before, the total was wrong and nobody was told. See <a href="#wrong-data">When a value is wrong or missing</a>.</li>
+<li><strong>A condition on a line that cannot be checked</strong> stops the run. It no longer goes the way of <em>Otherwise</em>.</li>
+<li><strong>Exact decimals.</strong> <code>0.1 + 0.2</code> is 0.3, and <code>round(1.005, 2)</code> is 1.01.</li>
+<li><strong>Less in the database.</strong> With <em>Step data in history</em> on <em>none</em> or <em>errors only</em>, the data of a finished run is now really removed. Administrators can also delete many runs at once.</li>
+<li><strong>New sample:</strong> <em>Order totals</em> finds wrong rows, adds up the good ones and decides who approves. <em>Sample: Functions</em> shows the new functions too.</li>
+</ul>
 <p class="h">New in 2.3.5</p>
 <ul>
 <li><strong>Pictures for WooCommerce products.</strong> [[woocommerce]] now has a field <em>Pictures</em>, with the same list as [[shopify]].</li>
@@ -728,6 +739,86 @@ const ALL_CHAPTERS: Chapter[] = [
 ={input.rows}[1].City                                  first row, then a field
 =xs:integer({input.qty})
 =concat({gv.OUT}, '\\', current-timestamp('YYYYMMDD'), '.csv')</pre>
+<h4 id="expression-builder">The Expression Builder</h4>
+<p>You do not have to know how a formula is written. Press <strong>Expression Builder</strong> beside the field, and put it together with the mouse.</p>
+[[img:expression-builder|The total of all paid orders of Asha. The result is there before anything is saved.]]
+<ol>
+<li>Run a test of your Sutra first. The builder then works with real values.</li>
+<li>Open a group under <strong>Functions</strong> and click a function, for example <em>Sum</em>. You can also search. It knows the names of Excel too, such as SUMIF or COUNTA.</li>
+<li>The function has places to fill, shown as <code>‹rows›</code>. Click or drag a field from <strong>Sutra Data</strong> into the marked place. When you drop a column on <em>Sum</em>, the list and the name of the column are written for you.</li>
+<li>Look at <strong>Result with the test data</strong>. It shows the value, the number of rows and how many cells were empty. With a long list it takes the first 1,000 rows and says so. <strong>Work out all rows</strong> takes them all.</li>
+<li>Press <strong>Apply</strong>. Until then, nothing in your Sutra changes. <strong>Cancel</strong> leaves everything as it was.</li>
+</ol>
+<p><strong>Validation</strong> tells you what was checked. It keeps two things apart: a mistake in the formula, which you correct here, and test data that does not fit, although the formula is right. Without a test run it says <em>Not checked</em>.</p>
+[[img:expression-builder-wrong|A word stands in the column of amounts. The message names the row, and one click leaves such rows out.]]
+<ul>
+<li>You can type into <strong>Formula</strong> at any time. Whoever knows the language does not need the mouse.</li>
+<li><strong>Undo</strong> and <strong>Redo</strong> are Ctrl+Z and Ctrl+Y, and Ctrl+Enter applies.</li>
+<li>The group <strong>Expression</strong> holds the signs: and, or, equal to, not equal to, less than, greater than and null. <strong>Conditions</strong> holds <em>If</em>, <em>When</em>, <em>Not</em>, <em>Has a value</em> and <em>Is empty</em>.</li>
+<li>In a text with <code>{{ }}</code>, the panel offers <strong>Change to a formula</strong>, because conditions and totals need one.</li>
+</ul>
+<h4 id="column-totals">Totals of a column</h4>
+<p>You have the rows of an Excel or CSV file, a list from JSON, or the rows of a query, and you need one number. Name the list and the column:</p>
+<table class="t"><thead><tr><th>You want</th><th>Write</th><th>When there is nothing to count</th></tr></thead><tbody>
+<tr><td>Sum: the total</td><td><code>sum({input.rows}, 'Amount')</code></td><td>0</td></tr>
+<tr><td>Average</td><td><code>avg({input.rows}, 'Amount')</code></td><td>null</td></tr>
+<tr><td>Count: cells with a number</td><td><code>count-numbers({input.rows}, 'Amount')</code></td><td>0</td></tr>
+<tr><td>Count all: cells that are filled</td><td><code>count-filled({input.rows}, 'Email')</code></td><td>0</td></tr>
+<tr><td>Count empty</td><td><code>count-empty({input.rows}, 'Email')</code></td><td>0</td></tr>
+<tr><td>Count different</td><td><code>count-distinct({input.rows}, 'Customer')</code></td><td>0</td></tr>
+<tr><td>Max and Min</td><td><code>max({input.rows}, 'Amount')</code></td><td>null</td></tr>
+<tr><td>The number of rows</td><td><code>count({input.rows})</code></td><td>0</td></tr>
+</tbody></table>
+<p><strong>Only some of the rows?</strong> Put a condition in square brackets after the list. This is what SUMIF, AVERAGEIF and COUNTIF do in Excel:</p>
+<pre>sum({input.rows}[Status = 'Paid'], 'Amount')
+count({input.rows}[Status = 'Paid' and Region = 'North'])
+max({input.rows}[Customer = 'Asha'], 'Amount')</pre>
+<ul>
+<li>A list that is missing or has no rows gives 0, so look at the warning of the designer when a name is not in your data.</li>
+<li>Max and Min are for numbers. For the latest date, write <code>sort({input.rows}, 'Date', true)[1].Date</code>.</li>
+<li>Count different tells <em>Paid</em> from <em>paid</em>.</li>
+<li>Empty cells are left out, as in Excel. An average of 100, 1,200 and an empty cell is 650.</li>
+<li>Write the name of the column as it is in the file, also with spaces or dots: <code>sum({input.rows}, 'Unit.Price')</code>.</li>
+<li>Amounts such as <code>₹1,200</code> are read as numbers. The total is a plain number. To write the sign again, use <code>format-number(sum({input.rows}, 'Amount'), '₹#,##,##0.00')</code>, which gives <code>₹1,25,450.00</code>.</li>
+<li>Rupees and dollars in one column are an error. Make one total for each: <code>sum({input.rows}[Currency = 'USD'], 'Amount')</code>.</li>
+<li>With <em>Stream in batches</em>, each batch gives a total of its own. Add the sums and the counts up. An average of averages is wrong.</li>
+</ul>
+[[tip:Are the rows from a database?|Let the database add them up: <code>SELECT SUM(amount) FROM orders</code>. Then one row travels instead of thousands. The Design Guide compares the ways under <em>Totals: where to add up</em>.]]
+<h4 id="when-else-if">If, else if, else</h4>
+<p>For two ways, use <code>if</code>. For more, use <code>when</code>. It reads from the top and takes the first condition that is true. The last value is for everything else:</p>
+<pre>if({input.amount} &gt; 1000, 'bulk', 'retail')
+when({input.amount} &gt;= 100000, 'Director', {input.amount} &gt;= 10000, 'Manager', 'Automatic')</pre>
+<p>An amount of 24,500 gives <code>Manager</code>. Without a last value, the result is null.</p>
+<h4 id="wrong-data">When a value is wrong or missing</h4>
+<p>A total that is wrong without a word is worse than a step that stops. So a formula stops when it cannot be sure, and tells you where: <em>sum: row 3, column Amount: "abc" is not a number.</em></p>
+<table class="t"><thead><tr><th>The value</th><th>What happens</th></tr></thead><tbody>
+<tr><td>A number, or a text such as <code>1,234.50</code> or <code>₹1,00,000</code></td><td>It is used</td></tr>
+<tr><td>Null or an empty text in a column</td><td>It is left out</td></tr>
+<tr><td>Null or an empty text in a calculation, such as <code>{input.note} + 5</code></td><td>The result is null</td></tr>
+<tr><td>Another text, a list or an object where a number belongs</td><td>Error</td></tr>
+<tr><td><code>1.234,50</code>, with a comma for the decimals</td><td>Error. Write <code>parse-number({input.price}, ',')</code></td></tr>
+<tr><td>A column that no row has</td><td>Error, with the names of the columns there are</td></tr>
+<tr><td>Division by zero</td><td>Error</td></tr>
+<tr><td>Less than or greater than with null</td><td>False</td></tr>
+</tbody></table>
+<p>Do you expect wrong values? Then say what should happen with them:</p>
+<table class="t"><thead><tr><th>You want to</th><th>Write</th></tr></thead><tbody>
+<tr><td>Leave wrong rows out</td><td><code>sum({input.rows}[is-number(Amount)], 'Amount')</code></td></tr>
+<tr><td>Find the wrong rows</td><td><code>{input.rows}[not(empty(Amount)) and not(is-number(Amount))]</code></td></tr>
+<tr><td>Use 0 instead</td><td><code>try-number({input.price}, 0)</code></td></tr>
+<tr><td>Check a date</td><td><code>is-date({input.date})</code>. 31 February is false</td></tr>
+</tbody></table>
+<h4 id="null-in-files">Null, empty and missing</h4>
+<p>Null means that there is no value. An empty text is a value with nothing in it. Often the difference does not matter, so <code>= null</code> is true for both. When it does matter, <code>exists()</code> is true for an empty text and false for null, and <code>is-null()</code> is true only for null or a missing field.</p>
+<p>To leave a field empty on purpose, write null: <code>if({input.a} = {input.b}, {input.a}, null)</code>. This is what arrives:</p>
+<table class="t"><thead><tr><th>Target</th><th>You write null</th><th>When it is read again</th></tr></thead><tbody>
+<tr><td>CSV</td><td>An empty cell</td><td>An empty text; null when the schema gives the column another type</td></tr>
+<tr><td>Excel</td><td>An empty cell</td><td>Null</td></tr>
+<tr><td>JSON</td><td><code>null</code></td><td>Null. An empty text stays <code>""</code></td></tr>
+<tr><td>XML</td><td>An empty element</td><td>An empty text</td></tr>
+<tr><td>Database column</td><td>NULL</td><td>Null. An empty text stays an empty text, except in Oracle, which treats both the same</td></tr>
+</tbody></table>
+<p>To leave the field out completely, use <strong>If</strong>, or a <strong>Choose</strong> without <em>Otherwise</em>.</p>
 <p>Backslashes in quoted text are literal, so Windows paths need no escaping. Write a quote twice to include it: <code>'O''Brien'</code>. Function names ignore case. Every function is listed in <a href="#ch-functions">Function reference</a>.</p>
 <p class="h">Picking data: paths, repeating elements, filters and pipes</p>
 <p>Every value a step can use is in <strong>Sutra Data</strong>, the tree on the left of the mapper. You reach a value by its <em>path</em>: the names from the top of the tree down, joined with dots.</p>
@@ -755,7 +846,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <tr><td>The first item that matches</td><td><code>{input.order.lines}[status = 'open'][1].sku</code></td><td></td></tr>
 <tr><td>How many match</td><td><code>count({input.order.lines}[qty &gt; 1])</code></td><td></td></tr>
 <tr><td>One field of every item</td><td><code>pluck({input.order.lines}, 'sku')</code></td><td></td></tr>
-<tr><td>A total</td><td><code>sum(pluck({input.order.lines}, 'price'))</code></td><td></td></tr>
+<tr><td>A total</td><td><code>sum({input.order.lines}, 'price')</code></td><td></td></tr>
 </tbody></table>
 <p>Two counting rules to remember: in a <strong>formula</strong> positions count from 1, as in XPath (<code>[1]</code> is the first item); in a <strong>text template</strong> they count from 0 (<code>[0]</code> is the first, <code>[-1]</code> the last). Inside the square brackets of a filter, names are the item's own fields: <code>[status = 'open']</code> compares each line's <code>status</code>. Filters can be combined, one after another, and conditions joined with <code>and</code> and <code>or</code>.</p>
 <p>List functions do the same with a name you choose at run time: <code>filter-by(list, 'status', 'open')</code>, <code>sort(list, 'price', true)</code> (descending), <code>slice(list, 1, 10)</code> (the first ten; it counts from 1 too), <code>group-by(list, 'status')</code> (one entry per value, with <code>key</code>, <code>items</code> and <code>count</code>), <code>count-by</code>, <code>flatten</code>, <code>concat-lists</code> and <code>contains-item</code>. All are in the <a href="#ch-functions">Function reference</a>.</p>
@@ -775,7 +866,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <tr><td>The most expensive line</td><td><code>sort({input.order.lines}, 'price', true)[1]</code></td></tr>
 <tr><td>Lines grouped by status, with how many each</td><td><code>group-by({input.order.lines}, 'status')</code></td></tr>
 <tr><td>A file name with today's date</td><td><code>=concat('orders-', current-timestamp('YYYYMMDD'), '.csv')</code></td></tr>
-<tr><td>The total of an earlier step's rows</td><td><code>sum(pluck({steps.Read invoices.rows}, 'amount'))</code></td></tr>
+<tr><td>The total of an earlier step's rows</td><td><code>sum({steps.Read invoices.rows}, 'amount')</code></td></tr>
 </tbody></table>
 [[note:Names that are not data|<code>__proto__</code>, <code>prototype</code> and <code>constructor</code> are never data field names: a path or a target that uses one is refused.]]
 <p class="h">Templates in text fields</p>
@@ -815,7 +906,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <p>If one XSD includes another, both have to be in the same project, and the name has to be exactly the one in <code>schemaLocation</code>, for example <code>common.xsd</code>. Web addresses, paths to other folders and DTDs are refused. An XML document may have up to 4 MB, and a set of schemas up to 32 files and 1 MB. Four documents are checked at the same time, and 64 more can wait. Split larger XML into records first. Large CSV files are streamed and are not affected.</p>
 <p>To look at XML more comfortably, choose <em>Show XML tree</em> in the Output tab or the preview. It works up to 1 MB.</p>
 <p class="h">Samples that show all of this</p>
-<p>Under <em>New Sutra &rarr; Samples</em>, three samples run without any connection. <strong>Typed JSON and XML mapping</strong> is the best one to begin with. <strong>XML in and out</strong> brings an XSD for an order and an invoice, and <strong>Parse JSON and CSV text</strong> shows both directions.</p>
+<p>Under <em>New Sutra &rarr; Samples</em>, <strong>Order totals</strong> shows the totals of a column, wrong rows and <code>when()</code>. Three more samples run without any connection. <strong>Typed JSON and XML mapping</strong> is the best one to begin with. <strong>XML in and out</strong> brings an XSD for an order and an invoice, and <strong>Parse JSON and CSV text</strong> shows both directions.</p>
 <p>If you want to see the checks, add <strong>JSON/XML schema validation and strict file reads</strong>. It brings ten small Sutras with their schemas:</p>
 <ul>
 <li><strong>JSON schema validation pipeline</strong> takes one contract through parsing, mapping, checking and writing.</li>
@@ -4476,6 +4567,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <ul>
 <li>Keep the data folder on a <strong>local disk</strong>, ideally an SSD. Never on a network share (SMB, NFS): SQLite's locking is not safe there, and every write waits for the network.</li>
 <li>Run <strong>one engine</strong> for each data folder. If you need more throughput on the same machine, first use Sutras that run <em>in memory</em> and raise <em>Steps at once</em>. Several engines on one SQLite file work, but they take turns to write, so they add little.</li>
+<li>Totals of long lists are cheap: on a server with one processor and 1 GB of memory, eight totals of 100,000 rows took about 10 ms, and four with a condition about 60 ms. Moving the rows costs more, so add up in the SQL query when you can.</li>
 <li>Keep the database small: <em>Keep finished runs</em> at 7 to 30 days, and <em>Step data in history</em> on <em>errors only</em> or <em>none</em> for busy Sutras. A small database stays fast and backs up in seconds.</li>
 <li>Back up while it runs with <code>sqlite3 sutra.db ".backup copy.db"</code>, or stop SutraFlow and copy the data folder, together with <code>master.key</code> kept apart.</li>
 <li>When you outgrow it (several engines, failover), the move to PostgreSQL is one button: see <a href="#ch-move-postgres">Moving to PostgreSQL</a>. Nothing in the Sutras changes.</li>

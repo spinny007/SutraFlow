@@ -27,13 +27,13 @@
 /* References marked in the colour and number of their step (2.2.0). */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .reffield { position: relative; background: var(--card); border-radius: 6px; width: 100%; min-width: 0; }
-.reffield textarea.inp.code { position: relative; display: block; width: 100%; background: transparent; padding: 12px 9px 6px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: break-word; }
-.refback { position: absolute; left: 1px; top: 1px; box-sizing: border-box; padding: 12px 9px 6px; overflow: hidden; pointer-events: none; color: transparent; font-family: var(--mono); font-size: 12px; line-height: 1.95; white-space: pre-wrap; overflow-wrap: break-word; }
+.reffield textarea.inp.code { position: relative; display: block; width: 100%; background: transparent; padding: 15px 9px 6px; line-height: 2.35; white-space: pre-wrap; overflow-wrap: break-word; }
+.refback { position: absolute; left: 1px; top: 1px; box-sizing: border-box; padding: 15px 9px 6px; overflow: hidden; pointer-events: none; color: transparent; font-family: var(--mono); font-size: 12px; line-height: 2.35; white-space: pre-wrap; overflow-wrap: break-word; }
 .refback mark { position: relative; color: transparent; border-radius: 4px; background: color-mix(in srgb, var(--rc) 20%, transparent); box-shadow: inset 0 -2px 0 var(--rc); }
 .refback mark.plain { box-shadow: none; background: color-mix(in srgb, var(--muted) 16%, transparent); }
 .refback mark.bad { background: color-mix(in srgb, var(--err) 16%, transparent); box-shadow: inset 0 -2px 0 var(--err); }
 .refback mark.over { outline: 2px solid var(--focus); }
-.refback mark[data-n]::before { content: attr(data-n); position: absolute; left: 0; top: -8px; font: 700 10px/10px var(--sans); color: var(--rc); }
+.refback mark[data-n]::before { content: attr(data-n); position: absolute; left: 0; top: -11px; font: 700 10px/10px var(--sans); color: var(--rc); }
 .refnum { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; font: 700 10.5px/1 var(--sans); color: var(--rc); background: color-mix(in srgb, var(--rc) 18%, transparent); }
 .refnum.none { color: var(--muted); background: transparent; }
 .reflist { margin-top: 8px; font-size: 12.5px; }
@@ -47,3 +47,40 @@
 .flist button[draggable] { cursor: grab; } .flist .ex { color: var(--muted); font-size: 10.5px; overflow-wrap: anywhere; text-align: left; }
 .source-move { position: absolute; z-index: 6; left: 50%; bottom: 120px; transform: translateX(-50%); width: min(460px, calc(100% - 24px)); padding: 10px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--card); box-shadow: var(--shadow); font-size: 13px; }
 .source-move p { margin: 0 0 8px; } .source-move .row { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Places to fill in a formula, and the Expression Builder (2.3.6). */
+.refback mark.open { background: color-mix(in srgb, var(--err) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--err) 55%, transparent); }
+.xb-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; } .xb-title .sub { min-width: 0; overflow-wrap: anywhere; }
+.xb-field { margin: 6px 0; }
+.xb-tools { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.xb-groups { border: 1px solid var(--line); border-radius: 8px; background: var(--card); max-height: 300px; overflow: auto; }
+.xb-groups ul { list-style: none; margin: 0; padding: 0 0 4px; }
+.xb-group { display: flex; gap: 6px; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 6px 8px; text-align: left; font-weight: 600; font-size: 12.5px; }
+.xb-groups > div:first-child .xb-group { border-top: 0; }
+.xb-group:hover, .xb-tool:hover { background: var(--paper); }
+.xb-tool { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; width: 100%; border: 0; background: none; padding: 4px 8px 4px 24px; text-align: left; font-size: 12.5px; cursor: grab; }
+.xb-tool code { font-size: 11px; color: var(--muted); } .xb-tool .muted { flex: 1 1 100%; font-size: 11px; }
+.xb-tool:focus-visible, .xb-group:focus-visible, .xb .chip:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.xb-none { padding: 8px; margin: 0; }
+.xb-result { display: flex; flex-direction: column; gap: 2px; border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 8%, transparent); border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+.xb-result.bad { display: block; border-color: var(--err); color: var(--err); background: color-mix(in srgb, var(--err) 7%, transparent); } .xb-result.bad .muted { display: block; }
+.xb-result pre { margin: 0; font: 600 14px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 130px; overflow: auto; } .xb-result pre.json { font-weight: 400; font-size: 12px; }
+.xb-result.large { margin: 0; } .xb-result.large pre:not(.json) { font-size: 20px; } .xb-result.busy { opacity: .6; } .xb-result .muted { font-size: 12px; }
+.xb-note { border: 1px solid color-mix(in srgb, var(--err) 45%, transparent); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; color: var(--err); }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--focus); text-decoration: underline; font-size: inherit; }
+.modal.xb { width: min(1080px, 100%); height: min(780px, 92vh); max-height: 92vh; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.xb-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); } .xb-head h2 { margin: 0; font-size: 16px; white-space: nowrap; } .xb-head .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.xb-undo { margin-left: auto; display: flex; gap: 4px; }
+.xb-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 1.9fr); }
+.xb-left { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr); border-right: 1px solid var(--line); min-height: 0; }
+.xb-left > section { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 12px; } .xb-left > section + section { border-top: 1px solid var(--line); }
+.xb-left .mhead { position: static; padding: 0 0 6px; background: none; border: 0; } .xb-tree { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.xb-left .xb-tools { flex: 1; } .xb-left .xb-groups { flex: 1; max-height: none; }
+.xb-right { overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 14px; } .xb h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.xb-read { min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 8px 10px; font-size: 13.5px; }
+.xb-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; } .xb-line + .xb-line { margin-top: 6px; } .xb-line .word { color: var(--muted); }
+.xb .chip { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 8px; font-size: 13px; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+.xb .chip.fn { border-color: color-mix(in srgb, var(--focus) 50%, transparent); background: color-mix(in srgb, var(--focus) 12%, transparent); font-weight: 600; } .xb .chip.open { border-color: var(--err); color: var(--err); border-style: dashed; }
+.xb-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .xb-checks li > span { display: inline-block; width: 18px; font-weight: 700; } .xb-checks .yes { color: var(--ok); } .xb-checks .no, .xb-checks .open { color: var(--err); } .xb-checks .none { color: var(--muted); }
+.modal.xb .acts { margin: 0; padding: 10px 16px; border-top: 1px solid var(--line); align-items: center; flex-wrap: wrap; } .xb-leave { margin-right: auto; font-size: 13px; }
+@media (max-width: 760px) { .modal.xb { height: 96vh; max-height: 96vh; } .xb-body { grid-template-columns: 1fr; overflow: auto; } .xb-left { grid-template-rows: 220px 260px; border-right: 0; border-bottom: 1px solid var(--line); order: 2; } .xb-right { overflow: visible; } }
+.xb-tool code { font-variant-ligatures: none; } .xb .hint, .xb-field .hint, .fe-main > .hint, .fe-fns > .hint { font-size: 12.5px; color: var(--muted); font-weight: 400; }

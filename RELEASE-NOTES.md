@@ -1,22 +1,88 @@
-# SutraFlow 2.3.5 release notes
+# SutraFlow 2.3.6 release notes
 
-Prepared 2026-12-30. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2026-12-31. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.5-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.5-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.5-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.5-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.5.zip` | The website of the chat sample |
+| `sutraflow-2.3.6-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.3.6-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.3.6-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.3.6-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.3.6.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.5`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.3.6`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.5 looks after the pictures of your products in Shopify and WooCommerce: it adds only what is missing, replaces a whole gallery, gives a size or colour its own picture, and never guesses after a lost answer.
+2.3.6 lets people build formulas by clicking and dragging, adds up columns, and stops with a clear message where a formula used to give a wrong number. It also keeps the database small.
 
 ## In short
+
+- **Expression Builder**: a window for every formula, with the data, the functions, the formula in readable words, its live result with your test data, and checks. Nothing changes before *Apply*.
+- **Column functions** for rows of Excel, CSV, JSON and databases: Sum, Average, Count, Count all, Count empty, Count different, Max and Min, also with a condition, as SUMIF and COUNTIF do in Excel.
+- **`when()`**: if, else if and else in one formula.
+- **Check data**: `is-integer`, `is-date`, `is-null`, `parse-number` for amounts such as `1.234,50`, and `try-number`.
+- **Strict numbers**: a text that is not a number, a misspelled column, a division by zero and two currencies in one total are errors that name the row.
+- **Exact decimals**: `0.1 + 0.2` is 0.3.
+- **Fast on a small server**: totals of the same column share one reading. On a server with one processor and 1 GB, eight totals of 100,000 rows took about 10 ms, and four with a condition about 60 ms.
+- **Clean up runs** and **Database size** in the Admin Console under Engines, and as `sutra runs cleanup` and `sutra engines database`.
+- **Samples**: new *Order totals*; *Sample: Functions* also shows the new functions.
+- No new npm packages were needed.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.3.6 in a folder of its own and run `bin/sutraflow upgrade` from there. **Tables change**: one column and one index are added.
+
+**Test your most important Sutras after the upgrade.** The strict rules hold for existing Sutras too. A formula that gave a wrong number without a word may now stop with an error. The Administration Guide lists what changes under *Upgrading to 2.3.6*.
+
+**In a cluster, upgrade all engines together.**
+
+**Step data in history** with *none* or *errors only* now also clears older runs. Such runs cannot run again.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.3.6
+
+| Seen | Cause | Now |
+|---|---|---|
+| `sum(rows, 'Amount')` gave a total that was too small when a cell held a word, and 0 for a misspelled column | Values that are not numbers were left out silently | An error with the row, the column and the value, or with the names of the columns |
+| `min(rows, 'Amount')` and `max(rows, 'Amount')` never gave a number, and with 200,000 values the step failed | They did not know columns, and took all values at once | They take a column, and read one value after the other |
+| `number('1.234,50')` gave 1.2345 | Every comma was taken away | An error that names `parse-number` |
+| `round('abc')`, `'abc' + 1` and `1 / 0` gave *not a number* or *Infinity* | Nothing checked the values | An error |
+| `0.1 + 0.2` was 0.30000000000000004, and `round(1.005, 2)` was 1 | The computer stores decimals in binary form | 0.3 and 1.01 |
+| `null < 5` was true, and an average of no values was 0 | Null counted as 0 | False, and null |
+| `₹100` and `$5` in one column added up to 105 | The signs were ignored | An error; make one total for each currency |
+| `sum(rows, 'Unit.Price')` was 0 | The dot was read as a path | The name is tried as it is written first |
+| `format-number` wrote `125,450.00` for the pattern `#,##,##0.00` | Only groups of three were known | `1,25,450.00` |
+| An order could go the way of *Otherwise* although a condition on another line had failed with an error | A condition with an error counted as "not true" | The run stops and names the step and the line |
+| A number field of a step, filled from data or a property: a word, or an amount such as `1,200`, was silently replaced by the default or by 0. *Counter* did not count | The text was turned into *not a number* before the step saw it | `1,200` is read, a word is an error that names the field, and an empty value takes the default as before |
+| Charts showed `₹1,200` as 0, and left wrong cells out without a word. With very many rows, the smallest and largest value failed | Only plain digits were read, and all values were taken at once | Amounts are read as in formulas. The step warns how many cells could not be read, and where the first one is |
+| An open alert was closed when its check failed | A failed check counted as "all clear" | The alert stays open and says that it could not be checked |
+| *Step data in history* on *none* or *errors only*: the data of the steps was still in the database | Only one of several copies was cleared | All copies are cleared when the run has ended, also of older runs |
+| *Run again from the failed step* started the step with an empty input when the data had not been kept | Nothing checked for it | It is refused, with the reason |
+| After a failed run was deleted, the saved progress of its AI agent stayed in the database | The table was forgotten | It is deleted too |
+| XML: a list with an empty value in the middle was written with the empty one first | The XML writer groups them | The order stays |
+| SQLite and MySQL: a query with a parameter whose field was missing failed, but not with PostgreSQL | The drivers treat a missing value differently | It is NULL with every database |
+| Designer: a quick drag of a field or function was refused now and then | The drop was allowed only after the mouse had rested on the field | It is accepted at once |
+| Designer: Ctrl+Z after inserting a function could leave a broken formula | The text was set past the browser's own undo | It takes back the insertion |
+
+## 2.3.6 release gate
+
+- Full suite, with PostgreSQL and MySQL: 1417 results, 1400 passed, 17 skipped (they need servers of their own), none failed.
+- **Compatibility check** before the release: 1,729 formulas of 316 Sutras on three servers were read, and nothing was changed there. Of these, 348 had data of recorded runs. The old and the new rules gave the same result for all of them. For the other 1,381 there was no complete data, so their result is not known.
+- **Browser**: the Expression Builder with mouse, drag, keyboard, light and dark, and at 420 pixels; undo and redo; both sample Sutras; *Clean up runs* and *Database size*.
+- **All 182 Sutras of the samples** were run by 2.3.5 and by 2.3.6 with the same data and without outside accounts. 176 of the 179 that could be compared gave the same result in every step; 77 of all stop at a step that needs an outside account or server, in both versions. *Functions* differs because it is new, one shows another row number and one another time of day.
+- **Every function** was called with odd values in every place (18,000 calls): each gives a value, null or a clear message.
+- **Real servers**, tests that the full suite skips: RabbitMQ (15), ActiveMQ (15), Kafka (11), MQTT (6), MongoDB Atlas (10), remote PostgreSQL and MySQL (6), message fields and selectors (14), and RabbitMQ and ActiveMQ over REST (3): all passed. Kafka over REST was not run.
+- **Small server** (1 processor, 1 GB): the total of 100,000 database rows took 0.02 seconds in the query and 1.3 seconds with all rows in memory.
+- **Not tested with the real service** in this release: online services such as Shopify, WooCommerce and Google. Their steps did not change.
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.5
+
+2.3.5 looks after the pictures of your products in Shopify and WooCommerce: it adds only what is missing, replaces a whole gallery, gives a size or colour its own picture, and never guesses after a lost answer.
+
+### In short
 
 - **WooCommerce, pictures**: *create product* and *update product* have a field *Pictures*, with the same list as the Shopify step.
 - **When it has pictures**: leave them, add the missing ones, or replace all. A picture that is there is known by its address or its file name. Replacing needs a tick of its own, because it removes pictures.
@@ -26,7 +92,7 @@ Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.s
 - **Web page, wait with a limit**: `wait .price 5000`, or `=browser-wait({trigger.waitFor}, 5000)`, waits for any element, but at most so long.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade
 
 Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/sutraflow upgrade` from there. No table changes since 2.3.4.
 
@@ -36,7 +102,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/su
 
 **Changed names**: in the Shopify step, *Add pictures* is now *When it has pictures*. *Only when it has none yet* is now *Leave them*, and *Always* is *Add all again*. Your Sutras keep their choice.
 
-## Fixes in 2.3.5
+### Fixes in 2.3.5
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -49,7 +115,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.5 in a folder of its own and run `bin/su
 | *Web page*, *Before reading*: `wait {{trigger.waitFor}` with a brace too few looked right in the designer, and failed only in the run | Nothing checked the braces of a line | The preview and the step show what is missing |
 | *Publish message* to a RabbitMQ queue that does not exist: of two messages sent at the same moment with the same message ID, one could be reported as done although it was lost | Returned messages were told apart only by their ID | Each returned message is counted, and its content is compared too. Every one of them gives an error |
 
-## 2.3.5 release gate
+### 2.3.5 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1355 results, 1338 passed, 17 skipped (they need servers of their own), none failed.
 - **Real servers**, tests that the full suite skips: RabbitMQ (15), ActiveMQ (15), Kafka (11), MQTT (6), MongoDB Atlas (10), remote PostgreSQL and MySQL (6), message fields and selectors (14), and RabbitMQ and ActiveMQ over REST (3): all passed. Kafka over REST was not run.
@@ -136,7 +202,7 @@ Upgrade from 2.1.0 or later: unpack 2.3.4 in a folder of its own and run `bin/su
 - **Known limit**: chat messages, email, Jira, GitHub, monday.com, LinkedIn, Facebook, WordPress and Joomla have no such protection yet. They can send twice when *Retries on failure* is on and an answer is lost.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.3
+## Earlier release: 2.3.3
 
 2.3.3 brings pictures into your Shopify products, and it reaches WooCommerce, WordPress and Joomla sites with and without https.
 

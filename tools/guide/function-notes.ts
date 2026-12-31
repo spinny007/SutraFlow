@@ -31,6 +31,10 @@ export const WEB_PAGE_EXAMPLES: [string, string][] = [
 
 /** More than the table of functions, for groups of the function reference that need an explanation. */
 export const FUNCTION_NOTES: Record<string, { before: string; after: string }> = {
+  Column: {
+    before: '<p>Totals of one column in a list of rows. Empty cells are left out. A text that is not a number, and a column that no row has, stop the step with an error that names the row or the columns.</p>',
+    after: '<p>With a condition, as SUMIF and COUNTIF do in Excel: <code>sum({input.rows}[Status = \'Paid\'], \'Amount\')</code>. <a href="#column-totals">Totals of a column</a> explains it. When the rows come from a database, add them up in the SQL query.</p>',
+  },
   'Web page': {
     before: '<p>These functions tell the browser of <a href="#act-webPage">Web page</a> what to do before it reads the page. Each one writes a single action. They work only in the field <em>Before reading</em> of that activity, so only that field offers them. In any other place, the designer shows an error on the step.</p>',
     after: `<p>What people use them for:</p><table class="t s"><thead><tr><th>You want to</th><th>Write under <em>Before reading</em></th></tr></thead><tbody>${WEB_PAGE_EXAMPLES.map(([want, formula]) => `<tr><td>${esc(want)}</td><td><code>${esc(formula)}</code></td></tr>`).join('')}</tbody></table>

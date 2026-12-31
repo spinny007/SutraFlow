@@ -161,7 +161,12 @@ export class Executor {
       if (!settings.disabled && activity.palette === 'ai' && node.config?.provider && !(Number(settings.timeoutMs) > 0)) {
         timeoutMs = inProject(run.row.project_id, () => aiTimeoutMs(requireResource(resolve(node.config.provider, scope), 'aiProvider', 'AI provider')));
       }
-      if (settings.disabled) result = { port: this.ports.portsOf(node)[0] || 'out', out: input, note: 'Not run: this step is switched off in its settings' };
+      const done = task.progress?.includes('"_done"') ? JSON.parse(task.progress)._done : undefined;
+      if (done) {
+        // Run again after a condition on its connection could not be checked (2.3.6): the work is done, only the way on is open.
+        result = done.res; Object.assign(varsSet, done.varsSet); Object.assign(varsAdded, done.varsAdded);
+        logs.push({ t: now(), level: 'info', msg: 'Not run again: it had finished, and only the condition after it could not be checked', step: node.name });
+      } else if (settings.disabled) result = { port: this.ports.portsOf(node)[0] || 'out', out: input, note: 'Not run: this step is switched off in its settings' };
       else {
         // The step runs as its project: connections of other projects cannot be used (resources.ts).
         // A resumed step's outcome (a called Sutra's result) comes back whole too.

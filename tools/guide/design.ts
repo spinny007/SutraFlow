@@ -181,12 +181,42 @@ const BASE: Chapter[] = [
 <tr><td>Text</td><td>Clean names, build codes, pad numbers: <code>concat</code>, <code>upper-case</code>, <code>substring</code>, <code>replace</code>, <code>pad</code></td><td><code>trim</code> removes spaces at the ends only; <code>normalize-space</code> also collapses inner runs (<code>asha   KUMAR</code> becomes <code>asha KUMAR</code>). The Output tab shows spaces as they are.</td></tr>
 <tr><td>Conversion</td><td>Text to number or boolean and back</td><td>Convert at the door; a number held as text sorts as text (<code>"10"</code> before <code>"9"</code>).</td></tr>
 <tr><td>Dates and times</td><td>Format, add days, compare, parse partner formats</td><td>Keep and send times in UTC with an offset (ISO 8601); convert to local time only for people. State the time zone of every partner field.</td></tr>
-<tr><td>Numbers</td><td>Totals, tax, rounding</td><td>Round money once, at the end, to the currency's places; never add rounded parts. Keep amounts and currency together.</td></tr>
-<tr><td>Logic</td><td><code>if</code>, comparisons, <code>empty</code>, <code>exists</code></td><td>An empty text, a missing field and <code>null</code> are different; test the one you mean.</td></tr>
+<tr><td>Numbers</td><td>Totals, tax, rounding</td><td>Round money once, at the end, to the currency's places; never add rounded parts. Keep amounts and currency together. A text that is not a number stops the step.</td></tr>
+<tr><td>Conditions</td><td><code>if</code>, <code>when</code>, comparisons, <code>empty</code>, <code>exists</code></td><td>An empty text, a missing field and <code>null</code> are different; test the one you mean.</td></tr>
 <tr><td>Lists and sequences</td><td>Count, sum, join, distinct, position</td><td>For per-item work in a mapping use For-Each (with Where, Sort by, Group by), not formulas over indexes.</td></tr>
 <tr><td>Encoding</td><td>Base64, URL encoding, hashes</td><td>A hash is not encryption; secrets come from the vault, never built in formulas.</td></tr>
 <tr><td>Variables and utility</td><td>Run id, UUIDs, current time, properties</td><td>Use the run id as a correlation id and as an idempotency key for calls that accept one.</td></tr>
 </tbody></table>
+<p class="h" id="totals-where">Totals: where to add up</p>
+<p>Every evening, Meera wants one number: the sales of the day. Ravi built it in an afternoon. His Sutra read all orders from the database and added them up in a mapping. With two hundred orders, nobody noticed. In the week before Diwali there were ninety thousand, and the small server spent its time carrying rows from one step to the next, only to throw them away.</p>
+<p>Asha changed one line. <code>SELECT SUM(amount) FROM orders</code> lets the database do what it does best, and a single row travels. The number was the same, and it was there at once.</p>
+<table class="t"><thead><tr><th>Where the rows are</th><th>Where to add up</th></tr></thead><tbody>
+<tr><td>In a database</td><td>In the SQL query, with <code>SUM</code>, <code>COUNT</code> and <code>GROUP BY</code></td></tr>
+<tr><td>In a file, a message or an answer that you read as a whole anyway</td><td>In the mapping, with the <em>Column</em> functions. Several totals of the same column cost hardly more than one</td></tr>
+<tr><td>In a file with millions of rows</td><td>With <em>Stream in batches</em>: a sum and a count for each batch, added up in a variable or a table</td></tr>
+</tbody></table>
+<ul>
+<li>You <strong>should</strong> add up where the rows already are. Moving them costs more than the adding.</li>
+<li>With batches, you <strong>must</strong> keep the sum and the count, and divide at the end. An average of averages gives a small batch the same weight as a large one.</li>
+<li>You <strong>must</strong> decide what happens to a wrong amount. A total stops at the first one and names the row. If the evening report should go out all the same, send the wrong rows to a person and add up the others, as <em>Sample: Order totals</em> does.</li>
+<li>One total <strong>must</strong> have one currency.</li>
+</ul>
+<p class="h">Calculations people get wrong</p>
+<p>Each of these was found in a real report, usually by the person who had to explain it to the boss.</p>
+<table class="t"><thead><tr><th>Task</th><th>Write</th><th>Why</th></tr></thead><tbody>
+<tr><td>Average of batches or of days</td><td><code>if({input.count} = 0, null, {input.sum} / {input.count})</code></td><td>Add up sums and counts. The check comes first, because a division by zero is an error</td></tr>
+<tr><td>Share in percent</td><td><code>if({input.total} = 0, 0, round({input.part} * 100 / {input.total}, 1))</code></td><td>Multiply first, and round once at the end</td></tr>
+<tr><td>Tax on a total</td><td><code>round(sum({input.rows}, 'Amount') * 0.18, 2)</code></td><td>Rounding each line gives another total. If the law wants it for each line, round there and say so in the description</td></tr>
+<tr><td>Show 0 when there is nothing</td><td><code>default(avg({input.rows}, 'Amount'), 0)</code></td><td>The average of nothing is null, which is honest. Turn it into 0 only for display</td></tr>
+<tr><td>The latest date</td><td><code>sort({input.rows}, 'Date', true)[1].Date</code></td><td>Max is for numbers. Dates written as <code>2026-12-31</code> sort correctly as text; <code>31/12/2026</code> does not</td></tr>
+<tr><td>Different customers</td><td><code>count-distinct({input.rows}, 'Customer')</code></td><td><em>Asha</em> and <em>asha</em> count as two. Make the spelling the same first</td></tr>
+<tr><td>Amounts with a decimal comma</td><td><code>parse-number({item.Price}, ',')</code> in a For-Each, before the total</td><td>The partner writes <code>1.234,50</code>. Convert it once, at the door</td></tr>
+<tr><td>Who approves</td><td><code>when({input.total} &gt;= 100000, 'Director', {input.total} &gt;= 10000, 'Manager', 'Automatic')</code></td><td>The highest limit comes first, because the first true condition wins. Always give the last value</td></tr>
+</tbody></table>
+<ul>
+<li>A list that is missing counts as an empty list, so its sum is 0. The designer warns you when a name is not in the data. For a number that people trust, you <strong>should</strong> also show how many rows it was made from.</li>
+<li>Long numbers such as a card or a tracking number <strong>must</strong> stay text. They are names, not amounts.</li>
+</ul>
 <p class="h">Mapping repeating data</p>
 <p>An order has lines, an invoice has items, and a file has rows. For these, the mapper has <strong>For-Each</strong>: it makes one target line for each source line. <strong>Where</strong> leaves lines out, <strong>Sort by</strong> puts them in order, <code>position()</code> numbers them, and <strong>Group by</strong> makes one line for each group, with <code>{group.key}</code>, <code>{group.count}</code> and <code>{group.items}</code>. <em>Sample: For-Each mapping</em> shows all of them on one order.</p>
 <ul>
@@ -738,6 +768,55 @@ const BASE: Chapter[] = [
 <li>Urgent Sutras <strong>should</strong> have a higher <em>Priority</em>, which helps as soon as work has to wait in the queue.</li>
 <li>If your steps mostly wait for other systems, raise <em>Steps at once</em>. If the processor is busy, add engines on PostgreSQL. Sizing and clusters are in the <em>Administration Guide</em>.</li>
 </ul>`,
+  },
+
+  {
+    id: 'dg-small', title: 'Designing for a small server (1 to 2 GB)',
+    html: `
+<p>The shop did not start with a rack of servers. It started with a machine for a few euros a month: one processor and 1 GB of memory. It still runs there, and Ravi is proud of it. The secret is not a clever setting. The server never carries what it does not need.</p>
+<p>The same task was measured on such a server: the total of all paid orders, out of 100,000 in a table.</p>
+<table class="t"><thead><tr><th>Way</th><th>Time</th><th>More memory</th></tr></thead><tbody>
+<tr><td>The database adds up (<code>SELECT SUM(amount) ...</code>)</td><td>0.02 seconds</td><td>3 MB</td></tr>
+<tr><td>Page by page, 5,000 rows with only the columns needed</td><td>0.3 seconds</td><td>41 MB</td></tr>
+<tr><td>All rows with all columns, handed over as JSON once</td><td>1.3 seconds</td><td>163 MB</td></tr>
+</tbody></table>
+<p>These are the calculations alone, without the steps of a Sutra. On a server with 1 GB, about half of the memory is free. Three runs of the last kind at the same time would fill it.</p>
+<p class="h">What to do, and what to avoid</p>
+<table class="t"><thead><tr><th>Task</th><th>On a small server</th><th>Better not</th></tr></thead><tbody>
+<tr><td>Totals, counts, groups of database rows</td><td><code>SUM</code>, <code>COUNT</code>, <code>GROUP BY</code> in the query</td><td>Read all rows and add them up in a mapping</td></tr>
+<tr><td>Join customers and orders</td><td><code>JOIN</code> in the query</td><td>Two queries and a lookup for each row</td></tr>
+<tr><td>A large CSV file</td><td><em>Stream in batches</em>. Write each batch to a table, then let the database add up</td><td>Read the whole file. It needs 5 to 8 times its size in memory</td></tr>
+<tr><td>Many rows to another system</td><td>Page by page, by key, with the last key saved</td><td>One query for everything</td></tr>
+<tr><td>Prices and codes that every run needs</td><td>A <a href="#ch-memory">memory table</a> with the few columns you use</td><td>The same query in every run. Also not a memory table with a million rows</td></tr>
+<tr><td>Large files from one place to another</td><td>[[fileMove]] or the SFTP steps, which pass the bytes on</td><td>Read the file into a step and write it again</td></tr>
+<tr><td>AI</td><td>A model in the cloud</td><td>A local model on the same machine</td></tr>
+<tr><td>Reports and other heavy work</td><td>At night, one after the other</td><td>All at eight in the morning</td></tr>
+</tbody></table>
+<ul>
+<li>A query <strong>must</strong> name its columns. <code>SELECT *</code> also brings the notes and the pictures.</li>
+<li>A Sutra that handles large data <strong>should</strong> have <em>Runs at once</em> on 1 or 2. Ten orders wait a moment, and nobody notices. A server without memory stops for everybody.</li>
+<li><em>Step data in history</em> <strong>should</strong> be <em>errors only</em>, or <em>none</em> for streamed files, and <em>Keep finished runs</em> 7 days instead of 30.</li>
+<li>With one engine, you <strong>should</strong> stay with SQLite. A PostgreSQL server on the same machine wants its share of the memory. If you have a database on another machine, let it do the calculations.</li>
+<li>You <strong>should</strong> leave <em>Steps at once</em> at the value that SutraFlow chose for the machine. A higher number makes a small server slower.</li>
+<li>Small Sutras that only read and answer <strong>should</strong> run <em>in memory</em>. Everything that must not be lost stays durable.</li>
+<li>Watch the <em>Memory</em> column under Admin Console, Engines for a week. When an engine is often <em>Strained</em>, look for the Sutra with the largest step outputs before you buy a larger machine.</li>
+</ul>
+<p class="h">Example 1: sales of the day, from a database</p>
+<p>A Timer starts at 19:00. [[dbQuery]] returns one row for each customer group, so the mapping has five rows to work with and not ninety thousand:</p>
+<pre>SELECT customer_group, COUNT(*) AS orders, SUM(amount) AS total
+FROM orders
+WHERE order_day = :day AND status = 'Paid'
+GROUP BY customer_group</pre>
+<p>The mapping adds the last line of the report, <code>sum({input.rows}, 'total')</code>, and an email sends it.</p>
+<p class="h">Example 2: a price list with four million lines</p>
+<ol>
+<li>[[fileRead]] with <em>Stream in batches</em>, 1,000 to 5,000 rows for each batch.</li>
+<li>A mapping keeps the good rows, <code>{input.rows}[is-number(Price)]</code>, and counts the others.</li>
+<li>[[dbUpdate]] writes the batch to a table of its own in one statement, with the name of the file in a column.</li>
+<li>After the last batch, one query compares the new prices with the old ones and changes only what is different. If the run breaks off, nothing has changed yet, and the rows of this file can be deleted.</li>
+</ol>
+<p class="h">Example 3: a total without a table</p>
+<p>You have no database and need only a sum and an average of a large file. Let each batch give its <code>sum(...)</code> and its <code>count-numbers(...)</code>, and add both to <a href="#act-counter">counters</a>. At the end, divide the one by the other. The largest value works the same way, but keep it in a table, because a counter can only add.</p>`,
   },
 
   // ---------------------------------------------------------------- Delivery

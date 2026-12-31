@@ -129,6 +129,9 @@ const HELP = `sutra <command> [options]
             Recent runs, newest first.
   runs      show | resubmit | cancel <run id>
             One run step by step; runs it again from its failed steps; or cancels it.
+  runs      cleanup --older-than-days <n> [--project <name> [--sutra <name>]] [--status done,failed,cancelled]
+                [--stage design|runtime] [--yes]
+            Shows how many finished runs this covers; with --yes, deletes them for good. Open runs stay.
   listeners waiting | start [email|broker|files|api] [--wait [seconds]]
             Listeners that wait after an upgrade; starts one kind of connection, or all, in groups.
             With --wait, it ends when they are connected (60 seconds at most, or as given), else with exit code 1.
@@ -150,6 +153,9 @@ const HELP = `sutra <command> [options]
             tables (a share of Node memory, or a fixed size); back-pressure (stop taking work at a share of
             Node memory, resume below another) and what services do when every engine is paused.
             An empty value ("") returns a setting to its default.
+  engines   database [--compact --yes]
+            The size of SutraFlow's own database and its free part. --compact --yes gives the free part of a
+            SQLite file back to the disk; the engine pauses meanwhile.
   engines   health
             Each engine's colour (Good, Strained, Critical) with its KPIs, whether it takes work, the
             cluster KPIs and warnings (memory, container).
@@ -979,6 +985,34 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
     case 'runs show': { if (!arg) throw new Usage('Give the run id'); const r = await call('GET', `/api/runs/${arg}`); out({ id: r.id, sutra: r.flowName, status: r.status, error: r.error, steps: r.tasks.map((t: any) => ({ step: r.doc.nodes.find((n: any) => n.id === t.node_id)?.name, status: t.status, result: t.note || undefined, ms: t.ms, error: t.error || undefined })) }); return 0; }
     case 'runs resubmit': { if (!arg) throw new Usage('Give the run id'); const r = await call('POST', `/api/runs/${arg}/resubmit`); out(`Run ${r.runId} runs again from its ${r.resubmitted} failed step(s)`); return 0; }
     case 'runs cancel': { if (!arg) throw new Usage('Give the run id'); const r = await call('POST', `/api/runs/${arg}/cancel`); out(r.ok ? 'Run cancelled' : 'The run was not open'); return r.ok ? 0 : 1; }
+    case 'runs cleanup': {
+      if (!str(a, 'older-than-days')) throw new Usage('Give --older-than-days (0 for every finished run)');
+      const body: any = { olderThanDays: Number(str(a, 'older-than-days')) };
+      if (str(a, 'sutra') || str(a, 'project')) {
+        const apps: any = await call('GET', '/api/projects');
+        const p = apps.find((x: any) => x.name.toLowerCase() === String(str(a, 'project') || '').toLowerCase());
+        if (str(a, 'project') && !p) throw new Usage(`No project ${str(a, 'project')}`);
+        if (p) body.projectId = p.id;
+        if (str(a, 'sutra')) body.flowId = (await findSutra(call, a, str(a, 'sutra'))).sutra.id;
+      }
+      if (str(a, 'status')) body.status = str(a, 'status')!.split(',').map(s => s.trim()).filter(Boolean);
+      if (str(a, 'stage')) body.stage = str(a, 'stage');
+      const n = await call('POST', '/api/engine/runs/count', body);
+      const words = `${n.total} runs (${n.done} done, ${n.failed} failed, ${n.cancelled} cancelled)${n.total ? `, ended from ${n.oldest} to ${n.newest}` : ''}`;
+      if (!a.yes || !n.total) { out(words + (n.total ? '. Nothing was deleted; add --yes to delete them for good' : '. Nothing to delete')); return 0; }
+      const r = await call('POST', '/api/engine/runs/cleanup', body);
+      out(`${r.deleted} runs deleted`);
+      return 0;
+    }
+    case 'engines database': {
+      const d = await call('GET', '/api/engine/database');
+      const size = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
+      if (!a.compact) { out(`${d.kind === 'sqlite' ? 'SQLite' : 'PostgreSQL'}, ${size(d.bytes)}${d.freeBytes !== null ? `, ${size(d.freeBytes)} of it free` : ''}${d.why ? `. ${d.why}` : ''}`); return 0; }
+      if (!a.yes) throw new Usage('The engine pauses while the file is written anew. Add --yes');
+      const r = await call('POST', '/api/engine/database/compact', {});
+      out(`${size(r.before)} before, ${size(r.after)} now, ${(r.ms / 1000).toFixed(1)} s`);
+      return 0;
+    }
     case 'approvals list': {
       const list: any[] = await call('GET', '/api/approvals');
       table([['ID', 'SUTRA', 'STEP', 'MESSAGE'], ...list.filter(x => x.wait?.kind === 'approval').map(x => [String(x.id), x.flowName, x.step || '', String(x.wait?.message || '').slice(0, 70)])]);

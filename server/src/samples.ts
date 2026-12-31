@@ -32,7 +32,7 @@ import { mongoBulkSample, mongoSamples } from './sample-mongodb.js';
 import { validationSamples } from './sample-validation.js';
 import { apiContractSamples, employeeClientSamples } from './sample-apicontracts.js';
 import { quoteSamples } from './sample-quote.js';
-import { FUNCTION_SAMPLE, FUNCTION_SAMPLE_INPUT } from './sample-functions.js';
+import { FUNCTION_SAMPLE, FUNCTION_SAMPLE_INPUT, FUNCTION_SAMPLE_NOTES } from './sample-functions.js';
 import { calledContract } from './call-contract.js';
 
 /**
@@ -64,6 +64,7 @@ export const SAMPLES: { id: string; name: string; desc: string; palettes: string
   { id: 'mappingtyped', name: 'Typed JSON and XML mapping', palettes: 'Data & mapping', desc: 'Shared typed JSON target and a manual XML root, required attribute, namespace and repeating elements; both rendered to text. No external connection required.' },
   { id: 'validation', name: 'JSON/XML schema validation and strict file reads', palettes: 'Data & mapping, Files, HTTP, Triggers', desc: 'Valid and intentionally invalid contracts, typed mapping, Parse/Render, Validate fields, strict JSON/XML file reads, REST/HTTP and SOAP services. Every activity explains its validation outcome.', needs: 'Writable project VALIDATION_FOLDER for file samples; deploy the REST service before the HTTP client. Services are local demonstrations without authentication.' },
   { id: 'functions', name: 'Functions', palettes: 'Data & mapping, General', desc: 'Every function of the formula language on one order: a Map data step per group (text, conversion, encoding, variables, utility, dates, numbers, logic, sequences, lists), each followed by a Log of its results.' },
+  { id: 'ordertotals', name: 'Order totals', palettes: 'Data & mapping, DB Ops', desc: 'The orders of a day as CSV: finds the rows whose amount is not a number, adds up the others with the Column functions (Sum, Average, Count, totals with a condition), decides who approves with when(), and keeps the day in a table. Nothing to install.' },
   { id: 'foreach', name: 'For-Each mapping', palettes: 'Data & mapping', desc: 'Invoice lines from order lines: Where, Sort by, position(), and a For-Each grouped by country.' },
   { id: 'loops', name: 'Loop on an activity', palettes: 'Data & mapping, General', desc: 'One activity run per order, and a counter repeated while below 3, like polling a job.' },
   { id: 'subsutra', name: 'Sub-Sutra (Call Sutra and Return)', palettes: 'Flow control', desc: 'A reusable tax Sutra and an invoice Sutra that calls it and logs its result or its failure.' },
@@ -460,6 +461,39 @@ export function addSamples(projectId: string, ids?: string[]) {
       N('n', 'log', 'Log none', 960, 300, { level: 'info', message: 'No orders above {{trigger.min}}' }),
     ],
     edges: [E('s', 't'), E('t', 'q'), E('q', 'l'), E('q', 'n', 'empty')],
+  });
+
+  // 2.3.6: totals of a column, wrong values found first, and a decision with when().
+  const totalsDb = want('ordertotals') && conn('database', 'Sample SQLite', { driver: 'sqlite', file: 'sample_sutraflow.sqlite' });
+  const orderTotals = totalsDb && save({
+    name: 'Sample: Order totals',
+    description: 'The orders of a day arrive as CSV. One amount is a word and one is empty. Find wrong rows picks out the word, because Sum stops at a value that is not a number instead of leaving it out silently; an empty amount is not an error and is only counted. Totals adds up the good rows, and the day is kept in the table sample_order_totals. Open a Map data step and press Expression Builder to see each formula with its result.',
+    nodes: [
+      D(N('s', 'start', 'Orders of the day', 60, 220, { payload: JSON.stringify({ day: '2026-12-31', csv: 'No,Customer,Status,Amount\n1041,Asha,Paid,64000\n1042,Ravi,Paid,48500.50\n1043,Meera,Open,12000\n1044,Asha,Paid,\n1045,Ravi,Paid,to be checked\n1046,Asha,Open,900' }, null, 2) }), 'Six orders as CSV text. In your own Sutra this is a file, an email attachment or the answer of a service.'),
+      D(N('p', 'parseCsv', 'Read the rows', 300, 220, { text: '{{input.csv}}', delim: ',' }), 'Turns the text into rows. The empty amount becomes an empty text.'),
+      D(N('w', 'mapper', 'Find wrong rows', 540, 220, { start: 'empty', schema: '', mapping: { rules: {
+        good: { expr: '{input.rows}[empty(Amount) or is-number(Amount)]' },
+        wrong: { expr: '{input.rows}[not(empty(Amount)) and not(is-number(Amount))]' },
+      } } }), 'Two lists: rows whose amount is a number or empty, and rows with something else in it.'),
+      D(N('x', 'log', 'Tell about wrong rows', 800, 380, { level: 'warn', message: "=concat(count({input.wrong}), ' orders have no valid amount: ', string-join(pluck({input.wrong}, 'No'), ', '))" }), 'Taken only when there are wrong rows. The totals go on with the others.'),
+      D(N('t', 'mapper', 'Totals', 800, 180, { start: 'empty', schema: '', mapping: { rules: {
+        day: { expr: '{trigger.day}' },
+        orders: { expr: 'count({input.good})' },
+        withoutAmount: { expr: "count-empty({input.good}, 'Amount')" },
+        customers: { expr: "count-distinct({input.good}, 'Customer')" },
+        total: { expr: "sum({input.good}, 'Amount')" },
+        paid: { expr: "sum({input.good}[Status = 'Paid'], 'Amount')" },
+        average: { expr: "round(avg({input.good}, 'Amount'), 2)" },
+        largest: { expr: "max({input.good}, 'Amount')" },
+        smallest: { expr: "min({input.good}, 'Amount')" },
+        approval: { expr: "when(sum({input.good}, 'Amount') >= 100000, 'Director', sum({input.good}, 'Amount') >= 10000, 'Manager', 'Automatic')" },
+      } } }), 'One total per field. The average leaves the empty amount out, as a spreadsheet does. when() takes the first condition that is true: from 100,000 the director, from 10,000 the manager.'),
+      D(N('k', 'dbTransaction', 'Keep the day', 1060, 180, { connection: totalsDb.id, sql: 'CREATE TABLE IF NOT EXISTS sample_order_totals (day TEXT PRIMARY KEY, orders INTEGER, total REAL, paid REAL, average REAL, approval TEXT)\n;\nINSERT OR REPLACE INTO sample_order_totals VALUES (:day, :orders, :total, :paid, :average, :approval)',
+        params: ['day', 'orders', 'total', 'paid', 'average', 'approval'].map(k => ({ k, v: `{{input.${k}}}` })) }), 'One row per day. A second run of the same day replaces it.'),
+      D(N('q', 'dbQuery', 'All days', 1320, 180, { connection: totalsDb.id, sql: 'SELECT count(*) AS days, sum(total) AS total FROM sample_order_totals', params: [], maxRows: 1000 }), 'For rows that are in a table already, let the database add up: only the result travels, however many rows there are.'),
+      D(N('l', 'log', 'Write the result', 1580, 180, { level: 'info', message: "=concat({steps.Totals.orders}, ' orders on ', {steps.Totals.day}, ', total ', {steps.Totals.total}, ', approval: ', {steps.Totals.approval}, '. Kept so far: ', {input.first.days}, ' days')" }), 'The figures of the day and how many days are kept.'),
+    ],
+    edges: [E('s', 'p'), E('p', 'w'), E('w', 't'), { ...E('w', 'x'), label: 'Wrong rows', when: 'when', condition: '=count({input.wrong}) > 0' }, E('t', 'k'), E('k', 'q'), E('q', 'l')],
   });
 
   // XML: parse with attributes, map repeating lines, render XML.
@@ -997,7 +1031,7 @@ export function addSamples(projectId: string, ids?: string[]) {
       D(N('s', 'start', 'Order', 60, 220, { payload: JSON.stringify(FUNCTION_SAMPLE_INPUT, null, 2) }), 'The message every formula reads through {trigger.…}: text, numbers, dates, lists and an empty mobile number.'),
       ...fnGroups.flatMap((g, i) => [
         D(N(`m${i}`, 'mapper', `${g} functions`, 340 + i * 280, 120, { start: 'empty', schema: '', mapping: { rules: Object.fromEntries(Object.entries(FUNCTION_SAMPLE[g]).map(([k, expr]) => [k, { expr }])) } }),
-          `One field per ${g} function, named after it, with a formula using it on the order.`),
+          FUNCTION_SAMPLE_NOTES[g] || `One field per ${g} function, named after it, with a formula using it on the order.`),
         D(N(`l${i}`, 'log', `Log ${g}`, 340 + i * 280, 320, { level: 'info', message: `=concat('${g} functions: ', to-json({input}))` }), `Writes the ${g} results to the project log, as JSON.`),
       ]),
     ],
@@ -2853,7 +2887,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   // Connections made for the samples go to a Samples folder of Resources.
   for (const r of listResources(undefined, projectId)) if (!resourcesBefore.has(r.id) && !r.folder) setItemFolder('resources', r.id, 'Samples');
 
-  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, orderPdf, zipFiles, ...validationFlows, ...apiContractFlows, functions, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
+  return [...typedMappings, askAnswer, answerer, answerIn, coldRoom, orderDisplay, news, excelRow, excelReport, orderPdf, zipFiles, ...validationFlows, ...apiContractFlows, functions, orderTotals, forEach, loops, tax, invoice, tryCatch, traceIntake, traceCredit, traceHub, chatSupport, ...dbKnowledge, dashboardSample, ...dashboardMore, csvSkill, fbSkill, rest, csv, filesFolder, database, xml, xmlCheck, xmlCaller, transform, routing, conditions, chSend, chListen, counter, scripts, release, localAi, email, queue, xmlQueue, kafkaRest, kafkaRestSubscribe, rabbitRest, activeRest, timer, fileTrig, textFormats, dbUpd, dbProc, soapCall, emailIn, firebase, google, apps, aiMore,
     soapPublic, soapMock, soapMockCall, msCustomers, msStock, msOrders, sqlInstall, sqlService, ...sftp, ...ftp,
     toolOrder, toolStock, desk, ragWeb, ragSp, ragAsk, queueAgent, team, mcpAgent, docOne, docFeed, docApi, docTool, docAgent, adfRunS, adfAlert, dbxNb, dbxSql, pyInline, pyFile, ytPublish, ytReport, twLive, dcBot, tgBot, tgNotify, tgApproval, waOrders, fbComment, liComment, xMention, socialPost, socialWordpress, socialJoomla, wooTell, wooOrders, shopWatch, shopStock, slackCal, slackAsk, jiraReport, jiraOrder, repWeek, repSprint, bookAsk, bookDecide, bookState, nowOrder, nowPacked, payLink, payPage, payTake, askByLink, jiraComment, invoiceScan, s3Report, linkCheck, pricePage, pagePrices, keepPage, mailJoin, newsJoin, boardOrder, boardOk, boardWeek, appStatus, appDone, appPage, sfOrder, sfRemind, twoA, twoB, twoPush, wixOrders, ytComment, ghIssue, weatherAlert, articles, mailReply, mailList, webform]
     .filter((f): f is NonNullable<typeof f> & { id: string; name: string } => !!f)
@@ -2862,7 +2896,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
 /** Where each sample's Sutras go: Samples/<topic>. */
 const FOLDERS: Record<string, string[]> = {
-  'Data and mapping': ['mappingtyped', 'validation', 'functions', 'foreach', 'loops', 'xml', 'transform', 'textformats'],
+  'Data and mapping': ['mappingtyped', 'validation', 'functions', 'ordertotals', 'foreach', 'loops', 'xml', 'transform', 'textformats'],
   'Flow control': ['subsutra', 'trycatch', 'routing', 'conditions', 'counter', 'channels', 'tracing', 'askbylink'],
   'REST and microservices': ['apicontracts', 'quoteapi', 'rest', 'microservices'],
   'Dashboards': ['dashboard', 'dashboarddb', 'dashboardjson'],
@@ -2890,7 +2924,7 @@ for (const s of SAMPLES) s.folder = folderOf(s.id);
 /** Sample Sutras by folder, to file the ones added before folders existed. A test keeps this list in step with addSamples(). */
 export const SAMPLE_SUTRAS: Record<string, string[]> = {
   'Samples/Dashboards': ['Sales dashboard', 'Sales orders install', 'Sales dashboard on a database', 'Dashboard from JSON'],
-  'Samples/Data and mapping': ['Typed JSON mapping', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
+  'Samples/Data and mapping': ['Typed JSON mapping', 'Order totals', 'Typed XML mapping', 'Renamed fields to XML', 'XML schema-backed mapping', 'JSON schema validation pipeline', 'XML schema validation pipeline', 'JSON schema expected rejection', 'XML schema expected rejection', 'Read JSON file with schema validation', 'Read XML file with schema validation', 'Validated REST service', 'Validated HTTP client', 'Validated SOAP service', 'Functions', 'For-Each mapping', 'Loop on an activity', 'XML in and out', 'XML order check', 'Call the XML order check', 'JSONata, JavaScript and HTML', 'Parse JSON and CSV text'],
   'Samples/Flow control': ['Ask a person by link', 'Calculate tax (called Sutra)', 'Invoice with a sub-Sutra', 'Try and catch with logs', 'Router, Switch and Merge', 'Connection conditions', 'Channel sender', 'Channel listener', 'Counter, Wait and Sutra variables', 'Trace order intake', 'Trace credit check', 'Trace notification hub'],
   'Samples/Websites and services': ['Answer a Jira comment', 'Check a link from an email', 'Shop page with prices', 'Prices from a web page', 'Keep a web page', 'New subscriber to the team', 'Newsletter sign-up', 'Order to a monday.com board', 'Approval on the board', 'Board week in figures', 'Shopify order to table and team', 'Reminder for an abandoned checkout', 'Shopify sale to the stock table', 'WooCommerce sale to the stock table', 'Stock table to both shops', 'GitHub issue to the team chat', 'Weather alert', 'Article to WordPress and Joomla', 'Website form to action', 'Announce a shop order', 'WooCommerce orders to the team', 'Shop orders and low stock to the team', 'Stock file to the shop', 'Appointments to Slack', 'Order questions in Slack', 'Jira week in figures', 'Jira sprint each morning', 'Appointment request', 'Appointment decision', 'Appointment status', 'Shop order at once', 'Order packed', 'Wix order to the team'],
   'Samples/Apps': ['Skill: Write CSV file', 'Skill: Post to Facebook page', 'Firebase order to app', 'Order status to the app', 'Delivery confirmed in the app', 'Page that receives messages', 'Google Drive and Sheets', 'Dropbox YouTube and any API'],

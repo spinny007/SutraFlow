@@ -141,7 +141,7 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'POST /api/design/mapping-preview': { does: 'Runs a mapping against sample data and answers the result.' },
   'POST /api/design/schema-from-sample': { does: 'A schema made from a sample JSON or XML document.' },
   'POST /api/design/query-preview': { does: 'Runs one read-only SQL activity against its connection and answers at most ten rows.' },
-  'POST /api/expr/eval': { does: 'Evaluates a formula against sample data.' },
+  'POST /api/expr/eval': { does: 'Evaluates a formula against sample data. Body: `{expr, scope}`; with `explain: true` also its readable form, the rows and empty cells it read, and whether the formula or the data is wrong.' },
   'POST /api/soap/describe': { does: 'Reads a WSDL: services, operations and messages. Body: `{projectId, wsdlUrl | wsdlRef, connection, auth}`. A WSDL, connection and security profile of that project (or shared ones), or an http(s) address such as the published service of another project.' },
 
   // ---------- schemas ----------
@@ -218,6 +218,10 @@ export const API_DOCS: Record<string, ApiDoc> = {
   'GET /api/engine/status': { does: 'The cluster: every engine (alive, leader, workers, steps running, version), the queue by status, this engine\'s readiness and health.', cli: 'sutra status, sutra engines list' },
   'POST /api/engine/drain': { does: 'Stops this engine gracefully: not ready, hands leadership over, finishes or hands back running steps, then exits. Answers 202. Body: `{exit: false}` to stay up.' },
   'POST /api/engine/housekeeping': { does: 'Deletes finished runs and audit entries past their retention now (the leader does it every minute). Body: `{retentionDays}`.', cli: 'sutra engines housekeeping' },
+  'POST /api/engine/runs/count': { does: 'How many finished runs a clean-up would delete, by state, with the oldest and newest. Body: `{projectId, flowId, status: ["done", "failed", "cancelled"], stage: "design"|"runtime", olderThanDays}`; only `olderThanDays` is required.', cli: 'sutra runs cleanup --older-than-days 30' },
+  'POST /api/engine/runs/cleanup': { does: 'Deletes these runs with their steps for good. Same body. Open and waiting runs, and runs that ended in the last 10 minutes, are never deleted.', cli: 'sutra runs cleanup --older-than-days 30 --yes' },
+  'GET /api/engine/database': { does: 'The size of SutraFlow\'s own database, its free part (SQLite), and whether the disk has room to give it back.', cli: 'sutra engines database' },
+  'POST /api/engine/database/compact': { does: 'SQLite: writes the file anew without its free space. The engine does nothing else meanwhile; refused while steps run.', cli: 'sutra engines database --compact --yes' },
   'GET /api/console/machine': { does: 'This engine\'s machine: cores, memory, Node memory, database, pool, runs in memory.', cli: 'sutra engines machine' },
   'PUT /api/console/engines/:id/name': { does: 'The name people see for an engine (its id stays). Body: `{name}`.', cli: 'sutra engines name <engine id> <name>' },
   'PUT /api/console/engines/:id/lead': { does: 'Whether an engine may lead. Body: `{mayLead}`.', cli: 'sutra engines lead <engine> --yes|--no' },

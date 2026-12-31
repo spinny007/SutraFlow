@@ -774,6 +774,17 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.3.6: strict formulas, smaller history</p>
+<ul>
+<li>You can upgrade to 2.3.6 directly from 2.1.0 or later. <strong>Tables change</strong>: the upgrade adds one column and one index to the runs. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
+<li><strong>In a cluster</strong>, upgrade all engines together. Otherwise the same formula can give a result on one engine and an error on another.</li>
+<li><strong>Formulas are strict</strong>, in new and existing Sutras. A text that is not a number, a misspelled column, a division by zero, two currencies in one total and <code>1.234,50</code> without <code>parse-number</code> now stop the step. Before, they gave a wrong number. Test your most important Sutras with real data, above all those that read files from partners. The user guide lists the rules under <em>When a value is wrong or missing</em>.</li>
+<li><strong>Number fields of a step</strong>, such as <em>Maximum rows</em>, that get their value from data or a property: a word is now an error. Before, the step used its default without a word.</li>
+<li><strong>Results that change without an error</strong>: the average, the smallest and the largest value of an empty list are null, <code>null &lt; 5</code> is false, and decimals are exact (<code>0.1 + 0.2</code> is 0.3).</li>
+<li><strong>Conditions on connections</strong>: when one cannot be checked, the run fails. Before, it took the way of <em>Otherwise</em>. Correct the data or the condition, then use <em>Run again from the failed step</em>.</li>
+<li><strong>Step data in history</strong>: with <em>none</em> or <em>errors only</em>, the engine now also clears the data of older runs, a few at a time. A run without its data cannot run again. If you need this for failed runs, choose <em>errors only</em> before the upgrade.</li>
+<li><strong>XML</strong>: an empty value in a list now stays in its place. Before, the empty elements came first.</li>
+</ul>
 <p class="h">Upgrading to 2.3.5: pictures of products</p>
 <ul>
 <li>You can upgrade to 2.3.5 directly from 2.1.0 or later. No table changes since 2.3.4. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
@@ -1327,7 +1338,22 @@ sutra connect "My service" --project "Shop" --server https://prod.example.com --
 <li>Finished <strong>design</strong> runs are deleted first, so that tests do not fill the database. They are kept for <code>SUTRA_DESIGN_RUN_RETENTION_DAYS</code> (7). You can also set this with <em>Keep design runs</em> in the engine tuning or with <code>sutra engines tune --design-retention-days</code>. With 0, they are kept as long as runtime runs. Runtime runs are not affected.</li>
 <li>Finished runs (done, failed, cancelled) are kept for <code>SUTRA_RUN_RETENTION_DAYS</code> (30). With 0, everything is kept. Each Sutra can have its own value in its tuning. About once a minute, the leader deletes older runs with their steps. Waiting runs, such as approvals, timers and callbacks, are never deleted. <em>Delete old runs now</em> under Admin Console, Engines does it at once.</li>
 <li><strong>Run again from the failed step</strong> is in the Admin Console under Traceability and under Applications, Runs, and on the command line as <code>sutra runs resubmit &lt;id&gt;</code>. The failed step runs again with the same input. Everything the earlier steps produced is kept.</li>
+<li><strong>What a run keeps</strong> is decided by <em>Step data in history</em>, for the engine or for one Sutra. With <em>none</em>, the input and output of the steps are removed when the run ends, and the rest about ten minutes later. With <em>errors only</em>, only failed runs keep them. Steps, times, log and errors always stay. A failed run without its data cannot run again.</li>
 <li>Audit entries older than <code>SUTRA_AUDIT_RETENTION_DAYS</code> (365) are deleted in the same way. You can set the retention and clear entries under Admin Console, Audit log.</li>
+</ul>
+<p class="h">Deleting many runs at once</p>
+<p>Under Admin Console, Engines, <strong>Clean up runs</strong> deletes finished runs of all projects, of one project or of one Sutra. Choose the state, the stage and the age. The number of runs is shown before you delete, and the deletion is recorded in the audit log.</p>
+[[img:admin-clean-up-runs|Clean up runs: choose what goes, see how many runs it concerns, then delete.]]
+<ul>
+<li>Runs that are open or waiting are never deleted, nor are runs that ended in the last ten minutes.</li>
+<li>Failed runs are not ticked at first, because you may want to run them again.</li>
+<li>On the command line, <code>sutra runs cleanup --older-than-days 30 --status done,cancelled</code> only counts. Add <code>--yes</code> to delete.</li>
+</ul>
+<p class="h">The size of the database</p>
+<p><strong>Database size</strong> on the same page shows how large the database is and how much of it is free. Deleting runs makes room inside the file, and new runs use it again. The file does not get smaller by itself.</p>
+<ul>
+<li><strong>SQLite</strong>: <strong>Give free space back</strong> writes the file anew without the free part. The engine pauses during this time: seconds for a small file, minutes for several gigabytes. The disk needs room for a second copy. On the command line: <code>sutra engines database --compact --yes</code>.</li>
+<li><strong>PostgreSQL</strong> does this work by itself (autovacuum) and keeps the space for new runs. To make the files smaller, your database administrator uses <code>VACUUM FULL</code>, which locks the tables.</li>
 </ul>
 <p>Alerts that tell people when something goes wrong (failed runs, slow runs, gateway errors, engines down, work waiting, certificates ending, triggers paused) are set in the Admin Console: <a href="#ch-console">Alerts</a>. For automation, see <a href="#devops-alerts">Alerts for support and DevOps</a>.</p>`,
   },
@@ -1369,7 +1395,7 @@ sutra engines tune --workers ""                      # back to the default</pre>
 <tr><td>Work waits in the queue, but the machine is not busy</td><td>Raise <em>Steps at once</em></td></tr>
 <tr><td>The machine is always busy, or the engine pauses for memory</td><td>Lower <em>Steps at once</em>, give the engine more <em>Node memory</em>, or add an engine</td></tr>
 <tr><td>Callers get 504</td><td>Look at the slow step first. Then raise <em>Reply wait</em></td></tr>
-<tr><td>The database grows</td><td>Fewer days in <em>Keep finished runs</em>, or less <em>Step data in history</em> for busy Sutras</td></tr>
+<tr><td>The database grows</td><td>Fewer days in <em>Keep finished runs</em>, or less <em>Step data in history</em> for busy Sutras. <em>Clean up runs</em> deletes many at once</td></tr>
 <tr><td>One Sutra slows down the others</td><td>Set <em>Runs at once</em> for it, or give the others a higher <em>Priority</em></td></tr>
 <tr><td>A mail server or broker refuses connections after a start</td><td>Lower <em>Email at once</em> or <em>Message brokers at once</em></td></tr>
 </tbody></table>

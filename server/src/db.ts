@@ -426,6 +426,9 @@ function migrate(d = getDb()) {
   add('runs', 'client', 'client text');
   // 2.2.8: the key a run was started with (start-keys.ts).
   add('runs', 'start_key', 'start_key text');
+  // 2.3.6: the run's data was taken away as Step data in history says (run-data.ts): 1 all but its answer, 2 everything.
+  add('runs', 'trimmed', 'trimmed integer');
+  d.exec('create index if not exists runs_trimmed on runs(finished_at) where trimmed = 1');
   d.exec('create index if not exists runs_stage on runs(stage, started_at)');
   fillRunStages(d);
   add('tasks', 'released', 'released integer not null default 0');

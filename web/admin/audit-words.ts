@@ -36,7 +36,7 @@ const ACTIONS: Record<string, string> = {
   'PUT /api/gateway/firewall': 'Changed the gateway firewall', 'PUT /api/gateway/options': 'Changed gateway options',
   'POST /api/console/sutras/:id/restart': 'Restarted a Sutra', 'POST /api/console/sutras/:id/resume': 'Resumed a paused trigger', 'POST /api/console/listeners/start': 'Started listeners after an upgrade', 'PUT /api/console/tuning/engine': 'Tuned the engines', 'PUT /api/console/tuning/engines/:id': 'Tuned an engine', 'PUT /api/console/sutras/:id/tuning': 'Tuned a Sutra',
   'POST /api/projects/import': 'Imported a project', 'POST /api/projects/:id/copy': 'Copied a project',
-  'POST /api/engine/drain': 'Stopped an engine', 'POST /api/engine/housekeeping': 'Deleted old runs',
+  'POST /api/engine/drain': 'Stopped an engine', 'POST /api/engine/housekeeping': 'Deleted old runs', 'POST /api/engine/runs/cleanup': 'Cleaned up runs', 'POST /api/engine/database/compact': 'Gave free database space back',
   'PUT /api/audit/policy': 'Changed the audit retention', 'Audit cleared': 'Cleared the audit log',
   'POST /api/projects/:id/log/clear': 'Cleared a project log', 'POST /api/projects/:id/runs/clear-tests': 'Cleared test runs',
   'POST /api/console/settings-memory/refresh': 'Had the engines read the properties again',

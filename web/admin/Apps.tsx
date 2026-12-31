@@ -266,11 +266,12 @@ function SutraDrawer({ project, sutra, initialTab, onClose, onChanged }: { proje
             <button className="btn small" onClick={() => setRun(null)}>Back to runs</button>
             <span>{runState(run.status)} <span className="muted xs">started {when(run.startedAt)}{run.finishedAt ? `, finished ${when(run.finishedAt)}` : ''} · version {run.version} · {run.source}</span></span>
             <span className="c-actions">
-              {mayOperate && run.status === 'failed' && <button className="btn small" onClick={() => runAct('resubmit')}>Resubmit</button>}
+              {mayOperate && run.status === 'failed' && <button className="btn small" disabled={run.trimmed} title={run.trimmed ? 'The data of this run was not kept (Step data in history), so it cannot run again' : undefined} onClick={() => runAct('resubmit')}>Resubmit</button>}
               {mayOperate && ['running', 'waiting', 'queued'].includes(run.status) && <button className="btn small c-danger-soft" onClick={() => runAct('cancel')}>Cancel run</button>}
             </span>
           </div>
           {run.error && <div className="errbox">{run.error}</div>}
+          {run.trimmed && <p className="muted">The input and output of the steps were not kept (Tuning, Step data in history){run.status === 'failed' ? ', so this run cannot run again. Start the Sutra again with its input' : ''}.</p>}
           <div className="c-tablewrap"><table className="t c-table">
             <thead><tr><th>Step</th><th>Status</th><th className="right">Try</th><th className="right">Time</th><th>Output or error</th></tr></thead>
             <tbody>{run.tasks.map((t: any) => (

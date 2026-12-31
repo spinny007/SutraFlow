@@ -35,6 +35,8 @@ export type InspectorTab = 'general' | 'input' | 'output' | 'settings';
 
 interface Props {
   flowId: string;
+  /** The data for live results: this test, or the last one when the Sutra has changed since. */
+  sample?: RunDetail | null;
   doc: FlowDoc;
   sel: { kind: 'node' | 'edge'; id: string } | null;
   selNode?: FlowNode;
@@ -89,7 +91,7 @@ export function Inspector(p: Props) {
           <div className="fld"><label htmlFor="econd">Condition <VarPicker target="econd" onInsert={insertCondition} /></label>
             <input id="econd" type="text" className="code" spellCheck={false} value={e?.condition || ''} onChange={ev => setEdge({ condition: ev.target.value })} />
             <div className="hint"><code>{'{input.x}'}</code> is {a?.name}'s output; <code>{'{steps.Name.x}'}</code>, <code>{'{vars.x}'}</code>, <code>{'{gv.X}'}</code> and <code>{'{ev.X}'}</code> work too. Examples: <code>{'={input.amount} > {gv.LIMIT}'}</code>, <code>{"=upper-case({input.country}) = 'IN'"}</code>, <code>{'=count({input.rows}) = 0'}</code>.</div>
-            {a && <ConditionDataBrowser from={a} doc={p.doc} design={p.design} run={p.run} outputs={p.run?.outputs || {}} localVars={p.run?.vars} onPick={path => insertCondition(`{${path}}`)} />}
+            {a && <ConditionDataBrowser from={a} doc={p.doc} design={p.design} run={p.run} sample={p.sample} outputs={p.run?.outputs || {}} localVars={p.run?.vars} condition={{ value: e?.condition || '', name: `Condition of ${e?.label || 'the connection'}`, onApply: text => setEdge({ condition: text }) }} onPick={path => insertCondition(`{${path}}`)} />}
           </div>
         )}
         {e?.port === 'error'
@@ -359,7 +361,7 @@ function InputTab(p: Props & { node: FlowNode }) {
       <b>{p.node.name} receives {incoming.length} lines:</b>
       <ul>{incoming.map(l => <li key={l.edge.id}><span className={`swatch-dot${l.colour ? ` lc-${l.colour}` : ''}`} />{l.from}{l.port !== 'out' ? ` (${l.port})` : ''}{l.colour ? <span className="muted"> · {colourName(l.colour)}</span> : null}</li>)}</ul>
     </div>}
-    <Mapper node={p.node} act={a} doc={p.doc} design={p.design} run={p.run} outputs={runOutputs(p)} updateNode={p.updateNode} />
+    <Mapper node={p.node} act={a} doc={p.doc} design={p.design} run={p.run} sample={p.sample} outputs={runOutputs(p)} updateNode={p.updateNode} />
   </>;
 }
 
@@ -411,7 +413,7 @@ function retryTime(cfg: Record<string, any>) {
   return `The last retry comes after about ${text}.`;
 }
 
-function StepSettings({ node, updateNode, breakpoints, toggleBreakpoint }: Props & { node: FlowNode }) {
+function StepSettings({ node, updateNode, breakpoints, toggleBreakpoint, ...p }: Props & { node: FlowNode }) {
   const s = node.settings || {};
   const { meta, resources } = useCatalog();
   // A trigger that listens to something outside (2.2.4): its own retry settings, and nothing that only a step has.
@@ -423,6 +425,7 @@ function StepSettings({ node, updateNode, breakpoints, toggleBreakpoint }: Props
   // 2.1.11: a call step's one try is bounded by its connection's Timeout too; the step limit should outlast it.
   const callTimeout = node.type === 'httpRequest' || node.type === 'soapInvoke' ? (Number(resources.find(r => r.id === node.config.connection)?.config.timeoutMs) || 30000) : 0;
   const set = (k: string, v: any) => updateNode(node.id, n => ({ ...n, settings: { ...(n.settings || {}), [k]: v } }));
+  const builder = (name: string, k: string, value: string) => <ConditionDataBrowser key={k} loop={s.loop as 'for each item'} from={node} doc={p.doc} design={p.design} run={p.run} sample={p.sample} outputs={p.run?.outputs || {}} localVars={p.run?.vars} onPick={() => {}} condition={{ value, name: `${name} of ${node.name}`, onApply: text => set(k, text) }} />;
   return (
     <>
       <p className="muted" style={{ marginTop: 0 }}>How the engine runs this activity.</p>
@@ -444,8 +447,8 @@ function StepSettings({ node, updateNode, breakpoints, toggleBreakpoint }: Props
           <option value="">Run once</option><option value="for each item">For each item of a list</option><option value="repeat while">Repeat while a condition holds</option>
         </select>
         <div className="hint">{s.loop === 'for each item' ? 'Runs once per item: map {iteration.value} (or {item}) and {iteration.index}. The output is every result, as iterations.' : s.loop === 'repeat while' ? 'Runs, then again while the condition is true; {iteration.output} is the last result and {iteration.index} the count so far.' : 'Run the activity more than once.'}</div></div>
-      {s.loop === 'for each item' && <div className="fld"><label htmlFor="lo">Loop over</label><input id="lo" value={s.loopOver ?? '{{input.items}}'} onChange={e => set('loopOver', e.target.value)} spellCheck={false} /><div className="hint">A list, such as {'{{input.rows}}'} or =&#123;input.rows&#125;[Amount &gt; 0].</div></div>}
-      {s.loop === 'repeat while' && <div className="fld"><label htmlFor="lw">Repeat while</label><input id="lw" value={s.loopWhile ?? "={iteration.output.status} != 'DONE'"} onChange={e => set('loopWhile', e.target.value)} spellCheck={false} /><div className="hint">A formula, checked after each run.</div></div>}
+      {s.loop === 'for each item' && <div className="fld"><label htmlFor="lo">Loop over</label><input id="lo" value={s.loopOver ?? '{{input.items}}'} onChange={e => set('loopOver', e.target.value)} spellCheck={false} /><div className="hint">A list, such as {'{{input.rows}}'} or =&#123;input.rows&#125;[Amount &gt; 0].</div>{builder('Loop over', 'loopOver', s.loopOver ?? '{{input.items}}')}</div>}
+      {s.loop === 'repeat while' && <div className="fld"><label htmlFor="lw">Repeat while</label><input id="lw" value={s.loopWhile ?? "={iteration.output.status} != 'DONE'"} onChange={e => set('loopWhile', e.target.value)} spellCheck={false} /><div className="hint">A formula, checked after each run.</div>{builder('Repeat while', 'loopWhile', s.loopWhile ?? "={iteration.output.status} != 'DONE'")}</div>}
       {s.loop && <div className="row2">
         <div className="fld"><label htmlFor="ld">Delay between runs (ms)</label><input id="ld" type="number" min={0} value={s.loopDelayMs ?? 0} onChange={e => set('loopDelayMs', Number(e.target.value))} /></div>
         <div className="fld"><label htmlFor="lm">Maximum runs</label><input id="lm" type="number" min={1} max={10000} value={s.loopMax ?? 1000} onChange={e => set('loopMax', Number(e.target.value))} /></div>

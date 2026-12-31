@@ -270,7 +270,7 @@ test('streaming with step data none: batch steps keep no input or output; the re
   assert.equal(rows.length, 200);
   assert.ok(rows.every(r => r.input === null && r.output === null), 'nothing kept');
   const st = runState(runId)!;
-  assert.equal(st.outputs['Read many'].rows, undefined, 'the run state keeps a summary, not the rows');
+  assert.equal(st.outputs['Read many']?.rows, undefined, 'no rows in the run state');
 });
 
 test('covering indexes exist for the claim and status queries', () => {

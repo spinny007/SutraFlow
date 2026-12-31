@@ -71,7 +71,7 @@ export function overview(c: Caller) {
   const runs = Object.fromEntries(q.all<any>(`select status, count(*) n from runs where started_at >= ?${f.sql} group by status`, since, ...f.args).map(r => [r.status, Number(r.n)]));
   const deployed = q.all<any>(`select d.enabled, count(*) n from deployments d join flows f on f.id = d.flow_id where 1 = 1${projectFilter(c, 'f.project_id').sql} group by d.enabled`, ...projectFilter(c, 'f.project_id').args);
   const running = Number(deployed.find(d => Number(d.enabled) === 1)?.n || 0), stopped = Number(deployed.find(d => Number(d.enabled) !== 1)?.n || 0);
-  const failures = q.all<any>(`select id, flow_id "flowId", flow_name "flowName", project_id "projectId", error, started_at "startedAt", finished_at "finishedAt", source
+  const failures = q.all<any>(`select id, flow_id "flowId", flow_name "flowName", project_id "projectId", error, started_at "startedAt", finished_at "finishedAt", source, trimmed
     from runs where status = 'failed'${f.sql} order by started_at desc limit 8`, ...f.args);
   const approvals = Number(q.get<any>(`select count(*) n from tasks t join runs r on r.id = t.run_id where t.status = 'waiting' and t.wait like '%"approval"%'${projectFilter(c, 'r.project_id').sql}`, ...projectFilter(c, 'r.project_id').args)?.n || 0);
   const cert = certInfo() as any;

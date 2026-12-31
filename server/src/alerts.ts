@@ -384,6 +384,8 @@ export async function testChannel(id: string) {
 }
 
 let running = false, again = false;
+/** Rules whose last check failed, with the reason. */
+const unchecked = new Map<string, string>();
 /**
  * One round: every enabled rule is checked; alerts open, stay, remind and resolve. The leader calls
  * this every 30 seconds; it returns what changed.
@@ -396,7 +398,13 @@ export async function evaluate(nowMs = Date.now()) {
   try {
     for (const rule of listRules().filter(r => r.enabled)) {
       let list: Finding[];
-      try { list = findings(rule, nowMs); } catch (e: any) { list = [{ firing: false, message: `Check failed: ${e.message}` }]; }
+      try { list = findings(rule, nowMs); unchecked.delete(rule.id); } catch (e: any) {
+        // Nobody knows whether the trouble is over: open alerts stay as they are and say so, and nothing is sent.
+        const why = ` (could not be checked: ${e.message})`;
+        if (unchecked.get(rule.id) !== why) { unchecked.set(rule.id, why); console.warn(`Alert rule ${rule.name}${why}`); }
+        for (const was of q.all<any>(`select id, message from alerts where rule_id = ? and state != 'resolved'`, rule.id)) q.run('update alerts set message = ? where id = ?', String(was.message).replace(/ \(could not be checked: .*\)$/s, '') + why, was.id);
+        continue;
+      }
       const firing = new Map(list.filter(f => f.firing).map(f => [f.item || '', f]));
       const open = new Map(q.all<any>(`select * from alerts where rule_id = ? and state != 'resolved' order by started_at`, rule.id).map(a => [a.item || '', a]));
       for (const [item, f] of firing) {
@@ -416,7 +424,7 @@ export async function evaluate(nowMs = Date.now()) {
       const cleared = list.find(f => !f.firing)?.message || 'no longer the case';
       for (const [item, was] of open) {
         if (firing.has(item)) continue;
-        q.run(`update alerts set state = 'resolved', resolved_at = ?, message = ? where id = ?`, now(), `${was.message} (cleared: ${cleared})`, was.id);
+        q.run(`update alerts set state = 'resolved', resolved_at = ?, message = ? where id = ?`, now(), `${String(was.message).replace(/ \(could not be checked: .*\)$/s, '')} (cleared: ${cleared})`, was.id);
         out.resolved++;
         if (rule.notifyResolved) await notify(getAlert(was.id)!, rule, 'resolved');
       }

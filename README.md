@@ -2,14 +2,14 @@
 
 **A visual integration designer and engine.** Drag activities onto a canvas, map data between steps, test and debug, and deploy *Sutras* (integration processes) that run as REST, SOAP and MCP services, on schedules, or on events: files, queues, mail, cloud drives, chat messages and more.
 
-![Version](https://img.shields.io/badge/version-2.3.5-2f6fd8)
+![Version](https://img.shields.io/badge/version-2.3.6-2f6fd8)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Commercial licence available](https://img.shields.io/badge/commercial%20licence-available-orange)](COMMERCIAL-LICENSE.md)
 ![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2022.13-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
 ![Database](https://img.shields.io/badge/database-SQLite%20%7C%20PostgreSQL-4169e1?logo=postgresql&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Docker-555)
-![Tests](https://img.shields.io/badge/tests-1279-success)
+![Tests](https://img.shields.io/badge/tests-1335-success)
 
 ![The SutraFlow designer: the sample chat agent with its eight skills, the palettes and the step inspector](docs/guide-images/designer-ai-chat.jpg)
 
@@ -47,7 +47,7 @@
 - **Chat for signed-in people**: published agents hand out signed conversation tokens that expire (administrators clear expired conversations), read who is chatting from a website's own login (claims and scopes), and the chat button carries that login; sample *Chat for customers and support* comes with *Sutra Sample Shop*, a PHP website with its own login and eight chat skills (orders, tracking, returns, invoices, address, products, a person, help), downloadable as a zip and pointed at a local or remote SutraFlow (`samples/sutra-sample-shop`).
 - **Dashboards**: gateway-hosted dashboard pages (`/dash/<name>`) drawn with Apache ECharts served by SutraFlow itself: charts from database queries or any JSON, KPI cards, slicers and filters (bound SQL parameters or JSON filtering), grouping of raw rows, chart settings suggested by AI and checked against an allow-list, a refresh interval with a cache shared by viewers, a security policy per dashboard, PNG/SVG export and an embed script.
 - **Knowledge admin**: one knowledge base shared by many projects, by area (`products`, `hr`), to search or also to change; managed sources keep areas in step with folders, SFTP, SharePoint, Google Drive, web pages, a database or an API (only changed items get new vectors); an MCP search tool per knowledge base; one writer per area, enforced by the engine.
-- **Samples**: 101 working samples to learn from, added from *New Sutra, Samples* or by the installer; everything they store is named `sample_<objective>`, so the installer's *Samples* mode and `sutraflow samples list|add|remove` add them or remove them with their data. None is installed unless chosen.
+- **Samples**: 102 working samples to learn from, added from *New Sutra, Samples* or by the installer; everything they store is named `sample_<objective>`, so the installer's *Samples* mode and `sutraflow samples list|add|remove` add them or remove them with their data. None is installed unless chosen.
 - **Connectors**: HTTP, SOAP with WS-Security, files, SFTP and FTP, PostgreSQL, MySQL, SQL Server, Oracle and SQLite, MongoDB (documents, aggregation and bulk write), Kafka, RabbitMQ and ActiveMQ, email, Firebase, Google Drive, Sheets and Docs, SharePoint and OneDrive, Dropbox, YouTube, Twitch, Discord, Telegram, WhatsApp, Facebook Pages, LinkedIn, X, Wix, Shopify, WooCommerce, Mailchimp, monday.com, Excel, Slack, Microsoft Teams, Jira Cloud, Google Calendar, Razorpay, PayPal, Amazon S3 and Textract, urlscan.io, Azure Data Factory, Databricks, Python, PowerShell and shell scripts, and any OAuth REST API.
 - **Operations**: an Admin Console for deployed applications (start, stop, tuning, runs, approvals, engines, alerts, gateway traffic, connection limits, users and roles, system accounts, audit log, releases, the database), with graphs drawn by Apache ECharts; clusters of engines on PostgreSQL with a leader, failover and graceful drain, each engine with its own Node memory, set and restarted from the Admin Console; Prometheus metrics, OpenTelemetry traces and JSON logs; single sign-on for people with OpenID Connect or SAML 2.0, with roles from identity-provider groups.
 - **Installer and upgrader**: a page-by-page web installer (administrator, database with a connection test, ports checked free, Node memory, cluster engines) or a silent install from a JSON file; upgrades from 2.1.0 on with a backup, a before-and-after data comparison and an automatic way back, keeping, removing or refreshing the samples; a Samples mode that lists, adds and removes the samples and their `sample_` data; a release unpacked under a web root (Laragon `www`, `htdocs`, IIS) shows only a page saying how to install it, never its settings or keys.

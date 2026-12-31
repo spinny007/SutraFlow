@@ -160,11 +160,11 @@ if (!enabled) {
     await undeploy(flowId);
 
     const outbound = destination('queue', 'sutra.to.openwire');
-    await publish(outbound, { from: 'sutraflow-amqp' });
+    await publish(outbound, { from: 'amqp-side' });
     const stdout = await runProbe('receive', openWireUrl, user, password, outbound, '10000');
     const encoded = stdout.match(/BODY_BASE64=([^\r\n]+)/)?.[1];
     assert.ok(encoded, `OpenWire probe did not return a body: ${stdout}`);
-    assert.deepEqual(JSON.parse(Buffer.from(encoded, 'base64').toString()), { from: 'sutraflow-amqp' });
+    assert.deepEqual(JSON.parse(Buffer.from(encoded, 'base64').toString()), { from: 'amqp-side' });
   });
 
   test('queue client acknowledgement preserves JSON and JMS headers, properties, and duplicate protection', async () => {
