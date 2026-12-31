@@ -4441,6 +4441,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <p>The name that people see is separate and can be changed at any time, with <strong>Rename</strong> in <em>Admin Console &rarr; Engines</em> or with <code>sutra engines name &lt;id&gt; "Azure West Europe 1"</code>.</p>
 <ul>
 <li>Work is shared, and each step is run by exactly one engine.</li>
+<li>Steps on different engines can change the same file or sheet at the same moment. If that can happen, give each run a file of its own, or use one connection for all these steps and set its <em>Maximum concurrent activities</em> to 1. This limit counts across all engines. A file on a server's own disk has no connection: let one step write it, and set <em>Runs at once</em> of its Sutra to 1.</li>
 <li>One engine leads and runs timers and folder, mailbox, queue and Drive listeners, so they fire once. If it stops, another takes over within a few heartbeats.</li>
 <li>Steps of an engine that stopped are finished by another.</li>
 <li>Callers get their replies from whichever engine they reached.</li>
