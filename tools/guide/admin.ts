@@ -777,7 +777,7 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <p class="h">Upgrading to 2.3.7: security update</p>
 <ul>
 <li>You can upgrade to 2.3.7 directly from 2.1.0 or later. Tables and settings do not change after 2.3.6. If you come from an older version, also read the parts below.</li>
-<li><strong>Upgrade soon when the gateway can be reached from the internet.</strong> The library for WebSockets had known weaknesses that let an outsider overload a server. They concern all earlier versions. Until you upgrade, limit who can reach the gateway with its firewall.</li>
+<li><strong>Upgrade all exposed gateways and engines promptly.</strong> 2.3.7 updates the WebSocket library <code>ws</code> from 8.23.1 to 8.23.4. This closes four high-severity weaknesses, with which the other side of a connection can overload or crash an engine. Two are fixed since <code>ws</code> 8.23.2, the other two only since 8.23.4. Earlier versions of SutraFlow have all four. Until you upgrade, limit who can reach the gateway with its firewall.</li>
 <li><strong>Formulas</strong> also accept <code>if ... then ... else ...</code>. An older version cannot read this form. In a cluster, upgrade all engines before anyone uses it, and do not deploy such a Sutra to a server with an older version.</li>
 </ul>
 <p class="h">Upgrading to 2.3.6: strict formulas, smaller history</p>

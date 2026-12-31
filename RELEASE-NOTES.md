@@ -14,7 +14,7 @@ The Docker image is `ghcr.io/spinny007/sutraflow:2.3.7`, for amd64 and arm64, si
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-2.3.7 is a security update for WebSockets. It also lets people write conditions in words. **Upgrade soon when your gateway can be reached from the internet.**
+SutraFlow 2.3.7 updates the WebSocket library `ws` from 8.23.1 to 8.23.4, addressing four high-severity denial-of-service vulnerabilities. **Administrators should upgrade all exposed gateways and engines promptly.** 2.3.7 also lets people write conditions in words.
 
 ## In short
 
@@ -36,7 +36,8 @@ Upgrade from 2.1.0 or later: unpack 2.3.7 in a folder of its own and run `bin/su
 
 | Seen | Cause | Now |
 |---|---|---|
-| Someone outside could overload an engine through a WebSocket connection | Weaknesses in the library `ws` up to 8.23.3, published at the end of December 2026 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525). All earlier versions of SutraFlow have them | `ws` 8.23.4 |
+| The other side of a WebSocket connection could fill the memory of an engine, or crash its process | Two weaknesses in the library `ws`, fixed in 8.23.2: GHSA-rx28-c24h-x234 (CVE-2026-162253) and GHSA-w7p6-25gg-jppr (CVE-2026-162252). SutraFlow 2.3.6 has `ws` 8.23.1, and earlier versions have it or an older one | `ws` 8.23.4 |
+| The other side of a WebSocket connection could block an engine for seconds with many tiny pieces, or overload it with compressed messages | Two more weaknesses in `ws`, fixed only in 8.23.4: GHSA-25qv-j4h4-x525 (CVE-2026-162251) and GHSA-8862-65x6-997w (CVE-2026-162250) | `ws` 8.23.4 |
 | `npm audit` named four moderate weaknesses in the libraries that find the files of the web pages | `glob` 14.0.7, `minimatch` 11.0.10 and a part of it | `glob` 15.0.20 and `minimatch` 11.0.31 |
 | `if (...) then 'a' else 'b'` ended with *Unexpected "then"* | Only the form with brackets and commas was known | Both forms work |
 
