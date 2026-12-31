@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { CALL_HELP, F, parseJsonText, timeoutField, timeoutOf, when } from '../palettes/common.js';
+import { CALL_HELP, F, parseJsonText, timeoutField, timeoutOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { fileField } from './send-files.js';
@@ -173,15 +173,22 @@ export const slackActivities: Activity[] = [
       F('answerUrl', 'Answer to', 'text', '{{trigger.responseUrl}}', { tpl: true, ...when('op', 'answer button'), help: 'Comes with a press or a slash command. Empty = the one that started this Sutra. Slack takes up to 5 answers within 30 minutes.' }),
       F('answerAs', 'Show the answer', 'select', 'replace', { options: ['replace', 'person', 'channel'], optionLabels: { replace: 'In place of the message with the button', person: 'To the person only', channel: 'To the channel' }, ...when('op', 'answer button'), help: 'In place of the message: the buttons go away, so nobody presses twice.' }),
       F('threadTs', 'Answer in thread', 'text', '', { tpl: true, ...when('op', 'send message', 'send file'), help: 'The ts of the first message of the thread, such as {{trigger.ts}}. Empty = a new message.' }),
-      F('ts', 'Message (ts)', 'text', '{{trigger.ts}}', { tpl: true, ...when('op', ...TS), help: 'Slack names a message by its time. Sending gives it as ts.' }),
-      F('file', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', 'send file'), help: 'A file on the server.' }),
+      F('alsoChannel', 'Show it in the channel too', 'bool', false, { ...when('op', 'send message'), help: 'For an answer in a thread.' }),
+      F('unfurl', 'Show link previews', 'bool', false, when('op', 'send message')),
+      F('sender', 'Name shown', 'text', '', { tpl: true, group: 'More', ...when('op', 'send message'), help: 'Instead of the name of the app. Needs the scope chat:write.customize.' }),
+      F('senderIcon', 'Icon shown', 'text', '', { tpl: true, group: 'More', ...when('op', 'send message'), help: 'An emoji such as :tea:, or the https address of a picture. Needs the scope chat:write.customize.' }),
+      F('since', 'From', 'text', '', { tpl: true, ...when('op', 'read messages', 'read thread'), help: 'Messages after this time, such as 2026-12-31T09:00:00+05:30. Empty = all.' }),
+      F('until', 'To', 'text', '', { tpl: true, ...when('op', 'read messages', 'read thread'), help: 'Messages before this time. Empty = until now.' }),
+      must(F('ts', 'Message (ts)', 'text', '{{trigger.ts}}', { tpl: true, ...when('op', ...TS), help: 'Slack names a message by its time. Sending gives it as ts.' }), 'update message', 'delete message', 'add reaction', 'read thread'),
+      must(F('file', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', 'send file'), help: 'A file on the server.' }), 'send file'),
       F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'send file'), help: 'Empty = the name of the file.' }),
-      F('emoji', 'Emoji', 'text', 'white_check_mark', { tpl: true, ...when('op', 'add reaction') }),
-      F('email', 'Email', 'text', '', { tpl: true, ...when('op', 'find person') }),
+      must(F('emoji', 'Emoji', 'text', 'white_check_mark', { tpl: true, ...when('op', 'add reaction') }), 'add reaction'),
+      must(F('email', 'Email', 'text', '', { tpl: true, ...when('op', 'find person') }), 'find person'),
       F('types', 'Which', 'select', 'public_channel', { options: Object.keys(TYPES), optionLabels: TYPES, ...when('op', 'list channels'), help: 'Private ones are listed only when the app is in them. Each kind needs a scope of its own.' }),
+      moreField('Slack', '{ "metadata": { "event_type": "order", "event_payload": { "id": "A-1001" } } }', when('op', 'send message', 'update message')),
       F('limit', 'At most', 'number', 50, { vars: true, ...when('op', 'read messages', 'read thread', 'list channels'), help: 'Up to 1,000. The newest messages are read.' }),
     ],
-    outputHint: { ...MESSAGE, count: 0, messages: [MESSAGE], channels: [{ id: '', name: '', kind: 'public', userId: '', private: false, member: true, topic: '', people: 0 }], fileId: '', name: '', id: '', email: '', url: '' },
+    outputHint: { sent: true, deleted: true, emoji: '', zone: '', size: 0, ...MESSAGE, count: 0, messages: [MESSAGE], channels: [{ id: '', name: '', kind: 'public', userId: '', private: false, member: true, topic: '', people: 0 }], fileId: '', name: '', id: '', email: '', url: '' },
     designCheck: cfg => (cfg.connection ? [] : ['Choose the Slack connection']),
     execute: async c => {
       const r = requireResource(c.raw('connection'), 'slack', 'Slack connection'), s = slackClient(r, c.secret as Secret, c.signal), op = String(c.raw('op') || 'send message'), max = Math.min(1000, Math.max(1, Math.floor(Number(c.raw('limit'))) || 50));
@@ -205,9 +212,9 @@ export const slackActivities: Activity[] = [
       if (op === 'send message') {
         const t = message(), b = withButtons(blocks(), t); if (!t.trim() && !('blocks' in b)) throw new Error('The message is empty');
         const json = { ...(t.trim() ? { text: t } : {}), ...b, ...(thread ? { thread_ts: thread } : {}) };
-        if (!s.bot) { await s.hook(json); return { out: { ...shape({ text: t, thread_ts: thread }, ''), sent: true }, note: 'Message sent' }; }
+        if (!s.bot) { await s.hook(withMore({ ...json, ...((c.raw('unfurl') === true || c.raw('unfurl') === 'true') ? { unfurl_links: true } : {}) }, moreOf(c))); return { out: { ...shape({ text: t, thread_ts: thread }, ''), sent: true }, note: 'Message sent' }; }
         // Slack takes the name of a public channel as it is; only a person has to be looked up.
-        const w = needTo(), m = await s.tell('chat.postMessage', { channel: w.includes('@') && !w.startsWith('#') ? await s.channelId(w) : w, ...json, unfurl_links: false });
+        const icon = text(c, 'senderIcon').trim(), w = needTo(), m = await s.tell('chat.postMessage', withMore({ channel: w.includes('@') && !w.startsWith('#') ? await s.channelId(w) : w, ...json, unfurl_links: (c.raw('unfurl') === true || c.raw('unfurl') === 'true'), ...(thread && (c.raw('alsoChannel') === true || c.raw('alsoChannel') === 'true') ? { reply_broadcast: true } : {}), ...(text(c, 'sender').trim() ? { username: text(c, 'sender').trim() } : {}), ...(icon ? { [icon.startsWith('https://') ? 'icon_url' : 'icon_emoji']: icon } : {}) }, moreOf(c)));
         return { out: { ...shape({ ...m.message, ts: m.ts }, m.channel), sent: true }, note: 'Message sent' };
       }
       if (op === 'list channels') { const l = (await s.all('conversations.list', 'channels', { types: TYPES[c.raw('types')] ? c.raw('types') : 'public_channel', exclude_archived: true }, max)).map(x => ({ id: x.id, name: x.name || '', kind: x.is_im ? 'direct' : x.is_mpim ? 'group' : x.is_private ? 'private' : 'public', userId: x.user || '', private: !!x.is_private, member: !!x.is_member || !!x.is_im || !!x.is_mpim, topic: unescape(x.topic?.value), people: x.num_members || 0 })); return { out: { count: l.length, channels: l } }; }
@@ -217,14 +224,15 @@ export const slackActivities: Activity[] = [
         const f = await s.upload(text(c, 'file'), text(c, 'title').trim()), t = message().trim(), a = await s.tell('files.completeUploadExternal', { files: [{ id: f.id, title: f.title }], channel_id: id, ...(t ? { initial_comment: t } : {}), ...(thread ? { thread_ts: thread } : {}) });
         return { out: { fileId: f.id, name: f.name, size: f.size, channel: id, url: a.files?.[0]?.permalink || '' }, note: `${f.name} sent` };
       }
-      if (op === 'update message') { const t = message(), m = await s.tell('chat.update', { channel: id, ts: ts(), text: t, ...withButtons(blocks(), t) }); return { out: shape({ ...m.message, ts: m.ts, text: m.text ?? t }, id), note: 'Message changed' }; }
+      if (op === 'update message') { const t = message(), m = await s.tell('chat.update', withMore({ channel: id, ts: ts(), text: t, ...withButtons(blocks(), t) }, moreOf(c))); return { out: shape({ ...m.message, ts: m.ts, text: m.text ?? t }, id), note: 'Message changed' }; }
       if (op === 'delete message') { const t = ts(); await s.tell('chat.delete', { channel: id, ts: t }); return { out: { ts: t, channel: id, deleted: true } }; }
       if (op === 'add reaction') {
-        const t = ts(), name = text(c, 'emoji').trim().replace(/^:|:$/g, '');
+        const t = ts(), name = text(c, 'emoji').trim().replace(/^:|:$/g, ''); if (!name) throw new Error('Emoji is not set');
         try { await s.tell('reactions.add', { channel: id, timestamp: t, name }); } catch (e: any) { if (e.code !== 'already_reacted') throw e; }
         return { out: { ts: t, channel: id, emoji: name } };
       }
-      const got = op === 'read thread' ? await s.all('conversations.replies', 'messages', { channel: id, ts: ts() }, max) : op === 'read messages' ? (await s.all('conversations.history', 'messages', { channel: id }, max)).reverse() : null;
+      const secs = (k: string, label: string) => { const v = text(c, k).trim(); if (!v) return ''; const n = Date.parse(v); if (!Number.isFinite(n)) throw new Error(`${label} is not a date and time: "${v.slice(0, 40)}"`); return (n / 1000).toFixed(6); }, oldest = secs('since', 'From'), latest = secs('until', 'To'), span = { ...(oldest ? { oldest } : {}), ...(latest ? { latest } : {}) };
+      const got = op === 'read thread' ? await s.all('conversations.replies', 'messages', { channel: id, ts: ts(), ...span }, max) : op === 'read messages' ? (await s.all('conversations.history', 'messages', { channel: id, ...span }, max)).reverse() : null;
       if (!got) throw new Error(`Unknown operation: ${op}`);
       return { out: { count: got.length, channel: id, messages: got.map(m => shape(m, id)) } };
     },
@@ -248,7 +256,7 @@ export const slackActivities: Activity[] = [
       F('pollSeconds', 'Check every (seconds)', 'number', 20, { ...when('arrive', 'interval'), help: 'At least 5. All triggers of one Slack app together may ask about 50 times a minute.' }),
       F('testEvent', 'Test event (JSON)', 'code', JSON.stringify({ ts: '1798279200.000100', threadTs: '', channel: 'C0123456789', text: '!status A-1001', command: 'status', args: 'A-1001', userId: 'U0123456789', user: 'Meera', bot: false, at: '2026-12-26T10:00:00.000Z', replies: 0, files: [] }, null, 2)),
     ],
-    outputHint: { ...MESSAGE, user: '', command: '', args: '', button: '', value: '', responseUrl: '' },
+    outputHint: { kind: '', ...MESSAGE, user: '', command: '', args: '', button: '', value: '', responseUrl: '' },
     designCheck: cfg => (cfg.connection ? [] : ['Choose the Slack connection (with a bot token)']),
     execute: c => { const e = c.input ?? JSON.parse(c.raw('testEvent') || '{}'); return { port: e.kind === 'button' || e.kind === 'slash' ? e.kind : e.command ? 'command' : 'message', out: e }; },
   },

@@ -68,7 +68,7 @@ function sample(id: string, values: Record<string, string> = {}, n = '') {
   const p = projects.getProject(pid)!;
   projects.saveProject({ ...p, config: { ...p.config, variables: p.config.variables.map((v: any) => (v.name in values ? { ...v, value: values[v.name] } : v)) } });
   for (const r of listResources(undefined, pid)) {
-    const more: Record<string, any> = { telegram: { apiBase: base, chatId: '1' }, oauthApp: { apiBase: base }, wordpress: { url: base, user: 'asha' }, joomla: { url: `${base}/joomla` }, aiProvider: { baseUrl: base, model: 'm' }, ntfy: { url: base }, outboundAuth: { username: 'ck_1' }, woocommerce: { url: base, key: 'ck_1' } }[r.kind] || {};
+    const more: Record<string, any> = { telegram: { apiBase: base, chatId: '1' }, oauthApp: { apiBase: base }, wordpress: { url: base, user: 'asha' }, joomla: { url: `${base}/joomla` }, aiProvider: { baseUrl: base, modelSelection: 'explicit', model: 'm' }, ntfy: { url: base }, outboundAuth: { username: 'ck_1' }, woocommerce: { url: base, key: 'ck_1' } }[r.kind] || {};
     // Each sample keeps its tables in a file of its own here, so the tests do not share rows.
     saveResource({ ...r, config: { ...r.config, ...more, ...(r.kind === 'database' ? { file: `sample_${id}${n}.sqlite` } : {}) } });
     if (r.kind === 'oauthApp') setSetting(`oauth:${r.id}`, { access: encrypt('tokenSECRET'), expiresAt: Date.now() + 86400000, connectedAt: new Date().toISOString() });

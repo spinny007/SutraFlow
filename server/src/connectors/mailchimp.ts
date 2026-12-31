@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { CALL_HELP, F, listOf, timeoutField, timeoutOf, when } from '../palettes/common.js';
+import { CALL_HELP, F, listOf, timeoutField, timeoutOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { ServiceLimit } from '../rates.js';
 import { kvToObject, requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
@@ -107,7 +107,7 @@ const run: Record<string, (c: ExecCtx, m: Client) => Promise<Json>> = {
     const fresh = !was || was.status === 'archived', fields: Json = Object.fromEntries(Object.entries({ FNAME: text(c, 'firstName'), LNAME: text(c, 'lastName'), ...kvToObject(c.raw('fields'), v => c.resolve(v)) }).filter(([, v]) => v !== '' && v !== null && v !== undefined));
     // Who has unsubscribed stays so, unless the step says that they asked again; then they confirm it themselves.
     const again = was?.status === 'unsubscribed' && c.raw('again') === true;
-    const a = await m.call('PUT', `/lists/${list}/members/${hashOf(email)}`, { json: { email_address: email, status_if_new: first, ...(fresh ? { status: first } : again ? { status: 'pending' } : {}), ...(Object.keys(fields).length ? { merge_fields: fields } : {}), ...(text(c, 'language') ? { language: text(c, 'language') } : {}) } });
+    const a = await m.call('PUT', `/lists/${list}/members/${hashOf(email)}`, { json: withMore({ email_address: email, status_if_new: first, ...(c.raw('vip') ? { vip: c.raw('vip') === 'yes' } : {}), ...(fresh ? { status: first } : again ? { status: 'pending' } : {}), ...(Object.keys(fields).length ? { merge_fields: fields } : {}), ...(text(c, 'language') ? { language: text(c, 'language') } : {}) }, moreOf(c, 'moreFields', 'Other contact details'), ['status', 'status_if_new', 'email_address'], 'Other contact details') });
     // Mailchimp answers 200 and keeps the old values when another field of the contact is not valid (seen 12/2026).
     const plain = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).trim().toLowerCase();
     const notSaved = Object.keys(fields).filter(k => plain(a.merge_fields?.[k]) === plain(was?.merge_fields?.[k]) && plain(a.merge_fields?.[k]) !== plain(fields[k]));
@@ -177,12 +177,14 @@ export const mailchimpActivities: Activity[] = [
     desc: 'Works with the contacts of a Mailchimp audience: adds, changes, finds, lists and unsubscribes them, and sets their tags. It never sends a campaign and never deletes a contact.',
     fields: [
       conn, F('op', 'Operation', 'select', 'save', { options: Object.keys(OPS), optionLabels: OPS }),
-      F('email', 'Email', 'text', '{{input.email}}', { tpl: true, ...when('op', ...ONE) }),
+      must(F('email', 'Email', 'text', '{{input.email}}', { tpl: true, ...when('op', ...ONE) }), 'save', 'get', 'unsubscribe', 'tags'),
       F('newStatus', 'A new contact is', 'select', 'pending', { options: ['pending', 'subscribed', 'transactional', 'unsubscribed'], optionLabels: { pending: 'Asked to confirm', subscribed: 'Subscribed at once', transactional: 'Not subscribed', unsubscribed: 'Unsubscribed' }, ...when('op', 'save'), help: 'Asked to confirm: Mailchimp sends an email, and the person joins with a click. Subscribed at once is only for people who have already agreed, and you can show when.' }),
       F('again', 'Ask again after unsubscribing', 'bool', false, { ...when('op', 'save'), help: 'Only when the person has just asked for your emails again. Mailchimp sends the email to confirm.' }),
       F('firstName', 'First name', 'text', '', { tpl: true, ...when('op', 'save'), help: 'Empty = unchanged.' }), F('lastName', 'Last name', 'text', '', { tpl: true, ...when('op', 'save'), help: 'Empty = unchanged.' }),
       F('fields', 'More fields', 'kv', [], { ...when('op', 'save'), help: 'The merge tag in Mailchimp, such as PHONE or CITY, and its value. Empty values change nothing.' }),
       F('language', 'Language', 'text', '', { tpl: true, ...when('op', 'save'), help: 'Such as en or hi. Empty = unchanged.' }),
+      F('vip', 'VIP', 'select', '', { options: ['', 'yes', 'no'], optionLabels: { '': 'As it is', yes: 'Yes', no: 'No' }, ...when('op', 'save') }),
+      moreField('Mailchimp', '{ "location": { "latitude": 18.52, "longitude": 73.85 } }', { label: 'Other contact details (JSON)', ...when('op', 'save') }),
       F('tags', 'Tags to add', 'text', '', { tpl: true, ...when('op', 'save', 'tags'), help: 'Comma separated. A new tag is created.' }), F('removeTags', 'Tags to remove', 'text', '', { tpl: true, ...when('op', 'tags') }),
       F('status', 'Status', 'select', 'subscribed', { options: ['any', ...STATUS], optionLabels: { any: 'Any', ...STATUS_LABELS }, ...when('op', 'list') }), F('since', 'Changed since', 'text', '', { tpl: true, ...when('op', 'list'), help: 'Such as 2026-12-01T00:00:00Z. Empty = all, the last changed first.' }), F('limit', 'At most', 'number', 100, { vars: true, ...when('op', 'list'), help: 'Up to 50,000.' }),
       F('audience', 'Audience ID', 'text', '', { tpl: true, ...when('op', ...ONE, 'list'), help: 'Empty = the audience of the connection.' }),

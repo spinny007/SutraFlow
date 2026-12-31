@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import type { Activity } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { effectiveResource, requireResource, type Resource } from '../resources.js';
 import { httpCall, type HttpResult } from '../security/outbound.js';
 import { LINKEDIN_API, linkedinHeaders, linkedinVersion } from './linkedin-version.js';
@@ -221,25 +221,27 @@ export const linkedinActivities: Activity[] = [
       F('op', 'Operation', 'select', 'post text', { options: [...PUBLISH, 'edit post', 'delete post', 'page posts', 'list comments', 'comment on post', 'reply to comment', 'delete comment', 'page statistics'] }),
       F('as', 'As', 'select', 'person', { options: ['person', 'company page'], ...when('op', ...PUBLISH, 'comment on post', 'reply to comment', 'delete comment'), help: 'company page needs LinkedIn\'s Community Management API, which LinkedIn grants to registered organisations.' }),
       F('pageId', 'Page', 'text', '', { choices: 'pages', showIfAny: [{ k: 'as', in: ['company page'] }, { k: 'op', in: ['page posts', 'page statistics'] }], help: 'Choose the page, or enter its number from the address of the admin view (linkedin.com/company/12345/admin) or a variable.' }),
-      F('postId', 'Post id', 'text', '{{trigger.postId}}', { tpl: true, ...when('op', 'edit post', 'delete post', 'list comments', 'comment on post'), help: 'urn:li:share:..., from the step that posted it, or the address of the post.' }),
-      F('commentId', 'Comment id', 'text', '{{trigger.commentId}}', { tpl: true, ...when('op', 'reply to comment', 'delete comment') }),
-      F('text', 'Text', 'textarea', '', { tpl: true, ...when('op', ...PUBLISH, 'edit post', 'comment on post', 'reply to comment'), help: 'Up to 3000 characters in a post and 1250 in a comment. #word becomes a hashtag. A mention in a post: @[Name](urn:li:organization:12345).' }),
-      F('link', 'Link', 'text', '', { tpl: true, ...when('op', 'post link') }),
-      F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'post link', 'post video', 'post document'), help: 'LinkedIn does not read the title and picture of a link by itself. A document needs a title.' }),
+      must(F('postId', 'Post id', 'text', '{{trigger.postId}}', { tpl: true, ...when('op', 'edit post', 'delete post', 'list comments', 'comment on post'), help: 'urn:li:share:..., from the step that posted it, or the address of the post.' }), 'edit post', 'delete post', 'list comments', 'comment on post'),
+      must(F('commentId', 'Comment id', 'text', '{{trigger.commentId}}', { tpl: true, ...when('op', 'reply to comment', 'delete comment') }), 'reply to comment', 'delete comment'),
+      must(F('text', 'Text', 'textarea', '', { tpl: true, ...when('op', ...PUBLISH, 'edit post', 'comment on post', 'reply to comment'), help: 'Up to 3000 characters in a post and 1250 in a comment. #word becomes a hashtag. A mention in a post: @[Name](urn:li:organization:12345).' }), 'post text', 'edit post', 'comment on post', 'reply to comment'),
+      must(F('link', 'Link', 'text', '', { tpl: true, ...when('op', 'post link') }), 'post link'),
+      must(F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'post link', 'post video', 'post document'), help: 'LinkedIn does not read the title and picture of a link by itself. A document needs a title.' }), 'post link', 'post document'),
       F('description', 'Description', 'text', '', { tpl: true, ...when('op', 'post link') }),
       F('thumbnail', 'Picture', 'text', '', { tpl: true, ...when('op', 'post link'), help: 'Optional: an image file on the server, shown with the link.' }),
-      F('images', 'Images', 'textarea', '{{input.path}}', { tpl: true, ...when('op', 'post images'), help: 'One to twenty files on the server, one per line: JPEG, PNG or GIF. For a description that screen readers read out, add it after a bar: C:\\media\\shop.jpg | The new shop.' }),
-      F('video', 'Video', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post video'), help: 'An MP4 file on the server, 3 seconds to 30 minutes. The step waits until LinkedIn has prepared it.' }),
-      F('document', 'Document', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post document'), help: 'A PDF, Word or PowerPoint file on the server, up to 100 MB and 300 pages.' }),
-      F('question', 'Question', 'text', '', { tpl: true, ...when('op', 'post poll'), help: 'Up to 140 characters.' }),
-      F('options', 'Answers', 'textarea', 'Yes\nNo', { tpl: true, ...when('op', 'post poll'), help: 'Two to four, one per line, up to 30 characters each. A poll cannot be changed afterwards.' }),
+      must(F('images', 'Images', 'textarea', '{{input.path}}', { tpl: true, ...when('op', 'post images'), help: 'One to twenty files on the server, one per line: JPEG, PNG or GIF. For a description that screen readers read out, add it after a bar: C:\\media\\shop.jpg | The new shop.' }), 'post images'),
+      must(F('video', 'Video', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post video'), help: 'An MP4 file on the server, 3 seconds to 30 minutes. The step waits until LinkedIn has prepared it.' }), 'post video'),
+      must(F('document', 'Document', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post document'), help: 'A PDF, Word or PowerPoint file on the server, up to 100 MB and 300 pages.' }), 'post document'),
+      must(F('question', 'Question', 'text', '', { tpl: true, ...when('op', 'post poll'), help: 'Up to 140 characters.' }), 'post poll'),
+      must(F('options', 'Answers', 'textarea', 'Yes\nNo', { tpl: true, ...when('op', 'post poll'), help: 'Two to four, one per line, up to 30 characters each. A poll cannot be changed afterwards.' }), 'post poll'),
       F('duration', 'Open for', 'select', '3 days', { options: Object.keys(DAYS), ...when('op', 'post poll') }),
       F('visibility', 'Who can see it', 'select', 'everyone', { options: ['everyone', 'connections'], ...when('op', ...PUBLISH), help: 'connections: only for a post as a person.' }),
+      F('noReshare', 'No reposts', 'bool', false, { ...when('op', ...PUBLISH), help: 'Others cannot repost it.' }),
+      moreField('LinkedIn Posts', '{ "contentLandingPage": "https://example.com", "contentCallToActionLabel": "LEARN_MORE" }', when('op', ...PUBLISH)),
       F('startDate', 'From', 'text', '', { tpl: true, ...when('op', 'page statistics'), help: 'Such as 2026-12-01. Empty = totals since the page began; else one line per day, for at most the last 12 months.' }),
       F('endDate', 'To', 'text', '', { tpl: true, ...when('op', 'page statistics'), help: 'Empty = until now.' }),
       F('limit', 'Up to', 'number', 25, { ...when('op', 'page posts', 'list comments'), help: 'At most 500.' }),
     ],
-    outputHint: { id: '', url: '', items: [{ id: '', text: '', url: '', createdAt: '' }], count: 0, followers: 0, totals: {}, rows: [{}] },
+    outputHint: { updated: true, deleted: true, answered: '', id: '', url: '', items: [{ id: '', text: '', url: '', createdAt: '', author: '', state: '', postId: '', parentId: '', fromId: '' }], count: 0, followers: 0, totals: {}, rows: [{}] },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the LinkedIn account']),
       ...((['page posts', 'page statistics'].includes(cfg.op) || (cfg.as === 'company page' && !['edit post', 'delete post', 'list comments'].includes(cfg.op))) && !String(cfg.pageId || '').trim() ? ['Page is not set'] : []),
@@ -324,11 +326,11 @@ export const linkedinActivities: Activity[] = [
       if (op === 'post video') content = { media: { id: await li.upload('video', author, s('video')), ...(s('title') ? { title: s('title') } : {}) } };
       if (op === 'post document') content = { media: { id: await li.upload('document', author, s('document')), title: s('title') } };
       if (poll) content = { poll: { ...poll, settings: { duration: DAYS[String(c.raw('duration'))] || 'THREE_DAYS' } } };
-      const a = await li.call(op, 'rest/posts', { method: 'POST', json: {
+      const a = await li.call(op, 'rest/posts', { method: 'POST', json: withMore({
         author, commentary: linkedinText(words), visibility: closed ? 'CONNECTIONS' : 'PUBLIC',
         distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
-        ...(content ? { content } : {}), lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: false,
-      } });
+        ...(content ? { content } : {}), lifecycleState: 'PUBLISHED', isReshareDisabledByAuthor: (c.raw('noReshare') === true || c.raw('noReshare') === 'true'),
+      }, moreOf(c)) });
       const id = String(a.headers['x-restli-id'] || a.headers['x-linkedin-id'] || '');
       return { out: { id, url: id ? postUrl(id) : '' } };
     },

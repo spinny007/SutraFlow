@@ -249,7 +249,7 @@ test('refusals in plain words: sign-in, topic, address, and TLS with a private a
   assert.ok(!no.ok); assert.match(no.message, /username or password is not right|not authorized/); assert.ok(!no.message.includes('wrong-one'));
   assert.ok((await t({ url, user: 'line1', passwordSecret: 'MQTT_RIGHT' })).ok);
   assert.match((await t({ url: 'http://x' })).message, /must be mqtt:\/\//); assert.match((await t({ url: 'mqtt://a:b@x' })).message, /own settings/);
-  assert.match((await t({ url: 'mqtt://127.0.0.1:1', connectTimeoutMs: 3000 })).message, /ECONNREFUSED/);
+  assert.match((await t({ url: 'mqtt://127.0.0.1:1', connectTimeoutMs: 3000 })).message, /127\.0\.0\.1:1 cannot be reached \(connection refused/);
   const s = `mqtts://localhost:${(secure.address() as any).port}`;
   assert.match((await t({ url: s })).message, /certificate|self-signed/i); const ok = await t({ url: s, caPem: cert }); assert.ok(ok.ok, ok.message);
   const id = sutra({ connection: connection(), topics: ['private/x'] }); flows.deploy(id);

@@ -16,7 +16,7 @@
  * @end-sutra-file-overview */
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { CALL_HELP, F, timeoutField, timeoutOf, when } from '../palettes/common.js';
+import { CALL_HELP, F, timeoutField, timeoutOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { clientCredentialsToken, httpCall } from '../security/outbound.js';
 import { ServiceLimit } from '../rates.js';
@@ -80,10 +80,10 @@ const LOW = ['REFUND_FAILED_INSUFFICIENT_FUNDS', 'INSUFFICIENT_FUNDS'];
 const OPS: Record<string, (c: ExecCtx, w: Client) => Promise<{ port?: string; out: Json }>> = {
   link: async (c, w) => {
     const cur = currencyOf(c.v('currency')), n = toUnits(c.v('amount'), cur, 'Amount', digitsOf(cur)), ref = referenceOf(c, 'reference', 'Reference', 127), back = text(c, 'returnUrl'), cancel = text(c, 'cancelUrl') || back, brand = text(c, 'brand'); if (!n) throw new Error('Amount is 0');
-    const body = JSON.stringify({
+    const body = JSON.stringify(withMore({
       intent: 'CAPTURE', purchase_units: [{ amount: { currency_code: cur, value: value(n, cur) }, custom_id: ref, invoice_id: ref, ...(text(c, 'description') ? { description: text(c, 'description').slice(0, 127) } : {}) }],
       payment_source: { paypal: { experience_context: { user_action: 'PAY_NOW', shipping_preference: 'NO_SHIPPING', ...(brand ? { brand_name: brand.slice(0, 127) } : {}), ...(back ? { return_url: back, cancel_url: cancel } : {}) } } },
-    });
+    }, moreOf(c)));
     return { out: shapeOrder(await w.call('POST', '/v2/checkout/orders', body, { 'paypal-request-id': keyFor('order', body) }), w.mode) };
   },
   readLink: async (c, w) => { const o = shapeOrder(await w.call('GET', `/v2/checkout/orders/${idOf(c, 'orderId', 'Order ID')}`), w.mode); return { port: o.paid ? 'out' : 'notPaid', out: o }; },
@@ -138,14 +138,15 @@ export const paypalActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'link', { options: ['link', 'readLink', 'take', 'read', 'refund', 'readRefund', 'balance'], optionLabels: { link: 'Make a payment page', readLink: 'Read an order', take: 'Take the money of an order', read: 'Read a payment', refund: 'Give money back', readRefund: 'Read a refund', balance: 'Read the balance' }, help: 'With PayPal the customer first approves the order, and Take the money of an order then receives the payment. Reading and taking go on through notPaid when the money has not been received.' }),
-      F('amount', 'Amount', 'text', '', { tpl: true, ...when('op', 'link'), help: 'As people write it, for example 19.99.' }),
-      F('currency', 'Currency', 'text', 'USD', { tpl: true, ...when('op', 'link', 'take', 'refund', 'balance'), help: 'Three letters. A payment in another currency is refused. PayPal does not take INR.' }),
-      F('reference', 'Reference', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Your order or invoice number. PayPal takes the money for one reference only once.' }),
+      must(F('amount', 'Amount', 'text', '', { tpl: true, ...when('op', 'link'), help: 'As people write it, for example 19.99.' }), 'link'),
+      must(F('currency', 'Currency', 'text', 'USD', { tpl: true, ...when('op', 'link', 'take', 'refund', 'balance'), help: 'Three letters. A payment in another currency is refused. PayPal does not take INR.' }), 'link'),
+      must(F('reference', 'Reference', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Your order or invoice number. PayPal takes the money for one reference only once.' }), 'link'),
       F('description', 'Description', 'text', '', { tpl: true, ...when('op', 'link'), help: 'The customer sees it. At most 127 characters.' }), F('brand', 'Shop name on the page', 'text', '', { tpl: true, ...when('op', 'link') }),
       F('returnUrl', 'Return address', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Where the customer goes after the approval, such as the url of a Callback address step. It does not prove the approval: Take the money of an order asks PayPal.' }), F('cancelUrl', 'Address after cancelling', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Empty = the return address.' }),
-      F('orderId', 'Order ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readLink', 'take') }), F('paymentId', 'Payment ID', 'text', '{{input.paymentId}}', { tpl: true, ...when('op', 'read', 'refund'), help: 'The capture ID of PayPal, not the order ID.' }),
+      moreField('PayPal orders', '{ "payment_source": { "paypal": { "experience_context": { "locale": "en-IN" } } } }', { ...when('op', 'link'), help: 'Any other field of an order in the PayPal API, such as { "payment_source": { "paypal": { "experience_context": { "locale": "en-IN" } } } }.' }),
+      must(F('orderId', 'Order ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readLink', 'take') }), 'readLink', 'take'), must(F('paymentId', 'Payment ID', 'text', '{{input.paymentId}}', { tpl: true, ...when('op', 'read', 'refund'), help: 'The capture ID of PayPal, not the order ID.' }), 'read', 'refund'),
       F('expected', 'Expected amount', 'text', '', { tpl: true, ...when('op', 'take', 'refund'), help: 'Optional: the whole amount of the payment. If it differs, nothing is done.' }),
-      ...refundFields('refund'), F('note', 'Note for the customer', 'text', '', { tpl: true, ...when('op', 'refund') }), F('refundId', 'Refund ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readRefund') }),
+      ...refundFields('refund'), F('note', 'Note for the customer', 'text', '', { tpl: true, ...when('op', 'refund') }), must(F('refundId', 'Refund ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readRefund') }), 'readRefund'),
     ],
     outputHint: { ...RESULT, orderStatus: '', url: '', reference: '', description: '', paymentId: '', orderId: '', email: '', refused: false, error: '', existed: false, balance: 0, withheld: 0, balances: [{ currency: '', available: 0, withheld: 0 }], asOf: '', createdAt: '' },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the PayPal connection']), ...((cfg.op || 'link') === 'link' ? ['amount', 'reference'].filter(k => !String(cfg[k] ?? '').trim()).map(k => `${k === 'amount' ? 'Amount' : 'Reference'} is not set`) : []), ...refundCheck(cfg)],

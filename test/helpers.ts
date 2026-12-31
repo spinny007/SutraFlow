@@ -33,6 +33,7 @@ export function testEnv(base: number) {
   process.env.SUTRA_GATEWAY_HTTP_PORT = String(basePort);
   process.env.SUTRA_GATEWAY_HTTPS_PORT = String(basePort + 1);
   process.env.SUTRA_REPLY_TIMEOUT_MS = '15000';
+  if (process.env.SUTRA_FIELD_AUDIT) void import('./field-audit.js').then(x => x.watchFields());
   return { dir, http: `http://127.0.0.1:${basePort}`, https: `https://127.0.0.1:${basePort + 1}` };
 }
 

@@ -21,7 +21,7 @@ import { requireResource, type Resource } from '../resources.js';
 import { Agent } from 'undici';
 import { CERT_HELP, pemFrom } from './tls-files.js';
 import { httpCall } from '../security/outbound.js';
-import { F, listOf, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, listOf, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 
 /**
  * WordPress posts and pages, and Joomla articles: list, read, create and update them, upload images, set
@@ -199,8 +199,8 @@ export const cmsActivities: Activity[] = [
       wpConn,
       F('op', 'Operation', 'select', 'create', { options: ['list', 'get', 'create', 'update', 'upload image', 'replace image'], optionLabels: { list: 'List', get: 'Read one', create: 'Create', update: 'Update', 'upload image': 'Upload image', 'replace image': 'Replace image in text' } }),
       F('type', 'Type', 'select', 'post', { options: ['post', 'page'], ...when('op', 'list', 'get', 'create', 'update', 'replace image') }),
-      F('id', 'Post or page id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'get', 'update', 'replace image') }),
-      F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'When updating: empty = unchanged.' }),
+      must(F('id', 'Post or page id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'get', 'update', 'replace image') }), 'get', 'update', 'replace image'),
+      must(F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'When updating: empty = unchanged.' }), 'create'),
       F('content', 'Content (HTML)', 'textarea', '', { tpl: true, ...when('op', 'create', 'update'), help: 'When updating: empty = unchanged.' }),
       F('excerpt', 'Excerpt', 'textarea', '', { tpl: true, ...when('op', 'create', 'update') }),
       F('slug', 'Address name (slug)', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'Empty = made from the title.' }),
@@ -209,13 +209,19 @@ export const cmsActivities: Activity[] = [
       F('publishAt', 'Publish at', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'With publish: a date and time in the future, in the time zone of the site (2027-01-05T09:00:00), schedules it.' }),
       F('categories', 'Categories', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'Names or ids, comma separated. They must exist. Posts only.' }),
       F('tags', 'Tags', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'Names or ids, comma separated. New names are created. Posts only.' }),
-      F('oldImage', 'Image to replace', 'text', '', { tpl: true, ...when('op', 'replace image'), help: 'The address of the image in the text, or its file name such as old-shop.jpg.' }),
+      F('author', 'Author id', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'The number of a user of the site. Empty = the user of the connection.' }),
+      F('comments', 'Comments', 'select', '', { options: ['', 'open', 'closed'], optionLabels: { '': 'As the site has it', open: 'Allowed', closed: 'Off' }, ...when('op', 'create', 'update') }),
+      F('sticky', 'Keep at the top', 'bool', false, { ...when('op', 'create', 'update'), help: 'Posts only.' }),
+      F('parent', 'Under page id', 'text', '', { tpl: true, ...when('type', 'page'), help: 'Pages only: the page above this one.' }),
+      moreField('WordPress', '{ "template": "wide.php", "meta": { "source": "SutraFlow" } }', when('op', 'create', 'update')),
+      F('moreFilters', 'More filters (JSON)', 'code', '', { tpl: true, group: 'More', ...when('op', 'list'), help: 'Any other filter of the WordPress API, such as { "after": "2026-12-01T00:00:00", "categories": 4 }.' }),
+      must(F('oldImage', 'Image to replace', 'text', '', { tpl: true, ...when('op', 'replace image'), help: 'The address of the image in the text, or its file name such as old-shop.jpg.' }), 'replace image'),
       ...imageFields(['create', 'update', 'upload image', 'replace image'], true, 'When creating or updating, the image becomes the featured image.'),
       F('search', 'Search', 'text', '', { tpl: true, ...when('op', 'list') }),
       F('listStatus', 'With status', 'select', 'any', { options: ['any', 'publish', 'draft', 'pending', 'private', 'future'], ...when('op', 'list') }),
       F('limit', 'Up to', 'number', 20, { ...when('op', 'list'), help: 'At most 1000.' }),
     ],
-    outputHint: { id: 0, title: '', content: '', status: '', url: '', featuredImageId: 0, items: [{ id: 0, title: '', status: '', url: '' }], count: 0 },
+    outputHint: { categories: [0], tags: [0], excerpt: '', type: '', date: '', image: { id: 0, url: '', name: '', alt: '', type: '' }, id: 0, title: '', content: '', status: '', url: '', featuredImageId: 0, items: [{ id: 0, title: '', content: '', excerpt: '', status: '', type: '', url: '', date: '', categories: [0], tags: [0], featuredImageId: 0 }], count: 0 },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the WordPress site']),
       ...(cfg.op === 'create' && !String(cfg.title || '').trim() ? ['Title is not set'] : []),
@@ -245,7 +251,7 @@ export const cmsActivities: Activity[] = [
         const limit = Math.min(1000, Math.max(1, Number(c.raw('limit')) || 20)), items: any[] = [];
         for (let p = 1; items.length < limit; p++) {
           let got: any[];
-          try { got = await w.call('GET', route, { query: { context: 'edit', per_page: 100, page: p, search: text(c, 'search'), status: c.raw('listStatus') || 'any' } }); }
+          try { got = await w.call('GET', route, { query: withMore({ context: 'edit', per_page: 100, page: p, search: text(c, 'search'), status: c.raw('listStatus') || 'any' }, moreOf(c, 'moreFilters', 'More filters'), ['page', 'per_page', 'offset'], 'More filters') }); }
           // Past the last page WordPress answers 400, not an empty list.
           catch (e: any) { if (p > 1 && /\(400\)/.test(e.message)) break; throw e; }
           items.push(...got.map(shapePost));
@@ -273,7 +279,8 @@ export const cmsActivities: Activity[] = [
       if (create && !text(c, 'title').trim()) throw new Error('Title is not set');
       const cats = page ? [] : await terms('categories'), tags = page ? [] : await terms('tags'), at = text(c, 'publishAt').trim();
       const fields = Object.fromEntries(['title', 'content', 'excerpt', 'slug'].map(k => [k, text(c, k)]).filter(([, v]) => v !== ''));
-      const body: Record<string, unknown> = { ...fields, ...(status === 'leave as is' ? {} : { status: status === 'publish' && at ? 'future' : status }), ...(at ? { date: at } : {}), ...(cats.length ? { categories: cats } : {}), ...(tags.length ? { tags } : {}) };
+      const number = (k: string, label: string) => { const v = text(c, k).trim(); if (v && !/^\d+$/.test(v)) throw new Error(`${label} must be a number`); return v ? Number(v) : 0; }, author = number('author', 'Author id'), parent = page ? number('parent', 'Under page id') : 0;
+      const body: Record<string, unknown> = withMore({ ...fields, ...(author ? { author } : {}), ...(parent ? { parent } : {}), ...(c.raw('comments') ? { comment_status: c.raw('comments') } : {}), ...(!page && (c.raw('sticky') === true || c.raw('sticky') === 'true') ? { sticky: true } : {}), ...(status === 'leave as is' ? {} : { status: status === 'publish' && at ? 'future' : status }), ...(at ? { date: at } : {}), ...(cats.length ? { categories: cats } : {}), ...(tags.length ? { tags } : {}) }, moreOf(c), ['id', ...(image ? ['featured_media'] : [])]);
       const m = image ? await upload(image) : null;
       if (m) body.featured_media = m.id;
       if (!Object.keys(body).length) throw new Error('Nothing to change: fill at least one field');
@@ -286,8 +293,8 @@ export const cmsActivities: Activity[] = [
     fields: [
       joConn,
       F('op', 'Operation', 'select', 'create', { options: ['list', 'get', 'create', 'update', 'upload image', 'replace image'], optionLabels: { list: 'List articles', get: 'Read one', create: 'Create article', update: 'Update article', 'upload image': 'Upload image', 'replace image': 'Replace image in text' } }),
-      F('id', 'Article id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'get', 'update', 'replace image') }),
-      F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'When updating: empty = unchanged.' }),
+      must(F('id', 'Article id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'get', 'update', 'replace image') }), 'get', 'update', 'replace image'),
+      must(F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'When updating: empty = unchanged.' }), 'create'),
       F('alias', 'Alias', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'The article\'s name in its address. Empty = made from the title.' }),
       F('intro', 'Intro text (HTML)', 'textarea', '', { tpl: true, ...when('op', 'create', 'update'), help: 'When updating: empty = unchanged.' }),
       F('full', 'Rest of the text (HTML)', 'textarea', '', { tpl: true, ...when('op', 'create', 'update'), help: 'Shown after Read more. Optional.' }),
@@ -296,7 +303,12 @@ export const cmsActivities: Activity[] = [
       F('state', 'State', 'select', 'draft', { options: ['draft', 'published'], optionLabels: { draft: 'Unpublished (draft)', published: 'Published' }, ...when('op', 'create') }),
       F('newState', 'Set state', 'select', 'leave as is', { options: ['leave as is', 'draft', 'published', 'archived'], optionLabels: { draft: 'Unpublished (draft)', published: 'Published', archived: 'Archived' }, ...when('op', 'update') }),
       F('language', 'Language', 'text', '*', { tpl: true, ...when('op', 'create'), help: '* = all languages, or a code such as en-GB.' }),
-      F('oldImage', 'Image to replace', 'text', '', { tpl: true, ...when('op', 'replace image'), help: 'The address of the image in the text, or its file name such as old-shop.jpg.' }),
+      F('featured', 'Featured', 'select', '', { options: ['', 'yes', 'no'], optionLabels: { '': 'As it is', yes: 'Yes', no: 'No' }, ...when('op', 'create', 'update') }),
+      F('metaText', 'Description for search engines', 'textarea', '', { tpl: true, ...when('op', 'create', 'update') }),
+      F('publishFrom', 'Publish from', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'A date and time in UTC, such as 2027-01-05 09:00:00.' }),
+      F('publishUntil', 'Publish until', 'text', '', { tpl: true, ...when('op', 'create', 'update'), help: 'A date and time in UTC. Empty = without an end.' }),
+      moreField('Joomla articles', '{ "access": 2, "metakey": "tea, spices" }', when('op', 'create', 'update')),
+      must(F('oldImage', 'Image to replace', 'text', '', { tpl: true, ...when('op', 'replace image'), help: 'The address of the image in the text, or its file name such as old-shop.jpg.' }), 'replace image'),
       ...imageFields(['create', 'update', 'upload image', 'replace image'], true, 'When creating or updating, the image goes where Use image as says.'),
       F('imageUse', 'Use image as', 'select', 'intro and full', { options: ['intro and full', 'intro', 'full'], optionLabels: { 'intro and full': 'Intro and full article image', intro: 'Intro image', full: 'Full article image' }, ...when('op', 'create', 'update') }),
       F('imageFolder', 'Image folder', 'text', 'sutraflow', { tpl: true, ...when('imageFrom', 'server file', 'base64'), help: 'Folder under images on the site; made when missing. An image of the same name is kept, and the new one gets a number.' }),
@@ -304,7 +316,7 @@ export const cmsActivities: Activity[] = [
       F('listState', 'With state', 'select', 'any', { options: ['any', 'draft', 'published', 'archived'], ...when('op', 'list') }),
       F('limit', 'Up to', 'number', 20, { ...when('op', 'list'), help: 'At most 1000.' }),
     ],
-    outputHint: { id: 0, url: '', title: '', alias: '', intro: '', full: '', text: '', state: '', categoryId: 0, introImage: '', fullImage: '', publishedAt: '', items: [{ id: 0, url: '', title: '', state: '', publishedAt: '' }], count: 0 },
+    outputHint: { created: '', modified: '', language: '', image: { name: '', path: '', url: '', alt: '' }, id: 0, url: '', title: '', alias: '', intro: '', full: '', text: '', state: '', categoryId: 0, introImage: '', fullImage: '', publishedAt: '', items: [{ id: 0, url: '', title: '', alias: '', intro: '', full: '', text: '', state: '', categoryId: 0, introImage: '', fullImage: '', language: '', created: '', modified: '', publishedAt: '' }], count: 0 },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the Joomla site']),
       ...(cfg.op === 'create' && !String(cfg.title || '').trim() ? ['Title is not set'] : []),
@@ -374,10 +386,11 @@ export const cmsActivities: Activity[] = [
       if (create && !text(c, 'title').trim()) throw new Error('Title is not set');
       const cat = create ? text(c, 'category').trim() || 'Uncategorised' : text(c, 'newCategory').trim();
       const catid = cat ? await categoryId(cat) : 0;
-      const body: Record<string, any> = {
+      const body: Record<string, any> = withMore({
         ...Object.fromEntries([['title', 'title'], ['alias', 'alias'], ['intro', 'introtext'], ['full', 'fulltext']].map(([k, to]) => [to, text(c, k)]).filter(([, v]) => v !== '')),
         ...(state === 'leave as is' ? {} : { state: STATES[state] }), ...(catid ? { catid } : {}), ...(create ? { language: text(c, 'language').trim() || '*' } : {}),
-      };
+        ...(c.raw('featured') ? { featured: c.raw('featured') === 'yes' ? 1 : 0 } : {}), ...(text(c, 'metaText') ? { metadesc: text(c, 'metaText') } : {}), ...(text(c, 'publishFrom').trim() ? { publish_up: text(c, 'publishFrom').trim() } : {}), ...(text(c, 'publishUntil').trim() ? { publish_down: text(c, 'publishUntil').trim() } : {}),
+      }, moreOf(c), ['id', ...(image ? ['images'] : [])]);
       if (create) { body.introtext ??= ''; body.fulltext ??= ''; }
       const m = image ? await upload(image) : null;
       if (m) {

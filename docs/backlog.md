@@ -185,6 +185,28 @@ Three tiers, decided 11 November 2026. **Now** strengthens the platform; **Next*
   - **Wrong data gives an error, in new and existing functions and pipes.** The message names the function, the row, the column and the value. Found on 30 December 2026: `sum` leaves out a text without a word, a misspelled column gives 0, `sum('hello')` gives 0, `max(rows, 'Amount')`, `round('abc')` and `'abc' + 1` give NaN, and `[Amount > 5]` also takes a row with a text. Empty cells are skipped, as in Excel; whoever wants to skip wrong values says so in the formula.
   - **Before the change:** list the formulas of existing Sutras that would now stop with an error (read only, on every server), and explain the change in the upgrade chapter.
 - [x] **Clean up many runs, and really clear step data.** Done in 2.3.6. Raised 31 December 2026. *Step data in history* with *none* or *errors only* now clears every copy; *Clean up runs* and *Database size* are on the Engines page and in the command line.
+- [x] **All connectors: every field, required fields marked, and more settings.** Done after 2.3.7 (31 December 2026), for the next version, at the wish of the maintainer. The output of every connector lists the fields the service gives. A setting, also of a connection, that must be filled has the word *Required*. About 60 settings are new, and *More fields (JSON)* takes any other field of the service. The new settings are tested with stand-ins, not yet with the real services.
+- [x] **Fixes found on the way.** Done after 2.3.7 (31 December 2026), for the next version. For the Fixes table of the release notes:
+
+  | Seen | Cause | Now |
+  |---|---|---|
+  | Google Sheets *clear* without a range emptied the first sheet | An empty range counted as the whole sheet | The step stops and says that the range is not set |
+  | An empty file id, path, title, branch, emoji, date or chat message was sent to Google Drive, Dropbox, GitHub, SharePoint, YouTube, Slack or Twitch, and the answer was hard to understand | The step did not check the setting | It stops before it sends anything and names the setting |
+  | Dropbox listed only the first part of a long folder | The step did not ask for the rest | It reads to the end, up to *At most*, and `more` says whether there is more |
+  | The Ollama samples failed on a new server | They named a model that was not there | They take the first model that can answer |
+  | *Automatic* could choose a model that only makes embeddings | The first model of the list was taken | Such models are left out |
+  | A broker, server or database that cannot be reached gave only `AggregateError` | Node.js puts the reasons inside the error | The message gives the address and the reason |
+  | WooCommerce ignored `set_paid` for an order on hold | The shop does so for bank transfers | The help and the guide say to change the status to *processing* |
+
+  | The designer said that a setting is required although the step did not show it, such as *Video file* of YouTube | It looked only at the nearest condition of a setting | A setting counts only while it is shown |
+  | Two uploads of one server file to Google Drive at the same moment could make two files of one name | Only uploads from content waited for each other | Both wait, for each connection, folder and name, within one engine |
+  | With *Automatic*, a renamed embedding model of Ollama could be chosen | Only the name was looked at | What Ollama says about the model counts; the name only with an older Ollama |
+
+  From an audit on 31 December 2026, before the release: *More fields* only adds. It cannot replace a field that the step sets, checks or needs to find its work again, such as the id of a calendar event, the reference of a Shopify order, the page of a list or the status of a Mailchimp contact who has unsubscribed. *Mark as paid* of Shopify tells `paidNow`, `paidBefore` and `unclear` apart; `unclear` means that the order is paid and the answer was lost.
+
+  Note for the upgrade: a step *Update an order* of WooCommerce that already holds an address or a customer note in its settings now sends it.
+- [x] **WooCommerce: the fields of an address in the designer.** Done after 2.3.7 (31 December 2026), for the next version. `billing` and `shipping` can be opened and dragged, with the names of WooCommerce; nothing is renamed. An object whose fields nobody knows, such as `fields`, no longer gives the warning *absent from the known input schema*.
+- [x] **Shopify: Mark as paid.** Done after 2.3.7 (31 December 2026), for the next version. Only an order that waits for its payment; `paidNow`, `paidBefore` and `unclear` say how it went.
 - [ ] **Totals over all batches of a streamed file.** Raised 31 December 2026, for a later version. Today each batch has a total of its own, and the Sutra adds them up.
 - [x] **Pictures of a product: only the missing ones, replace, variations, one step at a time.** Done in 2.3.5. Raised 30 December 2026. For Shopify and WooCommerce, up to 250 pictures; after a lost answer the step never guesses.
 - [ ] **One journal of changes at outside services, for all connectors.** Raised 30 December 2026. What was sent, what came back and what is unclear, kept in one place instead of in each step.

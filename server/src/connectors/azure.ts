@@ -20,7 +20,7 @@ import { requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
-import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { inlineRunData, namedParameterErrors, namedParameterWarnings } from './db.js';
 
 /**
@@ -281,7 +281,7 @@ export const azureActivities: Activity[] = [
     desc: 'Runs an Azure Data Factory pipeline with parameters and, when asked, waits for it: Succeeded goes to out; Failed or Cancelled to failed, with the failing activities and their errors. Can rerun a failed run from the failed activity.',
     fields: [
       adfConn,
-      F('pipeline', 'Pipeline', 'text', 'CopySalesToLake', { tpl: true, help: 'The pipeline name as in the factory.' }),
+      must(F('pipeline', 'Pipeline', 'text', 'CopySalesToLake', { tpl: true, help: 'The pipeline name as in the factory.' })),
       F('parameters', 'Parameters', 'kv', [{ k: 'runDate', v: '{{input.date}}' }], { tpl: true, help: 'Pipeline parameters by name. Objects and lists are passed as JSON.' }),
       F('parametersJson', 'More parameters (JSON)', 'code', '', { tpl: true, help: 'Optional: a JSON object merged with the rows above, for nested values.' }),
       F('mode', 'Run', 'select', 'new run', { options: ['new run', 'rerun from the failed activity', 'rerun from an activity'], help: 'Reruns repeat an earlier run (its run id below) from where it failed, or from a named activity.' }),
@@ -291,7 +291,7 @@ export const azureActivities: Activity[] = [
       F('withActivities', 'Include activity runs', 'bool', true, { help: 'Each activity of the run with its status, duration, output and error.', ...when('wait', true) }),
     ],
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the data factory connection']), ...(String(cfg.pipeline || '').trim() ? [] : ['Give the pipeline name'])],
-    outputHint: { runId: '', pipeline: '', status: 'Succeeded', message: '', runStart: '', runEnd: '', durationMs: 0, parameters: {}, activities: [{ activity: '', type: '', status: '', durationMs: 0, error: '', output: {} }], failedActivities: [{ activity: '', error: '' }], monitorUrl: '' },
+    outputHint: { invokedBy: '', runId: '', pipeline: '', status: 'Succeeded', message: '', runStart: '', runEnd: '', durationMs: 0, parameters: {}, activities: [{ activity: '', type: '', status: '', start: '', end: '', durationMs: 0, error: '', errorCode: '', output: {} }], failedActivities: [{ activity: '', error: '' }], monitorUrl: '' },
     execute: async c => {
       const r = conn(c, 'azureDataFactory', 'Data factory');
       const adf = adfClient(r, secretOf(c), c.signal);
@@ -331,7 +331,7 @@ export const azureActivities: Activity[] = [
       F('cancelOnLimit', 'Cancel the run when the wait runs out', 'bool', false, when('op', 'wait for run')),
     ],
     designCheck: cfg => (cfg.connection ? [] : ['Choose the data factory connection']),
-    outputHint: { runId: '', status: '', runs: [{ runId: '', pipeline: '', status: '', runStart: '', durationMs: 0 }], activities: [{ activity: '', status: '', error: '' }], pipelines: [{ name: '', parameters: {} }], count: 0 },
+    outputHint: { pipeline: '', message: '', runStart: '', runEnd: '', durationMs: 0, parameters: {}, invokedBy: '', monitorUrl: '', trigger: '', runId: '', status: '', runs: [{ runId: '', pipeline: '', status: '', message: '', runStart: '', runEnd: '', durationMs: 0, parameters: {}, invokedBy: '' }], activities: [{ activity: '', type: '', status: '', start: '', end: '', durationMs: 0, error: '', errorCode: '', output: {} }], pipelines: [{ name: '', parameters: {}, folder: '' }], count: 0 },
     execute: async c => {
       const r = conn(c, 'azureDataFactory', 'Data factory');
       const adf = adfClient(r, secretOf(c), c.signal);
@@ -394,19 +394,20 @@ export const azureActivities: Activity[] = [
     fields: [
       dbxConn,
       F('what', 'Run', 'select', 'notebook', { options: ['notebook', 'job'] }),
-      F('jobId', 'Job id', 'text', '', { tpl: true, ...when('what', 'job'), help: 'Workflows > the job > Job ID.' }),
+      must(F('jobId', 'Job id', 'text', '', { tpl: true, ...when('what', 'job'), help: 'Workflows > the job > Job ID.' })),
       F('jobParams', 'Job parameters', 'kv', [], { tpl: true, ...when('what', 'job') }),
-      F('notebookPath', 'Notebook path', 'text', '/Workspace/Shared/sales/daily_totals', { tpl: true, ...when('what', 'notebook'), help: 'The notebook in the workspace (or Repos), without .py or .ipynb.' }),
+      must(F('notebookPath', 'Notebook path', 'text', '/Workspace/Shared/sales/daily_totals', { tpl: true, ...when('what', 'notebook'), help: 'The notebook in the workspace (or Repos), without .py or .ipynb.' })),
       F('notebookParams', 'Notebook parameters', 'kv', [{ k: 'run_date', v: '{{input.date}}' }], { tpl: true, ...when('what', 'notebook'), help: 'Read in the notebook with dbutils.widgets.get("run_date"). Values are text.' }),
       F('compute', 'Compute', 'select', 'existing cluster', { options: ['existing cluster', 'serverless', 'new job cluster'], ...when('what', 'notebook') }),
       F('clusterId', 'Cluster id', 'text', '', { tpl: true, ...when('compute', 'existing cluster'), help: 'Empty = the default cluster of the workspace connection.' }),
       F('sparkVersion', 'Runtime version', 'text', '15.4.x-scala2.12', when('compute', 'new job cluster')),
       F('nodeType', 'Node type', 'text', 'Standard_DS3_v2', when('compute', 'new job cluster')),
       F('workers', 'Workers', 'number', 1, when('compute', 'new job cluster')),
+      moreField('Databricks jobs', '{ "queue": { "enabled": true } }', { help: 'Any other field of Run now (job) or Submit run (notebook) in the Databricks API, such as { "queue": { "enabled": true } }.' }),
       ...waitFields(120),
     ],
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Databricks workspace']), ...((cfg.what || 'notebook') === 'job' ? (String(cfg.jobId || '').trim() ? [] : ['Give the job id']) : (String(cfg.notebookPath || '').trim() ? [] : ['Give the notebook path']))],
-    outputHint: { runId: 0, runPageUrl: '', state: '', result: null, error: '', errorTrace: '', durationMs: 0, tasks: [{ task: '', runId: 0, state: '', result: null, error: '' }] },
+    outputHint: { message: '', runId: 0, runPageUrl: '', state: '', result: null, error: '', errorTrace: '', durationMs: 0, tasks: [{ task: '', runId: 0, state: '', result: null, error: '', errorTrace: '' }] },
     execute: async c => {
       const r = conn(c, 'databricks', 'Databricks workspace');
       const dbx = dbxClient(r, secretOf(c), c.signal);
@@ -415,7 +416,7 @@ export const azureActivities: Activity[] = [
       if (c.raw('what') === 'job') {
         const jobId = Number(String(c.v('jobId') || '').trim());
         if (!jobId) throw new Error('Job id is not set');
-        runId = (await dbx.call('POST', '/api/2.1/jobs/run-now', { job_id: jobId, ...(Object.keys(params).length ? { job_parameters: params } : {}) })).run_id;
+        runId = (await dbx.call('POST', '/api/2.1/jobs/run-now', withMore({ job_id: jobId, ...(Object.keys(params).length ? { job_parameters: params } : {}) }, moreOf(c)))).run_id;
       } else {
         const nb = String(c.v('notebookPath') || '').trim();
         if (!nb) throw new Error('Notebook path is not set');
@@ -426,7 +427,7 @@ export const azureActivities: Activity[] = [
           if (!cid) throw new Error('No cluster: give a cluster id here or a default cluster on the workspace connection');
           task.existing_cluster_id = cid;
         } else if (compute === 'new job cluster') task.new_cluster = { spark_version: c.raw('sparkVersion'), node_type_id: c.raw('nodeType'), num_workers: Number(c.raw('workers')) || 1 };
-        runId = (await dbx.call('POST', '/api/2.1/jobs/runs/submit', { run_name: `SutraFlow ${c.node.name}`, tasks: [task] })).run_id;
+        runId = (await dbx.call('POST', '/api/2.1/jobs/runs/submit', withMore({ run_name: `SutraFlow ${c.node.name}`, tasks: [task] }, moreOf(c)))).run_id;
       }
       c.log('info', `Databricks run ${runId} started`);
       if (c.raw('wait') === false) return { out: { runId, state: 'PENDING' } };
@@ -454,7 +455,7 @@ export const azureActivities: Activity[] = [
       F('waitMinutes', 'Wait at most (minutes)', 'number', 30),
     ],
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Databricks workspace']), ...(String(cfg.code || '').trim() ? [] : ['Write the code to run'])],
-    outputHint: { resultType: 'text', text: '', columns: [''], rows: [{}], count: 0, clusterId: '' },
+    outputHint: { truncated: false, resultType: 'text', text: '', columns: [''], rows: [{}], count: 0, clusterId: '' },
     execute: async c => {
       const r = conn(c, 'databricks', 'Databricks workspace');
       const dbx = dbxClient(r, secretOf(c), c.signal);

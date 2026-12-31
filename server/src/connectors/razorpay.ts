@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { CALL_HELP, F, timeoutField, timeoutOf, when } from '../palettes/common.js';
+import { CALL_HELP, F, timeoutField, timeoutOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { ServiceLimit } from '../rates.js';
@@ -88,10 +88,10 @@ const OPS: Record<string, (c: ExecCtx, w: Client) => Promise<{ port?: string; ou
     if (hours && (hours < 0.5 || hours > 4300)) throw new Error('Link works for (hours) must be from 0.5 to 4300');
     if (/email|both/.test(send) && !email) throw new Error('Email is empty, but Razorpay should send the link by email'); if (/sms|both/.test(send) && !phone) throw new Error('Phone is empty, but Razorpay should send the link by SMS');
     try {
-      const l = await w.call('POST', 'payment_links', {
+      const l = await w.call('POST', 'payment_links', withMore({
         amount, currency: cur, reference_id: ref, description: text(c, 'description').slice(0, 2048), ...(name || email || phone ? { customer: { ...(name ? { name } : {}), ...(email ? { email } : {}), ...(phone ? { contact: phone } : {}) } } : {}),
         notify: { sms: /sms|both/.test(send), email: /email|both/.test(send) }, reminder_enable: c.raw('remind') === true, notes: { reference: ref }, ...(hours ? { expire_by: Math.floor(Date.now() / 1000 + hours * 3600) } : {}), ...(back ? { callback_url: back, callback_method: 'get' } : {}),
-      });
+      }, moreOf(c)));
       return { out: { ...shapeLink(l, w.mode), existed: false } };
     } catch (e) { if (e instanceof RazorpayError && e.status === 400) { const l = await (/already exists/i.test(e.message) ? findLink : byReference)(w, ref); if (l) return again(l); } throw e; }
   },
@@ -151,22 +151,23 @@ export const razorpayActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'link', { options: Object.keys(OPS), optionLabels: { link: 'Make a payment link', readLink: 'Read a payment link', cancelLink: 'Cancel a payment link', read: 'Read a payment', take: 'Take an authorised payment', refund: 'Give money back', readRefund: 'Read a refund', balance: 'Read the balance' }, help: 'Read a payment link, Read a payment and Take an authorised payment go on through notPaid when the money has not been received.' }),
-      F('amount', 'Amount', 'text', '', { tpl: true, ...when('op', 'link'), help: 'As people write it, for example 499.00. The step converts it to paise.' }),
-      F('currency', 'Currency', 'text', 'INR', { tpl: true, ...when('op', 'link', 'take', 'refund'), help: 'Three letters. A payment in another currency is refused.' }),
-      F('reference', 'Reference', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Your order number, at most 40 characters. The same reference gives the same link again, never a second one.' }),
+      must(F('amount', 'Amount', 'text', '', { tpl: true, ...when('op', 'link'), help: 'As people write it, for example 499.00. The step converts it to paise.' }), 'link'),
+      must(F('currency', 'Currency', 'text', 'INR', { tpl: true, ...when('op', 'link', 'take', 'refund'), help: 'Three letters. A payment in another currency is refused.' }), 'link'),
+      must(F('reference', 'Reference', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Your order number, at most 40 characters. The same reference gives the same link again, never a second one.' }), 'link'),
       F('description', 'Description', 'text', '', { tpl: true, ...when('op', 'link'), help: 'The customer sees it on the payment page.' }),
       F('name', 'Customer', 'text', '', { tpl: true, ...when('op', 'link') }), F('email', 'Email', 'text', '', { tpl: true, ...when('op', 'link') }), F('phone', 'Phone', 'text', '', { tpl: true, ...when('op', 'link'), help: 'With the country code, for example +919812345678.' }),
       F('send', 'Razorpay sends the link', 'select', 'no', { options: ['no', 'email', 'sms', 'both'], optionLabels: { no: 'No, the Sutra sends it', email: 'By email', sms: 'By SMS', both: 'By email and SMS' }, ...when('op', 'link') }),
       F('remind', 'Reminders by Razorpay', 'bool', false, when('op', 'link')),
       F('validHours', 'Link works for (hours)', 'number', 24, { tpl: true, ...when('op', 'link'), help: 'At least half an hour. 0 = six months, the limit of Razorpay.' }),
       F('returnUrl', 'Return address', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Optional: where the customer goes after the payment, such as the url of a Callback address step. Always read the payment link afterwards, because this address alone does not prove a payment.' }),
-      F('linkId', 'Payment link', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readLink', 'cancelLink'), help: 'Its ID (plink_...) or your reference.' }),
-      F('paymentId', 'Payment ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'read', 'take', 'refund'), help: 'Begins with pay_.' }),
+      moreField('Razorpay payment links', '{ "accept_partial": true, "first_min_partial_amount": 10000 }', { ...when('op', 'link'), help: 'Any other field of a payment link in the Razorpay API, such as { "accept_partial": true, "first_min_partial_amount": 10000 }.' }),
+      must(F('linkId', 'Payment link', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readLink', 'cancelLink'), help: 'Its ID (plink_...) or your reference.' }), 'readLink', 'cancelLink'),
+      must(F('paymentId', 'Payment ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'read', 'take', 'refund'), help: 'Begins with pay_.' }), 'read', 'take', 'refund'),
       F('expected', 'Expected amount', 'text', '', { tpl: true, ...when('op', 'take', 'refund'), help: 'Optional: the whole amount of the payment. If it differs, nothing is done.' }),
       ...refundFields('refund'),
-      F('refundId', 'Refund ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readRefund'), help: 'Begins with rfnd_.' }),
+      must(F('refundId', 'Refund ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'readRefund'), help: 'Begins with rfnd_.' }), 'readRefund'),
     ],
-    outputHint: { ...RESULT, url: '', reference: '', amountPaid: 0, paymentId: '', refunded: 0, method: '', orderId: '', email: '', phone: '', description: '', notes: {}, error: '', existed: false, balance: 0, refundCredits: 0, expiresAt: '', createdAt: '' },
+    outputHint: { data: {}, ...RESULT, url: '', reference: '', amountPaid: 0, paymentId: '', refunded: 0, method: '', orderId: '', email: '', phone: '', description: '', notes: {}, error: '', existed: false, balance: 0, refundCredits: 0, expiresAt: '', createdAt: '' },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Razorpay connection']), ...((cfg.op || 'link') === 'link' ? ['amount', 'reference'].filter(k => !String(cfg[k] ?? '').trim()).map(k => `${k === 'amount' ? 'Amount' : 'Reference'} is not set`) : []), ...refundCheck(cfg)],
     execute: async c => {
       const w = razorpayClient(requireResource(c.raw('connection'), 'razorpay', 'Razorpay connection'), (n, what) => c.secret(n, what), c.signal), op = String(c.raw('op') || 'link');
@@ -185,7 +186,7 @@ export const razorpayActivities: Activity[] = [
       F('onLink', 'Payment links', 'bool', false, { help: 'Events payment_link.paid, partially_paid, expired and cancelled; status tells which. A paid link also starts the output for payments received.' }),
       F('testEvent', 'Test event (JSON)', 'code', JSON.stringify(TEST, null, 2)),
     ],
-    outputHint: { event: '', ...RESULT, refunded: 0, method: '', orderId: '', email: '', phone: '', description: '', notes: {}, error: '', url: '', reference: '', amountPaid: 0, paymentId: '', createdAt: '' },
+    outputHint: { expiresAt: '', data: {}, event: '', ...RESULT, refunded: 0, method: '', orderId: '', email: '', phone: '', description: '', notes: {}, error: '', url: '', reference: '', amountPaid: 0, paymentId: '', createdAt: '' },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Razorpay connection']), ...(String(cfg.path ?? 'razorpay').trim() ? [] : ['Path on the gateway is not set']), ...(cfg.onPaid === false && !['onFailed', 'onAuthorised', 'onRefund', 'onLink'].some(k => cfg[k] === true) ? ['Choose what starts the Sutra'] : [])],
     execute: c => { const e = c.input ?? JSON.parse(c.raw('testEvent') || '{}'); return { port: ['failed', 'authorised', 'refunded', 'refundFailed', 'link'].includes(e.event) ? e.event : 'paid', out: e }; },
   },

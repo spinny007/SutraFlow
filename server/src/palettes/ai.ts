@@ -50,7 +50,7 @@ async function askJson(c: ExecCtx, system: string, prompt: string, effort: strin
 const sum = (a: number | null, b: number | null) => (a == null || b == null ? null : a + b);
 
 /** The details every AI activity returns, shown in the Output tab before a run. */
-const AI = { ai: { provider: '', engine: '', model: '', inputTokens: 0, outputTokens: 0, totalTokens: 0, ms: 0 } };
+const AI = { ai: { provider: '', engine: '', model: '', inputTokens: 0, outputTokens: 0, totalTokens: 0, ms: 0, costUsd: 0 } };
 
 /** The JSON object in a reply: the whole text, a fenced block, or the first balanced {...}; undefined when none. */
 function jsonFrom(text: string): any {
@@ -144,7 +144,7 @@ export const aiActivities: Activity[] = [
     ports: cfg => [...listOf(cfg.labels), 'other'],
     desc: 'The AI picks one label for the text. Each label is an output branch.',
     fields: [provider, F('text', 'Text', 'textarea', '{{input}}', { tpl: true }), F('labels', 'Labels (comma separated)', 'text', 'refund, complaint, question', { ports: true }), F('guidance', 'Guidance', 'textarea', '', { vars: true }), effort],
-    outputHint: { label: '', confidence: 0, reason: '', ...AI },
+    outputHint: { input: null, label: '', confidence: 0, reason: '', ...AI },
     execute: async c => {
       const labels = listOf(c.raw('labels'));
       if (!labels.length) throw new Error('Add at least one label');
@@ -250,7 +250,7 @@ export const aiActivities: Activity[] = [
       F('aspects', 'Also rate', 'text', '', { help: 'Optional, comma separated, for example delivery, price, support.' }),
       effort,
     ],
-    outputHint: { sentiment: 'neutral', score: 0, emotions: [''], aspects: {}, reason: '', ...AI },
+    outputHint: { input: null, sentiment: 'neutral', score: 0, emotions: [''], aspects: {}, reason: '', ...AI },
     execute: async c => {
       const aspects = listOf(c.raw('aspects'));
       const r = await askJson(c, 'You rate sentiment for an integration Sutra. Reply with JSON only.',

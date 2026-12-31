@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Activity } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, moreField, moreOf, withMore, join, refuse, must } from '../palettes/common.js';
 import { apiCall, streamCall } from './oauth.js';
 import { sendFile } from './google-transfer.js';
 import { call, conn } from './saas.js';
@@ -56,18 +56,20 @@ export const youtubeActivities: Activity[] = [
       conn('Scopes: .../auth/youtube.readonly to read, .../auth/youtube.upload to upload, .../auth/youtube.force-ssl to change videos, playlists and captions and for comments, .../auth/yt-analytics.readonly for Analytics.'),
       F('op', 'Operation', 'select', 'my videos', { options: ['my videos', 'search', 'video stats', 'channel stats', 'playlists', 'playlist videos', 'comments', 'replies', 'analytics report', 'upload video', 'update video', 'set thumbnail', 'list captions', 'upload captions', 'download captions', 'delete captions', 'delete video', 'reply to comment', 'comment on video', 'moderate comment', 'delete comment', 'create playlist', 'update playlist', 'add to playlist', 'remove from playlist', 'delete playlist'] }),
       F('q', 'Search', 'text', '', { tpl: true, ...when('op', 'search') }),
-      F('videoIds', 'Video ids (comma separated)', 'text', '{{input.videoId}}', { tpl: true, ...when('op', 'video stats', 'comments', 'update video', 'set thumbnail', 'list captions', 'upload captions', 'delete video', 'comment on video', 'add to playlist', 'remove from playlist') }),
-      F('commentId', 'Comment id', 'text', '{{trigger.commentId}}', { tpl: true, ...when('op', 'replies', 'reply to comment', 'moderate comment', 'delete comment'), help: 'YouTube lets you delete only comments that the channel wrote itself. Moderate those of others.' }),
-      F('text', 'Text', 'textarea', '', { tpl: true, ...when('op', 'reply to comment', 'comment on video'), help: 'Up to 10000 characters.' }),
+      F('sortBy', 'Sort by', 'select', 'date', { options: ['date', 'relevance', 'viewCount', 'rating', 'title'], optionLabels: { date: 'Newest first', relevance: 'Best match', viewCount: 'Most views', rating: 'Best rated', title: 'Title' }, ...when('op', 'search') }),
+      F('moreFilters', 'More filters (JSON)', 'code', '', { tpl: true, group: 'More', ...when('op', 'search'), help: 'Any other filter of the search in the YouTube API, such as { "publishedAfter": "2026-12-01T00:00:00Z", "regionCode": "IN" }.' }),
+      must(F('videoIds', 'Video ids (comma separated)', 'text', '{{input.videoId}}', { tpl: true, ...when('op', 'video stats', 'comments', 'update video', 'set thumbnail', 'list captions', 'upload captions', 'delete video', 'comment on video', 'add to playlist', 'remove from playlist') }), 'video stats', 'comments', 'update video', 'set thumbnail', 'list captions', 'upload captions', 'delete video', 'comment on video', 'add to playlist', 'remove from playlist'),
+      must(F('commentId', 'Comment id', 'text', '{{trigger.commentId}}', { tpl: true, ...when('op', 'replies', 'reply to comment', 'moderate comment', 'delete comment'), help: 'YouTube lets you delete only comments that the channel wrote itself. Moderate those of others.' }), 'replies', 'reply to comment', 'moderate comment', 'delete comment'),
+      must(F('text', 'Text', 'textarea', '', { tpl: true, ...when('op', 'reply to comment', 'comment on video'), help: 'Up to 10000 characters.' }), 'reply to comment', 'comment on video'),
       F('decision', 'Decision', 'select', 'publish', { options: ['publish', 'hold for review', 'reject'], ...when('op', 'moderate comment'), help: 'YouTube cannot bring a rejected comment back.' }),
       F('ban', 'Also block the writer', 'bool', false, { ...when('decision', 'reject'), help: 'Rejects this person\'s later comments on the channel too.' }),
-      F('playlistId', 'Playlist id', 'text', '', { tpl: true, ...when('op', 'playlist videos', 'update playlist', 'add to playlist', 'remove from playlist', 'delete playlist'), help: 'From the playlist address: list=...' }),
-      F('captionsPath', 'Captions file', 'text', '{{input.path}}', { tpl: true, ...when('op', 'upload captions'), help: 'A file on the server with times, such as .srt or .vtt, up to 20 MB.' }),
+      must(F('playlistId', 'Playlist id', 'text', '', { tpl: true, ...when('op', 'playlist videos', 'update playlist', 'add to playlist', 'remove from playlist', 'delete playlist'), help: 'From the playlist address: list=...' }), 'playlist videos', 'update playlist', 'add to playlist', 'remove from playlist', 'delete playlist'),
+      must(F('captionsPath', 'Captions file', 'text', '{{input.path}}', { tpl: true, ...when('op', 'upload captions'), help: 'A file on the server with times, such as .srt or .vtt, up to 20 MB.' }), 'upload captions'),
       F('language', 'Language', 'text', 'en', { tpl: true, ...when('op', 'upload captions'), help: 'Such as en, hi or mr.' }),
       F('captionsName', 'Name shown', 'text', '', { tpl: true, ...when('op', 'upload captions'), help: 'Empty = the language.' }),
       F('captionsDraft', 'Keep as a draft', 'bool', false, when('op', 'upload captions')),
       F('captionsReplace', 'Replace captions of the same language and name', 'bool', false, { ...when('op', 'upload captions'), help: 'Off: YouTube refuses a second file with the same language and name.' }),
-      F('captionsId', 'Captions id', 'text', '', { tpl: true, ...when('op', 'download captions', 'delete captions'), help: 'From list captions, such as {{item.id}}.' }),
+      must(F('captionsId', 'Captions id', 'text', '', { tpl: true, ...when('op', 'download captions', 'delete captions'), help: 'From list captions, such as {{item.id}}.' }), 'download captions', 'delete captions'),
       F('captionsFormat', 'Format', 'select', 'srt', { options: ['srt', 'vtt', 'sbv'], ...when('op', 'download captions') }),
       F('translateTo', 'Translate to', 'text', '', { tpl: true, ...when('op', 'download captions'), help: 'Optional, such as hi or de: a machine translation by YouTube.' }),
       F('held', 'Which comments', 'select', 'published', { options: ['published', 'held for review', 'likely spam'], ...when('op', 'comments') }),
@@ -81,21 +83,54 @@ export const youtubeActivities: Activity[] = [
       F('filePath', 'Video file', 'text', '{{input.path}}', { tpl: true, ...when('from', 'server file'), help: 'A file on the SutraFlow server, for example saved there by Google Drive / Docs (Save to: server file) or a file trigger. Read part by part, so videos of many GB are fine. After a broken connection, and in the next try, the upload goes on where it stopped.' }),
       F('content', 'Video content (base64)', 'text', '{{input.content}}', { tpl: true, ...when('from', 'earlier step (base64)'), help: 'For short clips only; large videos belong in a server file.' }),
       F('partMb', 'Part size (MB)', 'number', 0, { tpl: true, ...when('from', 'server file'), help: '0 = automatic: one continuous request, the fastest way, which goes on where it stopped after a break. Enter a size, such as 64, when a proxy limits the size of a request, or when the line breaks very often. A small size is slower. Memory use stays small with any size.' }),
-      F('thumbnailPath', 'Thumbnail image file', 'text', '{{input.path}}', { tpl: true, ...when('op', 'set thumbnail'), help: 'JPEG or PNG under 2 MB, 1280x720 is best.' }),
-      F('title', 'Title', 'text', '{{input.name}}', { tpl: true, ...when('op', 'upload video', 'update video', 'create playlist', 'update playlist'), help: 'Up to 100 characters for a video, 150 for a playlist. When updating, empty leaves it as it is.' }),
+      must(F('thumbnailPath', 'Thumbnail image file', 'text', '{{input.path}}', { tpl: true, ...when('op', 'set thumbnail'), help: 'JPEG or PNG under 2 MB, 1280x720 is best.' }), 'set thumbnail'),
+      must(F('title', 'Title', 'text', '{{input.name}}', { tpl: true, ...when('op', 'upload video', 'update video', 'create playlist', 'update playlist'), help: 'Up to 100 characters for a video, 150 for a playlist. When updating, empty leaves it as it is.' }), 'create playlist'),
       F('description', 'Description', 'textarea', '', { tpl: true, ...when('op', 'upload video', 'update video', 'create playlist', 'update playlist') }),
       F('tags', 'Tags (comma separated)', 'text', '', { tpl: true, ...when('op', 'upload video', 'update video') }),
       F('categoryId', 'Category id', 'text', '22', { ...when('op', 'upload video', 'update video'), help: 'When updating, empty leaves it as it is. 22 People & Blogs, 27 Education, 28 Science & Technology, 24 Entertainment, 26 Howto & Style.' }),
       F('privacy', 'Privacy', 'select', 'private', { options: [...PRIVACY, 'as it is'], ...when('op', 'upload video', 'update video', 'create playlist', 'update playlist'), help: 'As it is: for updating only. A new video or playlist is then private.' }),
       F('publishAt', 'Publish at', 'text', '', { tpl: true, ...when('op', 'upload video', 'update video'), help: 'Optional: an ISO date and time; the video stays private until then.' }),
       F('madeForKids', 'Made for kids', 'bool', false, when('op', 'upload video')),
+      F('aiContent', 'Altered or made with AI', 'select', '', { options: ['', 'yes', 'no'], optionLabels: { '': 'As it is', yes: 'Yes', no: 'No' }, ...when('op', 'upload video', 'update video'), help: 'YouTube asks this for realistic content that was changed or made by a program.' }),
+      F('videoLanguage', 'Language of the video', 'text', '', { tpl: true, ...when('op', 'upload video', 'update video'), help: 'Such as en or hi.' }),
+      F('embeddable', 'Allow embedding', 'select', '', { options: ['', 'yes', 'no'], optionLabels: { '': 'As it is', yes: 'Yes', no: 'No' }, ...when('op', 'upload video', 'update video') }),
+      F('license', 'Licence', 'select', '', { options: ['', 'youtube', 'creativeCommon'], optionLabels: { '': 'As it is', youtube: 'YouTube licence', creativeCommon: 'Creative Commons' }, ...when('op', 'upload video', 'update video') }),
+      moreField('YouTube', '{ "status": { "publicStatsViewable": false } }', when('op', 'upload video', 'update video', 'create playlist', 'update playlist')),
       F('addToPlaylist', 'Add to playlist id', 'text', '', { tpl: true, ...when('op', 'upload video') }),
       F('notify', 'Notify subscribers', 'bool', true, when('op', 'upload video')),
       F('waitProcessed', 'Wait until processed', 'bool', false, { ...when('op', 'upload video'), help: 'YouTube prepares a video after the upload; a long one can take hours. Ticked: the run waits as saved state, and the next step starts when the video can be watched.' }),
       F('waitMinutes', 'Wait at most (minutes)', 'number', 360, { tpl: true, ...when('waitProcessed', true) }),
       F('max', 'Maximum results', 'number', 25, { ...when('op', 'my videos', 'search', 'playlists', 'playlist videos', 'comments', 'replies'), help: 'Up to 1000. more in the output says whether there are further ones. Google allows 100 searches a day, and each 50 results of a search count as one.' }),
     ],
-    outputHint: { items: [{ id: '', title: '', publishedAt: '' }], count: 0, more: false, videoId: '', url: '', rows: [{}], columns: [''], commentId: '', playlistId: '', captionsId: '', text: '' },
+    outputHints: {
+      'my videos': { items: [{ id: '', title: '', publishedAt: '', channel: '', privacy: '' }], count: 0, more: false },
+      'search': { items: [{ id: '', title: '', publishedAt: '', channel: '' }], count: 0, more: false },
+      'video stats': { items: [{ id: '', title: '', publishedAt: '', duration: '', privacy: '', views: 0, likes: 0, comments: 0 }], count: 0, more: false, missing: [''] },
+      'analytics report': { columns: [''], rows: [{}], count: 0, leftOut: [''] },
+      'channel stats': { id: '', title: '', subscribers: 0, views: 0, videos: 0, url: '' },
+      'playlists': { items: [{ id: '', title: '', videos: 0, privacy: '' }], count: 0, more: false },
+      'playlist videos': { items: [{ id: '', title: '', publishedAt: '', position: 0, privacy: '' }], count: 0, more: false },
+      'comments': { items: [{ id: '', author: '', text: '', likes: 0, publishedAt: '', replies: 0 }], count: 0, more: false },
+      'replies': { items: [{ id: '', author: '', text: '', likes: 0, publishedAt: '' }], count: 0, more: false },
+      'upload video': { videoId: '', url: '', title: '', privacy: '', bytes: 0, uploadStatus: '', playlist: '' },
+      'update video': { videoId: '', title: '', privacy: '', url: '' },
+      'set thumbnail': { videoId: '', thumbnails: {} },
+      'list captions': { items: [{ id: '', language: '', name: '', kind: '', draft: false, status: '', updatedAt: '' }], count: 0, more: false },
+      'upload captions': { captionsId: '', videoId: '', language: '', name: '', replaced: true },
+      'download captions': { captionsId: '', format: '', text: '' },
+      'delete captions': { captionsId: '', deleted: true },
+      'delete video': { videoId: '', deleted: true },
+      'reply to comment': { commentId: '', answered: '', text: '' },
+      'comment on video': { commentId: '', videoId: '', text: '' },
+      'moderate comment': { commentId: '', decision: '' },
+      'delete comment': { commentId: '', deleted: true },
+      'create playlist': { playlistId: '', title: '', privacy: '', url: '' },
+      'update playlist': { playlistId: '', title: '', privacy: '', url: '' },
+      'add to playlist': { playlistId: '', videoIds: [''], count: 0, unchanged: [''] },
+      'remove from playlist': { playlistId: '', videoIds: [''], count: 0, unchanged: [''] },
+      'delete playlist': { playlistId: '', deleted: true },
+    },
+    outputHint: { id: '', title: '', privacy: '', subscribers: 0, views: 0, videos: 0, uploadStatus: '', bytes: 0, playlist: '', thumbnails: {}, language: '', name: '', format: '', replaced: true, deleted: true, answered: '', decision: '', videoIds: [''], unchanged: [''], missing: [''], leftOut: [''], items: [{ id: '', title: '', publishedAt: '', duration: '', channel: '', privacy: '', views: 0, likes: 0, comments: 0, position: 0, videos: 0, author: '', text: '', replies: 0, language: '', name: '', kind: '', draft: false, status: '', updatedAt: '' }], count: 0, more: false, videoId: '', url: '', rows: [{}], columns: [''], commentId: '', playlistId: '', captionsId: '', text: '' },
     execute: async c => {
       const Y = 'https://www.googleapis.com/youtube/v3';
       const op = c.raw('op') || 'my videos';
@@ -125,6 +160,7 @@ export const youtubeActivities: Activity[] = [
         }
       };
       const captions = async (videoId: string) => ((await call(c, { method: 'GET', url: `${Y}/captions`, query: { part: 'snippet', videoId } })).body.items || []) as any[];
+      const yes = (k: string) => (c.raw(k) === 'yes' ? true : c.raw(k) === 'no' ? false : undefined), only = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')), spoken = String(c.v('videoLanguage') || '').trim(), extra = { snippet: only({ defaultAudioLanguage: spoken, ...(spoken ? { defaultLanguage: spoken } : {}) }), status: only({ containsSyntheticMedia: yes('aiContent'), embeddable: yes('embeddable'), license: String(c.raw('license') || '') }) };
       const need = (k: string, what: string) => { const v = String(c.v(k) ?? '').trim(); if (!v) throw new Error(`${what} is not set`); return v; };
       /** The words of YouTube for a video without comments do not say what to do. */
       const about = (e: any) => { throw /failed \(403\)/.test(e.message) && !/quota/i.test(e.message) ? new Error(`${e.message} YouTube has no comments on private videos, on videos made for kids, and where comments are switched off`) : e; };
@@ -168,7 +204,7 @@ export const youtubeActivities: Activity[] = [
           if (kind.needs && !kind.needs[0].test(filters)) throw new Error(`This report needs a filter, such as ${kind.needs[1]}`);
           if (leftOut.length) c.log('info', `This report has no ${leftOut.join(', ')}: it gives ${metrics.join(', ')}`);
           // By month, Google takes only the first day of a month, at both ends (2.3.4).
-          const day = (k: string) => { const d = String(c.v(k)); return dim === 'month' ? d.replace(/^(\d{4}-\d{2})-\d{2}.*$/, '$1-01') : d; };
+          const day = (k: string) => { const d = String(c.v(k) ?? '').trim(); if (!d) throw new Error(`${k === 'startDate' ? 'From' : 'To'} is not set`); return dim === 'month' ? d.replace(/^(\d{4}-\d{2})-\d{2}.*$/, '$1-01') : d; };
           const r = await call(c, { method: 'GET', url: 'https://youtubeanalytics.googleapis.com/v2/reports', query: { ids: 'channel==MINE', startDate: day('startDate'), endDate: day('endDate'), metrics: metrics.join(','), ...(dim !== 'none' ? { dimensions: dim, sort: kind.along ? dim : `-${metrics.includes('views') ? 'views' : metrics[0]}` } : {}), ...(kind.rows ? { maxResults: String(Math.min(kind.rows, Math.max(1, Math.floor(Number(c.raw('reportRows')) || 50)))) } : {}), filters } });
           const cols = (r.body.columnHeaders || []).map((h: any) => h.name);
           const rows = (r.body.rows || []).map((row: any[]) => Object.fromEntries(cols.map((k: string, i: number) => [k, row[i]])));
@@ -180,14 +216,17 @@ export const youtubeActivities: Activity[] = [
           if (!cur) throw new Error(`No video ${ids[0]} on the connected channel`);
           const snippet = { ...cur.snippet, ...(c.v('title') ? { title: cut(String(c.v('title')), 100) } : {}), ...(c.v('description') ? { description: cutBytes(String(c.v('description')), 5000) } : {}), ...(c.v('tags') ? { tags: String(c.v('tags')).split(',').map(t => t.trim()).filter(Boolean) } : {}), categoryId: c.raw('categoryId') || cur.snippet.categoryId };
           const status = { ...cur.status, privacyStatus: privacy(cur.status.privacyStatus), ...(c.v('publishAt') ? { publishAt: String(c.v('publishAt')), privacyStatus: 'private' } : {}) };
+          // What was there may be changed with More fields, and what the step sets may not.
+          const added = moreOf(c); refuse(added, ['id', ...['title', 'description', 'tags', 'categoryId'].filter(k => c.v(k)).map(k => `snippet.${k}`), ...['snippet', 'status'].flatMap(p => Object.keys((extra as any)[p]).map(k => `${p}.${k}`)), 'status.privacyStatus', 'status.publishAt']);
           // YouTube sets back what a change leaves out: embedding and public numbers go off, the licence and the languages too (2.3.4).
           const keep = (o: any, ...k: string[]) => Object.fromEntries(k.filter(x => o?.[x] !== undefined).map(x => [x, o[x]]));
-          const r = await call(c, { method: 'PUT', url: `${Y}/videos`, query: { part: 'snippet,status' }, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: ids[0], snippet: { title: snippet.title, description: snippet.description, tags: snippet.tags, categoryId: snippet.categoryId, ...keep(cur.snippet, 'defaultLanguage', 'defaultAudioLanguage') }, status: { ...keep(cur.status, 'embeddable', 'license', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia'), privacyStatus: status.privacyStatus, ...(status.publishAt ? { publishAt: status.publishAt } : {}) } }) });
+          const r = await call(c, { method: 'PUT', url: `${Y}/videos`, query: { part: 'snippet,status' }, headers: { 'content-type': 'application/json' }, body: JSON.stringify(join(join({ id: ids[0], snippet: { title: snippet.title, description: snippet.description, tags: snippet.tags, categoryId: snippet.categoryId, ...keep(cur.snippet, 'defaultLanguage', 'defaultAudioLanguage') }, status: { ...keep(cur.status, 'embeddable', 'license', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia'), privacyStatus: status.privacyStatus, ...(status.publishAt ? { publishAt: status.publishAt } : {}) } }, extra), added)) });
           return { out: { videoId: r.body.id, title: r.body.snippet?.title, privacy: r.body.status?.privacyStatus, url: `https://youtu.be/${r.body.id}` } };
         }
         case 'set thumbnail': {
           if (!ids[0]) throw new Error('Video id is not set');
           const f = String(c.v('thumbnailPath') || '');
+          if (!f.trim()) throw new Error('Thumbnail image file is not set');
           if (!fs.existsSync(f)) throw new Error(`Thumbnail file not found on this server: ${f}`);
           const r = await call(c, { method: 'POST', url: 'https://www.googleapis.com/upload/youtube/v3/thumbnails/set', query: { videoId: ids[0] }, headers: { 'content-type': /\.png$/i.test(f) ? 'image/png' : 'image/jpeg' }, body: fs.readFileSync(f) });
           return { out: { videoId: ids[0], thumbnails: r.body.items?.[0] || {} } };
@@ -222,9 +261,10 @@ export const youtubeActivities: Activity[] = [
         case 'update playlist': {
           const id = need('playlistId', 'Playlist id'), cur = (await call(c, { method: 'GET', url: `${Y}/playlists`, query: { part: 'snippet,status', id } })).body.items?.[0];
           if (!cur) throw new Error(`No playlist ${id} on the connected channel`);
+          const added = moreOf(c); refuse(added, ['id', 'snippet.title', 'snippet.description', 'status.privacyStatus']);
           // A description or language that is left out would be cleared.
           const snippet = { title: cut(String(c.v('title') || cur.snippet.title), 150), description: cut(String(c.v('description') || cur.snippet.description || ''), 5000), ...(cur.snippet.defaultLanguage ? { defaultLanguage: cur.snippet.defaultLanguage } : {}) };
-          const r = await call(c, { method: 'PUT', url: `${Y}/playlists`, query: { part: 'snippet,status' }, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, snippet, status: { privacyStatus: privacy(cur.status?.privacyStatus) } }) });
+          const r = await call(c, { method: 'PUT', url: `${Y}/playlists`, query: { part: 'snippet,status' }, headers: { 'content-type': 'application/json' }, body: JSON.stringify(join({ id, snippet, status: { privacyStatus: privacy(cur.status?.privacyStatus) } }, added)) });
           return { out: { playlistId: r.body.id, title: r.body.snippet?.title, privacy: r.body.status?.privacyStatus, url: `https://www.youtube.com/playlist?list=${r.body.id}` } };
         }
         case 'list captions': {
@@ -244,7 +284,7 @@ export const youtubeActivities: Activity[] = [
         case 'create playlist': {
           const title = String(c.v('title') ?? '').trim();
           if (!title) throw new Error('Title is not set');
-          const r = await call(c, { method: 'POST', url: `${Y}/playlists`, query: { part: 'snippet,status' }, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ snippet: { title: cut(title, 150), description: cut(String(c.v('description') ?? ''), 5000) }, status: { privacyStatus: privacy() } }) });
+          const r = await call(c, { method: 'POST', url: `${Y}/playlists`, query: { part: 'snippet,status' }, headers: { 'content-type': 'application/json' }, body: JSON.stringify(withMore({ snippet: { title: cut(title, 150), description: cut(String(c.v('description') ?? ''), 5000) }, status: { privacyStatus: privacy() } }, moreOf(c))) });
           return { out: { playlistId: r.body.id, title: r.body.snippet?.title, privacy: r.body.status?.privacyStatus, url: `https://www.youtube.com/playlist?list=${r.body.id}` } };
         }
         case 'add to playlist': case 'remove from playlist': {
@@ -294,10 +334,10 @@ export const youtubeActivities: Activity[] = [
           }
           if (!size) throw new Error(typeof source === 'string' ? `The video file is empty: ${source}` : 'The video content is empty');
           const tags = String(c.v('tags') || '').split(',').map(t => t.trim()).filter(Boolean);
-          const meta = {
+          const meta = withMore(join({
             snippet: { title: cut(String(c.v('title') || name).replace(/\.(mp4|m4v|mov|mkv|webm|avi|wmv|flv|mpe?g|mpg|3gpp?|ts|mts|m2ts|ogv)$/i, ''), 100), description: cutBytes(String(c.v('description') || ''), 5000), ...(tags.length ? { tags } : {}), categoryId: c.raw('categoryId') || '22' },
             status: { privacyStatus: c.v('publishAt') ? 'private' : privacy(), ...(c.v('publishAt') ? { publishAt: String(c.v('publishAt')) } : {}), selfDeclaredMadeForKids: !!c.raw('madeForKids') },
-          };
+          }, extra), moreOf(c));
           // An earlier try may have sent the video already (2.3.4): it is not sent twice.
           const had = c.saved as { video?: any } | undefined, again = !!had;
           const v = had?.video || await sendFile(c, { service: 'YouTube', name, mime: 'video/*', source, partMb: c.v('partMb'), begin: async () => {
@@ -328,7 +368,8 @@ export const youtubeActivities: Activity[] = [
             const r = playlistId ? await pages('playlistItems', { part: 'snippet,contentDetails,status', playlistId }).catch(e => { if (/failed \(404\)/.test(e.message)) return { items: [] as any[], more: false }; throw e; }) : { items: [] as any[], more: false };
             return list(r.items.map((v: any) => ({ id: v.contentDetails?.videoId, title: v.snippet?.title, publishedAt: v.contentDetails?.videoPublishedAt || v.snippet?.publishedAt, channel: ch.snippet?.title, privacy: v.status?.privacyStatus })), r.more);
           }
-          const r = await pages('search', { part: 'snippet', order: 'date', type: 'video', q: String(c.v('q') || '') });
+          const filters = moreOf(c, 'moreFilters', 'More filters'); refuse(filters, ['part', 'order', 'type', 'q', 'pageToken', 'maxResults'], 'More filters');
+          const r = await pages('search', { part: 'snippet', order: String(c.raw('sortBy') || 'date'), type: 'video', q: String(c.v('q') || ''), ...Object.fromEntries(Object.entries(filters).map(([k, v]) => [k, String(v)])) });
           return list(r.items.map((v: any) => ({ id: v.id?.videoId, title: unescape(v.snippet?.title), publishedAt: v.snippet?.publishedAt, channel: unescape(v.snippet?.channelTitle) })), r.more);
         }
       }

@@ -117,7 +117,7 @@ const triggers: Activity[] = [
       const serves = servesOf(cfg);
       const params = serves === 'operation' ? Object.fromEntries(String(cfg.path || '').split('/').filter(x => x.startsWith(':')).map(x => [x.slice(1), ''])) : {};
       const op = serves === 'operation' ? '' : String(test.operation || listOf(cfg.operations)[0] || '');
-      const t = h.infer({ ...(serves === 'operation' ? {} : { operation: op, resource: '', name: '' }), method: '', path: '', params: { ...params, ...(test.params || {}) }, query: test.query || {}, headers: test.headers || {}, body: null, auth: { subject: '', method: '', claims: {} }, client: { ip: '', secure: true } });
+      const t = h.infer({ ...(serves === 'operation' ? {} : { operation: op, resource: '', name: '' }), method: '', path: '', params: { ...params, ...(test.params || {}) }, query: test.query || {}, headers: test.headers || {}, body: null, auth: { subject: '', method: '', appId: '', scopes: [''], claims: {} }, client: { ip: '', secure: true } });
       // An API contract types the body by the tested operation's request (its first media type).
       const contractBody = serves === 'contract' && cfg.contract && op ? requestPart(String(cfg.contract), op) : '';
       const body = h.schema(serves === 'operation' ? cfg.bodySchema : contractBody || undefined);
@@ -134,7 +134,7 @@ const triggers: Activity[] = [
       for (const op of svc.served) {
         const ex = exampleRequest(svc.model, op);
         const query = { ...ex.query, ...Object.fromEntries(op.params.filter(p => p.in === 'query' && !(p.name in ex.query)).map(p => [p.name, exampleOf(svc.model, p.schema) ?? ''])) };
-        const t = h.infer({ operation: op.key, resource: op.resource, name: op.name, method: op.method, path: '', params: ex.params, query, headers: {}, body: null, auth: { subject: '', method: '', claims: {} }, client: { ip: '', secure: true } });
+        const t = h.infer({ operation: op.key, resource: op.resource, name: op.name, method: op.method, path: '', params: ex.params, query, headers: {}, body: null, auth: { subject: '', method: '', appId: '', scopes: [''], claims: {} }, client: { ip: '', secure: true } });
         const b = op.requestBodies.find(x => x.schema !== undefined);
         const body: SNode = b ? jsonTree({ $defs: svc.model.defs, ...(isObj(b.schema) ? b.schema : {}) }, 'body') : { name: 'body', type: 'any' };
         t.children = t.children!.map(ch => (ch.name === 'body' ? body : ch));
@@ -182,7 +182,7 @@ const triggers: Activity[] = [
     ],
     outputHint: { operation: 'GetOrder', body: {}, header: {}, auth: { subject: '', method: '' }, client: { ip: '' } },
     validateStart: async c => { await soapStartPayload(c.node.config, c.input, c.scope, c.projectId, c.node.name); },
-    outputSchema: (cfg, h) => h.infer({ operation: '', body: safeJson(cfg.testRequest)?.body ?? {}, header: {}, soapAction: '', auth: { subject: '', method: '' }, client: { ip: '', secure: true } }),
+    outputSchema: (cfg, h) => h.infer({ operation: '', body: safeJson(cfg.testRequest)?.body ?? {}, header: {}, headers: {}, soapAction: '', auth: { subject: '', method: '', appId: '', scopes: [''], claims: {} }, client: { ip: '', secure: true } }),
     execute: async c => {
       const req = await soapStartPayload(c.node.config, c.input, c.scope, c.projectId, c.node.name);
       const ops = listOf(c.raw('operations'));

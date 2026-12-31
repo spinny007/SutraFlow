@@ -281,7 +281,7 @@ export const remoteActivities: Activity[] = [
     type: 'remoteRead', palette: 'remote', name: 'Read remote file', glyph: '⇩', ports: cfg => (streaming(cfg) ? ['batch', 'out'] : ['out']), timeoutMs: 600000,
     desc: 'Reads a file from an SFTP or FTP server as text, CSV rows, lines, JSON, XML or base64 bytes. Big CSV and line files can be streamed in batches.',
     fields: [...connFields(), F('path', 'File (relative to the base folder)', 'text', 'inbox/{{input.name}}', { tpl: true }), ...readFields(), ...streamFields(), F('maxMb', 'Maximum size (MB)', 'number', 50, { help: 'Files read whole are held in memory. For bigger CSV or line files, stream them in batches.' })],
-    outputSchema: (cfg, h) => (streaming(cfg) ? { name: 'out', type: 'object', children: [...batchShape(h, cfg).children!, { name: 'batches', type: 'integer' }, { name: 'streamed', type: 'boolean' }] } : shape(h, cfg)),
+    outputSchema: (cfg, h) => (streaming(cfg) ? { name: 'out', type: 'object', children: [...infoShape, ...batchShape(h, cfg).children!, { name: 'batches', type: 'integer' }, { name: 'streamed', type: 'boolean' }] } : shape(h, cfg)),
     execute: async c => withRemote(resourceOf(c), secretOf(c), async x => {
       const p = remotePath(x.base, String(c.v('path') ?? ''));
       const st = await x.stat(p);

@@ -222,6 +222,8 @@ test('Databricks: Test connection, a notebook with parameters and its exit value
   const job = await run(node('databricksRun', 'Job', { connection: c.id, what: 'job', jobId: '123', jobParams: [{ k: 'env', v: 'prod' }], wait: false }));
   assert.equal(job.status, 'done', job.error);
   assert.deepEqual(seen.filter(s => s.url === '/api/2.1/jobs/run-now').pop()!.body, { job_id: 123, job_parameters: { env: 'prod' } });
+  await run(node('databricksRun', 'Job', { connection: c.id, what: 'job', jobId: '123', moreFields: '{"queue":{"enabled":true}}', wait: false }));
+  assert.deepEqual(seen.filter(s => s.url === '/api/2.1/jobs/run-now').pop()!.body, { job_id: 123, queue: { enabled: true } });
 });
 
 test('Databricks code block starts the stopped cluster, passes parameters as data, and reports a Python error', async () => {

@@ -65,6 +65,8 @@ export const httpActivities: Activity[] = [
     outputSchema: (cfg, h) => {
       const t = h.infer({ status: 200, headers: {}, body: null, ms: 0, method: '', url: '' });
       const body = h.schema(cfg.responseSchema);
+      if (cfg.callBy === 'operation' && cfg.checkReplies !== 'off') t.children!.push({ name: 'replyProblems', type: 'string', repeats: true });
+      if (cfg.mock) t.children!.push({ name: 'mocked', type: 'boolean' }, { name: 'mock', type: 'string' });
       t.children = t.children!.map(ch => (ch.name === 'body' ? (body ? { ...body, name: 'body' } : { name: 'body', type: 'any' }) : ch));
       return t;
     },

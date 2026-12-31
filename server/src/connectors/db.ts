@@ -448,7 +448,7 @@ export const dbActivities: Activity[] = [
     fields: [conn, F('sql', 'SQL', 'code', 'SELECT id, customer, amount\nFROM orders\nWHERE id = :id', { vars: true, help: 'Project and Engine properties ({{gv.X}}, {{ev.X}}) are written into the SQL: names and clauses. Run data such as {{input.id}} is always sent as a bound parameter, the same as a :name parameter.' }), paramField, F('maxRows', 'Maximum rows', 'number', 10000)],
     designCheck: cfg => namedParameterWarnings(cfg.sql, cfg.params),
     designErrors: cfg => namedParameterErrors(cfg.sql, cfg.params),
-    outputHint: { rows: [{}], rowCount: 0, columns: [''] },
+    outputHint: { first: null, rows: [{}], rowCount: 0, columns: [''] },
     execute: async c => {
       const { sql, p } = sqlOf(c, 'SQL text');
       const db = await connFor(c);
@@ -467,7 +467,7 @@ export const dbActivities: Activity[] = [
       F('expect', 'Fail when no row is affected', 'bool', false)],
     designCheck: cfg => namedParameterWarnings(cfg.sql, cfg.params),
     designErrors: cfg => namedParameterErrors(cfg.sql, cfg.params),
-    outputHint: { rowCount: 0, rows: [] },
+    outputHint: { columns: [''], lastInsertId: 0, rowCount: 0, rows: [] },
     execute: async c => {
       const { sql, p } = sqlOf(c, 'SQL text');
       const r = await (await connFor(c)).query(sql, p);
@@ -479,7 +479,7 @@ export const dbActivities: Activity[] = [
     type: 'dbProcedure', palette: 'db', name: 'Call procedure', glyph: '⚙', ports: ['out'],
     desc: 'Calls a stored procedure with named parameters (in order for PostgreSQL, MySQL and Oracle).',
     fields: [conn, F('procedure', 'Procedure name', 'text', 'process_order'), F('params', 'Parameters (in order)', 'kv', [{ k: 'p_order_id', v: '{{input.orderId}}' }], { tpl: true })],
-    outputHint: { rows: [], rowCount: 0, outputs: {} },
+    outputHint: { columns: [''], rows: [], rowCount: 0, outputs: {} },
     execute: async c => ({ out: await (await connFor(c)).procedure(adminText(c, 'procedure', 'Procedure name'), params(c)) }),
   },
   {
@@ -517,7 +517,7 @@ export const dbActivities: Activity[] = [
     fields: [conn, F('sql', 'Statements', 'code', 'INSERT INTO audit(order_id, action) VALUES (:id, \'ship\')\n;\nUPDATE orders SET status = \'SHIPPED\' WHERE id = :id', { vars: true, help: 'Project and Engine properties ({{gv.X}}, {{ev.X}}) are written into the SQL: names and clauses. Run data such as {{input.id}} is always sent as a bound parameter, the same as a :name parameter.' }), paramField],
     designCheck: cfg => namedParameterWarnings(cfg.sql, cfg.params, 'SQL transaction'),
     designErrors: cfg => namedParameterErrors(cfg.sql, cfg.params, 'SQL transaction'),
-    outputHint: { results: [{ rowCount: 0 }] },
+    outputHint: { results: [{ rowCount: 0, rows: [] }] },
     execute: async c => {
       const { sql, p } = sqlOf(c, 'SQL transaction');
       const stmts = sql.split(/^\s*;\s*$/m).map(s => s.trim()).filter(Boolean);

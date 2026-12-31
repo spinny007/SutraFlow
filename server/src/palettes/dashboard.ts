@@ -341,7 +341,7 @@ export const dashboardActivities: Activity[] = [
       F('cachePer', 'Results are the same for', 'select', 'everyone', { options: ['everyone', 'each caller'], help: '"each caller" keeps results per signed-in caller: for dashboards that show each caller their own data.' }),
       F('columns', 'Columns', 'number', 2, { help: 'Charts per row on a wide screen (1 to 4); one per row on a phone.' }),
     ],
-    outputHint: { dashboard: '', params: {}, filters: {}, caller: { subject: '', method: '' } },
+    outputHint: { dashboard: '', params: {}, filters: {}, caller: { subject: '', method: '', scopes: [''], claims: {} } },
     execute: c => {
       if (c.input && typeof c.input === 'object' && 'dashboard' in c.input) return { out: c.input };
       // A test run in the designer: every filter present and empty, as on a page with nothing chosen.
@@ -373,7 +373,7 @@ export const dashboardActivities: Activity[] = [
       F('filters', 'Page filters', 'text', '{{trigger.filters}}', { tpl: true, help: 'Applied to the rows that have the filter\'s field. Rows an SQL query already filtered pass as they are. Empty = no filtering here.' }),
       F('suggested', 'Settings from a step', 'text', '', { tpl: true, help: 'Optional: chart settings as JSON from an earlier step, such as an AI prompt asked to choose a chart ({"type": "line", "category": "month", "values": ["revenue"], "title": "..."}). Only known settings and fields of the rows are used; anything else is refused and logged, and the settings above are used instead. The data always comes from Rows.' }),
     ],
-    outputHint: { chart: { id: '', title: '', type: '' }, rows: 0, problems: [''] },
+    outputHint: { chart: { id: '', title: '', type: '', label: '', field: '', value: 0, unit: '', previous: 0, target: 0, better: '', trend: [0], columns: [''], rows: [{}], option: {} }, rows: 0, problems: [''] },
     execute: c => {
       let rows = applyFilters(rowsFrom(c.v('rows'), String(c.raw('listPath') || '').trim()), c.v('filters'));
       let settings = settingsOfStep(c), problems: string[] = [];
@@ -398,7 +398,7 @@ export const dashboardActivities: Activity[] = [
       F('filters', 'Page filters', 'text', '{{trigger.filters}}', { tpl: true, help: 'Applied to the rows before the charts are made.' }),
       F('effort', 'Effort', 'select', 'low', { options: ['low', 'medium', 'high'], help: 'Used with an AI provider.' }),
     ],
-    outputHint: { charts: [{ id: '', title: '', type: '' }], settings: [{}], by: '', problems: [''] },
+    outputHint: { rows: 0, charts: [{ id: '', title: '', type: '', label: '', field: '', value: 0, unit: '', previous: 0, target: 0, better: '', trend: [0], columns: [''], rows: [{}], option: {} }], settings: [{}], by: '', problems: [''] },
     execute: async c => {
       const all = rowsFrom(c.v('rows'), String(c.raw('listPath') || '').trim());
       const rows = applyFilters(all, c.v('filters'));
@@ -441,7 +441,7 @@ export const dashboardActivities: Activity[] = [
       F('choices', 'Filter choices', 'kv', [], { tpl: true, help: 'Optional, per list filter: its field, and a list of choices, such as the rows of SELECT DISTINCT region FROM orders ({{steps.Regions.rows}}: the first field of each row is used).' }),
       F('note', 'Note', 'text', '', { tpl: true, help: 'Optional line under the title, such as where the data comes from.' }),
     ],
-    outputHint: { charts: [{ id: '', title: '', type: '' }], choices: {}, note: '' },
+    outputHint: { at: '', charts: [{ id: '', title: '', type: '', label: '', field: '', value: 0, unit: '', previous: 0, target: 0, better: '', trend: [0], columns: [''], rows: [{}], option: {} }], choices: {}, note: '' },
     execute: c => {
       const list = (c.raw('charts') as any[] | undefined) || [];
       const charts = (Array.isArray(list) ? list : []).filter((row: any) => row && row.v !== undefined).flatMap((row: any) => { const v = c.resolve(row.v); return Array.isArray(v) ? v : [v]; })

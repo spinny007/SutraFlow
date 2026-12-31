@@ -75,7 +75,7 @@ export const memoryActivities: Activity[] = [
       F('condition', 'Condition', 'text', '', { showIf: { k: 'what', in: ['matching records'] }, help: 'Optional, per record: ={row.amount} > 100.' }),
       F('limit', 'Maximum records', 'number', 1000, { showIf: { k: 'what', in: ['list of keys', 'matching records'] }, help: 'Safety limit for one execution.' }),
     ],
-    outputHint: { matched: 1, deleted: true, count: 1, keys: [''] },
+    outputHint: { key: '', matched: 1, deleted: true, count: 1, keys: [''] },
     execute: async c => {
       const t = await tableOf(c);
       const what = String(c.raw('what') || 'one key');

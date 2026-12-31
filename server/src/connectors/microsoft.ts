@@ -18,7 +18,7 @@ import type { Activity } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
 import { apiCall } from './oauth.js';
 import { httpCall } from '../security/outbound.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, must } from '../palettes/common.js';
 import { documentText } from '../ai/documents.js';
 
 /**
@@ -41,6 +41,7 @@ const enc = (p: string) => p.split('/').filter(Boolean).map(encodeURIComponent).
 /** The drive (document library or OneDrive) the settings point at. */
 export async function driveOf(call: Call, cfg: { location?: string; site?: string; library?: string }) {
   if (cfg.location === 'OneDrive') return { drive: `${GRAPH}/me/drive`, label: 'OneDrive' };
+  if (!String(cfg.site || '').trim()) throw new Error('Site address is not set');
   const u = new URL(/^https?:\/\//i.test(String(cfg.site || '')) ? String(cfg.site) : `https://${cfg.site}`);
   const site = (await call({ method: 'GET', url: `${GRAPH}/sites/${u.hostname}:${u.pathname.replace(/\/+$/, '') || '/'}` })).body;
   if (!cfg.library) return { drive: `${GRAPH}/sites/${site.id}/drive`, label: site.displayName || u.pathname };
@@ -93,13 +94,14 @@ export const microsoftActivities: Activity[] = [
       F('folder', 'Folder', 'text', '', { tpl: true, ...when('op', 'list'), help: 'Path inside the library, for example Policies/HR. Empty = the top.' }),
       F('pattern', 'File name pattern', 'text', '*', when('op', 'list')),
       F('recursive', 'Include sub-folders', 'bool', false, when('op', 'list')),
-      F('path', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', 'read', 'upload'), help: 'Path inside the library, for example Policies/Returns.docx' }),
+      must(F('path', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', 'read', 'upload'), help: 'Path inside the library, for example Policies/Returns.docx' }), 'read', 'upload'),
       F('readAs', 'Read as', 'select', 'document text', { options: ['document text', 'file (base64)'], ...when('op', 'read') }),
-      F('query', 'Search for', 'text', '{{input.question}}', { tpl: true, ...when('op', 'search') }),
+      must(F('query', 'Search for', 'text', '{{input.question}}', { tpl: true, ...when('op', 'search') }), 'search'),
       F('content', 'Content', 'text', '{{input.text}}', { tpl: true, ...when('op', 'upload') }),
       F('encoding', 'Content is', 'select', 'text', { options: ['text', 'base64'], ...when('op', 'upload') }),
+      F('ifExists', 'If the file exists', 'select', 'replace', { options: ['replace', 'rename', 'fail'], optionLabels: { replace: 'Replace it', rename: 'Keep both, with a new name', fail: 'Stop with an error' }, ...when('op', 'upload') }),
     ],
-    outputHint: { items: [{ id: '', name: '', path: '', size: 0, mimeType: '', modifiedAt: '', modifiedBy: '', webUrl: '' }], count: 0, text: '', content: '', name: '', path: '', webUrl: '', library: '' },
+    outputHint: { id: '', folder: '', size: 0, mimeType: '', modifiedAt: '', modifiedBy: '', driveId: '', type: '', title: '', pages: 0, encoding: '', action: '', items: [{ id: '', name: '', folder: '', path: '', size: 0, mimeType: '', modifiedAt: '', modifiedBy: '', webUrl: '', driveId: '' }], count: 0, text: '', content: '', name: '', path: '', webUrl: '', library: '' },
     execute: async c => {
       const call = callerFor(c.raw('connection'), c.signal);
       const { drive, label } = await driveOf(call, { location: c.raw('location'), site: String(c.v('site') || ''), library: c.raw('library') });
@@ -109,6 +111,7 @@ export const microsoftActivities: Activity[] = [
         return { port: items.length ? 'out' : 'empty', out: { items, count: items.length, library: label } };
       }
       if (op === 'search') {
+        if (!String(c.v('query') || '').trim()) throw new Error('Search for is empty');
         const b = (await call({ method: 'GET', url: `${drive}/root/search(q='${encodeURIComponent(String(c.v('query') || '').replace(/'/g, "''"))}')` })).body;
         const items = (b.value || []).filter((x: any) => !x.folder).map((x: any) => item(x, String(x.parentReference?.path || '').replace(/^.*root:\/?/, '')));
         return { port: items.length ? 'out' : 'empty', out: { items, count: items.length, library: label } };
@@ -125,7 +128,7 @@ export const microsoftActivities: Activity[] = [
       const raw = c.v('content');
       const data = c.raw('encoding') === 'base64' ? Buffer.from(String(raw ?? ''), 'base64') : Buffer.from(typeof raw === 'string' ? raw : JSON.stringify(raw));
       if (data.length > 4 * 1024 * 1024) throw new Error('Upload here is for files up to 4 MB');
-      const r = await call({ method: 'PUT', url: `${drive}/root:/${enc(path)}:/content`, headers: { 'content-type': 'application/octet-stream' }, body: data });
+      const r = await call({ method: 'PUT', url: `${drive}/root:/${enc(path)}:/content${['rename', 'fail'].includes(String(c.raw('ifExists'))) ? `?@microsoft.graph.conflictBehavior=${c.raw('ifExists')}` : ''}`, headers: { 'content-type': 'application/octet-stream' }, body: data });
       return { out: { ...item(r.body, path.split('/').slice(0, -1).join('/')), library: label, action: 'written' } };
     },
   },

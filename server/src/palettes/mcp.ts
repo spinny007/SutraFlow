@@ -43,7 +43,7 @@ export const mcpActivities: Activity[] = [
       F('policy', 'API security policy', 'resource', '', { resourceKind: 'inboundPolicy', help: 'Who may call it: an API key, bearer token (JWT) or Basic, sent by the AI assistant as a header. Empty = the MCP server\'s policy; with neither, anyone who reaches the gateway.' }),
       F('testArguments', 'Test arguments (JSON)', 'code', '{\n  "orderId": "A-1001"\n}'),
     ],
-    outputSchema: (cfg, h) => ({ name: 'out', type: 'object', children: [{ ...h.infer(safeJson(cfg.testArguments) ?? {}, 'arguments') }, { name: 'tool', type: 'string' }, h.infer({ subject: '', method: '' }, 'auth'), h.infer({ ip: '', secure: true, name: '', version: '' }, 'client')] }),
+    outputSchema: (cfg, h) => ({ name: 'out', type: 'object', children: [{ ...h.infer(safeJson(cfg.testArguments) ?? {}, 'arguments') }, { name: 'tool', type: 'string' }, { name: 'session', type: 'string' }, h.infer({ subject: '', method: '' }, 'auth'), h.infer({ ip: '', secure: true, name: '', version: '' }, 'client')] }),
     validateStart: async c => { await mcpStartPayload(c.node.config, c.input, c.scope, c.projectId, c.node.name); },
     execute: async c => {
       return { out: await mcpStartPayload(c.node.config, c.input, c.scope, c.projectId, c.node.name) };

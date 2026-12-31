@@ -17,7 +17,7 @@
 import type { Activity, ResourceKind } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { F, CALL_HELP, listOf, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, CALL_HELP, listOf, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 
 /** Notifications to phones and desktops through ntfy (2.2.4): ntfy.sh or a server of your own. */
 export const NTFY_KIND: ResourceKind = {
@@ -50,11 +50,15 @@ export const ntfyActivities: Activity[] = [{
     F('connection', 'ntfy server', 'resource', '', { resourceKind: 'ntfy' }),
     F('topic', 'Topic', 'text', '', { tpl: true, help: 'Empty = the default topic of the connection.' }),
     F('title', 'Title', 'text', '', { tpl: true }),
-    F('message', 'Message', 'textarea', '', { tpl: true, help: 'At most 4096 bytes; a longer text is shortened.' }),
+    must(F('message', 'Message', 'textarea', '', { tpl: true, help: 'At most 4096 bytes; a longer text is shortened.' })),
     F('priority', 'Priority', 'select', 'normal', { options: Object.keys(PRIORITY), help: 'urgent keeps sounding; min shows no notification.' }),
     F('tags', 'Tags', 'text', '', { tpl: true, help: 'Separated by commas. A tag with the name of an emoji is shown as the emoji, for example warning.' }),
     F('click', 'Opens', 'text', '', { tpl: true, placeholder: 'https://', help: 'The address opened when the notification is tapped.' }),
     F('markdown', 'Markdown', 'bool', false),
+    F('delay', 'Send later', 'text', '', { tpl: true, help: 'Such as 30m, 2h or tomorrow 9am. Empty = at once.' }),
+    F('icon', 'Icon', 'text', '', { tpl: true, placeholder: 'https://', help: 'The address of a small picture shown beside the text.' }),
+    F('attach', 'Attachment', 'text', '', { tpl: true, placeholder: 'https://', help: 'The address of a file or picture shown with the notification.' }),
+    moreField('ntfy', '{ "actions": [{ "action": "view", "label": "Order", "url": "https://example.com" }] }'),
   ],
   outputHint: { id: '', topic: '', sentAt: '', shortened: false },
   designCheck: cfg => [...(cfg.connection ? [] : ['Choose the ntfy server']), ...(cfg.message ? [] : ['Enter a message'])],
@@ -68,7 +72,7 @@ export const ntfyActivities: Activity[] = [{
     // ntfy would turn a longer text into a file to download.
     if (Buffer.byteLength(full) > 4096) { message = Buffer.from(full).subarray(0, 4090).toString('utf8').replace(/\uFFFD+$/, '') + '…'; c.log('warn', 'The message was longer than 4096 bytes and was shortened'); }
     const click = String(c.v('click') || '').trim(), tags = listOf(c.v('tags')), title = String(c.v('title') ?? '').trim();
-    const a = await call(r, (s, w) => c.secret(s, w), '', { topic, message, ...(title ? { title } : {}), priority: PRIORITY[c.raw('priority')] || 3, ...(tags.length ? { tags } : {}), ...(click ? { click } : {}), ...(c.raw('markdown') === true ? { markdown: true } : {}) }, c.signal);
+    const a = await call(r, (s, w) => c.secret(s, w), '', withMore({ topic, message, ...(title ? { title } : {}), ...Object.fromEntries(['delay', 'icon', 'attach'].map(k => [k, String(c.v(k) ?? '').trim()]).filter(([, v]) => v)), priority: PRIORITY[c.raw('priority')] || 3, ...(tags.length ? { tags } : {}), ...(click ? { click } : {}), ...(c.raw('markdown') === true ? { markdown: true } : {}) }, moreOf(c)), c.signal);
     return { out: { id: String(a?.id || ''), topic, sentAt: a?.time ? new Date(a.time * 1000).toISOString() : new Date().toISOString(), shortened: message !== full } };
   },
 }];

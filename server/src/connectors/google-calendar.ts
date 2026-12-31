@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import type { Activity, ExecCtx } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { F, listOf, when } from '../palettes/common.js';
+import { F, listOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { apiCall } from './oauth.js';
 import { conn } from './saas.js';
 import { type Change, ServiceLimit, watchChanges } from './trigger-state.js';
@@ -87,24 +87,30 @@ export const calendarActivities: Activity[] = [
       conn('Scope https://www.googleapis.com/auth/calendar.events; for List calendars and Find busy times also .../auth/calendar.readonly'),
       F('op', 'Operation', 'select', 'list', { options: Object.keys(OPS), optionLabels: OPS }),
       { ...calendar, ...when('op', 'list', 'get', 'delete', ...WRITE) },
-      F('id', 'Event id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'get', 'update', 'delete') }),
+      must(F('id', 'Event id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'get', 'update', 'delete') }), 'get', 'update', 'delete'),
       F('from', 'From', 'text', '=current-dateTime()', { tpl: true, ...when('op', 'list', 'free'), help: 'Events that end after this time.' }),
       F('to', 'To', 'text', '', { tpl: true, ...when('op', 'list', 'free'), help: 'Events that begin before this time. Empty = seven days after From.' }),
       F('search', 'Search', 'text', '', { tpl: true, ...when('op', 'list'), help: 'Words in the title, the description, the place or the guests.' }),
       F('title', 'Title', 'text', '', { tpl: true, ...when('op', ...WRITE), help: 'When changing: empty = unchanged, also for the fields below.' }),
-      F('start', 'Start', 'text', '', { tpl: true, ...when('op', ...WRITE), help: '2026-12-28T10:00, or 2026-12-28 for a whole day.' }),
+      must(F('start', 'Start', 'text', '', { tpl: true, ...when('op', ...WRITE), help: '2026-12-28T10:00, or 2026-12-28 for a whole day.' }), 'create'),
       F('end', 'End', 'text', '', { tpl: true, ...when('op', ...WRITE), help: 'Empty = Minutes after the start. Whole days: the last day.' }),
       F('minutes', 'Minutes', 'number', 60, { vars: true, ...when('op', ...WRITE), help: 'Counts when End is empty.' }),
       F('timeZone', 'Time zone', 'text', '', { tpl: true, ...when('op', ...WRITE), help: 'Such as Asia/Kolkata, for times without a zone. Empty = the time zone of the calendar.' }),
       F('place', 'Place', 'text', '', { tpl: true, ...when('op', ...WRITE) }),
       F('description', 'Description', 'textarea', '', { tpl: true, ...when('op', ...WRITE) }),
       F('guests', 'Guests', 'text', '', { tpl: true, ...when('op', ...WRITE), help: 'Email addresses, separated by commas. When changing, this list takes the place of the old one.' }),
+      F('repeat', 'Repeats', 'textarea', '', { tpl: true, ...when('op', ...WRITE), help: 'A rule as calendars write it, one per line: RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10. Needs a time zone, unless the event is a whole day.' }),
+      F('remind', 'Remind before (minutes)', 'text', '', { tpl: true, ...when('op', ...WRITE), help: 'Such as 10, or 10, 1440 for two reminders. none = no reminder. Empty = as the calendar has it.' }),
+      F('visibility', 'Who can see it', 'select', '', { options: ['', 'default', 'public', 'private'], optionLabels: { '': 'As it is', default: 'As the calendar', public: 'Everybody', private: 'Only guests' }, ...when('op', ...WRITE) }),
+      F('showAs', 'Show as', 'select', '', { options: ['', 'opaque', 'transparent'], optionLabels: { '': 'As it is', opaque: 'Busy', transparent: 'Free' }, ...when('op', ...WRITE) }),
+      F('colour', 'Colour', 'text', '', { tpl: true, ...when('op', ...WRITE), help: 'A number from 1 to 11 of the event colours of Google. Empty = the colour of the calendar.' }),
       F('meet', 'Google Meet link', 'bool', false, when('op', 'create')),
       F('notify', 'Emails to guests', 'select', 'none', { options: ['none', 'all', 'externalOnly'], optionLabels: { none: 'None', all: 'To all guests', externalOnly: 'Only to guests without Google Calendar' }, ...when('op', 'delete', ...WRITE) }),
-      F('calendars', 'Calendars', 'text', 'primary', { tpl: true, ...when('op', 'free'), help: 'Calendar ids or email addresses, separated by commas, up to 50.' }),
+      must(F('calendars', 'Calendars', 'text', 'primary', { tpl: true, ...when('op', 'free'), help: 'Calendar ids or email addresses, separated by commas, up to 50.' }), 'free'),
+      moreField('Google Calendar', '{ "guestsCanInviteOthers": false }', when('op', ...WRITE)),
       F('limit', 'At most', 'number', 50, { vars: true, ...when('op', 'list', 'calendars'), help: 'Up to 2,500.' }),
     ],
-    outputHint: { ...EVENT, existed: false, count: 0, events: [EVENT], calendar: '', busy: [{ calendar: '', start: '', end: '' }], calendars: [{ id: '', name: '', timeZone: '', main: true, mayWrite: true }], deleted: true },
+    outputHint: { already: true, ...EVENT, existed: false, count: 0, events: [EVENT], calendar: '', busy: [{ calendar: '', start: '', end: '' }], calendars: [{ id: '', name: '', timeZone: '', main: true, mayWrite: true }], deleted: true },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Google account']), ...(cfg.op === 'create' && !String(cfg.start || '').trim() ? ['Start is not set'] : [])],
     execute: async c => {
       const at = String(c.raw('connection') || ''), op = String(c.raw('op') || 'list'), id = text(c, 'calendarId') || 'primary', path = `calendars/${enc(id)}/events`, max = Math.min(2500, Math.max(1, Math.floor(Number(c.raw('limit'))) || 50));
@@ -113,8 +119,11 @@ export const calendarActivities: Activity[] = [
       const range = () => { const a = instant(text(c, 'from') || new Date().toISOString(), 'From'), b = text(c, 'to') ? instant(text(c, 'to'), 'To') : new Date(Date.parse(a) + 7 * DAY).toISOString(); if (b <= a) throw new Error('To lies before From'); return { timeMin: a, timeMax: b }; };
       const fields = (need: boolean): Json => {
         const guests = [...new Set(listOf(c.v('guests')))], bad = guests.find(g => !/^[^@\s]+@[^@\s]+$/.test(g)); if (bad) throw new Error(`Guests: "${bad.slice(0, 60)}" is not an email address`);
-        const o: Json = { ...times(c, need), ...(text(c, 'title') ? { summary: text(c, 'title') } : {}), ...(text(c, 'place') ? { location: text(c, 'place') } : {}), ...(text(c, 'description') ? { description: text(c, 'description') } : {}), ...(guests.length ? { attendees: guests.map(email => ({ email })) } : {}) };
-        return o;
+        const rules = text(c, 'repeat').split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(x => (/^(RRULE|EXRULE|RDATE|EXDATE)/i.test(x) ? x : `RRULE:${x}`)), remind = text(c, 'remind').trim().toLowerCase(), minutes = remind && remind !== 'none' ? listOf(remind).map(Number) : [];
+        if (minutes.some(m => !Number.isInteger(m) || m < 0 || m > 40320) || minutes.length > 5) throw new Error('Remind before takes up to five whole numbers of minutes, each at most 40,320 (four weeks)');
+        const o: Json = { ...times(c, need), ...(text(c, 'title') ? { summary: text(c, 'title') } : {}), ...(text(c, 'place') ? { location: text(c, 'place') } : {}), ...(text(c, 'description') ? { description: text(c, 'description') } : {}), ...(guests.length ? { attendees: guests.map(email => ({ email })) } : {}), ...(rules.length ? { recurrence: rules } : {}), ...(remind ? { reminders: { useDefault: false, overrides: remind === 'none' ? [] : minutes.map(m => ({ method: 'popup', minutes: m })) } } : {}), ...(text(c, 'visibility') ? { visibility: text(c, 'visibility') } : {}), ...(text(c, 'showAs') ? { transparency: text(c, 'showAs') } : {}), ...(text(c, 'colour') ? { colorId: text(c, 'colour') } : {}) };
+        // The id finds the event again when an answer was lost, so nobody else may set it.
+        return withMore(o, moreOf(c), ['id', ...(need && (c.raw('meet') === true || c.raw('meet') === 'true') ? ['conferenceData'] : [])]);
       };
       if (op === 'list') { const r = await list(at, id, { ...range(), singleEvents: 'true', orderBy: 'startTime', q: text(c, 'search') }, max, c.signal), events = r.items.map(shapeEvent); return { out: { count: events.length, events, calendar: r.name } }; }
       if (op === 'get') return { out: shapeEvent((await call({ method: 'GET', path: event() })).body) };

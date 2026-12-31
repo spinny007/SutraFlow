@@ -1198,7 +1198,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
   // Email trigger with AI extract.
   const aiConn = (want('emailin') || want('google') || want('aimore'))
-    ? listResources('aiProvider', projectId).find(r => r.name === 'Local Ollama') || saveResource({ kind: 'aiProvider', name: 'Local Ollama', project_id: projectId, config: { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' } })
+    ? listResources('aiProvider', projectId).find(r => r.name === 'Local Ollama') || saveResource({ kind: 'aiProvider', name: 'Local Ollama', project_id: projectId, config: { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' } })
     : null;
   const emailIn = want('emailin') && save({
     name: 'Sample: Email trigger orders by email',
@@ -1295,10 +1295,10 @@ export function addSamples(projectId: string, ids?: string[]) {
 
   // Local AI with Ollama (offline).
   const ollamaConn = !want('localai') ? null : listResources('aiProvider', projectId).find(r => r.name === 'Local Ollama')
-    || saveResource({ kind: 'aiProvider', name: 'Local Ollama', project_id: projectId, config: { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' } });
+    || saveResource({ kind: 'aiProvider', name: 'Local Ollama', project_id: projectId, config: { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' } });
   const localAi = ollamaConn && save({
     name: 'Sample: Local AI with Ollama',
-    description: 'Uses the "Local Ollama" connection (the first installed model; pick another with List models). AI classify sends the email down a branch, then AI summarize and AI sentiment run on it. Works without internet.',
+    description: 'Uses the "Local Ollama" connection (the first installed model that can write text; choose another on the connection with Fetch models). AI classify sends the email down a branch, then AI summarize and AI sentiment run on it. Works without internet.',
     nodes: [
       N('s', 'start', 'Customer email', 60, 220, { payload: JSON.stringify({ from: 'meera@example.com', text: 'Hello, my order A-1001 arrived with two broken cups and the tea was missing. I paid 1,450 rupees. Please send a refund or replace them this week. Very disappointed.' }, null, 2) }),
       N('c', 'aiClassify', 'What is it about', 380, 220, { provider: ollamaConn.id, text: '{{input.text}}', labels: 'refund, delivery, question', guidance: 'refund: asks for money back or replacement', effort: 'low' }),
@@ -1592,7 +1592,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
   // ---------- AI agents ----------
   const ai = (want('agentdesk') || want('agentrag') || want('agentqueue') || want('agentteam') || want('agentmcp'))
-    ? conn('aiProvider', 'Local Ollama', { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 800, ollamaApi: 'chat' }) : null;
+    ? conn('aiProvider', 'Local Ollama', { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 800, ollamaApi: 'chat' }) : null;
   const memStore = ai && conn('aiMemory', 'Sample AI memory', { store: 'built-in', contextTokens: 6000, replyTokens: 800, keepTurns: 6, summarise: 'summarise older turns', keepDays: 90 });
   const kbConn = ai && conn('aiKnowledge', 'Sample knowledge base', { store: 'built-in', embedWith: 'built-in', chunkTokens: 250, overlapTokens: 40 });
   const tool = (sutra: string, toolName: string, description: string, inputs: { k: string; v: string }[], expression: string, test: unknown) => save({
@@ -1706,7 +1706,7 @@ export function addSamples(projectId: string, ids?: string[]) {
 
   // ---------- AI document assistant: RAG over a local folder, as an API, an MCP tool and a chat agent ----------
   const docsWanted = want('agentdocs');
-  const aiDocs = docsWanted ? (ai || conn('aiProvider', 'Local Ollama', { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 800, ollamaApi: 'chat' })) : null;
+  const aiDocs = docsWanted ? (ai || conn('aiProvider', 'Local Ollama', { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 800, ollamaApi: 'chat' })) : null;
   const kbDocs = aiDocs && conn('aiKnowledge', 'Sample document knowledge base', { store: 'built-in', embedWith: 'built-in', chunkTokens: 200, overlapTokens: 40 });
   if (aiDocs) {
     // The documents (PDF, Word, PowerPoint, Markdown) go in the project's files folder, ${files}/sample_documents,
@@ -2055,7 +2055,7 @@ export function addSamples(projectId: string, ids?: string[]) {
   });
   // X, articles to social media, and shop orders (2.2.2)
   const X_SCOPES = 'tweet.read tweet.write users.read media offline.access';
-  const ownAi = () => conn('aiProvider', 'Local Ollama', { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' });
+  const ownAi = () => conn('aiProvider', 'Local Ollama', { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' });
   const sampleDb = () => conn('database', 'Sample SQLite', { driver: 'sqlite', file: 'sample_sutraflow.sqlite' });
   /** The last net of a Sutra: every failure without an error line of its own is logged, and the run is marked as failed. */
   const onError = (y: number, what: string) => [
@@ -2510,7 +2510,7 @@ export function addSamples(projectId: string, ids?: string[]) {
     edges: [E('t', 'c', 'order'), E('c', 'j'), E('j', 'k'), E('k', 'm'), E('m', 'l'), ...onErrorEdges],
   });
   const ycC = want('ytcomment') ? conn('oauthApp', 'Sample Google (YouTube comments)', { provider: 'google', scopes: 'https://www.googleapis.com/auth/youtube.force-ssl' }) : null;
-  const ycAi = ycC && conn('aiProvider', 'Local Ollama', { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' });
+  const ycAi = ycC && conn('aiProvider', 'Local Ollama', { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' });
   const ytComment = ycC && ycAi && save({
     name: 'Sample: YouTube comment helper',
     description: 'For each new comment on your channel, AI drafts a short answer. A person reads it in Approvals; only an approved draft is posted. Sign in on the connection Sample Google (YouTube comments) and pick a model on Local Ollama, or choose another AI provider, then deploy.',
@@ -3027,7 +3027,7 @@ const SAMPLE_CONNECTIONS: Record<string, (type: string) => { name: string; confi
   firebase: () => ({ name: 'Sample Firebase', config: {} }),
   sftp: () => ({ name: 'Sample SFTP', config: { host: 'sftp.example.com', port: 22, user: 'sample' } }),
   ftp: () => ({ name: 'Sample FTP', config: { host: 'ftp.example.com', port: 21, user: 'sample' } }),
-  aiProvider: () => ({ name: 'Local Ollama', config: { engine: 'Ollama', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' } }),
+  aiProvider: () => ({ name: 'Local Ollama', config: { engine: 'Ollama', modelSelection: 'automatic', model: '', baseUrl: '', maxTokens: 600, ollamaApi: 'chat' } }),
   aiMemory: () => ({ name: 'Sample AI memory', config: { store: 'built-in' } }),
   aiKnowledge: () => ({ name: 'Sample knowledge base', config: { store: 'built-in', embedWith: 'built-in' } }),
   oauthApp: type => /^ms/i.test(type) ? { name: 'Sample Microsoft', config: { provider: 'microsoft', scopes: 'Files.Read.All Sites.Read.All offline_access' } }

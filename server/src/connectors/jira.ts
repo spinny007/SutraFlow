@@ -23,7 +23,7 @@ import { config } from '../config.js';
 import { q } from '../db.js';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { CALL_HELP, F, isObj, listOf, parseJsonText, timeoutField, timeoutOf, when } from '../palettes/common.js';
+import { CALL_HELP, F, isObj, listOf, parseJsonText, timeoutField, timeoutOf, when, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { siteUrl } from './cms.js';
@@ -347,10 +347,10 @@ export const jiraActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'create issue', { options: Object.keys(OPS), optionLabels: OPS }),
-      F('issue', 'Issue', 'text', '{{input.key}}', { tpl: true, ...when('op', 'get issue', 'update issue', 'change status', 'add comment', 'attach file', 'save file', 'link issues', 'book time'), help: 'Its key, such as SHOP-12.' }),
+      must(F('issue', 'Issue', 'text', '{{input.key}}', { tpl: true, ...when('op', 'get issue', 'update issue', 'change status', 'add comment', 'attach file', 'save file', 'link issues', 'book time'), help: 'Its key, such as SHOP-12.' }), 'get issue', 'update issue', 'change status', 'add comment', 'attach file', 'save file', 'link issues', 'book time'),
       F('project', 'Project', 'text', '', { tpl: true, ...when('op', ...NEW), help: 'The key, such as SHOP. Empty = the default project of the connection.' }),
-      F('issueType', 'Issue type', 'text', 'Task', { tpl: true, ...when('op', ...NEW), help: 'As the project calls it, such as Task, Bug or Story.' }),
-      F('summary', 'Summary', 'text', '', { tpl: true, ...when('op', ...EDIT), help: 'One line. Longer than 250 characters is shortened. For a change: empty = stays as it is.' }),
+      F('issueType', 'Issue type', 'text', 'Task', { tpl: true, ...when('op', ...NEW), help: 'As the project calls it, such as Task, Bug or Story. Empty = Task.' }),
+      must(F('summary', 'Summary', 'text', '', { tpl: true, ...when('op', ...EDIT), help: 'One line. Longer than 250 characters is shortened. For a change: empty = stays as it is.' }), 'create issue'),
       F('description', 'Description', 'code', '', { tpl: true, ...when('op', ...EDIT), help: 'Plain text. An empty line begins a new paragraph, addresses become links, and text between two lines with ``` keeps its form, as for an error report. Very long text is shortened.' }),
       F('onlyOneFor', 'Only one open issue for', 'text', '', { tpl: true, ...when('op', ...NEW), help: 'A text that is the same each time the same problem comes, such as {{input.sutra}} {{input.step}}. While an issue for it is open in the project, no second one is made; the output says created: false. Empty = always a new issue.' }),
       F('whenOpen', 'When it is open already', 'select', 'leave', { options: ['leave', 'comment'], optionLabels: { leave: 'Leave it as it is', comment: 'Add a comment' }, ...when('op', ...NEW) }),
@@ -361,25 +361,25 @@ export const jiraActivities: Activity[] = [
       F('dueDate', 'Due date', 'text', '', { tpl: true, ...when('op', ...EDIT), help: 'Such as 2026-12-31.' }),
       F('parent', 'Parent', 'text', '', { tpl: true, ...when('op', ...NEW), help: 'The key of an epic, or of the issue that a subtask belongs to.' }),
       F('moreFields', 'More fields (JSON)', 'code', '', { tpl: true, ...when('op', ...EDIT), help: 'Any other field, as the Jira REST API names it, such as { "customfield_10010": "A-1001" }.' }),
-      F('jql', 'Search (JQL)', 'text', 'project = SHOP AND statusCategory != Done ORDER BY created DESC', { tpl: true, ...when('op', 'search issues'), help: 'The search language of Jira. Copy it from an advanced search there. It must narrow the search, for example by a project.' }),
+      must(F('jql', 'Search (JQL)', 'text', 'project = SHOP AND statusCategory != Done ORDER BY created DESC', { tpl: true, ...when('op', 'search issues'), help: 'The search language of Jira. Copy it from an advanced search there. It must narrow the search, for example by a project.' }), 'search issues'),
       F('max', 'Most issues', 'number', 50, { tpl: true, ...when('op', 'search issues'), help: 'At most 5000.' }),
       F('ownFields', 'Own fields', 'text', '', { tpl: true, ...when('op', 'get issue', 'search issues'), help: 'Fields that your team added, by their names, separated by commas, such as Order number, Severity. They are in fields of the output.' }),
       F('withComments', 'Also read comments', 'bool', false, when('op', 'get issue')),
       F('maxComments', 'Most comments', 'number', 20, { tpl: true, ...when('withComments', true), help: 'The newest first. At most 1000.' }),
       F('withFiles', 'Also list attached files', 'bool', false, when('op', 'get issue')),
       F('whichFile', 'File name or id', 'text', '', { tpl: true, ...when('op', 'save file'), help: 'Empty saves all attached files. Of several with the same name, the newest is saved.' }),
-      F('folder', 'Folder', 'text', '', { tpl: true, ...when('op', 'save file'), help: 'On this server. It is made if it does not exist.' }),
+      must(F('folder', 'Folder', 'text', '', { tpl: true, ...when('op', 'save file'), help: 'On this server. It is made if it does not exist.' }), 'save file'),
       F('replaceFiles', 'Replace existing files', 'bool', true, when('op', 'save file')),
       F('maxMb', 'Largest file (MB)', 'number', 100, { tpl: true, ...when('op', 'save file') }),
-      F('linkTo', 'Other issue', 'text', '', { tpl: true, ...when('op', 'link issues'), help: 'Its key, such as SHOP-15.' }),
+      must(F('linkTo', 'Other issue', 'text', '', { tpl: true, ...when('op', 'link issues'), help: 'Its key, such as SHOP-15.' }), 'link issues'),
       F('linkType', 'Link', 'text', 'relates to', { tpl: true, ...when('op', 'link issues'), help: 'As Jira says it between the two issues, such as blocks, is blocked by, duplicates or relates to.' }),
-      F('time', 'Time', 'text', '', { tpl: true, ...when('op', 'book time'), help: 'Such as 1h 30m, or a number of minutes.' }),
+      must(F('time', 'Time', 'text', '', { tpl: true, ...when('op', 'book time'), help: 'Such as 1h 30m, or a number of minutes.' }), 'book time'),
       F('startedAt', 'Work began', 'text', '', { tpl: true, ...when('op', 'book time'), help: 'A date and time. Empty = now.' }),
-      F('status', 'New status', 'text', '', { tpl: true, ...when('op', 'change status'), help: 'As your board calls it, such as Done. The workflow of the project must allow the step from the present status.' }),
-      F('comment', 'Comment', 'code', '', { tpl: true, ...when('op', 'add comment', 'change status', 'book time'), help: 'Plain text, as in a description.' }),
-      F('file', 'File', 'text', '', { tpl: true, ...when('op', 'attach file'), help: 'The path of a file on this server.' }),
+      must(F('status', 'New status', 'text', '', { tpl: true, ...when('op', 'change status'), help: 'As your board calls it, such as Done. The workflow of the project must allow the step from the present status.' }), 'change status'),
+      must(F('comment', 'Comment', 'code', '', { tpl: true, ...when('op', 'add comment', 'change status', 'book time'), help: 'Plain text, as in a description.' }), 'add comment'),
+      must(F('file', 'File', 'text', '', { tpl: true, ...when('op', 'attach file'), help: 'The path of a file on this server.' }), 'attach file'),
     ],
-    outputHint: { ...ISSUE, created: true, changed: true, before: '', count: 0, more: false, issues: [ISSUE], fields: {}, comments: [COMMENT], commentCount: 0, files: [{ id: '', name: '', bytes: 0, type: '', author: '', createdAt: '', path: '' }], linkedTo: '', link: '', minutes: 0, startedAt: '' },
+    outputHint: { data: {}, ...ISSUE, created: true, changed: true, before: '', count: 0, more: false, issues: [ISSUE], fields: {}, comments: [COMMENT], commentCount: 0, files: [{ id: '', name: '', bytes: 0, type: '', author: '', createdAt: '', path: '' }], linkedTo: '', link: '', minutes: 0, startedAt: '' },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Jira connection']), ...((cfg.op || 'create issue') === 'create issue' && !String(cfg.summary || '').trim() ? ['Summary is empty'] : []), ...(cfg.op === 'change status' && !String(cfg.status || '').trim() ? ['New status is empty'] : [])],
     execute: async c => {
       const op = String(c.raw('op') || 'create issue'), todo = Object.hasOwn(run, op) ? run[op] : undefined;

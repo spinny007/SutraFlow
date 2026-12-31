@@ -128,7 +128,7 @@ export const textractActivities: Activity[] = [
       F('least', 'Least certainty (%)', 'number', 80, { tpl: true, help: 'If one value is less certain, the result goes to check, for example to a person. 0 = never.' }),
       F('waitMinutes', 'Wait at most (minutes)', 'number', 60, { tpl: true, ...when('source', 's3'), help: 'For PDF and TIFF files. The run waits as saved state.' }),
     ],
-    outputHint: { pages: 1, text: '', lines: [{ page: 1, text: '', certainty: 99.1 }], fields: [{ name: '', value: '', certainty: 98.2, page: 1 }], values: {}, tables: [{ page: 1, columns: [], rows: [{}], cells: [[]], certainty: 97 }], answers: {}, documents: [{ values: {}, items: [{}], fields: [] }], lowest: 97.4, doubtful: [{ name: '', value: '', certainty: 55, page: 1 }] },
+    outputHint: { pages: 1, text: '', lines: [{ page: 1, text: '', certainty: 99.1 }], fields: [{ name: '', label: '', value: '', certainty: 98.2, page: 1 }], values: {}, tables: [{ page: 1, columns: [], rows: [{}], cells: [[]], certainty: 97 }], answers: {}, documents: [{ values: {}, items: [{}], fields: [] }], lowest: 97.4, doubtful: [{ name: '', label: '', value: '', certainty: 55, page: 1 }] },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the AWS connection']), ...(cfg.what === 'questions' && !(cfg.questions || []).some((q: Json) => q?.k && q?.v) ? ['Questions: enter at least one'] : [])],
     execute: async c => {
       const w = awsClient(requireResource(c.raw('connection'), 'aws', 'AWS connection'), awsSecret(c), c.signal), what = String(c.raw('what') || 'text');

@@ -90,9 +90,13 @@ export async function resolveAiModel(r: Resource, secret: Secret, signal?: Abort
   if (!['explicit', 'automatic'].includes(mode)) throw new Error('Choose Explicit model or Automatic — first available model.');
   if (mode === 'automatic') {
     if (isCli(engine)) throw new Error('CLI connections require an explicit model; model fetching is available on API connections.');
-    const models = await listModels(r, secret, signal);
+    const { models, kinds } = await withinAiTimeout(r, signal, deadline => fetchModels(r, secret, deadline));
     if (!models.length) throw new Error(`${engine} returned no usable models. Fetch models and choose an available model.`);
-    return models[0];
+    // Ollama lists every model it has, also those that only make embeddings and cannot write. It says what each
+    // can do; an older Ollama does not, and then only the name tells.
+    const writing = engine === 'Ollama' ? models.filter(m => kinds.has(m) ? kinds.get(m)!.includes('completion') : !/embed|(^|[/_-])(bge|gte|e5|minilm|all-minilm)([-_:.]|$)/i.test(m)) : models;
+    if (!writing.length) throw new Error(`Ollama has only embedding models (${models.slice(0, 3).join(', ')}), which cannot write text. Add another one on the connection ${r.name}, such as qwen3.`);
+    return writing[0];
   }
   const model = String(r.config.model || '').trim().replace(engine === 'Gemini API' ? /^models\// : /$^/, '');
   if (!model) throw new Error(`Select an explicit model for ${r.name}. Fetch models, or deliberately choose Automatic — first available model.`);
@@ -194,9 +198,11 @@ async function aiRequest(r: Resource, secret: Secret, q: AiRequest): Promise<AiR
 
 /** Fetch models from the configured endpoint/key, with one bounded discovery deadline. */
 export function listModels(r: Resource, secret: Secret, signal?: AbortSignal): Promise<string[]> {
-  return withinAiTimeout(r, signal, deadline => fetchModels(r, secret, deadline));
+  return withinAiTimeout(r, signal, async deadline => (await fetchModels(r, secret, deadline)).models);
 }
-async function fetchModels(r: Resource, secret: Secret, signal: AbortSignal): Promise<string[]> {
+/** `kinds`: what each model can do, as far as the service says it. */
+async function fetchModels(r: Resource, secret: Secret, signal: AbortSignal): Promise<{ models: string[]; kinds: Map<string, string[]> }> {
+  const kinds = new Map<string, string[]>();
   const engine = engineOf(r);
   const d = DEFAULTS[engine];
   const base = rootOf(r);
@@ -205,8 +211,12 @@ async function fetchModels(r: Resource, secret: Secret, signal: AbortSignal): Pr
     if (res.status >= 400) throw new Error(`${engine} answered ${res.status} when listing models`);
     return res.body;
   };
-  if (isCli(engine)) return [];
-  if (engine === 'Ollama') return ((await get(`${base}/api/tags`, r.config.apiKeySecret ? { authorization: `Bearer ${secret(r.config.apiKeySecret, 'Ollama API key')}` } : {}))?.models || []).map((m: any) => String(m.name)).filter(Boolean);
+  if (isCli(engine)) return { models: [], kinds };
+  if (engine === 'Ollama') {
+    const all: any[] = ((await get(`${base}/api/tags`, r.config.apiKeySecret ? { authorization: `Bearer ${secret(r.config.apiKeySecret, 'Ollama API key')}` } : {}))?.models || []).filter((m: any) => m?.name);
+    for (const m of all) if (Array.isArray(m.capabilities) && m.capabilities.length) kinds.set(String(m.name), m.capabilities.map(String));
+    return { models: all.map(m => String(m.name)), kinds };
+  }
   if (engine === 'Gemini API') {
     const models: string[] = [], seen = new Set<string>();
     let token = '';
@@ -218,14 +228,14 @@ async function fetchModels(r: Resource, secret: Secret, signal: AbortSignal): Pr
       seen.add(token);
       if (seen.size > 100) throw new Error('Gemini model list exceeded 100 pages.');
     } while (token);
-    return [...new Set(models)];
+    return { models: [...new Set(models)], kinds };
   }
   if (engine === 'Claude API') {
     const b = await get(`${base}/v1/models?limit=100`, { 'x-api-key': secret(r.config.apiKeySecret, 'Anthropic API key'), 'anthropic-version': '2023-06-01' });
-    return (b?.data || []).map((m: any) => String(m.id));
+    return { models: (b?.data || []).map((m: any) => String(m.id)), kinds };
   }
   const auth: Record<string, string> = NEEDS_KEY.includes(engine) || r.config.apiKeySecret ? { authorization: `Bearer ${secret(r.config.apiKeySecret, `${engine} API key`)}` } : {};
-  return ((await get(`${base}/models`, auth))?.data || []).map((m: any) => String(m.id)).filter(Boolean);
+  return { models: ((await get(`${base}/models`, auth))?.data || []).map((m: any) => String(m.id)).filter(Boolean), kinds };
 }
 
 const anthropicClients = new Map<string, Anthropic>();

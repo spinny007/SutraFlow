@@ -31,7 +31,7 @@ import { listSecrets } from './secrets.js';
 import { config } from './config.js';
 import { engineLog } from './engine-log.js';
 import { mustWait, takeTurn } from './listener-start.js';
-import { safeError } from './security/network-errors.js';
+import { safeError, saying } from './security/network-errors.js';
 import { attemptsText, causeOf, listHolds, ownDatabaseAway, retryPolicy, retryWait, saveHold, type Cause, type TriggerHold } from './trigger-retry.js';
 
 /**
@@ -277,7 +277,7 @@ async function rebuild(all: boolean, since: number) {
     const ctx: ListenerContext = {
       flowId: d.flowId, projectId: d.projectId, version: d.version, doc: d.doc, node: resolved,
       status: (state, message) => { own = state === 'ok' ? message : ''; status(state, message); },
-      failed: error => { count(error); },
+      failed: error => { count(saying(error)); },
       back: () => { entry.retryAt = 0; },
       lost: message => {
         // Once per start: a cut connection reports itself more than once (its channel, its socket).

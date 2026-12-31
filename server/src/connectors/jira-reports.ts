@@ -320,7 +320,7 @@ export const jiraReportActivities: Activity[] = [{
     F('pointsField', 'Field of the story points', 'text', '', { tpl: true, group: 'More', help: 'Empty = the fields Story Points and Story point estimate of Jira.' }),
     F('max', 'Most issues', 'number', 5000, { vars: true, group: 'More', help: 'Up to 20,000. When there are more, complete is false and the text says so.' }),
   ],
-  outputHint: { report: '', title: '', asOf: '', from: '', projects: [''], figures: {}, count: 0, rows: [{}], text: '', notes: [''], issuesRead: 0, complete: true },
+  outputHint: { byPriority: [{ name: '', open: 0 }], inStatus: [{ name: '', averageDays: 0, share: 0 }], oldest: [{ key: '', url: '', summary: '', issueType: '', status: '', priority: '', assignee: '', dueDate: '', points: 0, days: 0 }], report: '', title: '', asOf: '', from: '', projects: [''], figures: {}, count: 0, rows: [{}], text: '', notes: [''], issuesRead: 0, complete: true },
   designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Jira connection']), ...(cfg.report === 'category' && cfg.groupBy === 'field' && !String(cfg.groupField || '').trim() ? ['Field is empty'] : [])],
   execute: async c => ({ out: await report(c) }),
 }];

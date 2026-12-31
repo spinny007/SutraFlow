@@ -99,7 +99,7 @@ test('adding the sample writes the documents, sets DOCS_FOLDER and makes five de
   }
   // The AI connection points at the stand-in model.
   const ai = listResources('aiProvider', pid).find(r => r.name === 'Local Ollama')!;
-  saveResource({ id: ai.id, kind: 'aiProvider', name: ai.name, project_id: pid, config: { ...ai.config, baseUrl: `http://127.0.0.1:${(fake.address() as any).port}`, model: 'fake' } });
+  saveResource({ id: ai.id, kind: 'aiProvider', name: ai.name, project_id: pid, config: { ...ai.config, baseUrl: `http://127.0.0.1:${(fake.address() as any).port}`, modelSelection: 'explicit', model: 'fake' } });
 });
 
 test('the feed adds every document, skips unchanged ones on the next run, and removes deleted files', async () => {

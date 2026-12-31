@@ -16,7 +16,7 @@
  * @end-sutra-file-overview */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { get, post } from './api';
-import { PropertyType, visible } from './Fields';
+import { PropertyType, Required, needed, visible } from './Fields';
 import { useCatalog } from './ui';
 import { renameMappingField, addMappingField } from './mapping-fields';
 import { dropInWords, mappingSources, mappingDisplayRef, mappingRunContext, mappingPreviewNeedsRun, openRef, refsIn } from './mapping-sources';
@@ -517,7 +517,7 @@ function SourceNode({ label, path, shape, value, state, numbers, depth, filter, 
         {kids.length ? <button className="tw" aria-label={open ? 'Collapse' : 'Expand'} onClick={e => { e.stopPropagation(); setOpen(o => !o); requestAnimationFrame(onToggle); }}>{open ? '▾' : '▸'}</button> : <span className="tw" />}
         {numbers?.length ? <StepNumber numbers={numbers} /> : null}
         <span className={`ty t-${s?.type || 'any'}`}>{TYPE_ICON[s?.type || 'any']}</span>
-        <span className="nm">{label}{s?.repeats ? <span className="rep" title="Repeating (list)">*</span> : null}{s?.required ? <span className="req">*</span> : null}</span>
+        <span className="nm">{label}{s?.repeats ? <span className="rep" title="Repeating (list)">*</span> : null}{s?.required ? <Required /> : null}</span>
         {state === 'skipped' && depth === 0 ? <span className="badge">not run</span> : leafValue ? <span className="val">{leafValue.length > 40 ? leafValue.slice(0, 40) + '…' : leafValue}</span> : null}
       </div>
       {open && kids.length > 0 && (
@@ -586,7 +586,7 @@ function TargetTree({ act, node, design, sel, setSel, getVal, dropOn, setCfg, au
         onDrop={e => { e.currentTarget.classList.remove('dropping'); const raw = e.dataTransfer.getData(PATH_MIME); if (raw) { e.preventDefault(); dropOn(t, JSON.parse(raw)); setSel(t.id); } }}>
         {extra ?? <span className="tw" />}
         {sn && <span className={`ty t-${sn.type}`}>{TYPE_ICON[sn.type]}</span>}
-        <span className="nm">{label}{sn?.repeats ? <span className="rep">*</span> : null}{sn?.required ? <span className="req" title="Required">*</span> : null}</span>
+        <span className="nm">{label}{sn?.repeats ? <span className="rep">*</span> : null}{sn?.required || (t.kind === 'field' && t.field && needed(t.field, node.config, act?.fields || [])) ? <Required /> : null}</span>
         {r?.forEach && <span className="stmt fe" title={`For-Each ${r.forEach}${r.where ? `
 Where ${r.where}` : ''}${r.groupBy ? `
 Group by ${r.groupBy}` : ''}`}>For-Each{r.where ? ' · where' : ''}{r.groupBy ? ' · group' : ''}{r.sortBy ? ' · sort' : ''}</span>}

@@ -235,6 +235,8 @@ test('Joomla: an unpublished article; a taken image name gets a number; the othe
   assert.equal(a.out.state, 'draft', a.error);
   assert.deepEqual(seen.at(-1)!.json, { title: 'Hi', introtext: '<p>x</p>', state: 0, catid: 2, language: '*', fulltext: '' });
   assert.equal(seen[0].headers['x-joomla-token'], 'joomlaSECRETTOKEN');
+  await run('joomla', { connection: c, op: 'update', id: '4', featured: 'yes', metaText: 'Tea', publishFrom: '2027-01-05 09:00:00', publishUntil: '2027-02-05 09:00:00', moreFields: '{"access":2}' });
+  assert.deepEqual(seen.at(-1)!.json, { featured: 1, metadesc: 'Tea', publish_up: '2027-01-05 09:00:00', publish_down: '2027-02-05 09:00:00', access: 2 });
   const u = await run('joomla', { connection: c, op: 'update', id: '4', imageFrom: 'server file', imagePath: picture, imageUse: 'intro', imageFolder: 'sutraflow' });
   assert.equal(u.out.image.path, 'images/sutraflow/New-Shop-2.png', u.error);
   assert.deepEqual(seen.at(-1)!.json, { images: { image_fulltext: 'images/keep.jpg', image_intro: 'images/sutraflow/New-Shop-2.png', image_intro_alt: '' } });

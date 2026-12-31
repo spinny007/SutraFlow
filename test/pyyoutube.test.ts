@@ -276,8 +276,10 @@ test('a token request is repeated once when the server had just closed the conne
 
 test('YouTube: a version number in the title stays, the ending of a video file goes, and long Hindi texts fit (2.3.4)', async () => {
   const g = saveResource({ kind: 'oauthApp', name: 'Google media 6', project_id: pid, config: { provider: 'google', clientId: 'g-client', clientSecretSecret: 'OAUTH_CLIENT', tokenUrl: `${base}/token`, apiBase: base, refreshTokenSecret: 'GOOGLE_REFRESH' } }), meta = async (title: string, description = '') => {
-    got.length = 0; const r = await run([node('youtube', 'Publish', { connection: g.id, op: 'upload video', from: 'earlier step (base64)', content: 'AAAA', title, description })]); assert.equal(r.status, 'done', r.error || '');
-    return JSON.parse(got.find(x => x.url.startsWith('/upload/youtube'))!.body.toString()).snippet;
+    got.length = 0; const r = await run([node('youtube', 'Publish', { connection: g.id, op: 'upload video', from: 'earlier step (base64)', content: 'AAAA', title, description, aiContent: 'yes', videoLanguage: 'hi', embeddable: 'no', license: 'creativeCommon', moreFields: '{"status":{"publicStatsViewable":false}}' })]); assert.equal(r.status, 'done', r.error || '');
+    const sent = JSON.parse(got.find(x => x.url.startsWith('/upload/youtube'))!.body.toString());
+    assert.deepEqual([sent.status, sent.snippet.defaultLanguage, sent.snippet.defaultAudioLanguage], [{ privacyStatus: 'private', selfDeclaredMadeForKids: false, containsSyntheticMedia: true, embeddable: false, license: 'creativeCommon', publicStatsViewable: false }, 'hi', 'hi']);
+    return sent.snippet;
   };
   assert.equal((await meta('SutraFlow 2.2.10')).title, 'SutraFlow 2.2.10'); assert.equal((await meta('Tea tasting.MP4')).title, 'Tea tasting');
   const long = await meta(`${'a'.repeat(99)}🍵`, 'नमस्ते '.repeat(1000)); assert.equal(long.title, 'a'.repeat(99)); assert.ok(Buffer.byteLength(long.description) <= 5000 && Buffer.byteLength(long.description) > 4950);

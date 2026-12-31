@@ -110,6 +110,8 @@ export interface Field {
   showIf?: { k: string; in: any[] };
   /** Show when any of these conditions holds. */
   showIfAny?: { k: string; in: any[] }[];
+  /** The step cannot work without it: always, or while another field has one of these values. The designer marks it. */
+  required?: boolean | { k: string; in: any[] }[];
   /** An older way kept for existing connections: shown only while it holds a value (2.1.1). */
   legacy?: boolean;
   /** A private key: a Private key or Secret property, or a key file on the server (2.1.1). */
@@ -136,7 +138,6 @@ export interface Field {
   /** Words of its own that this text field understands, one in each line (2.3.4), such as the actions of Web page: the designer offers them beside the field. `mark` is the part to overwrite. */
   words?: { use: string; mark: string; help: string }[];
   placeholder?: string;
-  required?: boolean;
   /** For type mapping: the sibling schema field that defines the target tree. */
   schemaField?: string;
   /** For type schema: which kinds can be picked. */
@@ -272,6 +273,8 @@ export interface Activity {
   timeoutMs?: number;
   /** What the output looks like, shown in the mapper before the first run. */
   outputHint?: any;
+  /** The same for each operation (the field op), when they give different things; outputHint is then for an operation set by a variable. */
+  outputHints?: Record<string, any>;
   /** Design-time shape of the output; inputSchema is the shape of what this step receives. */
   outputSchema?(cfg: Record<string, any>, h: SchemaHelpers): import('../schemas.js').SNode | null | undefined;
   /** Output shapes per port, when they differ from outputSchema (a REST service operation each). */

@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
-import { CALL_HELP, F, listOf, timeoutField, timeoutOf, when } from '../palettes/common.js';
+import { CALL_HELP, F, listOf, timeoutField, timeoutOf, when, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { ServiceLimit } from '../rates.js';
@@ -69,15 +69,17 @@ export const urlscanActivities: Activity[] = [{
   fields: [
     conn,
     F('op', 'Operation', 'select', 'scan', { options: ['scan', 'result', 'search', 'picture'], optionLabels: { scan: 'Scan an address', result: 'Read a result', search: 'Search scans', picture: 'Save the picture' }, help: 'A scan that is judged malicious goes on through malicious. No verdict does not prove that an address is safe.' }),
-    F('url', 'Address', 'text', '', { tpl: true, ...when('op', 'scan'), help: 'Such as {{input.link}}. A link with a token in it, for example to reset a password, is opened by the service and may be used up.' }),
+    must(F('url', 'Address', 'text', '', { tpl: true, ...when('op', 'scan'), help: 'Such as {{input.link}}. A link with a token in it, for example to reset a password, is opened by the service and may be used up.' }), 'scan'),
     F('visibility', 'Visibility', 'select', 'private', { missing: 'private', options: ['private', 'unlisted', 'public'], optionLabels: { private: 'Private', unlisted: 'Unlisted', public: 'Public' }, ...when('op', 'scan'), help: 'Private: only your account. Unlisted: also security researchers. Public: everybody, with the whole address and the picture.' }),
     F('country', 'Country to scan from', 'text', '', { tpl: true, ...when('op', 'scan'), help: 'Two letters, such as in or de. Empty = chosen by the service. For private scans, only paid plans of urlscan.io allow a choice.' }), F('tags', 'Tags', 'text', '', { tpl: true, ...when('op', 'scan'), help: 'Comma separated, at most 10.' }),
+    F('agent', 'Browser name sent', 'text', '', { tpl: true, group: 'More', ...when('op', 'scan'), help: 'The user agent the scan shows to the site.' }),
+    F('referer', 'Coming from', 'text', '', { tpl: true, group: 'More', ...when('op', 'scan'), help: 'The address the scan names as the page before.' }),
     F('wait', 'Wait for the result', 'bool', true, { ...when('op', 'scan'), help: 'Usually 10 to 60 seconds. The run waits as saved state.' }), F('waitMinutes', 'Wait at most (minutes)', 'number', 5, { tpl: true, ...when('op', 'scan'), help: 'Also for a place, when the scans of this minute are used up. When the limit of the day is reached, the step ends with an error at once.' }),
-    F('scanId', 'Scan ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'result', 'picture') }),
-    F('query', 'Search', 'text', 'page.domain:example.com', { tpl: true, ...when('op', 'search'), help: 'In the search language of urlscan.io, for example page.domain:example.com AND date:>now-7d.' }), F('max', 'At most', 'number', 100, { tpl: true, ...when('op', 'search') }),
-    F('path', 'Save to', 'text', '', { tpl: true, ...when('op', 'picture'), help: 'A file on this server, or a folder that ends with /.' }),
+    must(F('scanId', 'Scan ID', 'text', '{{input.id}}', { tpl: true, ...when('op', 'result', 'picture') }), 'result', 'picture'),
+    must(F('query', 'Search', 'text', 'page.domain:example.com', { tpl: true, ...when('op', 'search'), help: 'In the search language of urlscan.io, for example page.domain:example.com AND date:>now-7d.' }), 'search'), F('max', 'At most', 'number', 100, { tpl: true, ...when('op', 'search') }),
+    must(F('path', 'Save to', 'text', '', { tpl: true, ...when('op', 'picture'), help: 'A file on this server, or a folder that ends with /.' }), 'picture'),
   ],
-  outputHint: { id: '', done: true, malicious: false, score: 0, categories: [], brands: [], address: '', finalAddress: '', title: '', status: 200, domain: '', ip: '', country: '', server: '', network: '', domainAgeDays: 0, certificateIssuer: '', certificateFrom: '', domains: [], ips: [], links: [], certificates: [{ name: '', issuer: '', from: '', to: '' }], visibility: '', at: '', report: '', picture: '', path: '', scans: [{ id: '', address: '', domain: '', ip: '', country: '', at: '', report: '' }], count: 0, more: false },
+  outputHint: { size: 0, id: '', done: true, malicious: false, score: 0, categories: [], brands: [], address: '', finalAddress: '', title: '', status: 200, domain: '', ip: '', country: '', server: '', network: '', domainAgeDays: 0, certificateIssuer: '', certificateFrom: '', domains: [], ips: [], links: [], certificates: [{ name: '', issuer: '', from: '', to: '' }], visibility: '', at: '', report: '', picture: '', path: '', scans: [{ id: '', title: '', finalAddress: '', address: '', domain: '', ip: '', country: '', at: '', report: '' }], count: 0, more: false },
   designCheck: cfg => [...(cfg.connection ? [] : ['Choose the urlscan.io connection']), ...((cfg.op || 'scan') === 'scan' && !String(cfg.url ?? '').trim() ? ['Address is not set'] : []), ...(cfg.op === 'picture' && !String(cfg.path ?? '').trim() ? ['Save to is not set'] : [])],
   execute: async c => {
     const call = urlscanClient(requireResource(c.raw('connection'), 'urlscan', 'urlscan.io connection'), (n, what) => c.secret(n, what), c.signal), op = String(c.raw('op') || 'scan');
@@ -95,7 +97,7 @@ export const urlscanActivities: Activity[] = [{
       if (visibility === 'public') c.log('warn', 'This scan is public: everybody can see the address and the picture');
       const until = k?.until || Date.now() + Math.max(1, Number(c.v('waitMinutes')) || 5) * 60000;
       let a: Json;
-      try { a = (await call('POST', '/api/v1/scan/', { json: { url: u.href, visibility, ...(country ? { country } : {}), ...(tags.length ? { tags } : {}) } })).body as Json; } catch (e) { return afterLimit(e, { id: '', until, tries: 0 }); }
+      try { a = (await call('POST', '/api/v1/scan/', { json: { url: u.href, visibility, ...(text(c, 'agent') ? { customagent: text(c, 'agent') } : {}), ...(text(c, 'referer') ? { referer: text(c, 'referer') } : {}), ...(country ? { country } : {}), ...(tags.length ? { tags } : {}) } })).body as Json; } catch (e) { return afterLimit(e, { id: '', until, tries: 0 }); }
       const id = String(a?.uuid || ''); if (!id) throw new Error('urlscan.io gave no scan ID');
       if (c.raw('wait') === false) return { port: 'out', out: { id, done: false, address: u.href, visibility: a.visibility || visibility, report: `https://urlscan.io/result/${id}/` } };
       return { deferUntil: Date.now() + 10000, keep: { id, until: Math.max(until, Date.now() + 60000), tries: 0 } satisfies Kept };

@@ -23,7 +23,7 @@ import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
 import { eventRunId, readPosition, runExists, savePosition } from './trigger-state.js';
-import { F, listOf, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, listOf, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 
 /**
  * GitHub: issues, comments, pull requests, files, releases and workflow runs of a repository, and a
@@ -108,29 +108,57 @@ export const githubActivities: Activity[] = [
       conn,
       F('repository', 'Repository', 'text', '', { tpl: true, help: 'owner/name. Empty = the default repository of the connection.' }),
       F('op', 'Operation', 'select', 'create issue', { options: ['list issues', 'get issue', 'create issue', 'update issue', 'list comments', 'add comment', 'list pull requests', 'get pull request', 'create pull request', 'list files', 'get file', 'save file', 'list releases', 'create release', 'list workflow runs', 'start workflow'] }),
-      F('number', 'Number', 'text', '{{trigger.number}}', { tpl: true, ...when('op', 'get issue', 'update issue', 'list comments', 'add comment', 'get pull request'), help: 'The number of the issue or pull request.' }),
-      F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'create issue', 'update issue', 'create pull request'), help: 'When updating an issue: empty = unchanged.' }),
-      F('body', 'Text', 'textarea', '', { tpl: true, ...when('op', 'create issue', 'update issue', 'add comment', 'create pull request', 'create release'), help: 'GitHub Markdown. When updating an issue: empty = unchanged.' }),
+      must(F('number', 'Number', 'text', '{{trigger.number}}', { tpl: true, ...when('op', 'get issue', 'update issue', 'list comments', 'add comment', 'get pull request'), help: 'The number of the issue or pull request.' }), 'get issue', 'update issue', 'list comments', 'add comment', 'get pull request'),
+      must(F('title', 'Title', 'text', '', { tpl: true, ...when('op', 'create issue', 'update issue', 'create pull request'), help: 'When updating an issue: empty = unchanged.' }), 'create issue', 'create pull request'),
+      must(F('body', 'Text', 'textarea', '', { tpl: true, ...when('op', 'create issue', 'update issue', 'add comment', 'create pull request', 'create release'), help: 'GitHub Markdown. When updating an issue: empty = unchanged.' }), 'add comment'),
       F('labels', 'Labels', 'text', '', { tpl: true, ...when('op', 'list issues', 'create issue', 'update issue'), help: 'Comma separated. When updating, the labels are replaced; empty = unchanged.' }),
       F('assignees', 'Assignees', 'text', '', { tpl: true, ...when('op', 'create issue', 'update issue'), help: 'GitHub user names, comma separated. When updating: empty = unchanged.' }),
+      F('milestone', 'Milestone number', 'text', '', { tpl: true, ...when('op', 'create issue', 'update issue'), help: 'The number in the address of the milestone.' }),
+      F('assignedTo', 'Assigned to', 'text', '', { tpl: true, ...when('op', 'list issues'), help: 'A GitHub user name; * = anybody, none = nobody. Empty = all.' }),
+      F('writtenBy', 'Opened by', 'text', '', { tpl: true, ...when('op', 'list issues'), help: 'A GitHub user name. Empty = all.' }),
+      F('since', 'Changed since', 'text', '', { tpl: true, ...when('op', 'list issues', 'list comments'), help: 'Such as 2026-12-01T00:00:00Z. Empty = all.' }),
       F('newState', 'Set state', 'select', 'leave as is', { options: ['leave as is', 'open', 'closed'], ...when('op', 'update issue') }),
+      F('closeReason', 'Closed as', 'select', 'completed', { options: ['completed', 'not_planned'], optionLabels: { completed: 'Completed', not_planned: 'Not planned' }, ...when('newState', 'closed') }),
       F('state', 'State', 'select', 'open', { options: ['open', 'closed', 'all'], ...when('op', 'list issues', 'list pull requests') }),
-      F('head', 'From branch', 'text', '', { tpl: true, ...when('op', 'create pull request') }),
+      must(F('head', 'From branch', 'text', '', { tpl: true, ...when('op', 'create pull request') }), 'create pull request'),
       F('base', 'Into branch', 'text', 'main', { tpl: true, ...when('op', 'create pull request') }),
-      F('path', 'Path in the repository', 'text', '', { tpl: true, ...when('op', 'list files', 'get file', 'save file'), help: 'For example reports/daily.csv. Empty lists the top folder.' }),
+      F('draftPull', 'Open as draft', 'bool', false, when('op', 'create pull request')),
+      must(F('path', 'Path in the repository', 'text', '', { tpl: true, ...when('op', 'list files', 'get file', 'save file'), help: 'For example reports/daily.csv. Empty lists the top folder.' }), 'get file', 'save file'),
       F('branch', 'Branch', 'text', '', { tpl: true, ...when('op', 'list files', 'get file', 'save file', 'create release', 'list workflow runs', 'start workflow'), help: 'Empty = the default branch (for workflow runs: every branch).' }),
       F('from', 'Content from', 'select', 'text', { options: ['text', 'base64', 'server file'], ...when('op', 'save file') }),
       F('content', 'Content', 'textarea', '{{input.text}}', { tpl: true, showIf: { k: 'op', in: ['save file'] } }),
       F('filePath', 'Server file', 'text', '', { tpl: true, ...when('from', 'server file'), help: 'Used when Content from is server file.' }),
       F('message', 'Commit message', 'text', '', { tpl: true, ...when('op', 'save file'), help: 'Empty = Save, followed by the path.' }),
       F('readAs', 'Read as', 'select', 'text', { options: ['text', 'base64'], ...when('op', 'get file') }),
-      F('tag', 'Tag', 'text', '', { tpl: true, ...when('op', 'create release'), help: 'For example v1.4.0. Created on the branch when it does not exist.' }),
+      must(F('tag', 'Tag', 'text', '', { tpl: true, ...when('op', 'create release'), help: 'For example v1.4.0. Created on the branch when it does not exist.' }), 'create release'),
       F('releaseName', 'Release name', 'text', '', { tpl: true, ...when('op', 'create release'), help: 'Empty = the tag.' }),
       F('publish', 'Publish as', 'select', 'draft', { options: ['draft', 'pre-release', 'release'], ...when('op', 'create release') }),
-      F('workflow', 'Workflow file', 'text', '', { tpl: true, ...when('op', 'list workflow runs', 'start workflow'), help: 'For example deploy.yml. Empty lists the runs of every workflow. To be started, the workflow needs workflow_dispatch under on:.' }),
+      F('generateNotes', 'Let GitHub write the notes', 'bool', false, { ...when('op', 'create release'), help: 'GitHub adds the merged pull requests since the last release to the text.' }),
+      must(F('workflow', 'Workflow file', 'text', '', { tpl: true, ...when('op', 'list workflow runs', 'start workflow'), help: 'For example deploy.yml. Empty lists the runs of every workflow. To be started, the workflow needs workflow_dispatch under on:.' }), 'start workflow'),
+      F('runStatus', 'With status', 'select', 'any', { options: ['any', 'success', 'failure', 'cancelled', 'in_progress', 'queued', 'waiting'], optionLabels: { any: 'Any', success: 'Successful', failure: 'Failed', cancelled: 'Cancelled', in_progress: 'Running', queued: 'Queued', waiting: 'Waiting' }, ...when('op', 'list workflow runs') }),
       F('inputs', 'Workflow inputs', 'kv', [], { tpl: true, ...when('op', 'start workflow') }),
+      moreField('GitHub', '{ "maintainer_can_modify": false }', { ...when('op', 'create issue', 'update issue', 'create pull request', 'create release', 'save file'), help: 'Any other field of the GitHub API for this operation, by its name there, such as { "maintainer_can_modify": false }.' }),
+      F('moreFilters', 'More filters (JSON)', 'code', '', { tpl: true, group: 'More', ...when('op', 'list issues', 'list comments', 'list pull requests', 'list releases', 'list workflow runs'), help: 'Any other filter of the GitHub API for this list, such as { "sort": "updated", "direction": "desc" }.' }),
       F('limit', 'Up to', 'number', 50, { ...when('op', ...LISTS), help: 'At most 1000.' }),
     ],
+    outputHints: {
+      'list issues': { items: [{ number: 0, title: '', body: '', state: '', labels: [''], assignees: [''], user: '', comments: 0, url: '', createdAt: '', updatedAt: '', closedAt: '' }], count: 0 },
+      'get issue': { number: 0, title: '', body: '', state: '', labels: [''], assignees: [''], user: '', comments: 0, url: '', createdAt: '', updatedAt: '', closedAt: '' },
+      'create issue': { number: 0, title: '', body: '', state: '', labels: [''], assignees: [''], user: '', comments: 0, url: '', createdAt: '', updatedAt: '', closedAt: '' },
+      'update issue': { number: 0, title: '', body: '', state: '', labels: [''], assignees: [''], user: '', comments: 0, url: '', createdAt: '', updatedAt: '', closedAt: '' },
+      'list comments': { items: [{ id: 0, issueNumber: 0, body: '', user: '', url: '', createdAt: '', updatedAt: '' }], count: 0 },
+      'add comment': { id: 0, issueNumber: 0, body: '', user: '', url: '', createdAt: '', updatedAt: '' },
+      'list pull requests': { items: [{ number: 0, title: '', body: '', state: '', draft: false, from: '', into: '', user: '', labels: [''], url: '', createdAt: '', updatedAt: '', mergedAt: '' }], count: 0 },
+      'get pull request': { number: 0, title: '', body: '', state: '', draft: false, from: '', into: '', user: '', labels: [''], url: '', createdAt: '', updatedAt: '', mergedAt: '' },
+      'create pull request': { number: 0, title: '', body: '', state: '', draft: false, from: '', into: '', user: '', labels: [''], url: '', createdAt: '', updatedAt: '', mergedAt: '' },
+      'list files': { items: [{ name: '', path: '', type: '', size: 0, sha: '', url: '' }], count: 0 },
+      'get file': { path: '', size: 0, text: '', content: '' },
+      'save file': { path: '', name: '', created: true, sha: '', commit: '', url: '' },
+      'list releases': { items: [{ id: 0, tag: '', name: '', body: '', draft: false, prerelease: false, user: '', url: '', createdAt: '', publishedAt: '' }], count: 0 },
+      'create release': { id: 0, tag: '', name: '', body: '', draft: false, prerelease: false, user: '', url: '', createdAt: '', publishedAt: '' },
+      'list workflow runs': { items: [{ id: 0, name: '', title: '', number: 0, status: '', conclusion: '', event: '', branch: '', commit: '', user: '', url: '', createdAt: '', updatedAt: '' }], count: 0 },
+      'start workflow': { started: true, workflow: '', branch: '' },
+    },
     outputHint: { number: 0, title: '', url: '', items: [{ number: 0, title: '', state: '', url: '' }], count: 0 },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the GitHub connection']),
@@ -145,10 +173,11 @@ export const githubActivities: Activity[] = [
       const t = (k: string) => { const v = c.v(k); return v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v); };
       const branch = t('branch').trim();
       const limit = Math.min(1000, Math.max(1, Number(c.raw('limit')) || 50));
+      const more = () => moreOf(c), filters = moreOf(c, 'moreFilters', 'More filters'), milestone = t('milestone').trim() ? { milestone: pos(c.v('milestone'), 'Milestone number') } : {};
       const list = async (url: string, query: Record<string, unknown>, shape: (x: any) => any, pick = (b: any) => b, keep: (x: any) => boolean = () => true) => {
         const items: any[] = [];
         for (let page = 1; items.length < limit && page <= 100; page++) {
-          const got = pick((await g.call('GET', url, { query: { ...query, per_page: 100, page } })).body) || [];
+          const got = pick((await g.call('GET', url, { query: { ...withMore(query, filters, ['page', 'per_page'], 'More filters'), per_page: 100, page } })).body) || [];
           items.push(...got.filter(keep).map(shape));
           if (got.length < 100) break;
         }
@@ -157,26 +186,30 @@ export const githubActivities: Activity[] = [
       };
       switch (op) {
         // GitHub lists pull requests as issues too: only real issues are returned here.
-        case 'list issues': return list(`${base}/issues`, { state: c.raw('state') || 'open', labels: listOf(c.v('labels')).join(',') }, shapeIssue, undefined, i => !i.pull_request);
+        case 'list issues': return list(`${base}/issues`, { state: c.raw('state') || 'open', labels: listOf(c.v('labels')).join(','), assignee: t('assignedTo').trim() || undefined, creator: t('writtenBy').trim() || undefined, since: t('since').trim() || undefined }, shapeIssue, undefined, i => !i.pull_request);
         case 'get issue': return { out: shapeIssue((await g.call('GET', `${base}/issues/${pos(c.v('number'), 'Number')}`)).body) };
         case 'create issue': {
           if (!t('title').trim()) throw new Error('Title is not set');
-          return { out: shapeIssue((await g.call('POST', `${base}/issues`, { body: { title: t('title'), body: t('body') || undefined, labels: listOf(c.v('labels')), assignees: listOf(c.v('assignees')) } })).body) };
+          return { out: shapeIssue((await g.call('POST', `${base}/issues`, { body: withMore({ title: t('title'), body: t('body') || undefined, labels: listOf(c.v('labels')), assignees: listOf(c.v('assignees')), ...milestone }, more()) })).body) };
         }
         case 'update issue': {
           const labels = listOf(c.v('labels')), who = listOf(c.v('assignees')), state = c.raw('newState');
-          const body = { ...(t('title').trim() ? { title: t('title') } : {}), ...(t('body') ? { body: t('body') } : {}), ...(labels.length ? { labels } : {}), ...(who.length ? { assignees: who } : {}), ...(state === 'open' || state === 'closed' ? { state } : {}) };
+          const body = withMore({ ...(t('title').trim() ? { title: t('title') } : {}), ...(t('body') ? { body: t('body') } : {}), ...(labels.length ? { labels } : {}), ...(who.length ? { assignees: who } : {}), ...milestone, ...(state === 'open' || state === 'closed' ? { state } : {}), ...(state === 'closed' && c.raw('closeReason') === 'not_planned' ? { state_reason: 'not_planned' } : {}) }, more());
           if (!Object.keys(body).length) throw new Error('Nothing to change: fill at least one field');
           return { out: shapeIssue((await g.call('PATCH', `${base}/issues/${pos(c.v('number'), 'Number')}`, { body })).body) };
         }
-        case 'list comments': return list(`${base}/issues/${pos(c.v('number'), 'Number')}/comments`, {}, shapeComment);
+        case 'list comments': return list(`${base}/issues/${pos(c.v('number'), 'Number')}/comments`, { since: t('since').trim() || undefined }, shapeComment);
         case 'add comment': {
           if (!t('body').trim()) throw new Error('The comment is empty');
           return { out: shapeComment((await g.call('POST', `${base}/issues/${pos(c.v('number'), 'Number')}/comments`, { body: { body: t('body') } })).body) };
         }
         case 'list pull requests': return list(`${base}/pulls`, { state: c.raw('state') || 'open' }, shapePull);
         case 'get pull request': return { out: shapePull((await g.call('GET', `${base}/pulls/${pos(c.v('number'), 'Number')}`)).body) };
-        case 'create pull request': return { out: shapePull((await g.call('POST', `${base}/pulls`, { body: { title: t('title'), body: t('body') || undefined, head: t('head').trim(), base: t('base').trim() || 'main' } })).body) };
+        case 'create pull request': {
+          if (!t('title').trim()) throw new Error('Title is not set');
+          if (!t('head').trim()) throw new Error('From branch is not set');
+          return { out: shapePull((await g.call('POST', `${base}/pulls`, { body: withMore({ title: t('title'), body: t('body') || undefined, head: t('head').trim(), base: t('base').trim() || 'main', ...((c.raw('draftPull') === true || c.raw('draftPull') === 'true') ? { draft: true } : {}) }, more()) })).body) };
+        }
         case 'list files': {
           const got = (await g.call('GET', `${base}/contents/${filePath(c.v('path'))}`, { query: { ref: branch } })).body;
           const items = (Array.isArray(got) ? got : [got]).slice(0, limit).map((f: any) => ({ name: f.name, path: f.path, type: f.type, size: f.size, sha: f.sha, url: f.html_url }));
@@ -200,20 +233,20 @@ export const githubActivities: Activity[] = [
             if (!f || !fs.existsSync(f)) throw new Error(`File not found on this server: ${f || '(empty)'}`);
             data = (await fs.promises.readFile(f)).toString('base64');
           } else data = from === 'base64' ? t('content').replace(/\s+/g, '') : Buffer.from(t('content'), 'utf8').toString('base64');
-          const old = await g.call('GET', `${base}/contents/${p}`, { query: { ref: branch }, allow404: true });
+          const own = more(), old = await g.call('GET', `${base}/contents/${p}`, { query: { ref: branch }, allow404: true });
           if (Array.isArray(old.body)) throw new Error(`${shown} is a folder`);
-          const res = (await g.call('PUT', `${base}/contents/${p}`, { body: { message: t('message') || `Save ${shown}`, content: data, ...(branch ? { branch } : {}), ...(old.body?.sha ? { sha: old.body.sha } : {}) } })).body;
+          const res = (await g.call('PUT', `${base}/contents/${p}`, { body: withMore({ message: t('message') || `Save ${shown}`, content: data, ...(branch ? { branch } : {}), ...(old.body?.sha ? { sha: old.body.sha } : {}) }, own, ['sha', 'branch']) })).body;
           return { out: { path: shown, name: path.posix.basename(shown), created: !old.body, sha: res.content?.sha, commit: res.commit?.sha, url: res.content?.html_url } };
         }
         case 'list releases': return list(`${base}/releases`, {}, shapeRelease);
         case 'create release': {
           if (!t('tag').trim()) throw new Error('Tag is not set');
           const as = c.raw('publish') || 'draft';
-          return { out: shapeRelease((await g.call('POST', `${base}/releases`, { body: { tag_name: t('tag').trim(), name: t('releaseName') || t('tag').trim(), body: t('body') || undefined, draft: as === 'draft', prerelease: as === 'pre-release', ...(branch ? { target_commitish: branch } : {}) } })).body) };
+          return { out: shapeRelease((await g.call('POST', `${base}/releases`, { body: withMore({ tag_name: t('tag').trim(), name: t('releaseName') || t('tag').trim(), body: t('body') || undefined, draft: as === 'draft', prerelease: as === 'pre-release', ...(branch ? { target_commitish: branch } : {}), ...((c.raw('generateNotes') === true || c.raw('generateNotes') === 'true') ? { generate_release_notes: true } : {}) }, more()) })).body) };
         }
         case 'list workflow runs': {
           const w = t('workflow').trim();
-          return list(`${base}/actions/${w ? `workflows/${encodeURIComponent(w)}/` : ''}runs`, { branch }, shapeRun, b => b.workflow_runs);
+          return list(`${base}/actions/${w ? `workflows/${encodeURIComponent(w)}/` : ''}runs`, { branch, status: c.raw('runStatus') && c.raw('runStatus') !== 'any' ? c.raw('runStatus') : undefined }, shapeRun, b => b.workflow_runs);
         }
         case 'start workflow': {
           const w = t('workflow').trim();

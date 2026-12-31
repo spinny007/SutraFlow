@@ -497,7 +497,7 @@ export function SchemaTreeView({ n, depth }: { n: SNode; depth: number }) {
   return (
     <div className={depth === 0 ? 'otree' : ''}>
       <div className="orow" style={{ paddingLeft: depth * 14 }}>
-        <span className="nm">{n.name}{n.repeats ? <span className="rep">*</span> : null}{n.required ? <span className="req">*</span> : null}</span>
+        <span className="nm">{n.name}{n.repeats ? <span className="rep">*</span> : null}{n.required ? <span className="req">Required</span> : null}</span>
         <span className="muted mono">{n.type}{n.enum ? ` (${n.enum.join(' | ')})` : ''}</span>
       </div>
       {n.children?.map(c => <SchemaTreeView key={c.name} n={c} depth={depth + 1} />)}

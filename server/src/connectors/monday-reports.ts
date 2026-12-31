@@ -173,7 +173,7 @@ export const mondayReportActivities: Activity[] = [{
     F('personColumn', 'People column', 'text', '', { tpl: true, group: 'More', help: 'Empty = the first one, such as Owner.' }), F('dueColumn', 'Due column', 'text', '', { tpl: true, group: 'More', help: 'A date or a timeline. Empty = the column with Due or Deadline in its title, or the first one.' }),
     F('max', 'Most items', 'number', 5000, { vars: true, group: 'More', help: 'Up to 20,000. Every 500 cost one call. When there are more, complete is false and the text says so.' }),
   ],
-  outputHint: { report: '', title: '', asOf: '', from: '', board: { id: '', name: '' }, figures: {}, count: 0, rows: [{}], text: '', notes: [''], itemsRead: 0, complete: true },
+  outputHint: { byStatus: [{ name: '', count: 0 }], ageing: [{ name: '', open: 0 }], inStatus: [{ name: '', days: 0, share: 0 }], slowest: [{ id: '', name: '', url: '', group: '', status: '', priority: '', person: '', due: '', days: 0 }], report: '', title: '', asOf: '', from: '', board: { id: '', name: '' }, figures: {}, count: 0, rows: [{}], text: '', notes: [''], itemsRead: 0, complete: true },
   designCheck: cfg => [...(cfg.connection ? [] : ['Choose the monday.com connection']), ...(cfg.report === 'category' && cfg.groupBy === 'column' && !String(cfg.groupColumn || '').trim() ? ['Column is empty'] : [])],
   execute: async c => ({ out: await report(c) }),
 }];

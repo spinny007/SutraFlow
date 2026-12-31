@@ -95,6 +95,7 @@ export const soapActivities: Activity[] = [
       F('extraHeaders', 'Extra SOAP headers (XML)', 'code', '', { tpl: true, help: 'Added inside soap:Header, e.g. WS-Addressing or a custom token.' }),
     ],
     outputHint: { body: {}, header: {}, ms: 0 },
+    portSchemas: (_cfg, h) => ({ fault: h.infer({ fault: { code: '', message: '', detail: null }, status: 500, ms: 0 }) }),
     outputSchema: (cfg, h) => {
       const body = h.schema(cfg.responseSchema);
       return { name: 'out', type: 'object', children: [body ? { ...body, name: 'body' } : { name: 'body', type: 'any' }, { name: 'header', type: 'any' }, { name: 'status', type: 'integer' }, { name: 'ms', type: 'integer' }, { name: 'operation', type: 'string' }, { name: 'endpoint', type: 'string' }] };

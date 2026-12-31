@@ -114,7 +114,7 @@ export const weatherActivities: Activity[] = [{
     F('days', 'Days', 'number', 3, { ...when('op', 'forecast'), help: 'Open-Meteo: up to 16. OpenWeather: up to 5.' }),
     F('units', 'Units', 'select', 'metric', { options: ['metric', 'imperial'], ...when('op', 'current weather', 'forecast'), help: 'metric: °C and metres per second. imperial: °F and miles per hour. Rain is in millimetres in both.' }),
   ],
-  outputHint: { place: { name: '', region: '', country: '', latitude: 0, longitude: 0 }, temperature: 0, feelsLike: 0, humidity: 0, windSpeed: 0, precipitation: 0, condition: '', time: '', items: [{ date: '', min: 0, max: 0, precipitation: 0, precipitationChance: 0, windMax: 0, condition: '' }], count: 0 },
+  outputHint: { units: '', code: 0, windDirection: 0, cloudCover: 0, pressure: 0, place: { name: '', region: '', country: '', latitude: 0, longitude: 0 }, temperature: 0, feelsLike: 0, humidity: 0, windSpeed: 0, precipitation: 0, condition: '', time: '', items: [{ date: '', min: 0, max: 0, precipitation: 0, precipitationChance: 0, windMax: 0, code: 0, condition: '', name: '', region: '', country: '', latitude: 0, longitude: 0, timezone: '' }], count: 0 },
   designCheck: cfg => (blank(cfg.place) && (blank(cfg.latitude) || blank(cfg.longitude)) ? ['Give a place, or latitude and longitude'] : []),
   execute: async c => {
     const secret: Secret = (s, what) => { const v = c.secret(s); if (!v) throw new Error(`${what || 'Secret'}: secret "${s}" does not exist`); return v; };

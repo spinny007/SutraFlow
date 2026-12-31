@@ -17,7 +17,7 @@
 import type { Activity } from '../engine/types.js';
 import { effectiveResource, requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { accessToken, callTimeout, connectionStatus, pageToken, providerUrl, savePageToken } from './oauth.js';
 import { META_API, META_VERSION, MetaError, metaCall, metaVersion, versionNote } from './meta.js';
 import { fileField } from './send-files.js';
@@ -144,20 +144,21 @@ export const facebookActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'post', { options: [...PUBLISH, 'latest posts', 'edit post', 'delete post', 'list comments', 'comment on post', ...COMMENTS, 'page statistics', 'post statistics'] }),
-      F('pageId', 'Page id', 'text', ''),
-      F('postId', 'Post id', 'text', '{{trigger.postId}}', { tpl: true, ...when('op', 'edit post', 'delete post', 'list comments', 'comment on post', 'post statistics') }),
-      F('commentId', 'Comment id', 'text', '{{trigger.commentId}}', { tpl: true, ...when('op', ...COMMENTS) }),
-      F('message', 'Message', 'textarea', 'New arrivals this week: {{input.title}}', { tpl: true, ...when('op', ...PUBLISH, 'edit post', 'comment on post', 'reply to comment') }),
+      must(F('pageId', 'Page id', 'text', '')),
+      must(F('postId', 'Post id', 'text', '{{trigger.postId}}', { tpl: true, ...when('op', 'edit post', 'delete post', 'list comments', 'comment on post', 'post statistics') }), 'edit post', 'delete post', 'comment on post', 'post statistics'),
+      must(F('commentId', 'Comment id', 'text', '{{trigger.commentId}}', { tpl: true, ...when('op', ...COMMENTS) }), 'reply to comment', 'hide comment', 'show comment', 'delete comment'),
+      must(F('message', 'Message', 'textarea', 'New arrivals this week: {{input.title}}', { tpl: true, ...when('op', ...PUBLISH, 'edit post', 'comment on post', 'reply to comment') }), 'edit post', 'comment on post', 'reply to comment'),
       F('link', 'Link', 'text', '', { tpl: true, ...when('op', 'post') }),
-      F('photos', 'Photos', 'textarea', '{{input.path}}', { tpl: true, ...when('op', 'post photos'), help: 'One per line, up to ten: a file on the server or an https address. JPEG, PNG, GIF, BMP or TIFF up to 10 MB.' }),
-      F('video', 'Video', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post video'), help: 'A file on the server or an https address. Facebook prepares the video after the step ends, so it can take a while to appear.' }),
+      must(F('photos', 'Photos', 'textarea', '{{input.path}}', { tpl: true, ...when('op', 'post photos'), help: 'One per line, up to ten: a file on the server or an https address. JPEG, PNG, GIF, BMP or TIFF up to 10 MB.' }), 'post photos'),
+      must(F('video', 'Video', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post video'), help: 'A file on the server or an https address. Facebook prepares the video after the step ends, so it can take a while to appear.' }), 'post video'),
       F('title', 'Video title', 'text', '', { tpl: true, ...when('op', 'post video') }),
       F('publishAt', 'Publish at', 'text', '', { tpl: true, ...when('op', ...PUBLISH), help: 'Empty = now. Else a date and time at least 10 minutes and at most 30 days ahead, such as 2026-12-31T09:00:00+05:30.' }),
+      moreField('Facebook Graph', '{ "targeting": { "geo_locations": { "countries": ["IN"] } } }', when('op', ...PUBLISH, 'edit post')),
       F('startDate', 'From', 'text', '', { tpl: true, ...when('op', 'page statistics'), help: 'Such as 2026-12-01. Empty = the last 28 days. Meta keeps two years.' }),
       F('endDate', 'To', 'text', '', { tpl: true, ...when('op', 'page statistics'), help: 'Empty = until today. Meta updates the figures about once a day.' }),
       F('limit', 'Up to', 'number', 25, { ...when('op', 'latest posts', 'list comments'), help: 'At most 500.' }),
     ],
-    outputHint: { id: '', url: '', posts: [{ id: '', message: '', permalink_url: '', created_time: '' }], items: [{ id: '', message: '', from: '', createdAt: '', date: '', views: 0, viewers: 0, engagements: 0 }], count: 0, total: { views: 0, engagements: 0, pageViews: 0, followers: 0, newFollowers: 0, lostFollowers: 0, videoViews: 0 }, views: 0, viewers: 0, clicks: 0, reactions: 0, comments: 0, shares: 0 },
+    outputHint: { message: '', createdAt: '', from: '', to: '', updated: true, deleted: true, hidden: true, answered: '', scheduledFor: '', photos: [''], videoId: '', videoViews: 0, reactionsByType: {}, id: '', url: '', posts: [{ id: '', message: '', permalink_url: '', created_time: '' }], items: [{ id: '', message: '', from: '', fromId: '', postId: '', parentId: '', hidden: false, url: '', createdAt: '', date: '', views: 0, viewers: 0, engagements: 0, pageViews: 0, followers: 0, newFollowers: 0, lostFollowers: 0, videoViews: 0 }], count: 0, total: { views: 0, engagements: 0, pageViews: 0, followers: 0, newFollowers: 0, lostFollowers: 0, videoViews: 0 }, views: 0, viewers: 0, clicks: 0, reactions: 0, comments: 0, shares: 0 },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Facebook account']), ...(String(cfg.pageId || '').trim() ? [] : ['Page id is not set'])],
     execute: async c => {
       const page = pageIdOf(c.raw('pageId')), op = String(c.raw('op') || 'post');
@@ -185,7 +186,7 @@ export const facebookActivities: Activity[] = [
         case 'edit post': {
           const id = need('postId', 'Post id');
           if (!s('message')) throw new Error('The message is empty');
-          await fb.call('edit post', id, { method: 'POST', json: { message: String(c.v('message')) } });
+          await fb.call('edit post', id, { method: 'POST', json: withMore({ message: String(c.v('message')) }, moreOf(c)) });
           return { out: { id, updated: true } };
         }
         case 'delete post': case 'delete comment': {
@@ -209,11 +210,11 @@ export const facebookActivities: Activity[] = [
       const done = (id: string) => ({ out: { id, url: time || !id ? '' : `https://www.facebook.com/${id}`, scheduledFor: time ? new Date(time * 1000).toISOString() : '' } });
       if (op === 'post') {
         if (!message.trim() && !s('link')) throw new Error('Write a message or a link to post');
-        return done((await fb.call('post', `${page}/feed`, { method: 'POST', json: { message, ...(s('link') ? { link: s('link') } : {}), ...later } })).body.id);
+        return done((await fb.call('post', `${page}/feed`, { method: 'POST', json: withMore({ message, ...(s('link') ? { link: s('link') } : {}), ...later }, moreOf(c)) })).body.id);
       }
       const form = async (value: string, field: string, link: string, what: string, extra: Record<string, unknown>) => {
         const f = new FormData();
-        for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== '') f.append(k, String(v));
+        for (const [k, v] of Object.entries(extra)) if (v !== undefined && v !== '') f.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
         if (/^https:\/\//i.test(value)) f.append(link, value); else { const x = await fileField(value, what); f.append(field, x.blob, x.name); }
         return f;
       };
@@ -223,13 +224,13 @@ export const facebookActivities: Activity[] = [
         // Each photo goes up unpublished; the post then shows them together. Meta removes photos of a post that was never made after a day.
         const ids: string[] = [];
         for (const p of photos) ids.push((await fb.call('photo upload', `${page}/photos`, { method: 'POST', timeoutMs: 600000, form: await form(p, 'source', 'url', 'The photo', { published: false, ...(time ? { temporary: true } : {}) }) })).body.id);
-        const b = (await fb.call('post photos', `${page}/feed`, { method: 'POST', json: { message, attached_media: ids.map(media_fbid => ({ media_fbid })), ...later, ...(time ? { unpublished_content_type: 'SCHEDULED' } : {}) } })).body;
+        const b = (await fb.call('post photos', `${page}/feed`, { method: 'POST', json: withMore({ message, attached_media: ids.map(media_fbid => ({ media_fbid })), ...later, ...(time ? { unpublished_content_type: 'SCHEDULED' } : {}) }, moreOf(c)) })).body;
         const d = done(b.id);
         return { out: { ...d.out, photos: ids } };
       }
       if (op === 'post video') {
         if (!s('video')) throw new Error('Video is not set');
-        const f = await form(s('video'), 'source', 'file_url', 'The video', { title: s('title'), description: message, ...later, ...(time ? { unpublished_content_type: 'SCHEDULED' } : {}) });
+        const f = await form(s('video'), 'source', 'file_url', 'The video', withMore({ title: s('title'), description: message, ...later, ...(time ? { unpublished_content_type: 'SCHEDULED' } : {}) }, moreOf(c)));
         const id = (await fb.call('post video', `${page}/videos`, { method: 'POST', video: true, timeoutMs: 3 * 3600000, form: f })).body.id;
         return { out: { ...done(id).out, videoId: id } };
       }

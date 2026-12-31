@@ -22,7 +22,7 @@ import { retryPolicy } from '../trigger-retry.js';
 import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
-import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { fileField, saveServerFile } from './send-files.js';
 import { eventRunId, readPosition, runExists, savePosition } from './trigger-state.js';
 
@@ -184,10 +184,16 @@ export const chatActivities: Activity[] = [
       F('embedText', 'Embed text', 'textarea', '', { tpl: true, ...when('op', 'send message') }),
       F('embedUrl', 'Embed link', 'text', '', { tpl: true, ...when('op', 'send message') }),
       F('embedColor', 'Embed colour', 'text', '#2f6fd8', when('op', 'send message')),
+      F('embedImage', 'Embed picture', 'text', '', { tpl: true, ...when('op', 'send message'), help: 'The https address of a picture.' }),
+      F('embedFooter', 'Embed footer', 'text', '', { tpl: true, ...when('op', 'send message') }),
+      F('replyTo', 'Reply to message id (bot)', 'text', '', { tpl: true, ...when('op', 'send message') }),
+      F('mentions', 'Mentions may notify', 'select', 'nobody', { options: ['nobody', 'users', 'everybody'], optionLabels: { nobody: 'Nobody', users: 'People named in the message', everybody: 'Also roles, @everyone and @here' }, ...when('op', 'send message') }),
       F('files', 'Files to attach', 'textarea', '', { tpl: true, ...when('op', 'send message'), help: 'Paths of files on the server, one per line (up to 25 MB in total).' }),
+      F('beforeId', 'Before message id', 'text', '', { tpl: true, ...when('op', 'read messages'), help: 'Older messages than this one. Empty = the latest.' }),
+      moreField('Discord', '{ "tts": true }', when('op', 'send message')),
       F('limit', 'Messages', 'number', 20, when('op', 'read messages')),
     ],
-    outputHint: { id: '', channelId: '', content: '', items: [{ id: '', author: '', content: '', at: '' }], count: 0 },
+    outputHint: { author: '', authorId: '', at: '', attachments: [{ name: '', url: '', size: 0 }], id: '', channelId: '', content: '', items: [{ id: '', channelId: '', author: '', authorId: '', content: '', at: '', attachments: [{ name: '', url: '', size: 0 }] }], count: 0 },
     designCheck: cfg => (cfg.connection ? [] : ['Choose the Discord connection']),
     execute: async c => {
       const r = requireResource(c.raw('connection'), 'discord', 'Discord connection');
@@ -196,15 +202,15 @@ export const chatActivities: Activity[] = [
       if (c.raw('op') === 'read messages') {
         if (!d.bot) throw new Error('Reading messages needs a bot connection; a webhook can only post');
         if (!channel) throw new Error('Channel id is not set');
-        const list = await d.call('GET', `/channels/${encodeURIComponent(channel)}/messages?limit=${Math.min(100, Math.max(1, Number(c.raw('limit')) || 20))}`);
+        const list = await d.call('GET', `/channels/${encodeURIComponent(channel)}/messages?limit=${Math.min(100, Math.max(1, Number(c.raw('limit')) || 20))}${String(c.v('beforeId') || '').trim() ? `&before=${encodeURIComponent(String(c.v('beforeId')).trim())}` : ''}`);
         const items = (list || []).map(shapeDiscord).reverse();
         return { out: { items, count: items.length } };
       }
       const content = String(c.v('content') ?? '').slice(0, 2000);
-      const embed = c.v('embedTitle') || c.v('embedText') ? { title: String(c.v('embedTitle') || '').slice(0, 256) || undefined, description: String(c.v('embedText') || '').slice(0, 4096) || undefined, url: String(c.v('embedUrl') || '') || undefined, color: colorOf(c.raw('embedColor')) } : null;
+      const embed = c.v('embedTitle') || c.v('embedText') || c.v('embedImage') ? { title: String(c.v('embedTitle') || '').slice(0, 256) || undefined, description: String(c.v('embedText') || '').slice(0, 4096) || undefined, url: String(c.v('embedUrl') || '') || undefined, color: colorOf(c.raw('embedColor')), ...(c.v('embedImage') ? { image: { url: String(c.v('embedImage')) } } : {}), ...(c.v('embedFooter') ? { footer: { text: String(c.v('embedFooter')).slice(0, 2048) } } : {}) } : null;
       const files = fileList(c, 'files');
-      if (!content && !embed && !files.length) throw new Error('Nothing to send: write a message, an embed or attach a file');
-      const body: any = { content: content || undefined, ...(embed ? { embeds: [embed] } : {}), allowed_mentions: { parse: [] } };
+      if (!content && !embed && !files.length && !Object.keys(moreOf(c)).length) throw new Error('Nothing to send: write a message, an embed or attach a file');
+      const body: any = withMore({ content: content || undefined, ...(embed ? { embeds: [embed] } : {}), allowed_mentions: { parse: { users: ['users'], everybody: ['users', 'roles', 'everyone'] }[String(c.raw('mentions'))] || [] }, ...(d.bot && String(c.v('replyTo') || '').trim() ? { message_reference: { message_id: String(c.v('replyTo')).trim(), fail_if_not_exists: false } } : {}) }, moreOf(c), ['allowed_mentions.parse', 'attachments']);
       let m: any;
       if (d.bot) {
         if (!channel) throw new Error('Channel id is not set');
@@ -236,23 +242,26 @@ export const chatActivities: Activity[] = [
     fields: [
       telegramConn,
       F('op', 'Operation', 'select', 'send message', { options: ['send message', 'send photo', 'send document', 'send video', 'send album', 'send location', 'edit message', 'delete message', 'save file', 'chat info'] }),
-      F('messageId', 'Message id', 'text', '{{trigger.messageId}}', { tpl: true, ...when('op', 'edit message', 'delete message'), help: 'A message the bot sent. {{trigger.messageId}} after a button press is the message with the button. Messages older than 48 hours cannot be deleted.' }),
+      must(F('messageId', 'Message id', 'text', '{{trigger.messageId}}', { tpl: true, ...when('op', 'edit message', 'delete message'), help: 'A message the bot sent. {{trigger.messageId}} after a button press is the message with the button. Messages older than 48 hours cannot be deleted.' }), 'edit message', 'delete message'),
       F('chatId', 'Chat id', 'text', '{{trigger.chatId}}', { tpl: true, ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location', 'edit message', 'delete message', 'chat info'), help: 'Empty = the default chat of the connection. A Telegram trigger gives {{trigger.chatId}} to answer in the same chat.' }),
-      F('text', 'Message', 'textarea', 'Order {{input.orderId}} has shipped.', { tpl: true, ...when('op', 'send message', 'edit message'), help: 'A plain message over 4096 characters goes out in parts. When editing: empty = only the buttons change.' }),
+      must(F('text', 'Message', 'textarea', 'Order {{input.orderId}} has shipped.', { tpl: true, ...when('op', 'send message', 'edit message'), help: 'A plain message over 4096 characters goes out in parts. When editing: empty = only the buttons change.' }), 'send message'),
       F('format', 'Text format', 'select', 'plain', { options: ['plain', 'HTML', 'MarkdownV2'], ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'edit message'), help: 'HTML: <b>bold</b>, <i>italic</i>, <a href="...">link</a>, <code>code</code>.' }),
-      F('file', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', 'send photo', 'send document', 'send video'), help: 'A file on the server, or an https address Telegram fetches itself.' }),
-      F('files', 'Files', 'textarea', '', { tpl: true, ...when('op', 'send album'), help: '2 to 10, one per line: files on the server or https addresses. Pictures and videos go together; with any other file, all go as documents.' }),
+      must(F('file', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', 'send photo', 'send document', 'send video'), help: 'A file on the server, or an https address Telegram fetches itself.' }), 'send photo', 'send document', 'send video'),
+      must(F('files', 'Files', 'textarea', '', { tpl: true, ...when('op', 'send album'), help: '2 to 10, one per line: files on the server or https addresses. Pictures and videos go together; with any other file, all go as documents.' }), 'send album'),
       F('caption', 'Caption', 'textarea', '', { tpl: true, ...when('op', 'send photo', 'send document', 'send video', 'send album'), help: 'Up to 1024 characters.' }),
-      F('latitude', 'Latitude', 'text', '', { tpl: true, ...when('op', 'send location') }),
-      F('longitude', 'Longitude', 'text', '', { tpl: true, ...when('op', 'send location') }),
+      must(F('latitude', 'Latitude', 'text', '', { tpl: true, ...when('op', 'send location') }), 'send location'),
+      must(F('longitude', 'Longitude', 'text', '', { tpl: true, ...when('op', 'send location') }), 'send location'),
       F('buttons', 'Buttons', 'textarea', '', { tpl: true, ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send location', 'edit message'), help: 'One row per line, buttons in a row apart with |. Each: the text, then " = " and the value the trigger gives when it is pressed (up to 64 characters), or an https address to open. Example: Approve = yes:A-1001 | Reject = no:A-1001' }),
-      F('fileId', 'File id', 'text', '{{trigger.file.id}}', { tpl: true, ...when('op', 'save file') }),
-      F('saveTo', 'Server file', 'text', "=concat({gv.DOWNLOADS}, '/', {trigger.messageId}, '-', {trigger.file.name})", { tpl: true, ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. Telegram gives bots files up to 20 MB. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }),
+      must(F('fileId', 'File id', 'text', '{{trigger.file.id}}', { tpl: true, ...when('op', 'save file') }), 'save file'),
+      must(F('saveTo', 'Server file', 'text', "=concat({gv.DOWNLOADS}, '/', {trigger.messageId}, '-', {trigger.file.name})", { tpl: true, ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. Telegram gives bots files up to 20 MB. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }), 'save file'),
       F('replyTo', 'Reply to message id', 'text', '', { tpl: true, ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location'), help: 'Optional; {{trigger.messageId}} answers the message that started the Sutra.' }),
       F('preview', 'Show link previews', 'bool', true, when('op', 'send message', 'edit message')),
       F('silent', 'Send silently', 'bool', false, when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location')),
+      F('topicId', 'Topic id', 'text', '', { tpl: true, group: 'More', ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location'), help: 'Only for a group with topics: the number of the topic.' }),
+      F('protect', 'No forwarding or saving', 'bool', false, { group: 'More', ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location') }),
+      moreField('Telegram', '{ "has_spoiler": true }', when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location', 'edit message')),
     ],
-    outputHint: { messageId: 0, messageIds: [0], chatId: 0, text: '', title: '', type: '', path: '', bytes: 0 },
+    outputHint: { chatType: '', chatTitle: '', from: '', fromId: 0, command: '', args: '', at: '', photo: '', document: { name: '', fileId: '' }, file: { id: '', name: '', size: 0, mimeType: '' }, location: { latitude: 0, longitude: 0 }, deleted: true, fileId: '', name: '', username: '', description: '', messageId: 0, messageIds: [0], chatId: 0, text: '', title: '', type: '', path: '', bytes: 0 },
     designCheck: cfg => (cfg.connection ? [] : ['Choose the Telegram bot']),
     execute: async c => {
       const r = requireResource(c.raw('connection'), 'telegram', 'Telegram bot');
@@ -271,7 +280,7 @@ export const chatActivities: Activity[] = [
         return { out: { chatId: ch.id, type: ch.type, title: ch.title || [ch.first_name, ch.last_name].filter(Boolean).join(' '), username: ch.username || '', description: ch.description || '' } };
       }
       const fmt = c.raw('format') === 'HTML' ? 'HTML' : c.raw('format') === 'MarkdownV2' ? 'MarkdownV2' : undefined;
-      const common: Record<string, unknown> = { chat_id: chat, ...(fmt ? { parse_mode: fmt } : {}), ...(c.raw('silent') ? { disable_notification: true } : {}), ...(String(c.v('replyTo') || '').trim() ? { reply_parameters: { message_id: Number(c.v('replyTo')), allow_sending_without_reply: true } } : {}) };
+      const more = moreOf(c), common: Record<string, unknown> = withMore({ chat_id: chat, ...(fmt ? { parse_mode: fmt } : {}), ...(c.raw('silent') ? { disable_notification: true } : {}), ...(String(c.v('replyTo') || '').trim() ? { reply_parameters: { message_id: Number(c.v('replyTo')), allow_sending_without_reply: true } } : {}), ...(String(c.v('topicId') || '').trim() ? { message_thread_id: Number(c.v('topicId')) } : {}), ...((c.raw('protect') === true || c.raw('protect') === 'true') ? { protect_content: true } : {}) }, more, ['message_id', 'text', 'caption', 'media', 'photo', 'document', 'video', 'latitude', 'longitude', ...(telegramButtons(c.v('buttons')).length ? ['reply_markup'] : []), ...(c.raw('preview') === false ? ['link_preview_options'] : [])]);
       const needId = () => { const n = Number(c.v('messageId')); if (!Number.isInteger(n) || n <= 0) throw new Error('Message id is not set'); return n; };
       const keys = telegramButtons(c.v('buttons')), markup = keys.length ? { reply_markup: { inline_keyboard: keys } } : {};
       const caption = String(c.v('caption') || '');
@@ -286,7 +295,7 @@ export const chatActivities: Activity[] = [
       if (op === 'edit message') {
         const text = String(c.v('text') ?? ''), id = needId();
         if (!text.trim() && !keys.length) throw new Error('Write the new text, the new buttons or both');
-        const edit = async () => text.trim() ? t.call('editMessageText', { chat_id: chat, message_id: id, text, ...(fmt ? { parse_mode: fmt } : {}), ...markup, ...(c.raw('preview') === false ? { link_preview_options: { is_disabled: true } } : {}) })
+        const edit = async () => text.trim() ? t.call('editMessageText', { chat_id: chat, message_id: id, text, ...(fmt ? { parse_mode: fmt } : {}), ...markup, ...(c.raw('preview') === false ? { link_preview_options: { is_disabled: true } } : {}), ...more })
           : t.call('editMessageReplyMarkup', { chat_id: chat, message_id: id, ...markup });
         // A step that is repeated finds its work done already: the message is as it should be, so this is no error.
         try { m = await edit(); } catch (e: any) { if (!/message is not modified/i.test(String(e.message))) throw e; return { out: { messageId: id, chatId: /^-?\d+$/.test(chat) ? Number(chat) : chat, text }, note: 'The message was like this already' }; }
@@ -337,7 +346,7 @@ export const chatActivities: Activity[] = [
       F('onlyChats', 'Only these chat ids', 'text', '', { help: 'Comma separated; empty = any chat. Limit who can use a bot that does real work.' }),
       F('testEvent', 'Test event (JSON)', 'code', JSON.stringify({ messageId: 42, chatId: 123456789, chatType: 'private', chatTitle: '', from: 'meera', fromId: 123456789, text: '/status A-1001', command: 'status', args: 'A-1001', button: '', at: '2026-10-19T10:00:00Z' }, null, 2)),
     ],
-    outputHint: { messageId: 0, chatId: 0, chatType: '', chatTitle: '', from: '', fromId: 0, text: '', command: '', args: '', button: '', file: { id: '', name: '', size: 0, mimeType: '' }, location: { latitude: 0, longitude: 0 }, at: '' },
+    outputHint: { photo: '', document: { name: '', fileId: '' }, messageId: 0, chatId: 0, chatType: '', chatTitle: '', from: '', fromId: 0, text: '', command: '', args: '', button: '', file: { id: '', name: '', size: 0, mimeType: '' }, location: { latitude: 0, longitude: 0 }, at: '' },
     designCheck: cfg => (cfg.connection ? [] : ['Choose the Telegram bot']),
     execute: c => { const e = c.input ?? JSON.parse(c.raw('testEvent') || '{}'); return { port: e.button ? 'button' : e.command ? 'command' : 'message', out: e }; },
   },

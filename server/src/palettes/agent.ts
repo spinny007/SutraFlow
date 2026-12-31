@@ -33,7 +33,7 @@ import { httpCall } from '../security/outbound.js';
  * MCP tools, asking a person, handing off to another agent, the agent channel (where people and
  * other AIs talk to a published agent) and the AI guard.
  */
-const AI = { ai: { provider: '', engine: '', model: '', inputTokens: 0, outputTokens: 0, totalTokens: 0, ms: 0 } };
+const AI = { ai: { provider: '', engine: '', model: '', inputTokens: 0, outputTokens: 0, totalTokens: 0, ms: 0, costUsd: 0 } };
 const provider = F('provider', 'AI provider', 'resource', '', { resourceKind: 'aiProvider', help: 'The model that thinks: Claude, Gemini, OpenAI, Ollama or a CLI.' });
 const memoryF = (help?: string) => F('memory', 'AI memory store', 'resource', '', { resourceKind: 'aiMemory', help: help || 'Where the conversation is kept between runs. Empty = no memory: each run starts fresh.' });
 // The session of the message that started the run (2.1.13): it stays right after an AI guard or any other step,
@@ -69,7 +69,7 @@ export const agentActivities: Activity[] = [
       F('saveSteps', 'Keep tool results in memory', 'bool', true, { help: 'Later runs of the session see which tools were used and what they returned.' }),
       F('effort', 'Effort', 'select', 'medium', { options: ['low', 'medium', 'high'] }),
     ],
-    outputHint: { answer: '', question: '', reason: '', thought: '', session: '', toolCalls: 0, tokens: 0, seconds: 0, steps: [{ tool: '', input: {}, result: null, error: '', thought: '' }], ...AI },
+    outputHint: { limitReached: '', lastThought: '', answer: '', question: '', reason: '', thought: '', session: '', toolCalls: 0, tokens: 0, seconds: 0, steps: [{ tool: '', input: {}, result: null, error: '', thought: '', ms: 0 }], ai: { ...AI.ai, calls: 0 } },
     execute: c => runAgent(c),
   },
   {
@@ -123,7 +123,7 @@ export const agentActivities: Activity[] = [
     type: 'memoryLoad', palette: 'ai', name: 'Load memory', glyph: '⟲', ports: ['out', 'empty'],
     desc: 'Reads a session from an AI memory store, trimmed to the context window: the running summary and the newest turns. Use it to build your own prompts; the AI agent loads memory by itself.',
     fields: [memoryF('The store to read.'), sessionF, F('budget', 'Tokens for the history', 'number', 0, { help: '0 = the context window of the store minus the answer.' })],
-    outputHint: { summary: '', turns: [{ role: '', name: '', content: '', at: '' }], text: '', tokens: 0, leftOut: 0, total: 0 },
+    outputHint: { session: '', summary: '', turns: [{ role: '', name: '', content: '', at: '' }], text: '', tokens: 0, leftOut: 0, total: 0 },
     execute: async c => {
       const r = memoryOf(c), session = cleanSession(c.v('session'));
       const s = settingsOf(r);
@@ -236,7 +236,7 @@ export const agentActivities: Activity[] = [
     fields: [provider, knowledgeF, F('question', 'Question', 'text', '{{input.message}}', { tpl: true }), F('top', 'Passages', 'number', 5),
       F('instructions', 'Instructions', 'textarea', 'Answer briefly in the language of the question.', { tpl: true }),
       F('metaFilter', 'Only with details', 'kv', [], { tpl: true }), F('effort', 'Effort', 'select', 'low', { options: ['low', 'medium', 'high'] })],
-    outputHint: { answer: '', sources: [''], found: true, hits: [{ text: '', source: '', chunk: 0, score: 0 }], ...AI },
+    outputHint: { answer: '', sources: [''], found: true, hits: [{ text: '', source: '', chunk: 0, score: 0, meta: {} }], ...AI },
     execute: async c => {
       const question = text(c.v('question'));
       const meta = Object.fromEntries(((c.raw('metaFilter') as any[]) || []).filter(r => r?.k).map(r => [r.k, String(c.resolve(r.v))]));
@@ -299,7 +299,7 @@ export const agentActivities: Activity[] = [
     fields: [F('mcp', 'MCP client', 'resource', '', { resourceKind: 'mcpClient' }), F('action', 'Action', 'select', 'call a tool', { options: ['call a tool', 'list tools'] }),
       F('tool', 'Tool name', 'text', '', { ...when('action', 'call a tool'), help: 'Use "list tools" in a test run to see the names.' }),
       F('arguments', 'Arguments (JSON)', 'code', '{\n  "path": "{{input.path}}"\n}', { tpl: true, ...when('action', 'call a tool') })],
-    outputHint: { result: null, text: '', isError: false, tools: [{ name: '', description: '' }] },
+    outputHint: { content: [{ type: '', text: '' }], result: null, text: '', isError: false, tools: [{ name: '', description: '' }] },
     execute: async c => {
       const r = requireResource(c.raw('mcp'), 'mcpClient', 'MCP client');
       if (c.raw('action') === 'list tools') { const tools = await listMcpTools(r, c.secret, c.signal); return { out: { tools, count: tools.length } }; }
@@ -332,7 +332,7 @@ export const agentActivities: Activity[] = [
       F('conversationHours', 'Conversation lasts (hours)', 'number', 24, { help: 'Every answer carries a signed conversation token; the caller sends it back to continue. A token continues the conversation only for the caller who started it, and only for this long after it began; then the next message starts a new conversation. Administrators clear expired conversations and their memory in Admin Console, Agent conversations.' }),
       F('testMessage', 'Test message (JSON)', 'code', '{\n  "message": "Where is order A-1001?",\n  "sessionId": "test-1"\n}'),
     ],
-    outputHint: { message: '', sessionId: '', channel: '', caller: { subject: '', method: '' }, history: [{ role: '', content: '' }], agent: '' },
+    outputHint: { message: '', sessionId: '', channel: '', caller: { subject: '', method: '', realm: '', scopes: [''], claims: {} }, history: [{ role: '', content: '' }], agent: '' },
     execute: c => {
       if (c.input && typeof c.input === 'object' && 'channel' in c.input) return { out: c.input };
       let t: any = {};
@@ -377,7 +377,7 @@ export const agentActivities: Activity[] = [
       F('cacheMinutes', 'Keep for (minutes)', 'number', 60, { ...when('cache', 'store the answer') }),
     ],
     designErrors: guardDesignErrors,
-    outputHint: { text: '', original: '', hidden: [{ kind: '', count: 0 }], findings: [''], warnings: [''], reason: '', moderation: {}, language: '', translatedFrom: '', cache: '', answer: '' },
+    outputHint: { blocked: false, ...AI, text: '', original: '', hidden: [{ kind: '', count: 0 }], findings: [''], warnings: [''], reason: '', moderation: {}, language: '', translatedFrom: '', cache: '', answer: '' },
     execute: async c => {
       const r = await guardText(c, text(c.v('text')));
       return { port: r.blocked ? 'blocked' : r.answer !== undefined ? 'cached' : 'pass', out: r };

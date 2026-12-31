@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type { Activity } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { F, when } from '../palettes/common.js';
+import { F, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { effectiveResource, requireResource, type Resource } from '../resources.js';
 import { httpCall, type HttpResult } from '../security/outbound.js';
 import { accessToken, callTimeout, connectionStatus, providerUrl } from './oauth.js';
@@ -223,21 +223,23 @@ export const xActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'post text', { options: [...PUBLISH, 'delete post', ...READ] }),
-      F('postId', 'Post id', 'text', '{{trigger.postId}}', { tpl: true, ...when('op', 'reply to post', 'delete post'), help: 'The number of the post, or its address. X accepts a reply only when that post mentions or quotes your account.' }),
-      F('text', 'Text', 'textarea', '', { tpl: true, ...when('op', ...PUBLISH), help: `Up to 280 characters; a link counts as 23, an emoji and a Chinese or Japanese sign as 2. An account with X Premium may write more. In a poll, this is the question. ${PRICE}` }),
-      F('images', 'Images', 'textarea', '{{input.path}}', { tpl: true, ...when('op', 'post images'), help: 'One to twenty files on the server, one per line: JPEG, PNG or WebP up to 5 MB, or a single GIF up to 15 MB. For a description that screen readers read out, add it after a bar: C:\\media\\shop.jpg | The new shop. X charges 0.005 dollars for each description.' }),
-      F('video', 'Video', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post video'), help: 'An MP4, MOV or WebM file on the server, up to 512 MB and 20 minutes (more with X Premium). The step waits until X has prepared it.' }),
+      must(F('postId', 'Post id', 'text', '{{trigger.postId}}', { tpl: true, ...when('op', 'reply to post', 'delete post'), help: 'The number of the post, or its address. X accepts a reply only when that post mentions or quotes your account.' }), 'reply to post', 'delete post'),
+      must(F('text', 'Text', 'textarea', '', { tpl: true, ...when('op', ...PUBLISH), help: `Up to 280 characters; a link counts as 23, an emoji and a Chinese or Japanese sign as 2. An account with X Premium may write more. In a poll, this is the question. ${PRICE}` }), 'post text', 'post poll', 'reply to post'),
+      must(F('images', 'Images', 'textarea', '{{input.path}}', { tpl: true, ...when('op', 'post images'), help: 'One to twenty files on the server, one per line: JPEG, PNG or WebP up to 5 MB, or a single GIF up to 15 MB. For a description that screen readers read out, add it after a bar: C:\\media\\shop.jpg | The new shop. X charges 0.005 dollars for each description.' }), 'post images'),
+      must(F('video', 'Video', 'text', '{{input.path}}', { tpl: true, ...when('op', 'post video'), help: 'An MP4, MOV or WebM file on the server, up to 512 MB and 20 minutes (more with X Premium). The step waits until X has prepared it.' }), 'post video'),
       F('madeWithAi', 'Made with AI', 'bool', false, { ...when('op', ...MEDIA_OPS), help: 'Shows on the post that its picture or video was made with AI.' }),
-      F('options', 'Answers', 'textarea', 'Yes\nNo', { tpl: true, ...when('op', 'post poll'), help: 'Two to four, one per line, up to 25 characters each.' }),
+      must(F('options', 'Answers', 'textarea', 'Yes\nNo', { tpl: true, ...when('op', 'post poll'), help: 'Two to four, one per line, up to 25 characters each.' }), 'post poll'),
       F('duration', 'Open for', 'select', '1 day', { options: Object.keys(OPEN), ...when('op', 'post poll') }),
       F('whoCanReply', 'Who can reply', 'select', 'everyone', { options: ['everyone', 'following', 'mentionedUsers', 'verified', 'subscribers'], optionLabels: { following: 'accounts you follow', mentionedUsers: 'accounts mentioned in the post', verified: 'verified accounts' }, ...when('op', ...PUBLISH) }),
+      F('quoteId', 'Quote post id', 'text', '', { tpl: true, ...when('op', 'post text', 'reply to post'), help: 'Optional: the number or the address of a post shown inside this one. X shows a post either with a quote, or with pictures or a poll.' }),
+      moreField('X', '{ "for_super_followers_only": true }', when('op', ...PUBLISH)),
       F('clicks', 'Also clicks', 'bool', false, { ...when('op', 'own posts'), help: 'Adds clicks on links and on your profile. X has them for posts of the last 30 days only, so older posts are left out.' }),
       F('repliesToo', 'Also replies and reposts', 'bool', false, { ...when('op', 'own posts') }),
       F('authorNames', 'Names of the authors', 'bool', false, { ...when('op', 'mentions'), help: 'Adds the name of each author. X charges 0.010 dollars for each author, ten times the price of the mention itself.' }),
       F('startDate', 'From', 'text', '', { tpl: true, ...when('op', ...READ), help: 'Optional, such as 2026-12-01.' }),
       F('limit', 'Up to', 'number', 25, { ...when('op', ...READ), help: '5 to 800, the newest first. X charges 0.001 dollars for each one read when the account owns the X app, otherwise 0.005.' }),
     ],
-    outputHint: { id: '', url: '', items: [{ id: '', text: '', url: '', createdAt: '', fromId: '', fromUser: '', likes: 0, replies: 0, reposts: 0, impressions: 0 }], count: 0 },
+    outputHint: { deleted: true, answered: '', id: '', url: '', items: [{ id: '', text: '', url: '', createdAt: '', fromId: '', fromUser: '', likes: 0, replies: 0, reposts: 0, impressions: 0, fromName: '', conversationId: '', replyTo: '', quotes: 0, bookmarks: 0, engagements: 0, linkClicks: 0, profileClicks: 0 }], count: 0 },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the X account']),
       ...(PUBLISH.includes(cfg.op) && hasLink(String(cfg.text || '')) ? ['The text has a link: X charges 0.20 US dollars for each post with a link instead of 0.015'] : []),
@@ -271,6 +273,8 @@ export const xActivities: Activity[] = [
       if (op === 'post poll') body.poll = { options: xPoll(String(c.v('options') ?? '')), duration_minutes: OPEN[String(c.raw('duration'))] || 1440 };
       const who = String(c.raw('whoCanReply') || 'everyone');
       if (who !== 'everyone') body.reply_settings = who;
+      if (['post text', 'reply to post'].includes(op) && String(c.v('quoteId') ?? '').trim()) body.quote_tweet_id = xPost(c.v('quoteId'));
+      const joined = withMore(body, moreOf(c), ['text', ...(MEDIA_OPS.includes(op) ? ['media'] : [])]); for (const k of Object.keys(joined)) body[k] = joined[k];
       let same: unknown = body, kept = '';
       const keyOf = (what: unknown) => crypto.createHash('sha256').update([c.runId, c.node.id, ...(c.item ? [c.item] : []), JSON.stringify(what)].join('\n')).digest('hex');
       if (MEDIA_OPS.includes(op)) {

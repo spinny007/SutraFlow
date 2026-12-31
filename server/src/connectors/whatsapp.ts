@@ -19,7 +19,7 @@ import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { getSecret } from '../secrets.js';
-import { F, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { META_API, META_VERSION, MetaError, metaCall, metaReason, metaVersion, versionNote } from './meta.js';
 import { fileField, saveServerFile } from './send-files.js';
 
@@ -117,36 +117,37 @@ export const whatsappActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'send text', { options: [...TO, 'mark as read', 'save file', 'list templates'] }),
-      F('to', 'To', 'text', '{{trigger.from}}', { tpl: true, ...when('op', ...TO), help: 'A phone number with its country code, such as 919812345678. {{trigger.from}} answers the person who wrote.' }),
-      F('text', 'Message', 'textarea', '', { tpl: true, ...when('op', 'send text', 'send buttons', 'send list'), help: 'Up to 4096 characters (1024 above buttons). *bold*, _italic_, ~struck~ and `code` work as in WhatsApp.' }),
+      must(F('to', 'To', 'text', '{{trigger.from}}', { tpl: true, ...when('op', ...TO), help: 'A phone number with its country code, such as 919812345678. {{trigger.from}} answers the person who wrote.' }), ...TO),
+      must(F('text', 'Message', 'textarea', '', { tpl: true, ...when('op', 'send text', 'send buttons', 'send list'), help: 'Up to 4096 characters (1024 above buttons). *bold*, _italic_, ~struck~ and `code` work as in WhatsApp.' }), 'send text', 'send buttons', 'send list'),
       F('preview', 'Show link previews', 'bool', true, when('op', 'send text')),
-      F('file', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', ...FILES), help: 'A file on the server, an https address, or the ID of a file already at WhatsApp. Limits: image 5 MB, video and audio 16 MB, document 100 MB.' }),
+      must(F('file', 'File', 'text', '{{input.path}}', { tpl: true, ...when('op', ...FILES), help: 'A file on the server, an https address, or the ID of a file already at WhatsApp. Limits: image 5 MB, video and audio 16 MB, document 100 MB.' }), 'send image', 'send document', 'send video', 'send audio'),
       F('caption', 'Caption', 'textarea', '', { tpl: true, ...when('op', 'send image', 'send document', 'send video'), help: 'Up to 1024 characters.' }),
       F('fileName', 'File name shown', 'text', '', { tpl: true, ...when('op', 'send document'), help: 'Empty = the name of the file.' }),
-      F('latitude', 'Latitude', 'text', '', { tpl: true, ...when('op', 'send location') }),
-      F('longitude', 'Longitude', 'text', '', { tpl: true, ...when('op', 'send location') }),
+      must(F('latitude', 'Latitude', 'text', '', { tpl: true, ...when('op', 'send location') }), 'send location'),
+      must(F('longitude', 'Longitude', 'text', '', { tpl: true, ...when('op', 'send location') }), 'send location'),
       F('place', 'Place name', 'text', '', { tpl: true, ...when('op', 'send location') }),
       F('address', 'Address', 'text', '', { tpl: true, ...when('op', 'send location') }),
-      F('buttons', 'Buttons', 'textarea', 'Yes = yes\nNo = no', { tpl: true, ...when('op', 'send buttons'), help: 'One per line, up to three: the text on the button, then " = " and the value the trigger gives when it is pressed. Text: up to 20 characters.' }),
+      must(F('buttons', 'Buttons', 'textarea', 'Yes = yes\nNo = no', { tpl: true, ...when('op', 'send buttons'), help: 'One per line, up to three: the text on the button, then " = " and the value the trigger gives when it is pressed. Text: up to 20 characters.' }), 'send buttons'),
       F('listButton', 'Button that opens the list', 'text', 'Choose', { tpl: true, ...when('op', 'send list') }),
-      F('choices', 'Choices', 'textarea', '', { tpl: true, ...when('op', 'send list'), help: 'One per line, up to ten: title | description = value. A line starting with # begins a section, for example # Deliveries.' }),
+      must(F('choices', 'Choices', 'textarea', '', { tpl: true, ...when('op', 'send list'), help: 'One per line, up to ten: title | description = value. A line starting with # begins a section, for example # Deliveries.' }), 'send list'),
       F('header', 'Header', 'text', '', { tpl: true, ...when('op', 'send buttons', 'send list'), help: 'Optional, up to 60 characters.' }),
       F('footer', 'Footer', 'text', '', { tpl: true, ...when('op', 'send buttons', 'send list'), help: 'Optional, up to 60 characters.' }),
-      F('template', 'Template name', 'text', '', { tpl: true, ...when('op', 'send template'), help: 'An approved template of your account, such as order_shipped.' }),
+      must(F('template', 'Template name', 'text', '', { tpl: true, ...when('op', 'send template'), help: 'An approved template of your account, such as order_shipped.' }), 'send template'),
       F('language', 'Template language', 'text', 'en', { tpl: true, ...when('op', 'send template'), help: 'As in the template: en, en_US, hi, mr.' }),
       F('values', 'Template values', 'kv', [], { tpl: true, ...when('op', 'send template'), help: 'Name 1 fills {{1}} in the template, name 2 fills {{2}}. For a template with named places, use those names.' }),
       F('headerFile', 'Header file', 'text', '', { tpl: true, ...when('op', 'send template'), help: 'Only when the template has a picture, video or document on top: a server file, an https address or a file ID.' }),
       F('headerType', 'Header file is', 'select', 'image', { options: ['image', 'video', 'document'], ...when('op', 'send template') }),
       F('linkValue', 'Link button value', 'text', '', { tpl: true, ...when('op', 'send template'), help: 'Only when the template has a link button with a changing end: that end of the address.' }),
       F('replyTo', 'Quote message ID', 'text', '', { tpl: true, ...when('op', ...QUOTES), help: 'Optional; {{trigger.messageId}} quotes the message that started the Sutra.' }),
-      F('messageId', 'Message ID', 'text', '{{trigger.messageId}}', { tpl: true, ...when('op', 'send reaction', 'mark as read') }),
+      moreField('WhatsApp', '{ "biz_opaque_callback_data": "A-1001" }', when('op', ...TO)),
+      must(F('messageId', 'Message ID', 'text', '{{trigger.messageId}}', { tpl: true, ...when('op', 'send reaction', 'mark as read') }), 'send reaction', 'mark as read'),
       F('emoji', 'Emoji', 'text', '👍', { tpl: true, ...when('op', 'send reaction') }),
       F('typing', 'Show "typing" until the answer', 'bool', false, { ...when('op', 'mark as read'), help: 'For at most 25 seconds.' }),
-      F('fileId', 'File ID', 'text', '{{trigger.file.id}}', { tpl: true, ...when('op', 'save file') }),
-      F('saveTo', 'Server file', 'text', "=concat({gv.DOWNLOADS}, '/', {trigger.file.id}, '-', {trigger.file.name})", { tpl: true, ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }),
+      must(F('fileId', 'File ID', 'text', '{{trigger.file.id}}', { tpl: true, ...when('op', 'save file') }), 'save file'),
+      must(F('saveTo', 'Server file', 'text', "=concat({gv.DOWNLOADS}, '/', {trigger.file.id}, '-', {trigger.file.name})", { tpl: true, ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }), 'save file'),
       F('limit', 'Up to', 'number', 100, { ...when('op', 'list templates'), help: 'At most 1000.' }),
     ],
-    outputHint: { messageId: '', to: '', path: '', bytes: 0, mimeType: '', items: [{ name: '', language: '', status: '', category: '', text: '' }], count: 0 },
+    outputHint: { fileId: '', name: '', read: true, messageId: '', to: '', path: '', bytes: 0, mimeType: '', items: [{ id: '', name: '', language: '', status: '', category: '', text: '' }], count: 0 },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the WhatsApp connection']),
       ...(cfg.op === 'send template' && !String(cfg.template || '').trim() ? ['Template name is not set'] : []),
@@ -230,7 +231,7 @@ export const whatsappActivities: Activity[] = [
         };
       } else throw new Error(`Unknown operation: ${op}`);
       const quote = QUOTES.includes(op) ? s('replyTo') : '';
-      const b = (await w.call(op, `${from}/messages`, { method: 'POST', json: { messaging_product: 'whatsapp', recipient_type: 'individual', ...person, ...(quote ? { context: { message_id: quote } } : {}), type, [type]: content } })).body;
+      const b = (await w.call(op, `${from}/messages`, { method: 'POST', json: withMore({ messaging_product: 'whatsapp', recipient_type: 'individual', ...person, ...(quote ? { context: { message_id: quote } } : {}), type, [type]: content }, moreOf(c)) })).body;
       return { out: { messageId: b.messages?.[0]?.id || '', to: b.contacts?.[0]?.wa_id || b.contacts?.[0]?.user_id || Object.values(person)[0] } };
     },
   },
@@ -245,7 +246,7 @@ export const whatsappActivities: Activity[] = [
       F('onlyFrom', 'Only from these numbers', 'text', '', { help: 'Comma separated, with the country code; empty = anyone. For a Sutra that does real work.' }),
       F('testEvent', 'Test event (JSON)', 'code', JSON.stringify({ messageId: 'wamid.TEST', from: '919812345678', userId: '', name: 'Meera', type: 'text', text: 'Where is my order A-1001?', choice: '', file: null, location: null, replyTo: '', at: '2026-12-24T10:00:00Z' }, null, 2)),
     ],
-    outputHint: { messageId: '', from: '', userId: '', name: '', type: '', text: '', choice: '', file: { id: '', name: '', mimeType: '' }, location: { latitude: 0, longitude: 0, name: '', address: '' }, replyTo: '', at: '', status: '', to: '', error: '', data: {} },
+    outputHint: { errorCode: 0, messageId: '', from: '', userId: '', name: '', type: '', text: '', choice: '', file: { id: '', name: '', mimeType: '' }, location: { latitude: 0, longitude: 0, name: '', address: '' }, replyTo: '', at: '', status: '', to: '', error: '', data: {} },
     designCheck: cfg => [
       ...(cfg.connection ? [] : ['Choose the WhatsApp connection']),
       ...(String(cfg.path ?? 'whatsapp').trim() ? [] : ['Path on the gateway is not set']),

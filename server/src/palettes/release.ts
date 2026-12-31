@@ -127,7 +127,7 @@ export const releaseActivities: Activity[] = [
     type: 'releaseCheck', palette: 'release', name: 'Check package', glyph: '✓', ports: ['ok', 'problems'],
     desc: 'Checks whether a package can be deployed on a server: activities it knows, secrets present, API paths and skill names not used by another project.',
     fields: [...packageFields(), ...targetFields(), F('project', 'Deploy as project', 'text', '', { tpl: true, help: 'Empty = the package\'s project name.' })],
-    outputHint: { ok: true, errors: [''], warnings: [''], secrets: [{ name: '', present: true }], package: {} },
+    outputHint: { plan: { project: { name: '', exists: true }, package: { name: '', version: '', checksum: '' }, sutras: [{ name: '', action: '', current: 0, deployed: true }], undeploys: [''], schemas: [{ name: '', kind: '', action: '' }], creates: [{ what: '', name: '', kind: '' }], checklist: [{ what: '', name: '', kind: '', where: '', fields: [''], note: '' }], warnings: [''], needsApproval: false, planId: '' }, ok: true, errors: [''], warnings: [''], secrets: [{ name: '', present: true }], package: {} },
     execute: async c => {
       guard();
       const pkg = packageOf(c);
@@ -146,7 +146,7 @@ export const releaseActivities: Activity[] = [
       F('opsFile', 'Deployment config file', 'text', '', { tpl: true, help: 'Optional: a JSON deployment config on this server, applied with the package.' }),
       F('approve', 'Approved plan', 'text', '', { tpl: true, help: 'Needed when the package replaces or undeploys Sutras already deployed: the plan id from Check package (plan.planId), after a person approved it, for example in an Approval step. Without it the deployment stops and lists what it would replace.' }),
     ],
-    outputHint: { project: { id: '', name: '', created: false }, package: { name: '', version: '', checksum: '' }, sutras: [{ name: '', action: '', version: 0, deployed: true }], undeployed: [''], unchanged: false, warnings: [''] },
+    outputHint: { checklist: [{ what: '', name: '', kind: '', where: '', fields: [''], note: '' }], held: [{ name: '', missing: [''] }], files: 0, approvedBy: '', planId: '', project: { id: '', name: '', created: false }, package: { name: '', version: '', checksum: '' }, sutras: [{ name: '', action: '', version: 0, deployed: true }], undeployed: [''], unchanged: false, warnings: [''] },
     execute: async c => {
       guard();
       const pkg = packageOf(c);
@@ -165,7 +165,7 @@ export const releaseActivities: Activity[] = [
     type: 'releaseRollback', palette: 'release', name: 'Roll back', glyph: '↶', ports: ['out'],
     desc: 'Deploys the package that was current before the latest one (or a chosen earlier deployment) to a project, on this server or a remote engine.',
     fields: [...targetFields(), F('project', 'Project', 'text', '', { tpl: true, help: 'Empty = the project of this Sutra.' }), F('to', 'To deployment id', 'text', '', { tpl: true, help: 'Optional: from the history; empty = the previous package.' })],
-    outputHint: { project: { name: '' }, package: { name: '', version: '' } },
+    outputHint: { sutras: [{ name: '', action: '', version: 0, deployed: true }], undeployed: [''], unchanged: false, warnings: [''], checklist: [{ what: '', name: '', kind: '', where: '', fields: [''], note: '' }], held: [{ name: '', missing: [''] }], files: 0, approvedBy: '', planId: '', project: { id: '', name: '', created: false }, package: { name: '', version: '', checksum: '' } },
     execute: async c => {
       guard();
       const proj = projectName(c);

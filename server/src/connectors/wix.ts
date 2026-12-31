@@ -17,7 +17,7 @@
 import crypto from 'node:crypto';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
-import { F, isObj, listOf, parseJsonText, when, CALL_HELP, timeoutField, timeoutOf } from '../palettes/common.js';
+import { F, isObj, listOf, parseJsonText, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { fileField } from './send-files.js';
@@ -514,6 +514,11 @@ async function saveArticle(c: ExecCtx, w: Wix, draftPost: any, id = '') {
   if (excerpt) draftPost.excerpt = excerpt;
   if (slug) draftPost.seoSlug = slug;
   if (cats.length) draftPost.categoryIds = await categoryIds(w, cats);
+  const tagIds = listOf(c.v('tagNames')), hashtags = listOf(c.v('hashtags')).map(x => x.replace(/^#/, '')), talk = String(c.raw('comments') || '');
+  if (tagIds.length) draftPost.tagIds = tagIds;
+  if (hashtags.length) draftPost.hashtags = hashtags;
+  if (talk) draftPost.commentingEnabled = talk === 'on';
+  { const joined = withMore(draftPost, moreOf(c), ['id', ...(from !== 'none' ? ['media'] : [])]); for (const k of Object.keys(joined)) draftPost[k] = joined[k]; }
   if (from !== 'none') { const alt = text(c, 'imageAlt'), image = from === 'image id' ? need(c, 'imageId', 'Image id') : (await imageFrom(c, from)).id; draftPost.media = { wixMedia: { image: { id: image } }, displayed: true, custom: true, ...(alt ? { altText: alt } : {}) }; }
   if (id && when === 'draft' && !Object.keys(draftPost).length) throw new Error('Nothing is set to change in the article');
   const scheduledPublishDate = at ? new Date(at).toISOString() : undefined;
@@ -540,7 +545,7 @@ async function saveArticle(c: ExecCtx, w: Wix, draftPost: any, id = '') {
   return { out: { id: String(p?.id || id), title: p?.title || draftPost.title || '', url, status, ...(scheduledPublishDate ? { publishAt: scheduledPublishDate } : {}) }, note: `${when === 'now' ? 'Published' : at ? `Will be published at ${scheduledPublishDate}` : 'Saved as a draft'}${when === 'now' && url ? `: ${url}` : ''}` };
 }
 
-const ORDER = { id: '', number: '', createdAt: '', status: '', payment: '', fulfilment: '', currency: '', total: 0, totalText: '', buyer: { name: '', email: '', phone: '', contactId: '' }, shipTo: { name: '', street: '', city: '', postalCode: '', country: '' }, delivery: '', note: '', items: [{ id: '', name: '', sku: '', quantity: 0, price: 0, options: '' }] };
+const ORDER = { id: '', number: '', createdAt: '', status: '', payment: '', fulfilment: '', currency: '', total: 0, totalText: '', tax: 0, shipping: 0, discount: 0, updatedAt: '', buyer: { name: '', email: '', phone: '', contactId: '' }, shipTo: { name: '', phone: '', company: '', street: '', street2: '', city: '', region: '', postalCode: '', country: '' }, delivery: '', note: '', items: [{ id: '', name: '', sku: '', quantity: 0, price: 0, total: 0, productId: '', options: '' }] };
 
 export const wixActivities: Activity[] = [
   {
@@ -549,50 +554,54 @@ export const wixActivities: Activity[] = [
     fields: [
       conn,
       F('op', 'Operation', 'select', 'create article', { options: Object.keys(OPS), optionLabels: OPS }),
-      F('articleId', 'Article id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'update article', 'publish article') }),
-      F('title', 'Title', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'When updating: empty = unchanged.' }),
+      must(F('articleId', 'Article id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'update article', 'publish article') }), 'update article', 'publish article'),
+      must(F('title', 'Title', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'When updating: empty = unchanged.' }), 'create article'),
       F('contentType', 'Text is', 'select', 'HTML', { options: Object.keys(KINDS), ...when('op', ...ARTICLE) }),
-      F('content', 'Text of the article', 'textarea', '', { tpl: true, ...when('op', ...ARTICLE), help: 'When updating: empty = unchanged. For pictures in the text, upload them first and use the address you get.' }),
+      must(F('content', 'Text of the article', 'textarea', '', { tpl: true, ...when('op', ...ARTICLE), help: 'When updating: empty = unchanged. For pictures in the text, upload them first and use the address you get.' }), 'create article'),
       F('excerpt', 'Excerpt', 'textarea', '', { tpl: true, ...when('op', ...ARTICLE), help: 'Up to 500 characters. Empty = Wix takes the first lines.' }),
       F('slug', 'Address name (slug)', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'Empty = made from the title.' }),
       F('categories', 'Categories', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'Names or ids, separated by commas. The categories must exist in the blog.' }),
       F('author', 'Author', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'E-mail address or member id of a member of the site. Empty = the author on the connection.' }),
+      F('tagNames', 'Tag ids', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'The ids of blog tags, separated by commas.' }),
+      F('hashtags', 'Hashtags', 'text', '', { tpl: true, ...when('op', ...ARTICLE), help: 'Separated by commas, without #.' }),
+      F('comments', 'Comments', 'select', '', { options: ['', 'on', 'off'], optionLabels: { '': 'As it is', on: 'Allowed', off: 'Off' }, ...when('op', ...ARTICLE) }),
+      moreField('Wix Blog', '{ "featured": true, "seoData": { "tags": [] } }', { ...when('op', ...ARTICLE), help: 'Any other field of a draft post in the Wix Blog API, such as { "featured": true }.' }),
       F('coverFrom', 'Main image from', 'select', 'none', { options: ['none', 'server file', 'web address', 'image id'], ...when('op', ...ARTICLE) }),
       F('imageFrom', 'Image from', 'select', 'server file', { options: ['server file', 'web address'], ...when('op', 'upload image') }),
       F('imagePath', 'Image file', 'text', '{{input.path}}', { tpl: true, showIfAny: [{ k: 'coverFrom', in: ['server file'] }, { k: 'imageFrom', in: ['server file'] }], help: 'Full path on this server: jpg, png, gif, webp or avif.' }),
       F('imageUrl', 'Image address', 'text', '', { tpl: true, showIfAny: [{ k: 'coverFrom', in: ['web address'] }, { k: 'imageFrom', in: ['web address'] }], help: 'Wix fetches the image itself, so the address must be open to the public.' }),
-      F('imageId', 'Image id', 'text', '{{input.id}}', { tpl: true, ...when('coverFrom', 'image id'), help: 'The id that Upload image gave.' }),
+      must(F('imageId', 'Image id', 'text', '{{input.id}}', { tpl: true, ...when('coverFrom', 'image id'), help: 'The id that Upload image gave.' })),
       F('imageName', 'Image file name', 'text', '', { tpl: true, ...when('op', 'upload image'), help: 'Empty = the name of the file.' }),
       F('imageAlt', 'Image description', 'text', '', { tpl: true, ...when('coverFrom', 'server file', 'web address', 'image id'), help: 'Read out to people who cannot see the image (alt text).' }),
       F('publish', 'Publish', 'select', 'draft', { options: ['draft', 'now', 'at a time'], optionLabels: { draft: 'Save as draft', now: 'Publish now', 'at a time': 'Publish at a time' }, ...when('op', ...ARTICLE), help: 'Updating a published article as a draft leaves what visitors see unchanged until it is published.' }),
-      F('publishAt', 'Publish at', 'text', '', { tpl: true, ...when('publish', 'at a time'), help: 'Such as 2026-12-31T09:00:00+05:30.' }),
-      F('contactId', 'Contact id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'update contact') }),
+      must(F('publishAt', 'Publish at', 'text', '', { tpl: true, ...when('publish', 'at a time'), help: 'Such as 2026-12-31T09:00:00+05:30.' })),
+      must(F('contactId', 'Contact id', 'text', '{{input.id}}', { tpl: true, ...when('op', 'update contact') }), 'update contact'),
       F('firstName', 'First name', 'text', '', { tpl: true, ...when('op', ...CONTACT) }), F('lastName', 'Last name', 'text', '', { tpl: true, ...when('op', ...CONTACT) }),
       F('email', 'E-mail', 'text', '', { tpl: true, ...when('op', ...CONTACT), help: 'Becomes the main address; other addresses of the contact stay.' }), F('phone', 'Phone', 'text', '', { tpl: true, ...when('op', ...CONTACT) }), F('company', 'Company', 'text', '', { tpl: true, ...when('op', ...CONTACT) }),
       F('moreInfo', 'More details (JSON)', 'code', '', { tpl: true, ...when('op', ...CONTACT), help: 'Optional, in the form Wix uses: {"jobTitle":"Buyer","labelKeys":{"items":["custom.wholesale"]}}.' }),
       F('ifExists', 'If the contact exists', 'select', 'update it', { options: ['update it', 'leave it', 'stop'], optionLabels: { stop: 'stop with an error' }, ...when('op', 'create contact'), help: 'Wix knows a contact by its e-mail address or phone number.' }),
-      F('orderNumber', 'Order', 'text', '', { tpl: true, ...when('op', 'find orders', 'send order'), help: 'The number or the id of one order. When finding, empty = all that fit.' }),
+      must(F('orderNumber', 'Order', 'text', '', { tpl: true, ...when('op', 'find orders', 'send order'), help: 'The number or the id of one order. When finding, empty = all that fit.' }), 'send order'),
       F('payment', 'Payment', 'select', 'any', { options: ['any', 'PAID', 'NOT_PAID', 'PARTIALLY_PAID', 'PARTIALLY_REFUNDED', 'FULLY_REFUNDED'], optionLabels: { PAID: 'paid', NOT_PAID: 'not paid', PARTIALLY_PAID: 'partly paid', PARTIALLY_REFUNDED: 'partly paid back', FULLY_REFUNDED: 'paid back' }, ...when('op', 'find orders') }),
       F('fulfilment', 'Delivery', 'select', 'any', { options: ['any', 'NOT_FULFILLED', 'PARTIALLY_FULFILLED', 'FULFILLED'], optionLabels: { NOT_FULFILLED: 'not sent', PARTIALLY_FULFILLED: 'partly sent', FULFILLED: 'sent' }, ...when('op', 'find orders') }),
       F('trackingNumber', 'Tracking number', 'text', '', { tpl: true, ...when('op', 'send order'), help: 'Optional. Depending on the settings of the site, Wix tells the buyer by e-mail that the order is on its way.' }),
       F('carrier', 'Carrier', 'text', '', { tpl: true, ...when('op', 'send order'), help: 'fedex, ups, usps, dhl, canadaPost or hermes: Wix makes the tracking link. For another carrier write its name and fill in the link.' }),
       F('trackingLink', 'Tracking link', 'text', '', { tpl: true, ...when('op', 'send order') }),
       F('find', 'Search for', 'text', '', { tpl: true, ...when('op', 'find contacts', 'find products'), help: 'A contact: e-mail address, first or last name, or phone number. A product: its name, and in the newer store also its SKU. Empty = all.' }),
-      F('product', 'Product', 'text', '{{input.sku}}', { tpl: true, ...when('op', 'change stock'), help: 'The SKU, or the product id.' }),
+      must(F('product', 'Product', 'text', '{{input.sku}}', { tpl: true, ...when('op', 'change stock'), help: 'The SKU, or the product id.' }), 'change stock'),
       F('variantId', 'Variant id', 'text', '', { tpl: true, ...when('op', 'change stock'), help: 'Only for a product id with several variants, such as sizes.' }),
       F('stockHow', 'Change', 'select', 'set to', { options: ['set to', 'add', 'take away', 'in stock', 'sold out'], ...when('op', 'change stock'), help: 'in stock and sold out stop the counting of pieces; in the older store, for all variants of the product.' }),
       F('quantity', 'Quantity', 'text', '', { tpl: true, ...when('stockHow', 'set to', 'add', 'take away') }),
       F('locationId', 'Location id', 'text', '', { tpl: true, ...when('op', 'change stock'), help: 'Only when the store keeps stock at several locations.' }),
       F('form', 'Form', 'text', '', { tpl: true, ...when('op', 'read form entries'), help: 'Name or id. Empty = all forms.' }),
-      F('collection', 'Collection', 'text', '', { tpl: true, ...when('op', 'read data', 'add data', 'change data', 'delete data'), help: 'The collection id from the CMS of the site. Wix needs the code editor of the site to be turned on for this.' }),
-      F('itemId', 'Item id', 'text', '{{input._id}}', { tpl: true, ...when('op', 'change data', 'delete data') }),
-      F('fields', 'Fields (JSON)', 'code', '{\n  "title": "{{input.title}}"\n}', { tpl: true, ...when('op', 'add data', 'change data'), help: 'Field ids and values. Adding: also a list of items. Changing: the other fields stay; null empties a field.' }),
+      must(F('collection', 'Collection', 'text', '', { tpl: true, ...when('op', 'read data', 'add data', 'change data', 'delete data'), help: 'The collection id from the CMS of the site. Wix needs the code editor of the site to be turned on for this.' }), 'read data', 'add data', 'change data', 'delete data'),
+      must(F('itemId', 'Item id', 'text', '{{input._id}}', { tpl: true, ...when('op', 'change data', 'delete data') }), 'change data', 'delete data'),
+      must(F('fields', 'Fields (JSON)', 'code', '{\n  "title": "{{input.title}}"\n}', { tpl: true, ...when('op', 'add data', 'change data'), help: 'Field ids and values. Adding: also a list of items. Changing: the other fields stay; null empties a field.' }), 'add data', 'change data'),
       F('filter', 'Filter (JSON)', 'code', '', { tpl: true, ...when('op', 'read data'), help: 'Optional, such as {"city":"Pune","price":{"$gte":100}}.' }),
       F('sortBy', 'Sort by', 'text', '', { tpl: true, ...when('op', 'read data') }), F('sortOrder', 'Order', 'select', 'ascending', { options: ['ascending', 'descending'], ...when('op', 'read data') }),
       F('startDate', 'From', 'text', '', { tpl: true, ...when('op', 'list articles', 'find orders', 'read form entries'), help: 'Optional, such as 2026-12-01.' }),
       F('limit', 'Up to', 'number', 50, { ...when('op', ...LISTS), help: '1 to 1000, the newest first; 10,000 for data items.' }),
     ],
-    outputHint: { id: '', title: '', url: '', status: '', name: '', email: '', existed: false, orderNumber: '', deliveryId: '', trackingNumber: '', already: false, sku: '', quantity: 0, inStock: true, ids: [''], failed: [], items: [{ id: '', name: '', title: '', number: '', total: 0, values: {} }], count: 0 },
+    outputHint: { firstName: '', lastName: '', phone: '', company: '', labels: [''], createdAt: '', orderId: '', trackingLink: '', productId: '', variantId: '', locationId: '', publishAt: '', _id: '', deleted: true, id: '', title: '', url: '', status: '', name: '', email: '', existed: false, orderNumber: '', deliveryId: '', trackingNumber: '', already: false, sku: '', quantity: 0, inStock: true, ids: [''], failed: [], items: [{ ...ORDER, name: '', title: '', slug: '', excerpt: '', url: '', publishedAt: '', firstName: '', lastName: '', email: '', phone: '', company: '', labels: [''], visible: true, sku: '', price: 0, inStock: true, quantity: 0, variants: [{ variantId: '', name: '', sku: '', tracked: true, quantity: 0, inStock: true, locationId: '' }], formId: '', form: '', contactId: '', values: {}, keys: {}, _id: '' }], count: 0 },
     designCheck: cfg => [...(cfg.connection ? [] : ['Choose the Wix site']), ...(/ data$/.test(String(cfg.op)) && !String(cfg.collection || '').trim() ? ['Collection is not set'] : []), ...(cfg.op === 'create article' && !String(cfg.title || '').trim() ? ['Title is not set'] : [])],
     execute: async c => {
       const op = String(c.raw('op') || 'create article'), todo = Object.hasOwn(run, op) ? run[op] : undefined;

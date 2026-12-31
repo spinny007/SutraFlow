@@ -20,7 +20,7 @@ import type { Activity, Field } from '../engine/types.js';
 import { requireResource, effectiveResource, kvToObject, type Resource } from '../resources.js';
 import { requireSecret } from '../secrets.js';
 import { registerListener, type ListenerContext } from '../listeners.js';
-import { F, when, timeoutOf, connectTimeoutOf } from '../palettes/common.js';
+import { F, when, timeoutOf, connectTimeoutOf, must } from '../palettes/common.js';
 import { q } from '../db.js';
 import { config } from '../config.js';
 import { projectLog } from '../logger.js';
@@ -239,7 +239,7 @@ export const busActivities: Activity[] = [
     desc: 'Sends a message to a queue or topic (ActiveMQ/AMQP 1.0, RabbitMQ) or a Kafka topic with JMS-style headers and custom properties, and waits for the broker to confirm.',
     fields: [
       ...brokerFields,
-      F('destination', 'Queue / topic name', 'text', '{{gv.ORDERS_QUEUE}}', { tpl: true, help: 'Mappable, or a project variable such as {{gv.ORDERS_QUEUE}}.' }),
+      must(F('destination', 'Queue / topic name', 'text', '{{gv.ORDERS_QUEUE}}', { tpl: true, help: 'Mappable, or a project variable such as {{gv.ORDERS_QUEUE}}.' })),
       F('exchange', 'Exchange (RabbitMQ)', 'text', '', { tpl: true, ...when('broker', 'rabbitmq'), help: 'Empty: queue = default exchange; topic = amq.topic.' }),
       F('messageType', 'Message type', 'select', 'JSON', { options: MESSAGE_TYPES, help: 'XML = serialized XML text (use Render XML); JSON = any JSON value; map = an object of fields (JMS MapMessage style); bytes = base64 content. XML is sent as application/xml.' }),
       F('body', 'Message body', 'code', '{{input}}', { tpl: true }),
@@ -338,7 +338,7 @@ export const busActivities: Activity[] = [
     desc: 'Subscribes to Kafka, RabbitMQ or ActiveMQ and starts the Sutra for each queue or topic message while deployed. Gives the body, JMS headers and custom properties. Acknowledge automatically, after the Sutra succeeds, or with a Confirm message activity.',
     fields: [
       ...brokerFields,
-      F('destination', 'Queue / topic name', 'text', '{{gv.ORDERS_QUEUE}}', { help: 'May use project variables.' }),
+      must(F('destination', 'Queue / topic name', 'text', '{{gv.ORDERS_QUEUE}}', { help: 'May use project variables.' })),
       F('selector', 'Message selector', 'text', '', { help: "The broker sends only matching messages, for example region = 'south' AND JMSPriority > 4. Your properties go by their own name; the headers are JMSType, JMSPriority, JMSCorrelationID, JMSMessageID, JMSTimestamp and JMSDeliveryMode. Empty = every message.", ...when('broker', 'amqp1') }),
       F('filter', 'Message filter', 'text', '', { perMessage: true, ...when('broker', 'rabbitmq', 'kafka'), placeholder: "={properties.region} = 'south'", help: "Only matching messages start a run, for example ={properties.region} = 'south' or ={body.amount} > 100. It can use headers, properties, key and body. Empty = every message." }),
       F('notMatching', 'Messages that do not match', 'select', 'reject', { options: ['reject', 'skip'], optionLabels: { reject: 'Reject (dead-letter)', skip: 'Confirm and skip' }, ...when('broker', 'rabbitmq'), showIfAny: [{ k: 'ackMode', in: ['client', 'explicit'] }], help: 'For the Message filter. Reject moves them to the dead-letter queue; RabbitMQ deletes them when the queue has none. Skip removes them from the queue, so no other consumer gets them.' }),
@@ -359,7 +359,7 @@ export const busActivities: Activity[] = [
     outputHint: {
       body: {}, bodyText: '', bodyError: '', properties: {}, destination: '',
       headers: { messageId: '', correlationId: '', replyTo: '', type: '', priority: 4, deliveryMode: 'persistent', timestamp: '', expiration: '', redelivered: false, deliveryCount: 1, contentType: '' },
-      key: '', partition: 0, offset: '',
+      key: '', partition: 0, offset: '', routingKey: '',
     },
     outputSchema: (cfg, h) => {
       // A design sample is an explicit fixture, not a cached production message.
@@ -368,7 +368,7 @@ export const busActivities: Activity[] = [
       try { sample = JSON.parse(String(cfg.testMessage || '{}')); } catch { sample = {}; }
       if (!sample || typeof sample !== 'object' || Array.isArray(sample)) sample = {};
       const headers = { messageId: '', correlationId: '', replyTo: '', type: '', priority: 4, deliveryMode: 'persistent', timestamp: '', expiration: '', redelivered: false, deliveryCount: 1, contentType: '', ...(sample.headers || {}) };
-      const tree = h.infer({ bodyText: '', bodyError: '', properties: {}, destination: '', key: '', partition: 0, offset: '', ...sample, headers }, 'message');
+      const tree = h.infer({ bodyText: '', bodyError: '', properties: {}, destination: '', key: '', partition: 0, offset: '', routingKey: '', ...sample, headers }, 'message');
       if (!Object.prototype.hasOwnProperty.call(sample, 'body')) tree.children?.push({ name: 'body', type: 'any' });
       return tree;
     },

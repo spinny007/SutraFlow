@@ -20,7 +20,7 @@ import type { Activity, ExecCtx } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { F, when, isObj, listOf, timeoutOf } from '../palettes/common.js';
+import { F, when, isObj, listOf, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { eventRunId, readPosition, runExists, savePosition } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
@@ -203,6 +203,7 @@ async function notify(c: ExecCtx) {
   const web = { ...(hours ? { headers: { TTL: String(life) } } : {}), ...(t('link') ? { fcm_options: { link: t('link') } } : {}) }; if (Object.keys(web).length) base.webpush = web;
   if (fast || hours || sound) base.android = { ...(fast ? { priority: fast === 'high' ? 'HIGH' : 'NORMAL' } : {}), ...(hours ? { ttl: `${life}s` } : {}), ...(sound ? { notification: { sound } } : {}) };
   if (fast || hours || sound || badge) base.apns = { headers: { ...(fast ? { 'apns-priority': fast === 'high' ? '10' : '5' } : {}), ...(hours ? { 'apns-expiration': String(life ? Math.floor(Date.now() / 1000) + life : 0) } : {}) }, payload: { aps: { ...(sound ? { sound } : {}), ...(badge ? { badge: Number(badge) } : {}) } } };
+  { const joined = withMore(base, moreOf(c), ['token', 'topic', 'condition']); for (const k of Object.keys(joined)) base[k] = joined[k]; }
   const send = async (to: string) => call(r, (n, w) => c.secret(n, w), c.signal, 'POST', `${origin(r, 'https://fcm.googleapis.com')}/v1/projects/${sa.project_id}/messages:send`, { message: { [many ? 'token' : target]: to, ...base } });
   if (!many) {
     const to = t('to'); if (!to) throw new Error(`${target === 'token' ? 'The device token' : target === 'topic' ? 'The topic' : 'The condition'} is empty`); const a = await send(target === 'topic' ? to.replace(/^\/topics\//, '') : to), f = a.status >= 400 ? googleFault(a.body) : undefined;
@@ -277,10 +278,11 @@ export const firebaseActivities: Activity[] = [
     type: 'firebaseNotify', palette: 'firebase', name: 'Push notification (FCM)', glyph: '🔔', ports: cfg => (cfg?.target === 'devices' ? ['out', 'gone'] : ['out']),
     desc: 'Sends a push notification with Firebase Cloud Messaging to a device, to many devices, to a topic or to a condition.',
     fields: [
-      conn, F('target', 'Send to', 'select', 'token', { options: ['token', 'devices', 'topic', 'condition'], optionLabels: { token: 'One device', devices: 'Several devices', topic: 'A topic', condition: 'A condition of topics' } }), F('to', 'Device token, tokens, topic or condition', 'text', '{{input.deviceToken}}', { tpl: true, help: 'Several devices: a list, up to 5,000. Tokens that have ended leave through gone.' }), F('title', 'Title', 'text', "=concat('Order ', {input.orderId}, ' shipped')", { tpl: true }), F('body', 'Text', 'textarea', 'Your order is on the way.', { tpl: true }), F('image', 'Image URL', 'text', '', { tpl: true }), F('data', 'Data (key/value)', 'kv', [{ k: 'orderId', v: '{{input.orderId}}' }], { tpl: true }), F('link', 'Open URL on click (web)', 'text', '', { tpl: true }),
+      conn, F('target', 'Send to', 'select', 'token', { options: ['token', 'devices', 'topic', 'condition'], optionLabels: { token: 'One device', devices: 'Several devices', topic: 'A topic', condition: 'A condition of topics' } }), must(F('to', 'Device token, tokens, topic or condition', 'text', '{{input.deviceToken}}', { tpl: true, help: 'Several devices: a list, up to 5,000. Tokens that have ended leave through gone.' })), F('title', 'Title', 'text', "=concat('Order ', {input.orderId}, ' shipped')", { tpl: true }), F('body', 'Text', 'textarea', 'Your order is on the way.', { tpl: true }), F('image', 'Image URL', 'text', '', { tpl: true }), F('data', 'Data (key/value)', 'kv', [{ k: 'orderId', v: '{{input.orderId}}' }], { tpl: true }), F('link', 'Open URL on click (web)', 'text', '', { tpl: true }),
       F('priority', 'Priority', 'select', '', { options: ['', 'high', 'normal'], optionLabels: { '': 'As Firebase chooses', high: 'High', normal: 'Normal' }, group: 'Delivery', help: 'High wakes a sleeping device.' }), F('sound', 'Sound', 'text', '', { tpl: true, group: 'Delivery', help: 'default, or the name of a sound in your app.' }), F('badge', 'Number on the app icon', 'text', '', { tpl: true, group: 'Delivery', help: 'iPhone and iPad; 0 removes it.' }), F('hours', 'Try for (hours)', 'text', '', { tpl: true, group: 'Delivery', help: 'How long Firebase tries a device that is off. Empty = 28 days.' }),
+      moreField('Firebase messaging', '{ "android": { "collapse_key": "orders" } }'),
     ],
-    outputHint: { name: '', sent: 0, failed: 0, gone: [''], results: [{ token: '', sent: true, gone: false, reason: '' }], tokens: [''], count: 0 }, designCheck: need, execute: notify,
+    outputHint: { name: '', sent: 0, failed: 0, gone: [''], results: [{ name: '', token: '', sent: true, gone: false, reason: '' }], tokens: [''], count: 0 }, designCheck: need, execute: notify,
   },
   {
     type: 'firebaseUsers', palette: 'firebase', name: 'Firebase users', glyph: '◉', ports: cfg => ['out', ...(cfg?.op === 'check' ? ['refused'] : cfg?.op === 'create' ? ['exists'] : ['notFound'])],
@@ -291,7 +293,7 @@ export const firebaseActivities: Activity[] = [
       F('roles', 'Roles', 'kv', [{ k: 'admin', v: 'true' }], { ...when('op', 'roles'), help: 'A name and a value. An empty value removes the role. The app sees them after the next sign-in, or within an hour.' }), F('keepRoles', 'Keep the other roles', 'bool', true, when('op', 'roles')), F('purpose', 'Link for', 'select', 'PASSWORD_RESET', { ...when('op', 'link'), options: ['PASSWORD_RESET', 'VERIFY_EMAIL'], optionLabels: { PASSWORD_RESET: 'Setting a password', VERIFY_EMAIL: 'Confirming the email address' }, help: 'Firebase sends nothing: send the link with an email step. Everyone who has it can use it.' }), F('goOn', 'Go on to', 'text', '', { tpl: true, ...when('op', 'link'), help: 'Optional: an address of your app, from the allowed domains.' }),
       F('token', 'Sign-in token', 'text', '{{input.headers.authorization}}', { tpl: true, ...when('op', 'check'), help: 'The ID token that the app sends, with or without Bearer.' }), F('checkUser', 'Also look up the user', 'bool', true, { ...when('op', 'check'), help: 'Refuses locked and signed-out users at once, not only when their token ends.' }),
     ],
-    outputHint: { ...USER, found: true, valid: true, reason: '', link: '' }, designCheck: need, execute: users,
+    outputHint: { user: '', ...USER, found: true, valid: true, reason: '', link: '' }, designCheck: need, execute: users,
   },
   {
     type: 'firebaseRtdbTrigger', palette: 'firebase', name: 'Realtime Database trigger', glyph: '⟳', ports: ['out'], trigger: true,
