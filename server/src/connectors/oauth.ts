@@ -285,7 +285,7 @@ export async function apiCall(id: string, o: { method: string; url: string; quer
   const res = await httpCall({ method: o.method, url: u.toString(), headers: { authorization: `Bearer ${token}`, accept: 'application/json', ...extra, ...(o.headers || {}) }, body: o.body, timeoutMs: o.timeoutMs || callTimeout(resource), signal: o.signal, parse: o.parse || 'auto' });
   if (res.status >= 400) {
     const msg = typeof res.body === 'object' ? res.body?.error?.message || res.body?.error_summary || JSON.stringify(res.body) : res.text;
-    throw new Error(`${o.method} ${u.pathname} failed (${res.status}): ${words(msg)}`);
+    throw Object.assign(new Error(`${o.method} ${u.pathname} failed (${res.status}): ${words(msg)}`), { answered: res.status });
   }
   return res;
 }
