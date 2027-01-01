@@ -1071,6 +1071,13 @@ async function operate(cmd: string, a: Args, call: Call): Promise<number> {
       return 0;
     }
     case 'engines lead': { if (!arg) throw new Usage('Give the engine name'); const yes = !a.no; const r = await call('PUT', `/api/console/engines/${encodeURIComponent(arg)}/lead`, { mayLead: yes }); out(`${arg} ${r.mayLead ? 'may lead' : 'never leads'}`); return 0; }
+    case 'engines file-locks': {
+      const r = await call('GET', '/api/console/file-locks');
+      if (!r.shared) out('This engine keeps its file locks in memory'); else if (!r.locks.length) out('No file is being written at this moment');
+      for (const l of r.locks) out(`${l.name}  ${l.engine}  ${l.step ? `${l.step} of ${l.sutra}` : '-'}  ${Math.round(l.heldMs / 1000)} s  ${l.waiting} waiting`);
+      return 0;
+    }
+    case 'engines storage-names': { if (!arg) throw new Usage("Give the storage names as a JSON list; '[]' removes all"); const r = await call('PUT', '/api/console/storage-names', { storageNames: JSON.parse(arg) }); out(`${r.storageNames.length} storage names saved`); return 0; }
     case 'engines cluster-name': { const r = await call('PUT', '/api/console/cluster/name', { name: arg || '' }); out(r.name ? `The cluster is named ${r.name}` : 'The cluster has no name'); return 0; }
     case 'engines settings': {
       let v: any = await call('GET', '/api/console/settings-memory');

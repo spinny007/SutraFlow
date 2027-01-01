@@ -20,7 +20,7 @@ import path from 'node:path';
 import type { Activity } from '../engine/types.js';
 import { picturePdf, textPdf } from '../pdf.js';
 import type { SNode } from '../schemas.js';
-import { F, isObj, when } from './common.js';
+import { F, fileLock, isObj, lockFields, when } from './common.js';
 import { alone, folder, infoOf, infoShape, S, save, small, text, whole } from './excel.js';
 import { safePath } from './file.js';
 
@@ -56,12 +56,13 @@ export const pdfActivities: Activity[] = [
       F('overwrite', 'Overwrite if it already exists', 'bool', true),
       F('maxPages', 'Most pages', 'number', 1000, { vars: true, help: 'A document with more pages fails.' }),
       F('maxMb', 'Maximum size (MB)', 'number', 50, { vars: true, ...when('op', 'pictures'), help: 'Of all pictures together. They are held in memory.' }),
+      ...lockFields(),
     ],
     outputSchema: () => ({ name: 'out', type: 'object', children: [...infoShape, S('action'), S('pages', 'integer')] } as SNode),
     execute: async c => {
       const base = folder(c), full = safePath(base, String(c.v('path') ?? '').trim()), margin = number(c.raw('margin'), 20, 0, 100, 'Margin') * 72 / 25.4, most = whole(c.raw('maxPages'), 1000, 'Most pages'), title = text(c, 'title');
       if (path.extname(full).toLowerCase() !== '.pdf') throw new Error(`The file must end with .pdf: ${path.basename(full)}`);
-      return alone(full, async () => {
+      return alone(fileLock(full), async (check, lost) => {
         c.signal?.throwIfAborted(); const exists = fs.existsSync(full); if (exists && off(c.raw('overwrite'))) throw new Error(`${full} already exists (Overwrite is off)`);
         let made: { buf: Buffer; pages: number };
         if (c.raw('op') === 'pictures') {
@@ -73,7 +74,7 @@ export const pdfActivities: Activity[] = [
           const v = c.v('text'), body = isObj(v) || Array.isArray(v) ? JSON.stringify(v, null, 2) : text(c, 'text'); if (!body.trim() && !title.trim()) throw new Error('Text is empty');
           made = await textPdf(body, { title, paper: String(c.raw('paper') || 'A4'), landscape: on(c.raw('landscape')), margin, size: number(c.raw('fontSize'), 11, 6, 72, 'Text size'), numbers: !off(c.raw('numbers')), font: font ? { data: await fsp.readFile(font), name: path.basename(font) } : undefined, maxPages: most, signal: c.signal });
         }
-        await save(full, made.buf, 'another program');
+        check(); await save(full, made.buf, check, lost, 'another program');
         return { out: { ...await infoOf(full, base), action: exists ? 'overwritten' : 'created', pages: made.pages }, note: `${made.pages} page${made.pages === 1 ? '' : 's'} in ${path.basename(full)}` };
       });
     },

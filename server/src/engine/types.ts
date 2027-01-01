@@ -38,6 +38,8 @@ export interface StepSettings {
   loopOver?: string;
   loopWhile?: string;
   loopDelayMs?: number;
+  /** When the finished rounds are saved, for an engine that stops: about once a second (default), or after every round. */
+  loopKeep?: '' | 'every round';
   loopMax?: number;
 }
 export interface DebugState { stepping: boolean; breakpoints: string[] }

@@ -18,7 +18,7 @@ import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { CALL_HELP, F, isObj, parseJsonText, timeoutField, timeoutOf, when } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { ServiceLimit } from './trigger-state.js';
+import { serviceWait } from './trigger-state.js';
 
 /**
  * Microsoft Teams (2.2.8): sends a card to a channel or chat through the address of a workflow ("Workflows" in Teams).
@@ -51,7 +51,7 @@ export async function sendToTeams(r: Resource, secret: Secret, card: Json, signa
   try { a = await httpCall({ method: 'POST', url: address, headers: { 'content-type': 'application/json' }, body, timeoutMs: timeoutOf(r, 30000), signal, parse: 'text', retryConnect: true, retryReset: false }); } catch (e: any) { throw new Error(hide(`Teams: ${e.message}`)); }
   const said = String(a.text || a.body || '').trim();
   // Teams may report "too many" inside an answer that looks well.
-  if (a.status === 429 || /HTTP error 429/i.test(said)) { const s = Number(a.headers['retry-after']) || 60; throw new ServiceLimit(`Teams: too many messages. The next one can go in ${s} s`, Date.now() + s * 1000); }
+  if (a.status === 429 || /HTTP error 429/i.test(said)) { const s = Number(a.headers['retry-after']) || 60; throw serviceWait(`Teams: too many messages. The next one can go in ${s} s`, s * 1000); }
   if (a.status >= 300 || /endpoint returned HTTP error/i.test(said)) {
     const why = [401, 403].includes(a.status) ? 'the workflow does not let us post. Use a template that anyone with the address may call' : [404, 410].includes(a.status) ? 'the workflow does not exist any more, or is turned off' : a.status === 413 ? 'the card is too large' : '';
     throw new Error(hide(`Teams failed: ${[why, said.slice(0, 300)].filter(Boolean).join('. ') || `status ${a.status}`}`));

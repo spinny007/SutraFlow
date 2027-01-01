@@ -71,6 +71,7 @@ const REVIEWED: Record<string, string> = {
   'GET /api/engine/status': 'engines and task counts only, no Sutra or project names',
   'GET /api/console/memory': 'filtered to the projects the caller can see',
   'GET /api/console/conversations': 'filtered to the projects the caller can see',
+  'GET /api/console/file-locks': 'locks of projects the caller cannot see are counted, not described; storage names only with the Engines permission',
   'GET /api/console/connections': 'filtered to the caller\'s projects and shared connections',
   'GET /api/console/trace': 'filtered to the projects the caller can see',
   'GET /api/console/trace/payloads/:id': 'checked against the run\'s project (404 otherwise)',

@@ -20,7 +20,7 @@ import { registerListener } from '../listeners.js';
 import { CALL_HELP, F, timeoutField, timeoutOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
-import { ServiceLimit } from '../rates.js';
+import { serviceWait } from '../rates.js';
 import { again as wait, balanceLow, currencyOf, decimals, expectSame, fromUnits, type Json, keyFor, pause, payHosts, payPorts, refundCheck, referenceOf, refundFields, refundUnits, RESULT, text, toUnits, whileBusy } from './payments.js';
 import { storedSecret } from './whatsapp.js';
 
@@ -49,7 +49,7 @@ export function razorpayClient(r: Resource, secret: Secret, signal?: AbortSignal
     }).catch((e: any) => { throw new Error(`${what}: ${String(e.message).split(hidden).join('***')}${change ? '. Whether Razorpay has done it is not known. The step can be repeated: it looks for the first one before it makes another' : ''}`); });
     if (a.status < 300 && a.body && typeof a.body === 'object') return a.body;
     const said = String(a.body?.error?.description || '').split(hidden).join('***').slice(0, 300), full = `${what} failed (${a.status}): ${a.status === 401 ? 'the key ID or key secret is not right' : said || 'no reason given'}`;
-    if (a.status === 429) throw new ServiceLimit(full, Date.now() + Math.min(3600, Number(a.headers['retry-after']) || 30) * 1000);
+    if (a.status === 429) throw serviceWait(full, Math.min(3600, Number(a.headers['retry-after']) || 30) * 1000);
     throw new RazorpayError(full, a.status);
   };
   return { call, mode: key.startsWith('rzp_live_') ? 'live' as const : 'test' as const, resource: r };

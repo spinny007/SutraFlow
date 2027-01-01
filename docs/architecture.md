@@ -80,6 +80,12 @@ Results a step can return:
 
 **Locks on PostgreSQL.** Each write transaction about a run takes an advisory lock for that run (`run:<id>`), or for a Sutra's queue when it has a Runs at once limit; other writes take one shared lock. Engines therefore save different runs at the same time. Engines claim tasks with `for update skip locked`.
 
+**One clock (2.4.0).** Everything engines compare with each other (heartbeats, the lead, leases, due times) uses the time of PostgreSQL. `shared-clock.ts` reads it with each heartbeat and carries it on with the monotonic clock of the process, so a wrong or corrected machine clock plays no part. Each new turn of a leader raises `leases.generation`; the leader's recovery checks it in the same statement.
+
+**Locks of files (2.4.0).** `file-locks.ts` locks what is changed, never the connection, and only while a step writes. No engine manages the locks: each asks the database with one statement, and a row that is not renewed runs out after a minute. Work of one engine waits in its memory first, so only the first in line asks. When renewals fail, the step is stopped a quarter of the time before the row can go to someone else. A request that was already sent to a service can still arrive after that.
+
+**Timers (2.4.0).** The next due time is a row in `timers`. Starting moves it on in the transaction that inserts the run, with the old due time as condition, so two engines cannot start the same one.
+
 **In memory.** A Sutra tuned to run in memory goes to a second engine in the same process, whose runs and tasks live in a private in-memory SQLite database. The run row and its task rows are written to the database in one transaction when the run ends. Steps cost no database writes, but a run open when the process stops is lost, and steps that wait (approvals, Call Sutra with wait) are refused. Tests and debugging always run durable.
 
 **After a run.** *Step data in history* decides what a finished run keeps. All its data goes in one transaction together with the mark on the run, so nothing is left behind when an engine stops in between. A failure is tried again and never holds up the end of the run or the queued runs. Deleting a run also deletes its approval decisions; the audit log stays.

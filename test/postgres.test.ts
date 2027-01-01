@@ -27,7 +27,7 @@ import { root, startServer, waitFor } from './proc.js';
  * several processes on one database (headless, cluster, the command-line cases) need a real server:
  * set SUTRA_TEST_PG_URL=postgres://user:pass@host/db to run the cluster check below as well.
  */
-const SUITES = ['webpage2210', 'mailchimp2210', 'samples2210', 'ai-policy', 'startkeys228', 'rates228', 'settingsmemory228', 'jirateams228', 'jirareports228', 'samples228', 'callback229', 'jiramore229', 'aws229', 'payments229', 'paybalance2210', 'urlscanlimit2210', 'pooler2210', 'samples229', 'slack228', 'access', 'agent', 'agentchannel', 'alerts', 'azure', 'chat', 'admin', 'connectors', 'console', 'docsample', 'engine', 'expr', 'features', 'folders', 'gateway', 'gatewayapps', 'git', 'logs', 'mcp', 'observability', 'packages', 'palettes', 'process', 'project', 'pyyoutube', 'rag', 'regression', 'release', 'releases', 'remote', 'scripts', 'sutras', 'template', 'tuning', 'release211', 'connlimits', 'security210', 'contracts210', 'schema-contract-inventory', 'file-overviews', 'mapping220', 'connectors220', 'email220', 'social221'];
+const SUITES = ['filelocks240', 'timers240', 'storage240', 'downloadlocks240', 'dropbox240', 'webpage2210', 'mailchimp2210', 'samples2210', 'ai-policy', 'startkeys228', 'rates228', 'settingsmemory228', 'jirateams228', 'jirareports228', 'samples228', 'callback229', 'jiramore229', 'aws229', 'payments229', 'paybalance2210', 'urlscanlimit2210', 'pooler2210', 'samples229', 'slack228', 'access', 'agent', 'agentchannel', 'alerts', 'azure', 'chat', 'admin', 'connectors', 'console', 'docsample', 'engine', 'expr', 'features', 'folders', 'gateway', 'gatewayapps', 'git', 'logs', 'mcp', 'observability', 'packages', 'palettes', 'process', 'project', 'pyyoutube', 'rag', 'regression', 'release', 'releases', 'remote', 'scripts', 'sutras', 'template', 'tuning', 'release211', 'connlimits', 'security210', 'contracts210', 'schema-contract-inventory', 'file-overviews', 'mapping220', 'connectors220', 'email220', 'social221'];
 
 /**
  * The child is a test run of its own: drop the variable that makes node --test report to a parent run, and
@@ -46,8 +46,8 @@ function childEnv(extra: Record<string, string>) {
 
 function runSuites(env: Record<string, string>) {
   return new Promise<{ code: number | null; out: string }>(res => {
-    // Each file has a PostgreSQL of its own in memory: one per core ran into time limits on a busy computer.
-    const c = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', '--test', '--test-concurrency=4', '--test-timeout=180000',
+    // Each file has a PostgreSQL of its own in memory: one per core ran into time limits on a busy computer. The limits are for a busy one too: 2.3.9 needed 672 s, and a file with a real browser more than 180 s.
+    const c = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', '--test', '--test-concurrency=4', '--test-timeout=300000',
       '--test-skip-pattern=command line', ...SUITES.map(s => path.join('test', `${s}.test.ts`))], { cwd: root, env: childEnv(env) });
     let out = '';
     c.stdout.on('data', d => (out += d)); c.stderr.on('data', d => (out += d));
@@ -55,7 +55,7 @@ function runSuites(env: Record<string, string>) {
   });
 }
 
-test('every in-process suite passes on PostgreSQL (PGlite)', { timeout: 900000 }, async () => {
+test('every in-process suite passes on PostgreSQL (PGlite)', { timeout: 1500000 }, async () => {
   const r = await runSuites({ SUTRA_DB: 'pglite:memory', SUTRA_TEST_PORT_OFFSET: '2000' });
   const pass = /(?:ℹ|#) pass (\d+)/.exec(r.out)?.[1], fail = /(?:ℹ|#) fail (\d+)/.exec(r.out)?.[1];
   // The failing tests with their assertion lines, so a failure here says what went wrong.

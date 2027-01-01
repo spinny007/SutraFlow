@@ -303,8 +303,8 @@ test('what a step keeps is there in its next try, in each round of its own loop,
   const seen: any[] = []; let broken = true;
   engine.register([{ type: 'tKeep', palette: 'flow', name: 'K', glyph: '', desc: '', ports: ['out'], fields: [], execute: async (c: any) => { const v = c.scope.iteration.value; seen.push([v, c.saved ?? null]); if (c.saved) return { out: c.saved }; await c.save!(`made ${v}`); if (v === 2 && broken) throw new Error('later'); return { out: `made ${v}` }; } }] as any);
   const s = node('start', 'Start', { payload: '{"items":[1,2,3]}' }), k = { ...node('tKeep', 'Keep'), settings: { retries: 1, retryDelayMs: 5, loop: 'for each item', loopOver: '{{input.items}}' } };
-  const a = await run([s, k], [edge(s, k)]); assert.equal(a.status, 'done', a.error); assert.deepEqual(seen, [[1, null], [2, null], [1, 'made 1'], [2, 'made 2'], [3, null]]);
-  seen.length = 0; k.settings.retries = 0; const b = await run([s, k], [edge(s, k)]); assert.equal(b.status, 'failed'); broken = false; await engine.resubmit(b.id); assert.equal(await engine.waitFor(b.id, 20000, true), 'done'); assert.deepEqual(seen.slice(2), [[1, 'made 1'], [2, 'made 2'], [3, null]]);
+  const a = await run([s, k], [edge(s, k)]); assert.equal(a.status, 'done', a.error); assert.deepEqual(seen, [[1, null], [2, null], [2, 'made 2'], [3, null]], 'a finished round is not done again (SF-240-22)');
+  seen.length = 0; k.settings.retries = 0; const b = await run([s, k], [edge(s, k)]); assert.equal(b.status, 'failed'); broken = false; await engine.resubmit(b.id); assert.equal(await engine.waitFor(b.id, 20000, true), 'done'); assert.deepEqual(seen.slice(2), [[2, 'made 2'], [3, null]]);
 });
 
 test('For each inside For each without an end stops with an explanation; the items never share their values', async () => {

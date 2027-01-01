@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import type { ExecCtx, ResourceKind } from '../engine/types.js';
 import { CALL_HELP, F, timeoutField, timeoutOf } from '../palettes/common.js';
 import type { Resource } from '../resources.js';
-import { ServiceLimit } from './trigger-state.js';
+import { serviceWait } from './trigger-state.js';
 
 /**
  * Amazon Web Services (2.2.9) without its SDK: requests signed with Signature Version 4, a role taken over through
@@ -143,7 +143,7 @@ export function awsClient(r: Resource, secret: Secret, signal?: AbortSignal) {
       let json: any; if (/^\s*\{/.test(text)) try { json = JSON.parse(text); } catch { /* not JSON */ }
       const code = String(json?.__type || tag(text, 'Code') || (a.status === 404 ? 'NotFound' : '')).replace(/^.*#/, ''), said = String(json?.message ?? json?.Message ?? tag(text, 'Message')), busy = BUSY.has(code) || a.status === 429;
       if (n < 3 && (busy || (a.status >= 500 && !o.once))) { await pause(); continue; }
-      if (busy) throw new ServiceLimit(`AWS ${o.what}: too many calls at the moment (${code})`, Date.now() + 5000);
+      if (busy) throw serviceWait(`AWS ${o.what}: too many calls at the moment (${code})`, 5000);
       const home = a.headers.get('x-amz-bucket-region') || tag(text, 'Region');
       if (home && home !== area) throw new AwsError(`AWS ${o.what} failed: the bucket is in the region ${home}, not in ${area}`, 'WrongRegion', a.status, home);
       throw new AwsError(hide(`AWS ${o.what} failed: ${[why(code, said), said].filter(Boolean).join('. ') || (a.status === 403 ? WHY.AccessDenied : code || `status ${a.status}`)}`), code, a.status);

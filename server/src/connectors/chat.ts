@@ -22,7 +22,7 @@ import { retryPolicy } from '../trigger-retry.js';
 import { registerListener } from '../listeners.js';
 import { httpCall } from '../security/outbound.js';
 import { getSecret } from '../secrets.js';
-import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must, lockFields } from '../palettes/common.js';
 import { fileField, saveServerFile } from './send-files.js';
 import { eventRunId, readPosition, runExists, savePosition } from './trigger-state.js';
 
@@ -259,6 +259,7 @@ export const chatActivities: Activity[] = [
       F('silent', 'Send silently', 'bool', false, when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location')),
       F('topicId', 'Topic id', 'text', '', { tpl: true, group: 'More', ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location'), help: 'Only for a group with topics: the number of the topic.' }),
       F('protect', 'No forwarding or saving', 'bool', false, { group: 'More', ...when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location') }),
+      ...lockFields({ k: 'op', in: ['save file'] }),
       moreField('Telegram', '{ "has_spoiler": true }', when('op', 'send message', 'send photo', 'send document', 'send video', 'send album', 'send location', 'edit message')),
     ],
     outputHint: { chatType: '', chatTitle: '', from: '', fromId: 0, command: '', args: '', at: '', photo: '', document: { name: '', fileId: '' }, file: { id: '', name: '', size: 0, mimeType: '' }, location: { latitude: 0, longitude: 0 }, deleted: true, fileId: '', name: '', username: '', description: '', messageId: 0, messageIds: [0], chatId: 0, text: '', title: '', type: '', path: '', bytes: 0 },
@@ -270,7 +271,7 @@ export const chatActivities: Activity[] = [
       if (op === 'save file') {
         const id = String(c.v('fileId') || '').trim(), target = String(c.v('saveTo') || '').trim();
         if (!id || !target) throw new Error(`${id ? 'Server file' : 'File id'} is not set`);
-        const saved = saveServerFile(target, await t.download((await t.call('getFile', { file_id: id })).file_path));
+        const saved = await saveServerFile(target, await t.download((await t.call('getFile', { file_id: id })).file_path));
         return { out: { ...saved, fileId: id } };
       }
       const chat = String(c.v('chatId') || r.config.chatId || '').trim();

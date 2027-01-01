@@ -34,9 +34,11 @@ const timing = (sftp: boolean): Field[] => [
 
 /** Connection kinds for the connector palettes (email, databases, service bus, Firebase, OAuth apps). */
 /** What a new connection asks for, by service (2.2.4). LinkedIn: posting as the person; an app for company pages needs others, see the help. */
+/** Steps that change one file wait for each other (file-locks.ts). This name tells them that two connections mean one place. */
+const STORAGE_HELP = 'Optional. Give two connections the same name when they lead to the same files, and SutraFlow cannot see it: a server with two host names, or two Google connections that write to the top of My Drive. Steps that write the same file then wait for each other.';
 export const OAUTH_SCOPES: Record<string, string> = {
   google: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive',
-  dropbox: 'files.content.read files.content.write',
+  dropbox: 'account_info.read files.metadata.read files.content.read files.content.write',
   facebook: 'pages_show_list pages_read_engagement pages_manage_posts',
   linkedin: 'openid profile w_member_social',
   microsoft: 'Files.Read.All Sites.Read.All offline_access',
@@ -149,6 +151,7 @@ export const CONNECTOR_KINDS: ResourceKind[] = [
       F('passphraseSecret', 'Key passphrase', 'secret', '', when('auth', 'private key')),
       F('hostFingerprint', 'Host key fingerprint', 'text', '', { help: 'SHA256:... of the server key. Set it to refuse any other server; Test connection shows it.' }),
       F('baseFolder', 'Base folder', 'text', '/', { help: 'Activities work inside this folder only.' }),
+      F('storageName', 'Storage name', 'text', '', { help: STORAGE_HELP }),
       ...timing(true),
     ],
   },
@@ -160,6 +163,7 @@ export const CONNECTOR_KINDS: ResourceKind[] = [
       F('security', 'Security', 'select', 'explicit TLS', { options: ['explicit TLS', 'implicit TLS', 'none'], help: 'none sends the password unencrypted: only inside a trusted network.' }),
       F('verifyTls', 'Verify server certificate', 'bool', true, when('security', 'explicit TLS', 'implicit TLS')),
       F('baseFolder', 'Base folder', 'text', '/', { help: 'Activities work inside this folder only.' }),
+      F('storageName', 'Storage name', 'text', '', { help: STORAGE_HELP }),
       ...timing(false),
     ],
   },
@@ -177,6 +181,7 @@ export const CONNECTOR_KINDS: ResourceKind[] = [
       F('apiVersion', 'API version', 'text', '', { ...when('provider', 'facebook', 'linkedin'), help: `Empty = the version this release was made for: Facebook ${META_VERSION}, LinkedIn ${LINKEDIN_VERSION}. Meta ends a version two years after the next one comes out, LinkedIn after about a year.` }),
       F('authUrl', 'Authorization URL', 'text', '', { ...when('provider', 'custom') }),
       F('tokenUrl', 'Token URL', 'text', '', { ...when('provider', 'custom') }),
+      F('storageName', 'Storage name', 'text', '', { ...when('provider', 'google', 'dropbox'), help: STORAGE_HELP }),
       F('apiBase', 'API base URL', 'text', '', { help: 'Optional; for Connected API call with relative paths.' }),
       timeoutField(60000, CALL_HELP),
     ],

@@ -23,7 +23,7 @@ import { effectiveResource, requireResource, type Resource } from '../resources.
 import { httpCall, type HttpResult } from '../security/outbound.js';
 import { accessToken, callTimeout, connectionStatus, providerUrl } from './oauth.js';
 import { fileField } from './send-files.js';
-import { type Change, ServiceLimit, watchChanges } from './trigger-state.js';
+import { type Change, serviceWait, watchChanges } from './trigger-state.js';
 
 /**
  * X (2.2.2): posts with images, a GIF, a video or a poll, replies, own posts with their figures, mentions,
@@ -70,7 +70,7 @@ export function xClient(id: string, o: { signal?: AbortSignal } = {}) {
     const plain = plainly(status, body, headers), full = `X ${what} failed (${status}): ${plain}${plain && said ? '. X says: ' : ''}${said}`;
     if (status === 429) {
       const reset = Number(headers['x-rate-limit-reset']) * 1000 - ahead, after = Number(headers['retry-after']) * 1000;
-      return new ServiceLimit(full, Math.min(Date.now() + 86400000, reset > Date.now() ? reset : Date.now() + (after > 0 ? after : 900000)), false);
+      return serviceWait(full, Math.min(86400000, reset > Date.now() ? reset - Date.now() : after > 0 ? after : 900000), false);
     }
     return new XError(full, status);
   };

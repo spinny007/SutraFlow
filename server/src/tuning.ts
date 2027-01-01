@@ -64,7 +64,7 @@ export const SUTRA_FIELDS: Field[] = [
   { k: 'maxRuns', name: 'Runs at once', help: 'More runs than this wait in a queue and start when one ends. 0 = no limit.', type: 'number', min: 0, max: 10000, unit: 'runs' },
   { k: 'priority', name: 'Priority', help: 'Steps of higher priority Sutras are taken from the work queue first.', type: 'number', min: -5, max: 5 },
   { k: 'runTimeoutMin', name: 'Run time limit', help: 'A run still open after this is cancelled with an error. 0 = none.', type: 'number', min: 0, max: 100000, unit: 'min' },
-  { k: 'retries', name: 'Retries', help: 'Retries for steps whose own settings do not set any.', type: 'number', min: 0, max: 20 },
+  { k: 'retries', name: 'Retries', help: 'Retries for steps whose own settings do not set any, also for steps that send or create something.', type: 'number', min: 0, max: 20 },
   { k: 'retryDelayMs', name: 'First retry after', help: 'Wait before the first retry; it doubles each time.', type: 'number', min: 0, max: 3600000, step: 100, unit: 'ms' },
   { k: 'stepData', name: 'Step data in history', help: 'What run history keeps of the data of a run: all, only for failed runs, or none. The steps, times, log and errors always stay. It also applies to runs that ended before. With none, a failed run cannot run again from its failed step.', type: 'select', options: ['all', 'errors only', 'none'] },
   { k: 'retentionDays', name: 'Keep finished runs', help: 'Overrides the engine setting for this Sutra. 0 = the engine setting.', type: 'number', min: 0, max: 3650, unit: 'days' },

@@ -26,7 +26,7 @@ import { httpCall } from '../security/outbound.js';
 import { fileField } from './send-files.js';
 import { selectionShape } from './shop-fields.js';
 import { MOST_PICTURES, type Picture, PICTURES_WHEN, alreadyThere, keepKnown, pictureLock, picturesOf, pictureTiming, readKnown, replaceWanted, sameName } from './shop-pictures.js';
-import { type Change, ServiceLimit, readPosition, savePosition, watchChanges } from './trigger-state.js';
+import { type Change, ServiceLimit, serviceWait, readPosition, savePosition, watchChanges } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
 /**
@@ -77,7 +77,7 @@ export function shopifyClient(r: Resource, secret: Secret, signal?: AbortSignal)
       if (full || a.status === 429) {
         // Refused before anything was done, so it may be sent again, also a change.
         const cost = a.body?.extensions?.cost, s = cost?.throttleStatus, ms = full && s?.restoreRate ? Math.ceil(Math.max(1, (cost.requestedQueryCost || 50) - s.currentlyAvailable) / s.restoreRate * 1000) + 200 : (Number(a.headers['retry-after']) || 2) * 1000;
-        if (n < 6 && ms <= 20000) { await pause(ms); continue; } throw new ServiceLimit(`Shopify ${what}: too many calls at the moment`, Date.now() + Math.max(ms, 5000));
+        if (n < 6 && ms <= 20000) { await pause(ms); continue; } throw serviceWait(`Shopify ${what}: too many calls at the moment`, Math.max(ms, 5000));
       }
       if (a.status >= 500 && !change && n < 3) { await pause(500 * 2 ** n); continue; }
       const denied = codes.length > 0 && codes.every(x => x === 'ACCESS_DENIED'), said = errors.map(e => e.message).join('; ').slice(0, 600) || (typeof a.body?.error === 'string' ? a.body.error : '');
@@ -249,7 +249,7 @@ async function mediaFor(c: ExecCtx, w: Shop, list: Picture[], only = list.map((_
         let u: URL; try { u = new URL(p.src); } catch { throw new Error(`${what} is not a web address`); }
         if (under(u, starts)) {
           // Each picture in a folder of its own, under its own name: Shopify shows that name.
-          const own = path.join(dir, String(i + 1)), name = ((s: string) => { try { return decodeURIComponent(s); } catch { return s; } })(path.posix.basename(u.pathname)).replace(/[^\w.-]+/g, '-').replace(/^[.-]+/, '').slice(-100) || 'picture', file = path.join(own, name);
+          const own = path.join(dir, String(i + 1)), name = ((s: string) => { try { return decodeURIComponent(s); } catch { return s; } })(path.posix.basename(u.pathname)).replace(/[^\p{L}\p{N}\p{M}_.-]+/gu, '-').replace(/^[.-]+/, '').slice(-100) || 'picture', file = path.join(own, name);
           fs.mkdirSync(own); await fetchPicture(u, file, what, c.signal); media.push(await uploadPicture(w, file, p.alt, what, c.signal));
         }
         else if (u.protocol === 'https:') media.push({ originalSource: u.href, mediaContentType: 'IMAGE', ...(p.alt ? { alt: p.alt } : {}) });

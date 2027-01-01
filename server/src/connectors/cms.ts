@@ -89,7 +89,7 @@ async function imageOf(c: ExecCtx): Promise<Image | null> {
   }
   const ext = path.extname(name).toLowerCase();
   if (!TYPES[ext]) throw new Error(`"${name}" is not an image this step uploads (${Object.keys(TYPES).join(', ')})`);
-  const base = path.basename(name, path.extname(name)).normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'image';
+  const base = path.basename(name, path.extname(name)).normalize('NFC').replace(/[^\p{L}\p{N}\p{M}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'image';
   return { name: `${base}${ext}`, type: TYPES[ext], data };
 }
 
@@ -145,7 +145,7 @@ export function wordpressClient(r: Resource, secret: Secret, signal?: AbortSigna
     const res = await httpCall({
       dispatcher,
       method, url: u.toString(), timeoutMs: timeoutOf(r, 120000), signal, retryConnect: true, parse: 'auto',
-      headers: { authorization, accept: 'application/json', 'user-agent': 'SutraFlow', ...(o.file ? { 'content-type': o.file.type, 'content-disposition': `attachment; filename="${o.file.name}"` } : o.body === undefined ? {} : { 'content-type': 'application/json' }) },
+      headers: { authorization, accept: 'application/json', 'user-agent': 'SutraFlow', ...(o.file ? { 'content-type': o.file.type, 'content-disposition': `attachment; filename="${Buffer.from(o.file.name).toString('latin1')}"` } : o.body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: o.file ? o.file.data : o.body === undefined ? undefined : JSON.stringify(o.body),
     });
     if (res.status >= 400) throw new Error(`WordPress ${method} ${route} failed (${res.status}): ${String(res.body?.message || 'no reason given').replace(/<[^>]+>/g, '').slice(0, 300)}`);

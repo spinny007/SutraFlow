@@ -16,7 +16,7 @@
  * @end-sutra-file-overview */
 import crypto from 'node:crypto';
 import { httpCall, type HttpResult } from '../security/outbound.js';
-import { ServiceLimit } from './trigger-state.js';
+import { serviceWait } from './trigger-state.js';
 
 export { META_API, META_VERSION, metaVersion, versionNote } from './meta-version.js';
 
@@ -63,7 +63,7 @@ export async function metaCall(o: {
     const e = r.body?.error || {}, code = Number(e.code) || 0;
     const said = [e.error_user_msg || e.message || r.text || '', e.error_data?.details].filter(Boolean).join('; ');
     const text = hide(`${o.what} failed (${r.status}${code ? `, code ${code}` : ''}): ${metaReason(code) ? `${metaReason(code)}. Meta says: ` : ''}${String(said).slice(0, 400)}`, o.token);
-    if (LIMITS.has(code) || r.status === 429) throw new ServiceLimit(`${text}. Too many calls: wait before trying again`, Date.now() + 5 * 60000);
+    if (LIMITS.has(code) || r.status === 429) throw serviceWait(`${text}. Too many calls: wait before trying again`, 5 * 60000);
     throw new MetaError(text, code, r.status);
   }
   return r;

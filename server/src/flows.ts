@@ -28,7 +28,7 @@ import { shownConfig } from './shown-settings.js';
 import { edgeOffPathRefs, edgePathMessage, fieldLabel, offPathRefs, pathMessage } from './engine/paths.js';
 import { booleanSetting, resolveSettings } from './settings.js';
 import { contractVersionSha, getSchema } from './schemas.js';
-import { timeoutChecks } from './timeout-budget.js';
+import { retryChecks, timeoutChecks } from './timeout-budget.js';
 import { normalizeRestService, pinBehind, pinRestService, withoutPin, replyChecks, serviceChecks, serviceRouteKeys, servesOf } from './apicontract/service.js';
 
 /**
@@ -134,13 +134,16 @@ export function validateDoc(doc: FlowDoc, projectId?: string) {
     if (names.has(n.name)) errors.push(`Two steps are named "${n.name}". Step names must be unique because mappings refer to them.`);
     names.add(n.name);
     if (a && !a.trigger && !a.noInput && !doc.edges.some(e => e.to === n.id)) warnings.push(`${n.name} has no incoming connection and will never run`);
-    if (!n.settings?.disabled) for (const w of misplacedFunctions(n.type, n.config)) errors.push(`${n.name}: ${w}`);
-    if (a?.designCheck && !n.settings?.disabled) { try { for (const w of a.designCheck(n.config || {})) warnings.push(`${n.name}: ${w}`); } catch (e: any) { warnings.push(`${n.name}: ${e.message}`); } }
-    if (a?.designErrors && !n.settings?.disabled) { try { for (const issue of a.designErrors(n.config || {})) errors.push(`${n.name}: ${issue}`); } catch (e: any) { errors.push(`${n.name}: ${e.message}`); } }
+    // Only what the step shows (2.4.0, SF-239-01): what was typed for another operation stays, but is never run.
+    const shown = shownConfig(n);
+    if (!n.settings?.disabled) for (const w of misplacedFunctions(n.type, shown)) errors.push(`${n.name}: ${w}`);
+    if (a?.designCheck && !n.settings?.disabled) { try { for (const w of a.designCheck(shown)) warnings.push(`${n.name}: ${w}`); } catch (e: any) { warnings.push(`${n.name}: ${e.message}`); } }
+    if (a?.designErrors && !n.settings?.disabled) { try { for (const issue of a.designErrors(shown)) errors.push(`${n.name}: ${issue}`); } catch (e: any) { errors.push(`${n.name}: ${e.message}`); } }
   }
   const triggers = doc.nodes.filter(n => engine.activity(n.type)?.trigger);
   // 2.1.11: the outside call, the step limit, the tries and the Reply wait must each outlast the one inside it.
   warnings.push(...timeoutChecks(doc, { activityTimeout: type => engine.activity(type)?.timeoutMs }));
+  warnings.push(...retryChecks(doc));
   warnings.push(...topicLoops(doc));
   if (!triggers.length) errors.push('The Sutra has no trigger step');
   if (triggers.length > 1) errors.push(`A Sutra must have exactly one starter activity; found ${triggers.length}: ${triggers.map(n => n.name).join(', ')}. Use separate Sutras and Call Sutra to share processing.`);

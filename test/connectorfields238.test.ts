@@ -88,7 +88,7 @@ const KINDS: Record<string, () => Any> = {
 const SERVICE: Record<string, string> = { linkedin: 'linkedin', x: 'x', facebookPage: 'facebook', twitch: 'twitch', msFiles: 'microsoft' };
 /** Something the step takes for its other settings, so only the empty one can stop it. */
 const good = (type: string, k: string): string => (type === 'whatsapp' && k === 'to' ? '919812345678' : type === 'slack' && k === 'ts' ? '1767000000.000100' : type === 'linkedin' && k === 'postId' ? 'urn:li:share:123' : type === 'linkedin' && k === 'commentId' ? 'urn:li:comment:(urn:li:activity:123,456)' : type === 'jira' && k === 'time' ? '1h'
-  : type === 'wix' && k === 'fields' ? '{}' : k === 'start' ? '2027-01-05T10:00' : /^(file|images|photos|document|video|imagePath|thumbnailPath|captionsPath)$/.test(k) ? import.meta.filename : /id$|ids$|number|itude/i.test(k) ? '1' : /link|url|site/i.test(k) ? 'https://example.com' : 'a');
+  : type === 'wix' && k === 'fields' ? '{}' : type === 'wix' && k === 'orderItems' ? '[{"name":"Tea","price":1}]' : type === 'wix' && k === 'price' ? '1' : type === 'wix' && k === 'apiPath' ? '/a' : type === 'wix' && k === 'orderNumber' ? '1' : k === 'start' ? '2027-01-05T10:00' : /^(file|images|photos|document|video|imagePath|thumbnailPath|captionsPath)$/.test(k) ? import.meta.filename : /id$|ids$|number|itude/i.test(k) ? '1' : /link|url|site/i.test(k) ? 'https://example.com' : 'a');
 const made: Record<string, string> = {};
 function connected(type: string, name = `${type} connection`) {
   if (made[type]) return made[type];

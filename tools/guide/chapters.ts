@@ -183,9 +183,20 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.3.9',
+    id: 'whats-new', title: 'What is new in 2.4.0',
     html: `
-<p>This chapter lists what changed in 2.3.9, 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.4.0, 2.3.9, 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.4.0</p>
+<ul>
+<li><strong>One file, one writer, on every engine.</strong> When several runs write the same file or sheet, they wait for each other, also when they run on different engines. No line is lost, and Google Drive gets no second file of the same name. You choose under <em>If the file is in use</em> whether a step waits. See <a href="#same-file">When two runs write the same file</a>.</li>
+<li><strong>Timers keep their rhythm.</strong> [[timer]] no longer begins anew when you deploy or restart. If a start was missed, the Sutra runs once as soon as it can, or waits for the next time: you choose.</li>
+<li><strong>More of Dropbox.</strong> [[dropbox]] can now also search, move, copy, make folders, bring back an older version and share a link. Large files go on after a break.</li>
+<li><strong>Your file names, as they are.</strong> Names in Hindi, Japanese or any other script, with emojis, quotes or a #, arrive unchanged.</li>
+<li><strong>Large files, explained.</strong> A new chapter shows how to send and fetch files of any size: <a href="#ch-big-files">Large files: uploading and downloading</a>.</li>
+<li><strong>Adding rows to a CSV file.</strong> [[fileWrite]] and [[remoteWrite]] write the column names once, and put each value under its name.</li>
+<li><strong>Clocks may differ.</strong> Engines on several machines go by the time of the database, so a wrong clock on one of them does no harm.</li>
+<li><strong>Fewer false warnings.</strong> A check no longer reads a setting that the step does not show.</li>
+</ul>
 <p class="h">New in 2.3.9</p>
 <ul>
 <li><strong>New steps start clean.</strong> [[mapper]] starts empty, and no step chooses a variable for you any more. Where a file or a queue is needed, you see an example in grey and write your own.</li>
@@ -664,7 +675,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <p class="h">The Settings tab in detail</p>
 <p>The defaults are fine for most activities, so change these only when you have a reason.</p>
 <table class="t"><thead><tr><th>Setting</th><th>What it does</th><th>Default</th></tr></thead><tbody>
-<tr><td><strong>Retries on failure</strong></td><td>Runs the activity again after a failure, up to this many times (at most 20), before the error output is used.</td><td>0</td></tr>
+<tr><td><strong>Retries on failure</strong></td><td>Runs the activity again after a failure, up to this many times (at most 20), before the error output is used. In a loop, it goes on at the item that failed. Leave it at 0 for a step that sends or creates something, unless the other system recognises a repetition.</td><td>0</td></tr>
 <tr><td><strong>First retry delay (ms)</strong></td><td>Wait before the first retry; each retry waits twice as long as the one before.</td><td>1000</td></tr>
 <tr><td><strong>Timeout (ms)</strong></td><td>Fails the activity if it takes longer.</td><td>120000</td></tr>
 <tr><td><strong>If the engine stops during this step</strong></td><td>What happens after a crash or a restart in the middle of the activity. <em>Run again</em> starts it from its beginning. <em>Fail</em> does not repeat it; the error output takes over. See <a href="#engine-stops">When the engine stops</a>.</td><td>Run again</td></tr>
@@ -673,6 +684,7 @@ const ALL_CHAPTERS: Chapter[] = [
 <tr><td><strong>Loop</strong></td><td>Run once, for each item of a list, or repeat while a condition holds (see <a href="#ch-build">Loops</a>).</td><td>Run once</td></tr>
 <tr><td><strong>Loop over</strong> / <strong>Repeat while</strong></td><td>The list, or the condition checked after each run.</td><td>&mdash;</td></tr>
 <tr><td><strong>Delay between runs (ms)</strong></td><td>Wait between two runs of the loop.</td><td>0</td></tr>
+<tr><td><strong>Save finished rounds</strong></td><td>How often a loop saves what it has finished, for the case that the engine stops. <em>After every round</em> is slower, but at most one round is done again. See <a href="#engine-stops">When the engine stops</a>.</td><td>About once a second</td></tr>
 <tr><td><strong>Maximum runs</strong></td><td>Fails the activity when the loop would run more often (at most 10000).</td><td>1000</td></tr>
 </tbody></table>`,
   },
@@ -1194,7 +1206,7 @@ if {input.amount} &gt;= 100000 then 'Director' else if {input.amount} &gt;= 1000
 </ol>
 <p class="h">When a step fails</p>
 <ol>
-<li><strong>Retries</strong> (the step's Settings, else the Sutra's tuning): the step runs again after a pause that doubles each time (1 s, 2 s, 4 s ...). Other branches carry on meanwhile.</li>
+<li><strong>Retries</strong> (the step's Settings, else the Sutra's tuning): the step runs again after a pause that doubles each time (1 s, 2 s, 4 s ...). Other branches carry on meanwhile. Retries are off until you set them. A step with a loop goes on at the item that failed, and the finished ones are not done again.</li>
 <li>Then the <strong>error output</strong> of the step is used, if you connected it. It carries <code>{input.error.message}</code>, the name of the step and the input that failed. The run continues on that path.</li>
 <li>Else the Sutra's <strong>Error handler</strong>, when it has one: the other branches stop and the handler's path decides how the run ends.</li>
 <li>Else the run <strong>fails</strong>, with the step and the message. A failed run can be <strong>resubmitted</strong> (Runs, Admin Console, <code>sutra runs resubmit</code>): it runs again from the failed step with the same input, keeping everything before it.</li>
@@ -1204,6 +1216,7 @@ if {input.amount} &gt;= 100000 then 'Director' else if {input.amount} &gt;= 1000
 <p>As it is set, such a step <strong>runs again</strong> from its beginning. For reading, calculating and saving a row with a key, this is exactly right. For a payment, an order or an email it could mean twice. You have two good ways to deal with that:</p>
 <ul>
 <li>Best is to let the other system recognise the repetition. Many payment and order services take an <code>Idempotency-Key</code>. Send <code>{{run.id}}</code> together with the name of the step: it stays the same when the step runs again.</li>
+<li>A step with a loop does not start from its first item. It goes on after the last saved one. Finished items are saved about once a second, so the last few may be done again. For a step that sends or creates something, set <em>Save finished rounds</em> to <strong>After every round</strong>: then only the item that was running can come twice.</li>
 <li>If the other system cannot do this, open the Settings of the step and set <em>If the engine stops during this step</em> to <strong>Fail</strong>. The step is then not repeated, also when it has retries. Connect its error output to somebody who looks in the other system and decides.</li>
 </ul>
 <p>An engine that stops in the normal way, for an upgrade for example, first gives running steps time to finish. Only a step that takes longer than this is treated as described here.</p>
@@ -1218,7 +1231,7 @@ if {input.amount} &gt;= 100000 then 'Director' else if {input.amount} &gt;= 1000
 <ul>
 <li>You enter the key itself on the <em>Input</em> tab, as <em>Key</em> in a service and as <em>Duplicate key</em> in [[callProcess]]. The other settings are on the General tab.</li>
 <li>It also works when both calls arrive at the same moment, and on different engines. One of them starts the run, and the other waits for its answer.</li>
-<li>A run that <strong>failed</strong> frees its key, so the caller can simply try again. A run that finished or was cancelled keeps it, for 30 days unless you choose another time under <em>Keep keys (days)</em>.</li>
+<li>A run that <strong>failed</strong> frees its key, so the caller can simply try again. The new run begins at the first step, so a step that had already worked does so again. Give a step that makes an order or a payment its own protection, such as the order number in [[wix]] or the header <code>Idempotency-Key</code> in [[httpRequest]]. Or do not let the caller try again, and press <em>Resubmit</em> on the failed run: it goes on at the step that failed. A run that finished or was cancelled keeps it, for 30 days unless you choose another time under <em>Keep keys (days)</em>.</li>
 <li>If a caller sends the same <code>Idempotency-Key</code> with a different request, they get 409. It is nearly always a mistake in their program.</li>
 <li>A request without a key starts a run as usual.</li>
 <li>The page of the run shows its key. If an order really must run again, press <strong>Release key</strong> there, and the next call starts a new run.</li>
@@ -2192,6 +2205,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <p>7-Zip is a free program from <a href="https://www.7-zip.org" target="_blank" rel="noopener">7-zip.org</a>. Once your administrator has installed it, SutraFlow finds it by itself.</p>
 [[tip:Archives from other people|An archive can be damaged, or made to do harm. SutraFlow reads all of it first and puts the files in place only when everything is right. It refuses names that lead out of your folder, and leaves out links.<br><em>Most files</em> and <em>Largest size</em> protect your disk from a small archive that becomes huge. Set them to what you really expect.]]
 <p class="h">Big files: Stream in batches</p>
+<p>This part is about reading the rows of a large file. To send a large file to a cloud storage or to fetch one, see <a href="#ch-big-files">Large files: uploading and downloading</a>.</p>
 <p>[[fileRead]] normally loads the whole file into memory, so it refuses files over its <em>Maximum size</em>, which is 50 MB unless you change it. For larger CSV and line files there is a better way: tick <em>Stream in batches</em> on [[fileRead]] or [[fileList]]. The file is then read in portions, as you would eat a large cake, and it does not matter whether it has 10 MB or 10 GB.</p>
 <ul>
 <li>The file is read piece by piece. Every <em>Rows per batch</em> rows (1,000 by default) go out on the <strong>batch</strong> port as <code>{input.rows}</code>, with <code>{input.batch}</code> (1, 2, 3 ...), <code>{input.count}</code> and <code>{input.file}</code>. The steps connected to batch start at once, while reading goes on.</li>
@@ -2223,6 +2237,65 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <tr><td>Keep-alive every</td><td>15 s</td><td>SFTP only: keeps a slow session open through firewalls. 0 turns it off.</td></tr>
 </tbody></table>
 <p>The step itself has a time limit too, in its <em>Settings</em> tab. SFTP and FTP steps and every AI activity allow 10 minutes by default (other activities 2 minutes); raise it for very large files or slow models. When a limit is passed, the error says which one, for example <em>Reading inbox/big.csv took longer than 60 s (Response time limit of the connection)</em>.</p>`,
+  },
+  {
+    id: 'big-files', title: 'Large files: uploading and downloading',
+    html: `
+<p>A price list of 50 KB travels in a blink. A video of 2 GB needs some minutes, and in these minutes the line can break. SutraFlow is made for both. You only have to tell it one thing: take the file <em>from the disk</em>, and not through the data of your Sutra.</p>
+<p class="h">The one rule: let the file stay a file</p>
+<p>There are two ways to hand a file from step to step. You can carry its <strong>content</strong>, or only its <strong>path</strong>. The content goes through the memory of the server and into the history of the run. The path is one short line of text, and the step reads the file from the disk in small pieces, however large it is.</p>
+<table class="t"><thead><tr><th>What you do</th><th>Small files, up to a few MB</th><th>Large files</th></tr></thead><tbody>
+<tr><td>Download from Google Drive or Dropbox</td><td><em>Save to: step output</em></td><td><em>Save to: server file</em></td></tr>
+<tr><td>Upload to Google Drive or Dropbox</td><td><em>Upload from: content</em></td><td><em>Upload from: server file</em></td></tr>
+<tr><td>A large CSV in Google Drive or Dropbox</td><td></td><td><em>Save to: rows in batches</em>. The rows arrive while the file is still coming, and nothing is saved</td></tr>
+<tr><td>[[s3]] and [[firebaseStorage]]</td><td colspan="2">Upload and download always go between the storage and a <em>Path on this server</em></td></tr>
+<tr><td>A video to [[youtube]]</td><td colspan="2"><em>Video from: server file</em></td></tr>
+<tr><td>CSV and text files on the server, on SFTP or in S3</td><td>[[fileRead]], [[remoteRead]], [[s3Read]]</td><td>The same steps with <a href="#ch-files"><em>Stream in batches</em></a></td></tr>
+</tbody></table>
+<p class="h">Your first large upload, step by step</p>
+<ol>
+<li>Start with [[fileTrigger]], or find the files with [[fileList]]. Set <em>stable for</em> to some seconds, so that the Sutra does not take a file that is still being copied.</li>
+<li>Add [[googleDrive]] or [[dropbox]] and choose <em>upload</em>.</li>
+<li>Set <em>Upload from</em> to <em>server file</em>, and <em>Server file</em> to <code>{{input.path}}</code>.</li>
+<li>Leave <em>Part size</em> at 0. SutraFlow then chooses a good size.</li>
+<li>Test it with a small file first, and then with a real one. In the log of the run you see how far the upload is.</li>
+</ol>
+<p>For a download, choose <em>Save to: server file</em> and enter the full path under <em>Server file</em>, for example <code>=concat({gv.DOWNLOADS}, '/', {input.name})</code>. The folder is made for you if it is missing.</p>
+<p class="h">What SutraFlow does when something goes wrong</p>
+<table class="t"><thead><tr><th>What happens</th><th>What you get</th></tr></thead><tbody>
+<tr><td>The line breaks in the middle</td><td>Google Drive, Dropbox and YouTube go on where the file stopped, also when the step is tried again or the engine was restarted. S3 sends a broken part again, but after a restart it begins with the whole file. A file whose size is not known beforehand, such as an exported Google Doc, begins again.</td></tr>
+<tr><td>The line breaks at the very end</td><td>The step looks whether the file has arrived before it sends it again. There is one file, and not two. If another program has put a newer file there meanwhile, that one stays. If the step cannot know, it tells you.</td></tr>
+<tr><td>Somebody changes the file while it is uploaded</td><td>The step stops and says so. Nobody gets half an old and half a new file.</td></tr>
+<tr><td>Another step wants the same file</td><td>It waits (<a href="#same-file">When two runs write the same file</a>).</td></tr>
+<tr><td>A download is not complete yet</td><td>Its name ends with <code>.part</code>. It gets its real name only when everything has arrived, so your file trigger never sees half a file.</td></tr>
+</tbody></table>
+<p class="h">How long will it take?</p>
+<p>Divide the size by the speed of your line. At 5 MB a second, 1 GB needs about 3 and a half minutes, and 10 GB need over half an hour. Each transfer step may run for 6 hours with Google Drive and Dropbox. If yours needs longer, raise the time limit in the <em>Settings</em> tab of the step. <em>Wait for each call</em> is something else: it is the time for one answer, and 5 minutes are enough for most lines.</p>
+<p>We measured this with real accounts and an ordinary internet line. The speed was decided by the line, and not by SutraFlow:</p>
+<table class="t"><thead><tr><th>Test</th><th>Google Drive</th><th>Dropbox</th></tr></thead><tbody>
+<tr><td>One file of 200 MB, up</td><td>33 s</td><td>45 s</td></tr>
+<tr><td>The same file, down</td><td>18 s</td><td>22 s</td></tr>
+<tr><td>Six files of 40 MB at once, up</td><td>112 s</td><td>32 s</td></tr>
+<tr><td>The same six files, down</td><td>32 s</td><td>30 s</td></tr>
+</tbody></table>
+<p>While these files travelled, the program needed at most 100 MB more memory than before, also with six files at once. Every file came back exactly as it was.</p>
+<p class="h">Good habits</p>
+<ul>
+<li><strong>Keep the default, a durable Sutra.</strong> It remembers where the upload stopped, even after a restart. A Sutra that runs in memory forgets it.</li>
+<li><strong>Do not send everything at once.</strong> Ten large uploads at the same time are not faster than three after another, because they share one line. A limit on the connection keeps order (<a href="#ch-connection-limits">Connection limits</a>).</li>
+<li><strong>Pack many small files into one.</strong> A thousand small pictures are a thousand uploads. [[archivePack]] makes one file of them. Videos and photos do not get smaller in a zip, because they are packed already.</li>
+<li><strong>Clean up.</strong> Delete or move the file on the server with [[fileMove]] when the upload is done, or the disk fills slowly.</li>
+<li><strong>Look at the space at the other end.</strong> The Dropbox step has <em>storage space</em>, which tells you how much is free.</li>
+</ul>
+<p class="h">Where the way is narrow</p>
+<table class="t"><thead><tr><th>Step</th><th>Limit</th><th>What to do</th></tr></thead><tbody>
+<tr><td>[[restService]]: somebody sends you a file</td><td>1 MB, unless you raise <em>Max body size (KB)</em>. 50 MB (51200) at most</td><td>For larger files, give the caller an upload link of [[s3]] (<em>link</em>, <em>Uploading a file</em>). The file then goes directly into the bucket, and you get only its name</td></tr>
+<tr><td>[[fileRead]], [[remoteRead]], [[s3Read]] without <em>Stream in batches</em></td><td>50 MB (<em>Maximum size</em>)</td><td>Stream it, or raise the limit if the server has memory enough</td></tr>
+<tr><td>[[remoteWrite]] on SFTP and FTP</td><td>The content is held in memory</td><td>Write large tables in portions with <em>Append</em>. To move a file within that server, use [[remoteMove]], which does not fetch it</td></tr>
+<tr><td>[[msFiles]], upload</td><td>4 MB</td><td>Use it for documents, not for videos</td></tr>
+<tr><td><em>Append</em> with Google Drive and Dropbox</td><td>The whole file is fetched and written again</td><td>For logs that grow for months, begin a new file each day or month</td></tr>
+</tbody></table>
+[[note:For your administrator|Will your Sutras move many files, or very large ones? Tell the person who runs the server. The Administration Guide has a chapter for it: <a href="#ch-file-load">Servers that move many or large files</a>.<br>How to design such a Sutra, with the trigger, the limits and the clean-up, is in the Sutra Design Guide: <a href="#ch-dg-transfers">Moving large files</a>.]]`,
   },
   {
     id: 'apps', title: 'Databases, email, Firebase and apps',
@@ -2286,6 +2359,21 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 [[img:email-trigger-move|The email trigger moves each handled email to a folder, and creates the folder if it is missing.]]
 [[img:email-reply|Reply to email: the whole email is mapped, so the address, the subject and the conversation come from it.]]
 [[img:mailbox-step|The Mailbox step searches for unread emails.]]
+<p class="h" id="same-file">When two runs write the same file</p>
+<p>Two orders arrive in the same second, and both want to add a row to <em>sales.xlsx</em>. If both open the file, add their row and save it, one row is gone. SutraFlow does not let this happen: the second run waits until the first one has saved. It works the same when the two runs are on different engines.</p>
+<ul>
+<li><strong>Which steps do this?</strong> [[fileWrite]], [[fileMove]], [[excelWrite]], [[pdfCreate]], [[remoteWrite]], [[remoteMove]], uploads with [[googleDrive]] and [[dropbox]], and every change of a sheet with [[googleSheets]]. Steps that save a file on the server do it too: downloads from Google Drive, Dropbox, [[s3]] and [[firebaseStorage]], files from [[telegram]], [[whatsapp]], [[jira]] and [[monday]], pictures from [[webPage]] and [[urlscan]], and [[archivePack]] and [[archiveUnpack]].</li>
+<li><strong>A download holds its file from the first byte.</strong> A step that wants to add rows to the same workbook waits, and then adds them to the fetched one. The other way round, a download that begins later replaces the file, rows and all: that is what you asked it to do. So fetch into a file of its own, if you want to keep both.</li>
+<li><strong>Only the same file waits.</strong> Other files, other steps and reading go on as before.</li>
+<li><strong>If the file is in use</strong> is your choice in each of these steps. <em>wait</em> waits until the file is free, <em>wait at most</em> gives up after some seconds, and <em>fail</em> gives up at once. The time limit of the step counts while it waits.</li>
+<li><strong>If an engine stops while it writes,</strong> the file is free again after a minute, and the next run goes on.</li>
+<li><strong>One storage, two connections?</strong> SutraFlow knows a Google Drive folder, a spreadsheet, a Dropbox account and an address of a server, so two connections to one of them wait for each other. Where it cannot know, for example a server with two names, write the same <em>Storage name</em> in both connections. Do this also for two Google connections that write to the top of My Drive. A folder ID in the step needs no name: the ID says it all. So let all steps leave the folder empty, or let all of them give the ID.</li>
+<li><strong>Change a Storage name in a quiet moment.</strong> While a step is writing under the old name, a step with the new name does not see it.</li>
+<li><strong>If the lock is lost in the middle,</strong> for example because the engine loses its database, the step stops and says so. A new workbook then does not take the place of the old one. An upload that is already on its way may still arrive, because nobody can call it back.</li>
+<li><strong>Dropbox must say which account it is.</strong> The step asks once and remembers the answer. If Dropbox does not answer, the step fails and writes nothing. With a <em>Storage name</em> in the connection it does not need to ask. If your connection lacks the permission <code>account_info.read</code>, SutraFlow cannot see that two connections lead to one account. Then write the same <em>Storage name</em> in both.</li>
+<li><strong>Other programs do not wait.</strong> The lock is between your Sutras. A person who has the workbook open in Excel does not know of it.</li>
+</ul>
+<p>With PostgreSQL the engines agree through the database. With SQLite it happens in the memory of the engine, which is enough for one engine. If you run several engines on one SQLite file, your administrator sets <code>SUTRA_FILE_LOCKS=shared</code>.</p>
 <p class="h">Database connections</p>
 <p>All databases use the same kind of connection. Under Resources, add <em>Database (DB Ops)</em>, choose the type, fill in the server, and click <strong>Test connection</strong>. It tells you at once whether it worked.</p>
 <p class="h" id="paste-address">Paste connection string</p>
@@ -3368,7 +3456,7 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 </ol>
 [[img:wix-connection|The Wix connection, with its key picked from a Secret property.]]
 <p>Do you want to write articles? Then enter the e-mail address of a member of the site under <em>Author of new articles</em>. Wix may ask who wrote an article when it comes through a key.</p>
-<p>Data collections work only when the code editor of the site is turned on. The other parts need their Wix app on the site, such as Wix Blog, Wix Stores or Wix Forms.</p>
+<p>Data collections need the CMS on the site, and your Wix plan limits how many items they may hold. When a list does not fit, the output names the refused rows under <em>failed</em>. The other parts need their Wix app on the site, such as Wix Blog, Wix Stores or Wix Forms.</p>
 <p class="h">Forms of a website</p>
 <p>The sample <em>Website form to action</em> reads the entries that Metro Form Builder saves on a Joomla site. It remembers the number of the next entry, handles one entry in each run, and moves the number on only after the action worked. The database user needs SELECT only. The same pattern reads any table with a rising number.</p>
 [[img:webform-sample|Website form to action: the first run notes where to begin; each later run handles one entry.]]
@@ -3518,7 +3606,7 @@ Add one line for each designer that you connect from, with the address that you 
 <tr><td></td><td><em>export</em></td><td>Gets a Google Doc as text, HTML, PDF or Word, and a Google Sheet as CSV or PDF</td></tr>
 <tr><td>[[googleDriveTrigger]]</td><td><em>added, modified, removed</em></td><td>Starts the Sutra when a file arrives, changes or goes</td></tr>
 </table>
-<p><strong>Big files and slow connections.</strong> Choose <em>Save to: server file</em> for a download and <em>Upload from: server file</em> for an upload. The file is then passed on in small pieces, however large it is. If your connection is slow, raise <em>Wait for each call</em> (5 minutes unless you change it) and the time limit of the step (6 hours). If the connection breaks in between, the file goes on from where it stopped. A download gets its real name only when it is complete. Until then it has a name that ends with <code>.part</code>.</p>
+<p><strong>Big files and slow connections.</strong> Choose <em>Save to: server file</em> for a download and <em>Upload from: server file</em> for an upload. The file is then passed on in small pieces, however large it is. If your connection is slow, raise <em>Wait for each call</em> (5 minutes unless you change it) and the time limit of the step (6 hours). If the connection breaks in between, the file goes on from where it stopped. A download gets its real name only when it is complete. Until then it has a name that ends with <code>.part</code>. More about it: <a href="#ch-big-files">Large files: uploading and downloading</a>.</p>
 
 <p class="h">Microsoft: SharePoint and OneDrive</p>
 <ol>
@@ -3535,9 +3623,9 @@ Add one line for each designer that you connect from, with the address that you 
 <p class="h">Dropbox</p>
 <ol>
 <li>Open <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener">dropbox.com/developers/apps</a> &rarr; <em>Create app</em> &rarr; <em>Scoped access</em>. Choose <em>App folder</em> if a folder of its own is enough, which is the safest choice, or <em>Full Dropbox</em>. Give it a name.</li>
-<li>On the <em>Permissions</em> tab, tick <code>files.metadata.read</code> and <code>files.content.read</code>. If your Sutra also writes files, tick <code>files.content.write</code>. Then press <em>Submit</em>.</li>
+<li>On the <em>Permissions</em> tab, tick <code>account_info.read</code>, <code>files.metadata.read</code> and <code>files.content.read</code>. If your Sutra also writes files, tick <code>files.content.write</code>. For shared links, tick <code>sharing.read</code> and <code>sharing.write</code> too. Leave the <em>Team Scopes</em> empty. Then press <em>Submit</em>.</li>
 <li><em>Settings</em> tab: under <em>OAuth 2</em> &rarr; <em>Redirect URIs</em> add the connection's redirect address. Copy the <strong>App key</strong> (the client ID) and the <strong>App secret</strong>.</li>
-<li>In the designer: Service <strong>dropbox</strong>, the App key as Client ID, the secret, Scopes <code>files.metadata.read files.content.read files.content.write</code>. <em>Connect account</em>.</li>
+<li>In the designer: Service <strong>dropbox</strong>, the App key as Client ID, the secret, Scopes <code>account_info.read files.metadata.read files.content.read files.content.write</code>, and <code>sharing.read sharing.write</code> if you ticked them. Then press <em>Connect account</em>. When you tick another permission later, add it here and connect again: an old sign-in does not have it.</li>
 </ol>
 <p>Dropbox works with paths, such as <code>/Invoices/2026</code>. If you chose App folder, <code>/</code> is the folder of the app.</p>
 
@@ -3761,7 +3849,7 @@ Add one line for each designer that you connect from, with the address that you 
 <tr><td><code>AADSTS7000215</code> (Microsoft)</td><td>The secret is the Secret ID or expired: copy the secret's Value, or make a new one.</td></tr>
 <tr><td>403 <em>insufficient permissions</em> or <em>scope</em></td><td>The scopes in the connection or the app's permissions do not cover the operation. Add them, then <em>Reconnect account</em> (new scopes need a new sign-in).</td></tr>
 <tr><td>404 on a folder or file that exists</td><td>The account cannot see it (not shared with it), or the scope is Google's <code>drive.file</code>, which sees only files SutraFlow made.</td></tr>
-<tr><td>Time-outs on big files</td><td>Stream to and from server files, raise <em>Wait for each call</em> and the step's time limit.</td></tr>
+<tr><td>Time-outs on big files</td><td>Stream to and from server files, raise <em>Wait for each call</em> and the step's time limit (<a href="#ch-big-files">Large files</a>).</td></tr>
 </tbody></table>`,
   },
   {
@@ -4456,7 +4544,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <p>The name that people see is separate and can be changed at any time, with <strong>Rename</strong> in <em>Admin Console &rarr; Engines</em> or with <code>sutra engines name &lt;id&gt; "Azure West Europe 1"</code>.</p>
 <ul>
 <li>Work is shared, and each step is run by exactly one engine.</li>
-<li>Steps on different engines can change the same file or sheet at the same moment. If that can happen, give each run a file of its own, or use one connection for all these steps and set its <em>Maximum concurrent activities</em> to 1. This limit counts across all engines. A file on a server's own disk has no connection: let one step write it, and set <em>Runs at once</em> of its Sutra to 1.</li>
+<li>Steps that write the same file or sheet wait for each other, on whichever engine they run. See <a href="#same-file">When two runs write the same file</a>.</li>
 <li>One engine leads and runs timers and folder, mailbox, queue and Drive listeners, so they fire once. If it stops, another takes over within a few heartbeats.</li>
 <li>Steps of an engine that stopped are finished by another.</li>
 <li>Callers get their replies from whichever engine they reached.</li>
@@ -4501,7 +4589,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 <p>Every process of a cluster is an <strong>engine</strong>. It runs steps, and it serves the <strong>gateway</strong> (REST, SOAP, WebSocket, MCP and agent services) on its own ports, with the API security policies of the services. There is no central gateway. A caller reaches the engine that the load balancer chooses. This engine checks the caller, starts the run and answers.</p>
 <p>One engine at a time is also the <strong>leader</strong>. The leader runs what must happen <em>once</em> in the cluster, not once per engine:</p>
 <table class="t"><thead><tr><th>Every engine</th><th>The leader as well</th></tr></thead><tbody>
-<tr><td>Runs steps from the shared work queue (each step exactly once)</td><td>Timers (each timer fires once, not once per engine)</td></tr>
+<tr><td>Runs steps from the shared work queue (each step exactly once)</td><td>Timers (each timer fires once, not once per engine; the next time is kept in the database, so a new leader goes on where the old one stopped)</td></tr>
 <tr><td>Serves the gateway: REST, SOAP, WebSocket, MCP, chat, OpenAI-compatible and A2A</td><td>Listeners: folders, SFTP and FTP, mailboxes, queues and topics, Drive, Microsoft files, Discord, Telegram, GitHub (at intervals), Twitch, Data Factory, WebSocket client streams</td></tr>
 <tr><td>Applies API security policies, validation and threat protection to its callers</td><td>Recovery: steps of an engine that stopped are put back in the queue for the others</td></tr>
 <tr><td>Writes a heartbeat every 5 seconds</td><td>Run time limits, queued runs, alerts (every 30 seconds) and housekeeping (old runs, logs, audit)</td></tr>
@@ -4703,7 +4791,7 @@ docker run -e SUTRA_MODE=engine -e SUTRA_ADMIN_TOKEN=... -e SUTRA_MASTER_KEY=...
 export const PARTS: [string, string[]][] = [
   ['Getting started', ['overview', 'whats-new', 'start', 'tour', 'profile', 'projects']],
   ['Building Sutras', ['build', 'tabs', 'mapping', 'paths', 'contracts', 'schemas', 'variables', 'debug', 'deploy', 'documentation', 'git', 'engine-inside', 'design', 'reliability211']],
-  ['Palettes and connections', ['call', 'apps', 'mongodb-m0', 'memory', 'files', 'messaging', 'broker-connections', 'message-processing', 'mqtt', 'websocket', 'dashboards', 'data-platforms', 'social', 'in-test', 'oauth-setup', 'code', 'python', 'connection-limits']],
+  ['Palettes and connections', ['call', 'apps', 'mongodb-m0', 'memory', 'files', 'big-files', 'messaging', 'broker-connections', 'message-processing', 'mqtt', 'websocket', 'dashboards', 'data-platforms', 'social', 'in-test', 'oauth-setup', 'code', 'python', 'connection-limits']],
   ['AI', ['ai-concepts', 'agents', 'rag-build', 'ai-samples']],
   ['MCP: AI assistants and SutraFlow', ['mcp-intro', 'mcp', 'mcp-studio']],
   ['APIs, security and approvals', ['gateway', 'api-contracts', 'expose', 'approvals']],
@@ -4718,7 +4806,7 @@ export const ADMIN_PARTS: [string, string[]][] = [
   ['Getting started', ['admin-role', 'plan']],
   ['Installing and upgrading', ['install', 'install-silent', 'samples-data', 'upgrade', 'install-dev']],
   ['Running SutraFlow', ['launcher', 'data', 'move-postgres', 'monitoring', 'trigger-retries']],
-  ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-settings', 'engine-health']],
+  ['Engines and clusters', ['production', 'cluster', 'sizing', 'engine-settings', 'file-load', 'engine-health']],
   ['Docker, Kubernetes and the application lifecycle', ['docker-basics', 'containers', 'lifecycle', 'add-application', 'cluster-console', 'docker-faq']],
   ['The Admin Console', ['console', 'knowledge-admin']],
   ['Security and connections', ['secrets', 'prod-connections', 'oauth-production']],

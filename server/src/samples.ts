@@ -337,20 +337,20 @@ export function addSamples(projectId: string, ids?: string[]) {
   // 5. Try / catch: an error output handled where it happens, and the Error handler for the rest.
   const tryCatch = want('trycatch') && save({
     name: 'Sample: Try and catch with logs',
-    description: 'Check stock fails and its own error output handles it (try / catch around one activity). Reject fails with nothing connected, so the Error handler catches it, logs it and ends the Sutra.',
+    description: 'Check stock fails and its own error output handles it (try / catch around one activity), so the Sutra goes on. Reject then fails with nothing connected, so the Error handler catches it, logs it and ends the Sutra.',
     nodes: [
       N('s', 'start', 'Order', 60, 200, { payload: JSON.stringify({ orderId: 'A-1002', amount: -5, sku: 'TEA-250' }, null, 2) }),
       N('l0', 'log', 'Log received', 340, 200, { level: 'info', message: 'Order {{input.orderId}} received for {{input.amount}}' }),
-      N('t1', 'throw', 'Check stock', 620, 80, { message: '{{input.sku}} is out of stock' }),
-      N('l1', 'log', 'Log stock problem', 900, 80, { level: 'warn', message: 'Handled here: {{input.error.message}}' }),
-      N('i', 'if', 'Amount above 0', 620, 300, { left: '{{input.amount}}', op: 'greater than', right: '0' }),
-      N('ok', 'log', 'Log accepted', 900, 240, { level: 'info', message: 'Order {{input.orderId}} accepted' }),
-      N('t2', 'throw', 'Reject', 900, 380, { message: 'Amount {{input.amount}} is not valid for order {{input.orderId}}' }),
+      N('t1', 'throw', 'Check stock', 620, 200, { message: '{{input.sku}} is out of stock' }),
+      N('l1', 'log', 'Log stock problem', 900, 200, { level: 'warn', message: 'Handled here: {{input.error.message}}' }),
+      N('i', 'if', 'Amount above 0', 1180, 200, { left: '{{steps.Order.amount}}', op: 'greater than', right: '0' }),
+      N('ok', 'log', 'Log accepted', 1460, 120, { level: 'info', message: 'Order {{steps.Order.orderId}} accepted' }),
+      N('t2', 'throw', 'Reject', 1460, 300, { message: 'Amount {{steps.Order.amount}} is not valid for order {{steps.Order.orderId}}' }),
       N('h', 'catch', 'Error handler', 340, 500),
       N('l2', 'log', 'Log the error', 620, 500, { level: 'error', message: '{{input.error.step}} failed: {{input.error.message}}' }),
       N('end', 'end', 'End handled', 900, 520, { stop: 'this branch', result: '{{input.error}}' }),
     ],
-    edges: [E('s', 'l0'), E('l0', 't1'), E('t1', 'l1', 'error'), E('l0', 'i'), E('i', 'ok', 'true'), E('i', 't2', 'false'), E('h', 'l2'), E('l2', 'end')],
+    edges: [E('s', 'l0'), E('l0', 't1'), E('t1', 'l1', 'error'), E('l1', 'i'), E('i', 'ok', 'true'), E('i', 't2', 'false'), E('h', 'l2'), E('l2', 'end')],
   });
 
   // 6 + 7. MCP skills: Sutras that AI assistants call as tools, on one MCP server.
@@ -3033,7 +3033,7 @@ const SAMPLE_CONNECTIONS: Record<string, (type: string) => { name: string; confi
   oauthApp: type => /^ms/i.test(type) ? { name: 'Sample Microsoft', config: { provider: 'microsoft', scopes: 'Files.Read.All Sites.Read.All offline_access' } }
     : /^facebook/i.test(type) ? { name: 'Sample Facebook', config: { provider: 'facebook', scopes: FACEBOOK_SCOPES } }
     : /^linkedin/i.test(type) ? { name: 'Sample LinkedIn', config: { provider: 'linkedin', scopes: LINKEDIN_SCOPES } }
-    : /^dropbox/i.test(type) ? { name: 'Sample Dropbox', config: { provider: 'dropbox', scopes: 'files.content.write files.content.read' } }
+    : /^dropbox/i.test(type) ? { name: 'Sample Dropbox', config: { provider: 'dropbox', scopes: 'account_info.read files.metadata.read files.content.read files.content.write' } }
     : { name: 'Sample Google', config: { provider: 'google' } },
 };
 

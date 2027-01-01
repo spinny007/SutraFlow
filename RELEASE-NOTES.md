@@ -1,22 +1,125 @@
-# SutraFlow 2.3.9 release notes
+# SutraFlow 2.4.0 release notes
 
-Prepared 2026-12-31. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2027-01-01. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.3.9-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.3.9-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.3.9-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.3.9-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.3.9.zip` | The website of the chat sample |
+| `sutraflow-2.4.0-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.4.0-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.4.0-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.4.0-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.4.0.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.3.9`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.4.0`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-SutraFlow 2.3.9 is a small release. New steps start clean, without example rules or variables that nobody asked for. Checks read only the settings that a step shows. And dates in Joomla work in every usual form.
+SutraFlow 2.4.0 coordinates file writes across engines, uses a shared database clock and preserves scheduled start times across deployments, restarts and leadership changes.
 
 ## In short
+
+- **One file, one writer, on every engine.** Steps that write the same file or sheet wait for each other across all engines. New in these steps: *If the file is in use* (wait, wait at most, fail).
+- **Timers** keep their next time in the database. Deployments, restarts and a change of leader no longer move it. New: *Missed start* (run once, skip), and `scheduledFor` in the output.
+- **One clock.** Engines go by the time of the database. The Admin Console warns when the clock of a machine is 2 seconds or more off.
+- **Admin Console, Engines**: *Active file locks* shows which file is being written, by which step, and who waits. *Storage names* join paths that lead to one folder.
+- **Connections** to SFTP, FTP, Google and Dropbox have an optional *Storage name*.
+- **Dropbox** has 16 operations instead of four: also details, search, folders, move, copy, versions, shared links and storage space. Large files go in parts, and go on after a break.
+- **File names** with any letters and signs pass through every file step unchanged.
+- **Append** to CSV files writes the column names once, and puts each value under its name.
+- No new npm packages were needed.
+- **Guides for large files.** The user guide shows how to send and fetch files of any size, the Administration Guide how to prepare a server for many or large transfers, and the Sutra Design Guide how to design such a Sutra. The three chapters are linked to each other.
+- **Wix does more, and was tried with a real shop.** The step now creates, changes and deletes products, creates, changes and cancels orders, records payments, reads abandoned carts, works with coupons, labels and images, deletes contacts, and calls any other part of the Wix API. Each has all its fields, and *More fields* for the rest. When an answer is lost, the step looks for what it made. If it cannot find it, it sends a product or a coupon again, because Wix refuses a second one. For an order or a payment it stops and tells you.
+
+## Where the limits are
+
+- **Missed start, skip** still makes a start that is up to 60 seconds late. Only after that is a start missed.
+- **Sutras that run in memory** can lose a run. The due time is moved on when the run begins. If the engine stops after that, the run is gone and is not made again. Durable Sutras go on.
+- **A request that is already on its way** to Google, Dropbox or a file server may still be carried out after the lock was lost, for example when the engine loses its database in that moment. Nothing new is sent after that. On the disk of the server, a workbook, PDF or copied file is written beside the old one, and takes its place only while the step still holds the lock.
+- **Storage names of connections** count from the next step on. Change them while no step writes there: for a moment, steps with the old and the new name may not wait for each other.
+- **SQLite** keeps the locks in the memory of the engine. That is enough for one engine. Several engines on one SQLite file need `SUTRA_FILE_LOCKS=shared`. With PostgreSQL the locks are shared by themselves.
+- **Other programs** do not know these locks. *Overwrite* and *delete* take what is there at that moment, unless you fill in *Only if the version is*. After an unclear answer, only the version from before is touched again. Dropbox checks this itself. Google Drive, and *Restore version* in Dropbox, cannot, so there a moment remains between the look and the second request; the older versions stay in the history of the file.
+- **Loops and a crash of the engine**: items finished since the last save are done again, which is up to about a second of work, or more when the results are large. With *Save finished rounds: After every round* it is at most the item that was running. Nothing can rule out this one item, because the other system and the database cannot save in the same moment. If it must not happen twice, let the other system recognise it, or set *If the engine stops during this step* to *Fail*.
+- **Retries and lost answers**: retries are off unless you set them, and nothing changes that for services that answer a caller. If a service did its work and only the answer was lost, a further try can still do that one item twice. The design check now names steps with *Retries* that send an HTTP POST, an email or a Teams message, or add rows to a Google sheet.
+- **A caller that tries again after an error 500**: a failed run frees its key, so the next call starts a new run from the first step. Steps that had already worked do so again. Use a *Duplicate key*, an own number or an `Idempotency-Key` in the steps that must not happen twice.
+- **Wix, external order number and payment reference**: Wix itself does not refuse a second order or payment with the same one. SutraFlow therefore keeps a receipt in its database for 400 days, and no later run of any engine on that database makes it again. When a run ended unclear, later runs stop too, until you choose *Send again*. What Wix confirmed once is never sent again in this time: when Wix does not show it any more, or another order or payment has the same number, the step stops and names the id. Other programs, other SutraFlow installations, and orders without a number of your own are not covered.
+- **Wix**: the older generation of the shop was tested with stand-ins only, because the real site has the newer one. Data collections need the CMS on the site, and the Wix plan limits how many items they hold. Blog articles were created, changed, planned and published on a real site; every article needs an *Author* there. Money is never taken or paid back: a payment is only recorded.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.4.0 in a folder of its own and run `bin/sutraflow upgrade` from there. Stop all engines of a cluster first. Four tables and two columns are added by themselves. If you come from 2.3.7 or earlier, read *Upgrading to 2.3.8* in the Administration Guide first, because of Google Drive uploads without a folder. If you come from a version before 2.3.6, also read *Upgrading to 2.3.6*.
+
+**Look at your timers.** A start that is missed while all servers are off is now made once, when they are back. Set *Missed start* to *skip* where you do not want this. The first start of 2.4.0 itself misses nothing: intervals count from there.
+
+**Look at steps that append CSV rows** with *Write a header row*. They used to repeat the column names with every write. Now they do not, and they fail when a row has a column that the file does not have. Files that already have repeated names are not cleaned.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
+
+## Fixes in 2.4.0
+
+| Seen | Cause | Now |
+|---|---|---|
+| With several engines, two runs that added to the same file, workbook or sheet at the same moment could lose a line, and two uploads could make two Google Drive files of one name | The lock of a file was in the memory of one engine | The engines share it through the database. Two engines wrote 100 rows into one workbook at once, and all arrived |
+| Two connections to one SFTP server, FTP server or Dropbox account did not wait for each other | The lock went by the connection | It goes by the server or account and the path |
+| Moving, copying or deleting a file did not wait for a step that was writing it | These steps had no lock | They lock both files, always in the same order |
+| An engine whose clock was 20 seconds ahead took the lead from a healthy engine, and a running step could run twice | Each engine compared with the clock of its own machine | All use the time of the database. Tested with clocks 50 seconds apart |
+| A timer that was due while the lead moved to another engine was skipped without a message | The due time was only in the memory of the leader | It is in the database, and the new leader makes the start |
+| An interval began anew after every deployment and every restart | As above | It keeps its rhythm |
+| A leader that stood still for a while could start a timer that the new leader had started already, or start an older version of the Sutra | It did not know that it was replaced | The start and the next due time are written together, and only by the engine that leads now, with the version that is deployed now |
+| A timer whose start failed for a moment, for example because the database was busy, lost that start | The next time was set first | The start stays due and is tried again. When it lasts, the Admin Console shows it under *Engines* |
+| A new value of a project variable in the schedule of a timer counted only after the next deployment | Timers were worked out again only then | They are worked out again when the project is saved |
+| The check of a Sutra could warn about text that was typed for an operation no longer chosen (SF-239-01) | Five checks read all settings of a step | They read the settings that are shown |
+| Dropbox: a file with Hindi, é, an emoji or another special letter in its name could not be uploaded or read | The name goes in a header, and a header takes only ASCII | It is written in the way Dropbox asks for, and arrives unchanged |
+| Dropbox, *Append*: after any refusal of Dropbox the step made a new file, which could take the place of the old one | Every refusal counted as "no file yet" | Only "not found" does. The file is written only over the version that was read |
+| Dropbox, *Overwrite* off: uploading the same content again counted as done | Dropbox sees no conflict in the same content unless it is asked to | The step says that the file is there |
+| *Append* with *CSV from rows* (Write file, SFTP, FTP) wrote the column names again each time, and a row with another order of fields landed in the wrong columns | The new rows were made like a file of their own | The names are written once, and the values go under the names of the file |
+| *Append* with UTF-16, or UTF-8 with BOM, put a second mark into the middle of the file, and broke UTF-16 text | The line break and the mark did not follow the encoding | One mark at the beginning, and a line break in the encoding of the file |
+| Google Drive could overwrite `Report.csv` when `report.csv` was uploaded | The search of Google may also find names that are only alike | Only the file with exactly this name is overwritten |
+| A download could replace a workbook at the moment another step added rows to it, and the rows were lost (SF-240-07) | Downloads did not take the lock of the file | Every step that saves a file on the server takes it: Google Drive, Dropbox, S3, Firebase, Telegram, WhatsApp, Jira, monday.com, Web page, urlscan, archives and release packages. New in these steps: *If the file is in use* |
+| Dropbox: a large upload could be made twice when the line broke just as Dropbox stored the file (SF-240-08) | The step asked again, and Dropbox then stores the file a second time; or Dropbox refused, and the step uploaded anew | The step looks for the file before it asks again. If it cannot know, it fails and uploads nothing again, also in the next try. An *Append* is never added twice |
+| Dropbox: a file, copy or folder could be made twice when a 503 came after Dropbox had done the work, and a move or delete that had worked could be reported as failed (SF-240-08A) | A 503 was taken for "nothing was done", and the request was sent again at once | The step looks first. If nothing is there, it asks again without a number in the name, so a late first request cannot leave a second file. If it cannot know, it says so and does nothing more |
+| Google Drive: when the answer to an upload from content was lost and the step was tried again, *Append* could add the same text twice, and without *Overwrite* there could be two files | The next try did not know that the first had arrived | A new file gets its id from Google beforehand, and the step compares the checksum before it sends anything again, also in the next try. For a Google Doc or Sheet Google gives no id beforehand: there the step says that it is not clear, and sends nothing again |
+| Dropbox: *delete* could remove, and *move* could take, a new file that another program had put at the same path after a request without a clear answer (SF-240-13). The same could happen in the next try of the step | The step asked again for whatever was at the path | The step notes before which file and version it means. If the answer stays away, it looks: when the file is gone, it is done; when the same version is still there, it asks again for that one only; when another one is there, it fails and touches nothing. *Restore version* looks in the same way |
+| Dropbox and Google Drive: *Overwrite* (Google: also *Append*) could replace what another program had written after a request without a clear answer (SF-240-08B) | "The same content once more does no harm" was true only as long as nobody else wrote | The version from before is noted, and only that one is replaced again. Otherwise the step says that another content is there now |
+| A step with *Retries* ran again although it had said that trying again could do harm, for example that another file is there now (SF-240-14). The next try then deleted or replaced that file | The engine lost this mark of the step on the way, so it counted the failure like any other | The engine keeps the mark: such a step fails at once, whatever *Retries* says, and the error output or the error handler takes over. A download that was given up for now is still tried again |
+| Dropbox *delete* with *Only if the version is*: after a 503, the next request named the version that was there, and not the one you had entered (SF-240-15) | The careful second request was built from what the step had seen | When the file has another version than yours, the step fails before it sends anything |
+| *Unpack archive* could replace a file that another step had just made, with *skip*, *fail* or *keep both* (SF-240-12) | Whether the file exists was looked at before the lock was held | It is decided while the lock is held, for every file and for every new name |
+| Dropbox: a large upload could begin again without end (SF-240-09) | One counter served for everything, and each part that arrived set it back | Three uploads from the beginning at most, and only real progress sets the counter of faults back |
+| *Append* with *CSV from rows* could put one value under two columns whose names differ only by spaces (SF-240-10) | The names were compared without these spaces | The step fails, names the column, and adds nothing |
+| Dropbox: a version of another file could be saved when the connection may not read file details (SF-240-11) | The check needed these details | The answer of the download is checked before anything is kept |
+| A picture with a Hindi or Japanese name became `image` in WordPress and `picture` in Shopify | Only English letters were kept | Letters of every language are kept |
+| A step that runs for each item of a list failed at the fourth item, and *Retries* was on. The next try sent the first three items again, so a file, a sheet or another system had them twice (SF-240-22) | A further try began the loop at its first item | The finished items are kept with their results. A further try and *Resubmit* go on at the item that failed. After a crash of the engine, the loop goes on after the last save: the finished items are saved about once a second, or after each one with the new setting *Save finished rounds*. If the list is another one by then, the step stops and says so |
+| With engines whose clocks differ, *Wait for callback* could end too early, and an approval could expire, be reminded or be passed on too early or too late (SF-240-23, SF-240-24) | These times were compared with the clock of one machine | They use the time of all engines. An address ends only when its time in the database is over, so more time given at the last moment counts |
+| When a service asked to wait, an engine with a wrong clock waited too long or not at all (SF-240-25) | The wait was counted with the clock of that machine | Waits that a service asks for, and *Wait at most* of urlscan.io, Textract and YouTube, use the time of all engines. The day of LinkedIn and monday.com ends by their own clock |
+| `sutra engines storage-names` without the names removed all storage names (SF-240-26) | A missing list was read as an empty one | The command asks for the list. `'[]'` removes all names |
+| The measured time of a run could be negative or too long (SF-240-27) | Its end was read from another clock than its start | Both use the time of all engines |
+| On Windows, a step that replaces a file failed now and then with *cannot be replaced*, above all with many runs on one file | A virus scanner or the search index has a new file open for a moment, and Windows refuses to replace it then | The step tries again for about two and a half seconds, and asks for its lock before every try |
+| Sample *Try and catch with logs*: *Log stock problem* was sometimes cancelled | Two branches ran side by side, and the error handler stops the others when one fails | The steps run one after the other |
+| Wix, an image from a web address: the step often failed with *image status failed (404)*, also for the main image of an article | Wix needs some seconds before it knows an image that it fetches | The step waits for it, for up to a minute |
+| Wix, *Create article*: when the answer was lost, a retry could make the same article twice | Wix lists a new article only after some seconds, and the step looked once, among the last 50 | The step looks for it for about 20 seconds and never sends it a second time; it stops and tells what it has found (SF-240-28) |
+| Wix, *Record a payment*: after a lost answer, a payment with the same reference but another amount was accepted | The amount was checked only at the start | The amount is checked each time Wix gives back a payment, also in its direct answer; a different one stops the step. What was sent first stays the expected amount (SF-240-31, 31A) |
+| Wix, *Record a payment*: another payment with the same reference and amount could be taken for the own one when Wix confirmed a payment but did not show it yet | The search went by the reference, although Wix had named the id | The id is kept at once. From then on only that payment counts, and it is never sent again; when Wix does not show it, the step stops and names the id (SF-240-32) |
+| Wix, images: a retry could upload the same image twice | The image of the earlier try counted as deleted at the first *404* | The step waits for it for up to a minute first (SF-240-29) |
+| Wix, *Create article* with *publish now*: the article was published, but the output said `UNPUBLISHED` | Wix answers with the state before publishing | The step reads the article again. When Wix does not confirm it, the status is `PUBLISH_REQUESTED` and never *Published* (SF-240-30) |
+| Wix, *Publish article* reported an article as published that does not exist | Wix answers such a request with yes | The step looks for the article first and fails when it is not there |
+| Wix, *Find products*: a SKU that did not exist returned products all the same, and the right one could be the last | Wix finds every product that has one of the words | The product with exactly this SKU comes first, and the others must have all the words |
+
+## 2.4.0 release gate
+
+- Full suite in one run, with PostgreSQL and MySQL: 1529 results, 1512 passed, none failed, 17 skipped (they need servers of their own). The run includes the suites again on PGlite and the tests with a real browser.
+- **Two and three engine processes on one PostgreSQL** with clocks 50 seconds apart: one leader, 100 rows into one workbook, the leader killed, and the next one frozen for 14 seconds. Every due time of a 5-second timer was started exactly once. A new version was deployed while the old leader was frozen, and only the new version started.
+- **Pages** checked in a browser: the lock list, the storage names with a wrong entry, and the new settings in the designer.
+- **An audit before the release** found six weak points in the new code (SF-240-01 to SF-240-06): an old leader and old versions of a Sutra, a lock that is lost during a write, a busy database, the account behind a Dropbox connection, the top folder of Google Drive, and *wait at most*. All six are corrected, with tests. A second audit found a rest in three of them: the plan of an old leader that stands still while it writes, a Dropbox answer without an account, and a slow note about waiting. These are corrected too. A third audit looked at the new Dropbox step and at appending, and found five more points (SF-240-07 to SF-240-11), also corrected with tests. A last look found two more (SF-240-08A and SF-240-12): a 503 after the work was done, and a file that comes while an archive is unpacked. Both are corrected, with tests. The last one looked at other programs that change a file in the moment of a lost answer (SF-240-13 and SF-240-08B). Both are corrected for Dropbox, and the second one also for Google Drive, where the audit had not looked. After that, the audit found that the engine did not listen to a step that forbids another try (SF-240-14), and that *delete* could forget the version you entered (SF-240-15). Both are corrected, and tested with whole Sutras that may try three more times.
+- **Google, with a real account:** eight uploads of one name at once made one file, twelve added rows all arrived, and 23 names with letters of many languages, quotes, `\`, `/` and spaces at the ends came back unchanged.
+- **Dropbox, with a real account:** about 100 checks of all 16 operations, twice. Dropbox took 19 of 21 unusual names. It refuses `\` and a space at the end, and changing only the capital letters of a name.
+- **Lost answers, with the real Dropbox and the real Google Drive:** a relay let the service store the file, and then dropped the answer or gave a 503 instead. This showed that Dropbox stores a finished upload again when it is asked twice. Now there is one file in every way of writing, small or large, and added text comes once. The same holds for copy, move, new folder and delete in Dropbox.
+- **Large files, with the real Google Drive and Dropbox:** a file of 200 MB and six files of 40 MB at once went up and came back byte for byte, with at most 100 MB more memory. Four uploads to one name made one file. A video of 1.8 GB was stopped after one minute, and continued at 423 MB in Google Drive and at 280 MB in Dropbox. It came back byte for byte from both. So did a zip of 1.8 GB (Google Drive) and a zip of 61 videos (Dropbox).
+- The 24-hour soak is still to come.
+
+## Previous release: 2.3.9
+
+SutraFlow 2.3.9 is a small release. New steps start clean, without example rules or variables that nobody asked for. Checks read only the settings that a step shows. And dates in Joomla work in every usual form.
+
+### In short
 
 - **Map data** starts empty.
 - **No variable is chosen for you.** *Server file* (Telegram, WhatsApp, Google Drive) and *Queue / topic name* (message brokers) start empty, are marked *Required*, and show an example in grey. Once you use a variable, the check tells you when it is not defined.
@@ -25,7 +128,7 @@ SutraFlow 2.3.9 is a small release. New steps start clean, without example rules
 - **Mailchimp**: the result says whether a contact is a VIP.
 - No new npm packages were needed.
 
-## Install and upgrade
+### Install and upgrade
 
 Upgrade from 2.1.0 or later: unpack 2.3.9 in a folder of its own and run `bin/sutraflow upgrade` from there. Tables do not change after 2.3.6. If you come from 2.3.7 or earlier, read *Upgrading to 2.3.8* in the Administration Guide first, because of Google Drive uploads without a folder. If you come from a version before 2.3.6, also read *Upgrading to 2.3.6*.
 
@@ -33,7 +136,7 @@ Your steps stay as they are. A *Map data* step made before 2.3.9 may still hold 
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.3.9
+### Fixes in 2.3.9
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -43,7 +146,7 @@ Your steps stay as they are. A *Map data* step made before 2.3.9 may still hold 
 | A Joomla step with *Publish from* or *Publish until* failed with "Internal server error" when the date was written like `2027-01-05T10:00:00Z` | Joomla takes only `2027-01-05 10:00:00` | Every usual form is turned into that one, in UTC. What is no date is refused with the name of the setting, and nothing is changed |
 | The result of a Mailchimp step did not say whether a contact is a VIP | The field was missing | The result has `vip` |
 
-## 2.3.9 release gate
+### 2.3.9 release gate
 
 - Full suite, with PostgreSQL and MySQL: 1501 results, 1484 passed, 17 skipped (they need servers of their own), none failed.
 - **Joomla**: 19 checks on a real site, with eight ways to write a date, updates and wrong dates.
@@ -51,7 +154,7 @@ Your steps stay as they are. A *Map data* step made before 2.3.9 may still hold 
 - **Google Drive**: the correction of 2.3.8 was tried with a real account. An upload without a folder left the file of the same name in another folder alone.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.8
+## Earlier release: 2.3.8
 
 SutraFlow 2.3.8 shows every setting and every result field of the connectors in the designer, and marks what has to be filled. It also corrects a Google Drive upload that could change a file in the wrong folder.
 
@@ -103,7 +206,7 @@ Look at two kinds of steps:
 - **Several engines**: a limit of 1 on a connection was tested with two engines. The lock for files works within one engine; the guide says what to do with several.
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.7
+## Earlier release: 2.3.7
 
 SutraFlow 2.3.7 updates the WebSocket library `ws` from 8.23.1 to 8.23.4, addressing four high-severity denial-of-service vulnerabilities. **Administrators should upgrade all exposed gateways and engines promptly.** 2.3.7 also lets people write conditions in words.
 

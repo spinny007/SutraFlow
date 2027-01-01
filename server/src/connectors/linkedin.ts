@@ -23,7 +23,7 @@ import { httpCall, type HttpResult } from '../security/outbound.js';
 import { LINKEDIN_API, linkedinHeaders, linkedinVersion } from './linkedin-version.js';
 import { accessToken, callTimeout, connectionStatus, providerUrl } from './oauth.js';
 import { fileField } from './send-files.js';
-import { type Change, ServiceLimit, watchChanges } from './trigger-state.js';
+import { type Change, restOfDay, serviceWait, watchChanges } from './trigger-state.js';
 
 /**
  * LinkedIn (2.2.2): posts as a person or as a company page, their comments, page statistics, and a trigger
@@ -66,7 +66,7 @@ export function linkedinClient(id: string, o: { signal?: AbortSignal } = {}) {
       : a.status === 426 || /NONEXISTENT_VERSION|VERSION_MISSING/.test(String(a.body?.code)) ? `LinkedIn does not support API version ${versionHeaders['linkedin-version']} any more. Set a newer one, year and month, as API version on the connection`
       : a.status === 429 ? 'the number of calls LinkedIn allows for a day is used up. It starts again at midnight UTC' : '';
     const text = `LinkedIn ${what} failed (${a.status}): ${plain}${plain && said ? '. LinkedIn says: ' : ''}${said}`;
-    if (a.status === 429) throw new ServiceLimit(text, Math.min(Date.now() + 3600000, new Date().setUTCHours(24, 0, 0, 0)), false);
+    if (a.status === 429) throw serviceWait(text, Math.min(3600000, restOfDay(a.headers.date)), false);
     throw new LinkedInError(text, a.status);
   };
   /** The signed-in person. */

@@ -23,7 +23,7 @@ import { httpCall } from '../security/outbound.js';
 import { CA_HELP, siteAgent, siteUrl } from './cms.js';
 import { WOO_BILLING, WOO_COUPON, WOO_CUSTOMER, WOO_ORDER, WOO_PRODUCT, WOO_SHIPPING } from './shop-fields.js';
 import { type Picture, PICTURES_WHEN, alreadyThere, keepKnown, pictureLock, picturesOf, readKnown, replaceWanted } from './shop-pictures.js';
-import { type Change, readPosition, savePosition, ServiceLimit, watchChanges } from './trigger-state.js';
+import { type Change, readPosition, savePosition, serviceWait, watchChanges } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
 /**
@@ -115,7 +115,7 @@ export function wooClient(r: Resource, secret: Secret, signal?: AbortSignal) {
     if (a.status >= 400) {
       const code = String(a.body?.code || ''), said = hide(String(a.body?.message || '').replace(/<[^>]+>/g, '')).slice(0, 300), plain = why(a.status, `${code} ${said}`);
       const full = `WooCommerce ${method} ${route} failed (${a.status}): ${[plain, said && (plain ? `The shop says: ${said}` : said)].filter(Boolean).join('. ') || 'no reason given'}`;
-      if (a.status === 429) throw new ServiceLimit(full, Date.now() + Math.min(3600, Number(a.headers['retry-after']) || 60) * 1000);
+      if (a.status === 429) throw serviceWait(full, Math.min(3600, Number(a.headers['retry-after']) || 60) * 1000);
       throw new WooError(full, a.status, code);
     }
     if (!api(a.body)) throw new Error('The shop did not answer with its REST API: check the address, that WooCommerce is active, and that no security plugin blocks it');

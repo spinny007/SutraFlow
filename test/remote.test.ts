@@ -122,6 +122,10 @@ for (const proto of ['SFTP', 'FTP'] as const) {
     assert.equal(r.out.Write.action, 'created');
     assert.equal(r.out.Write.path, proto === 'SFTP' ? '/partner/outbox/orders.csv' : '/files/outbox/orders.csv');
     assert.equal(r.out.Append.action, 'appended');
+    // 2.4.0: rows that are added come without a second row of column names, under the names that the file has.
+    const t1 = node('start', 'Start', { payload: JSON.stringify({ a: [{ sku: 'चाय', n: 1 }], b: [{ n: 2, sku: 'S2' }] }) }), csv = { ...conn, path: "added/Asha's चाय #1 100%.txt", format: 'CSV from rows', delimiter: ',', header: true, encoding: 'utf-8', lineEnding: 'LF', append: true, newline: true };
+    const w1 = node('remoteWrite', 'One', { ...csv, rows: '{{trigger.a}}' }), w2 = node('remoteWrite', 'Two', { ...csv, rows: '{{trigger.b}}' }), r1 = node('remoteRead', 'Back', { ...conn, path: csv.path, format: 'text', encoding: 'utf-8' }), names = await run([t1, w1, w2, r1], [edge(t1, w1), edge(w1, w2), edge(w2, r1)]);
+    assert.equal(names.status, 'done', names.error); assert.equal(names.out.Back.content, 'sku,n\nचाय,1\nS2,2'); assert.equal(names.out.Two.name, "Asha's चाय #1 100%.txt");
     assert.equal(r.out.List.count, 1);
     assert.deepEqual(r.out.List.files[0].rows.map((x: any) => x.id), ['A-1', 'A-2', 'A-3'], 'the appended line is a third row');
     assert.equal(r.out.Read.count, 4, 'a header and three rows');

@@ -19,7 +19,7 @@ import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { getSecret } from '../secrets.js';
-import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must } from '../palettes/common.js';
+import { F, when, CALL_HELP, timeoutField, timeoutOf, moreField, moreOf, withMore, must, lockFields } from '../palettes/common.js';
 import { META_API, META_VERSION, MetaError, metaCall, metaReason, metaVersion, versionNote } from './meta.js';
 import { fileField, saveServerFile } from './send-files.js';
 
@@ -143,6 +143,7 @@ export const whatsappActivities: Activity[] = [
       must(F('messageId', 'Message ID', 'text', '{{trigger.messageId}}', { tpl: true, ...when('op', 'send reaction', 'mark as read') }), 'send reaction', 'mark as read'),
       F('emoji', 'Emoji', 'text', '👍', { tpl: true, ...when('op', 'send reaction') }),
       F('typing', 'Show "typing" until the answer', 'bool', false, { ...when('op', 'mark as read'), help: 'For at most 25 seconds.' }),
+      ...lockFields({ k: 'op', in: ['save file'] }),
       must(F('fileId', 'File ID', 'text', '{{trigger.file.id}}', { tpl: true, ...when('op', 'save file') }), 'save file'),
       must(F('saveTo', 'Server file', 'text', '', { tpl: true, placeholder: "=concat({gv.DOWNLOADS}, '/', {trigger.file.id}, '-', {trigger.file.name})", ...when('op', 'save file'), help: 'Full path of the file to write; its folder is made when missing. The trigger\'s file name holds no folder, so a sender cannot choose where it goes.' }), 'save file'),
       F('limit', 'Up to', 'number', 100, { ...when('op', 'list templates'), help: 'At most 1000.' }),
@@ -177,7 +178,7 @@ export const whatsappActivities: Activity[] = [
         // The address WhatsApp gives works for five minutes and only with the token.
         const m = (await w.call('file', id, { query: { phone_number_id: w.own() } })).body;
         const got = await w.call('file', String(m.url || ''), { buffer: true, timeoutMs: 600000 });
-        const saved = saveServerFile(target, got.buffer!);
+        const saved = await saveServerFile(target, got.buffer!);
         return { out: { ...saved, fileId: id, mimeType: m.mime_type || '' } };
       }
       const from = w.own();

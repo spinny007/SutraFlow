@@ -557,6 +557,7 @@ const BASE: Chapter[] = [
 <p>Meera wants refunds to work by themselves. Ravi asks what happens when the network breaks after the money was sent and before the answer came back. It is the right question, and these rules are the answer.</p>
 <table class="t"><thead><tr><th>Concern</th><th>Rule</th><th>Where</th></tr></thead><tbody>
 <tr><td>The same payment twice</td><td><strong>Must</strong>: the reference comes from the business, such as the order or the return, and never from the clock or the run. Then a second run finds the first payment.</td><td><em>Reference</em> and <em>Refund reference</em> in [[razorpay]] and [[paypal]]</td></tr>
+<tr><td>Two payments that look the same</td><td><strong>Should</strong>: pass on the id that the payment service gave, and let later steps use that id. A reference and an amount can belong to two payments; an id belongs to one. When Ravi compares the books at the end of the month, he looks for the id.</td><td><code>paymentId</code> or <code>id</code> in the output of the payment step</td></tr>
 <tr><td>A wrong amount</td><td><strong>Must</strong>: set <em>Most to give back</em>, take the amount from your own order and not from the message of a customer, and compare it with the payment through <em>Expected amount</em>.</td><td>[[razorpay]], [[paypal]]</td></tr>
 <tr><td>The account is too empty for a refund</td><td><strong>Must</strong>: decide it for each Sutra. Ravi lets a single return end with an error, because Meera should see it the same morning. The nightly run with forty returns goes on through <em>balanceLow</em>, notes the return for the next day, and finishes the others. The second try uses the same refund reference.</td><td><em>Balance too low</em> and <em>Read the balance</em> in [[razorpay]] and [[paypal]]</td></tr>
 <tr><td>Who decides</td><td><strong>Should</strong>: put an [[approval]] in front of refunds, at least above an amount.</td><td>[[approval]]</td></tr>
@@ -638,6 +639,50 @@ const BASE: Chapter[] = [
 <li>For SFTP you <strong>should</strong> check the fingerprint of the server and sign in with a key instead of a password. Plain FTP has neither, so avoid it where you can. Put the date into the names of archived files.</li>
 </ul>
 <p>The same thinking helps when you teach large documents to a knowledge base. Stream them into [[knowledgeAdd]] in parts of a few thousand lines, give each part a source name, and use a pgvector knowledge base when there is a lot of text. In a measurement, a document of 48 MB in 54 parts used about 140 MB of memory with 32 workers, and afterwards the memory went back to where it had started.</p>`,
+  },
+  {
+    id: 'dg-transfers', title: 'Moving large files',
+    html: `
+<p>Meera makes a film about the tea gardens. It has 1.8 GB, and Asha wants it in the shared folder of the shop by the morning. Ravi builds a small Sutra: read the file, upload it. With a test clip it works at once. With the film, the server stops answering, and the orders of that evening wait.</p>
+<p>The fault was one word. The Sutra carried the <em>content</em> of the film from step to step. Ravi changed it to carry the <em>path</em>. The film went up in minutes, the orders did not notice, and when the line broke in the middle, the upload went on from there.</p>
+<p class="h">The shape of a good transfer</p>
+<ol>
+<li><strong>Notice</strong> the file when it is complete ([[fileTrigger]] with <em>stable for</em>).</li>
+<li><strong>Move</strong> it to a <code>working/</code> folder ([[fileMove]]), so that nobody takes it a second time.</li>
+<li><strong>Send</strong> it from the disk ([[googleDrive]] or [[dropbox]] with <em>Upload from: server file</em>, [[s3]], [[youtube]]).</li>
+<li><strong>Write down</strong> the id that comes back, in a table or a log line, together with the name and the size.</li>
+<li><strong>Put away</strong> the file: to <code>done/</code> after success, to <code>error/</code> after a failure. A timer deletes what is older than a week.</li>
+</ol>
+<p class="h">Rules</p>
+<ul>
+<li>A Sutra <strong>must</strong> pass the path of a large file, and <strong>must not</strong> pass its content. Base64 makes a file a third larger, and every step keeps its copy.</li>
+<li>A Sutra with large transfers <strong>must</strong> be durable. Only then does an upload to Google Drive, Dropbox or YouTube go on after a restart.</li>
+<li>The transfer <strong>should</strong> be a Sutra of its own, called without waiting, or started by the folder. The Sutra that takes the order answers at once, and the film takes its time.</li>
+<li>The number of transfers at once <strong>should</strong> be limited, with <em>Maximum concurrent activities</em> on the connection or <em>Runs at once</em> of the Sutra. Begin with two.</li>
+<li>Each file <strong>should</strong> have its own run. If one of fifty fails, the other forty-nine are done, and you repeat only the one.</li>
+<li>Downloads <strong>should</strong> go into a folder from a project variable, such as <code>{{gv.DOWNLOADS}}</code>, because the disk of the server is not the disk of your computer. With several engines, all of them must see this folder.</li>
+<li>A download <strong>should</strong> have a target of its own, with the id of the run or the order in its name. Two runs then never wait for each other, and no newer file is replaced by an older one.</li>
+<li>An upload that may happen twice <strong>should</strong> use <em>Overwrite</em> with a fixed name. Repeating it then does no harm.</li>
+<li>Files of more than a few MB <strong>should not</strong> come through a REST service. Give the caller a link for the upload, made by [[s3]], and let the Sutra begin when the file is there ([[s3Trigger]]).</li>
+</ul>
+<p class="h">Which way for which task</p>
+<table class="t"><thead><tr><th>Task</th><th>Design</th></tr></thead><tbody>
+<tr><td>One film to the cloud</td><td>Folder trigger, upload from server file, put away</td></tr>
+<tr><td>A thousand product pictures</td><td>[[archivePack]] into one zip, one upload. If each picture must be there by itself: one run for each, two or three at once</td></tr>
+<tr><td>A CSV of 4 GB into a database</td><td><em>Rows in batches</em> from the storage directly into the table, without a file on the server (<a href="#ch-dg-batch">Files and batch processing</a>)</td></tr>
+<tr><td>From one cloud to another</td><td>Download to a server file, upload from the same file, delete it. The step in between is only the path</td></tr>
+<tr><td>Within one cloud or one server</td><td><em>Copy</em> or <em>move</em> there ([[dropbox]], [[s3]], [[remoteMove]]). The file does not travel through your server at all</td></tr>
+<tr><td>A backup each night</td><td>A timer at a quiet hour, pack, upload with the date in the name, delete the oldest</td></tr>
+</tbody></table>
+<p class="h">Before you release it</p>
+<ul>
+<li>Did you test with the largest file you expect, and not with a clip?</li>
+<li>Did you pull out the network cable once in the middle?</li>
+<li>What happens when the cloud storage is full, or the disk of the server?</li>
+<li>Who deletes the files, and when?</li>
+<li>Does your administrator know how many GB a day will come? The Administration Guide tells them how to prepare the server: <a href="#ch-file-load">Servers that move many or large files</a>.</li>
+</ul>
+<p>Every setting of the steps, with a first example to follow, is in the user guide: <a href="#ch-big-files">Large files: uploading and downloading</a>.</p>`,
   },
   {
     id: 'dg-data', title: 'Databases and data stores',
@@ -788,7 +833,7 @@ const BASE: Chapter[] = [
 <tr><td>A large CSV file</td><td><em>Stream in batches</em>. Write each batch to a table, then let the database add up</td><td>Read the whole file. It needs 5 to 8 times its size in memory</td></tr>
 <tr><td>Many rows to another system</td><td>Page by page, by key, with the last key saved</td><td>One query for everything</td></tr>
 <tr><td>Prices and codes that every run needs</td><td>A <a href="#ch-memory">memory table</a> with the few columns you use</td><td>The same query in every run, or a memory table with a million rows</td></tr>
-<tr><td>Large files from one place to another</td><td>[[fileMove]] or the SFTP steps, which pass the bytes on</td><td>Read the file into a step and write it again</td></tr>
+<tr><td>Large files from one place to another</td><td>[[fileMove]] on the server, [[remoteMove]] on the SFTP server, and server files for the cloud (<a href="#ch-dg-transfers">Moving large files</a>)</td><td>Read the file into a step and write it again</td></tr>
 <tr><td>AI</td><td>A model in the cloud</td><td>A local model on the same machine</td></tr>
 <tr><td>Reports and other heavy work</td><td>At night, one after the other</td><td>All at eight in the morning</td></tr>
 </tbody></table>
@@ -871,6 +916,7 @@ GROUP BY customer_group</pre>
 <tr><td>Public steps</td><td>No retries on steps that post or send; the id saved and looked up first; a person approves; one issue or message for one problem; no Sutra that starts itself; an owner and a date for each token</td><td><a href="#ch-dg-services">Social media, websites and mailboxes</a></td></tr>
 <tr><td>Messaging</td><td>Safe to repeat; deduplication; a dead-letter path; persistent delivery; correlation ids</td><td><a href="#ch-dg-messaging">Messaging</a></td></tr>
 <tr><td>Files and batch</td><td>Stable files; processed and error folders; big files streamed; step data none for streaming</td><td><a href="#ch-dg-batch">Files and batch</a></td></tr>
+<tr><td>Large files</td><td>Path and not content; durable; transfers at once limited; a folder from a variable; files put away and deleted</td><td><a href="#ch-dg-transfers">Moving large files</a></td></tr>
 <tr><td>Data</td><td>Parameters; transactions for changes that belong together; idempotent writes</td><td><a href="#ch-dg-data">Databases</a></td></tr>
 <tr><td>Errors</td><td>Each kind of failure handled; an Error handler; compensation for multi-system changes; alerts</td><td><a href="#ch-dg-errors">Errors</a></td></tr>
 <tr><td>Logging</td><td>Business keys at info; no secrets or personal data; step data set to fit</td><td><a href="#ch-dg-logging">Logging</a></td></tr>

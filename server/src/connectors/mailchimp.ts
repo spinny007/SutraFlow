@@ -18,7 +18,7 @@ import crypto from 'node:crypto';
 import type { Activity, ExecCtx, ResourceKind } from '../engine/types.js';
 import { registerListener } from '../listeners.js';
 import { CALL_HELP, F, listOf, timeoutField, timeoutOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
-import { ServiceLimit } from '../rates.js';
+import { serviceWait } from '../rates.js';
 import { kvToObject, requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { type Change, watchChanges } from './trigger-state.js';
@@ -62,7 +62,7 @@ export function mailchimpClient(r: Resource, secret: Secret, signal?: AbortSigna
     const b = a.body && typeof a.body === 'object' ? a.body as Json : {}, fields = (Array.isArray(b.errors) ? b.errors : []).map((e: Json) => [e.field, e.message].filter(Boolean).join(': ')).filter(Boolean).slice(0, 5).join('; ');
     const said = a.status === 401 ? 'the API key is not right' : [b.title, b.detail].filter(Boolean).join(': ').slice(0, 400) || 'no reason given', full = `${what} failed (${a.status}): ${said}${fields ? ` (${fields})` : ''}`;
     // Too many calls at the same moment, or very many in all: over in a few seconds.
-    if (a.status === 429) throw new ServiceLimit(full, Date.now() + Math.min(3600, Number(a.headers['retry-after']) || 10) * 1000);
+    if (a.status === 429) throw serviceWait(full, Math.min(3600, Number(a.headers['retry-after']) || 10) * 1000);
     throw new MailchimpError(full, a.status, String(b.title || ''));
   };
   const list = async (route: string, name: string, query: Json, max: number): Promise<{ rows: Json[]; more: boolean }> => {

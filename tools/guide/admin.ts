@@ -421,6 +421,9 @@ In PowerShell, both at once:<br><code>$r = [System.Security.Cryptography.RandomN
 <tr><td>The studio</td><td>Designers cannot design. Deployed Sutras keep running on the engines; their Admin Consoles keep working.</td><td>Start it again; on Kubernetes it restarts by itself.</td></tr>
 <tr><td>The database</td><td>Engines keep running what they can, retry, and report not ready</td><td>Restore the database; engines recover by themselves</td></tr>
 </tbody></table>
+<p><strong>One clock.</strong> Engines decide with the time of the database which of them is alive, who leads and when a timer is due. So the machines may disagree about the time. An engine that stood still for a while, such as a paused virtual machine, finds that the lead was given to another and steps back. Each turn of a leader has a number, and a leader with an old number can no longer recover steps or start timers.</p>
+<p><strong>A timer that cannot start</strong> keeps its due time, and the engine tries again with growing pauses of up to half a minute. After the third try, a warning on <em>Engines</em> names the Sutra and the reason. It goes away with the next start that works.</p>
+<p><strong>Files that are being written</strong> are listed under <em>Engines &rarr; Active file locks</em>: the file, the engine, the step, for how long, and how many runs wait. <code>sutra engines file-locks</code> shows the same. There is nothing to release by hand. When an engine stops, its locks run out after a minute.</p>
 <p>Nobody needs to know which engine leads. There is no leader to choose or configure: engines elect one among themselves (<em>Never lead</em> keeps one out of it).</p>
 <p class="h">Keep PostgreSQL near the engines</p>
 <p>Every step is several database round trips, and the cluster's leader, queue and heartbeats run through the database. Put PostgreSQL in the same data centre or cloud region as the engines, with a round trip of about 2 ms or less (<code>SELECT 1</code> from an engine machine). A managed PostgreSQL in the engines' region is ideal.</p>
@@ -774,6 +777,15 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.4.0: several engines work together more safely</p>
+<ul>
+<li>You can upgrade to 2.4.0 directly from 2.1.0 or later. Four small tables and two columns are added by themselves: <code>timers</code>, <code>resource_locks</code>, <code>resource_lock_waits</code>, <code>receipts</code>, <code>leases.generation</code> and <code>engines.clock_offset</code>. Stop all engines of a cluster before the upgrade and start them afterwards, as always. Listeners are paused after the upgrade, as described below.</li>
+<li><strong>Timers.</strong> An interval counts from the first start of 2.4.0. After that, deployments and restarts no longer move it. A start that is missed while the servers are off is now made once, when they are back. If this does harm in one of your Sutras, set <em>Missed start</em> of its Timer to <em>skip</em>.</li>
+<li><strong>Files.</strong> If you limited a connection to one activity at a time, or a Sutra to one run at a time, only so that two engines do not write the same file, you can take this limit away.</li>
+<li><strong>A shared folder with different paths.</strong> If engines reach one folder by different paths, give it a name: <em>Engines &rarr; Active file locks &rarr; Storage names</em>. The full path counts as well, so a change of these names never lets two steps into one path. Two different paths to one folder do not wait for each other until the name is there, so add it before the engines write.</li>
+<li><strong>SQLite.</strong> The locks are in the memory of the engine. Only if several engines share one SQLite file, set <code>SUTRA_FILE_LOCKS=shared</code>.</li>
+<li><strong>Clocks.</strong> A warning on <em>Engines</em> tells you when the clock of a machine is 2 seconds or more away from that of the database. Nothing breaks, but times in logs are wrong. Turn on time synchronisation there.</li>
+</ul>
 <p class="h">Upgrading to 2.3.9: a small release</p>
 <ul>
 <li>You can upgrade to 2.3.9 directly from 2.1.0 or later. Tables do not change after 2.3.6. If you come from an older version, also read the parts below. Listeners are paused after the upgrade, as described there.</li>
@@ -1153,6 +1165,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_POLL_MS</code></td><td>by machine</td><td>How often an idle engine looks for due steps (200 to 500 ms)</td></tr>
 <tr><td><code>SUTRA_SETTINGS_REFRESH_MS</code></td><td>by machine</td><td>How often an engine looks whether another engine changed properties, secrets or connections; it reads them again only after a change. 0 reads them for every step, which is much slower</td></tr>
 <tr><td><code>SUTRA_PG_POOL</code></td><td>half of <code>SUTRA_WORKERS</code> (4 to 20)</td><td>Connections of an engine's PostgreSQL pool; keep engines &times; (pool + 2) under <code>max_connections</code></td></tr>
+<tr><td><code>SUTRA_FILE_LOCKS</code></td><td>auto</td><td>Where engines keep the locks of files that are being written. <code>auto</code>: in the database with PostgreSQL, in memory with SQLite. <code>shared</code>: always in the database, for several engines on one SQLite file. <code>memory</code>: in the memory of each engine, only for a single engine</td></tr>
 <tr><td><code>SUTRA_PG_NOTIFY</code></td><td>1</td><td><code>0</code>: no LISTEN/NOTIFY wake hint (polling only)</td></tr>
 <tr><td><code>SUTRA_DEPLOY_DIR</code></td><td>(none)</td><td>Folder of packages deployed at start</td></tr>
 <tr><td><code>SUTRA_PUBLIC_URL</code></td><td>(none)</td><td>The studio address as people reach it behind a proxy (single sign-on)</td></tr>
@@ -1418,6 +1431,7 @@ sutra engines tune --workers ""                      # back to the default</pre>
 <tr><td>Work waits in the queue, but the machine is not busy</td><td>Raise <em>Steps at once</em></td></tr>
 <tr><td>The machine is always busy, or the engine pauses for memory</td><td>Lower <em>Steps at once</em>, give the engine more <em>Node memory</em>, or add an engine</td></tr>
 <tr><td>Callers get 504</td><td>Look at the slow step first. Then raise <em>Reply wait</em></td></tr>
+<tr><td>Large uploads or downloads hold up other work</td><td>Limit the transfers, not the engine: <a href="#ch-file-load">Servers that move many or large files</a></td></tr>
 <tr><td>The database grows</td><td>Fewer days in <em>Keep finished runs</em>, or less <em>Step data in history</em> for busy Sutras. <em>Clean up runs</em> deletes many at once</td></tr>
 <tr><td>One Sutra slows down the others</td><td>Set <em>Runs at once</em> for it, or give the others a higher <em>Priority</em></td></tr>
 <tr><td>A mail server or broker refuses connections after a start</td><td>Lower <em>Email at once</em> or <em>Message brokers at once</em></td></tr>
@@ -1493,6 +1507,75 @@ sutra engines settings --project Shop --refresh</pre>
 <p class="h">Alerts</p>
 <p>Two kinds of alert rules use the same levels, so colours and alerts always agree. <strong>Engine health</strong> reports an engine that is red, or amber, for at least N minutes. The default is red for 2 minutes. <strong>Taking no work</strong> reports an engine that is paused for longer than N minutes. The default is 10. An engine that has stopped is reported by the <em>Engines</em> rule.</p>
 [[tip:Sizing|Give an engine enough Node memory for its runs and its cache memory, and leave room for the system.<br>If the memory of an engine is often amber, give it more Node memory (Engines, Tuning, then Restart) or add an engine.<br>If its memory tables are the reason, reduce the cache memory. The Engines page shows how much of it is used.]]`,
+  },
+  {
+    id: 'file-load', title: 'Servers that move many or large files',
+    html: `
+<p>File transfers load a server differently from other work. They need little processor time and, if the Sutras are built well, little memory. They need disk space, network capacity and time. This chapter explains how to prepare a server for them, which settings matter, and what to watch. The designer's side is described in the user guide (<a href="#ch-big-files">Large files: uploading and downloading</a>) and in the Sutra Design Guide (<a href="#ch-dg-transfers">Moving large files</a>).</p>
+<p class="h">What a transfer uses</p>
+<table class="t"><thead><tr><th>Resource</th><th>Need</th><th>Explanation</th></tr></thead><tbody>
+<tr><td>Memory</td><td>About 10 to 100 MB for a transfer, whatever the size of the file</td><td>Transfers between a server file and Google Drive, Dropbox, S3 or YouTube are streamed. Dropbox holds one part (8 MB, or the <em>Part size</em> of the step), and S3 parts of 16 MB for large files. A Sutra that carries the <em>content</em> of files in its data needs several times the size of the file instead.</td></tr>
+<tr><td>Disk</td><td>The size of every file that is on the server at the same time. Twice the size while a file is replaced</td><td>A download is written beside its target as <code>.part</code> and takes the place of the old file only when it is complete.</td></tr>
+<tr><td>Steps at once</td><td>One place for each transfer, from its beginning to its end</td><td>A 2 GB upload can hold its place for ten minutes or longer. If all places are taken by transfers, everything else waits.</td></tr>
+<tr><td>Database</td><td>Almost nothing</td><td>The run keeps the path, the details and the point that the transfer has reached. With content in the data of the run, the database grows with every file.</td></tr>
+<tr><td>Network</td><td>The whole line, if you allow it</td><td>Several transfers share one line. More at once rarely means faster.</td></tr>
+</tbody></table>
+<p class="h">Setting up the server, step by step</p>
+<ol>
+<li><strong>Choose a folder for transfers</strong> on a local disk with enough space, if possible not on the disk of the database or of the SutraFlow data folder. A full disk then stops the transfers and not the engine. Give the folder to the Sutras as a project variable such as <code>DOWNLOADS</code>.</li>
+<li><strong>Calculate the space:</strong> the largest file, times the number of transfers at once, times two, and a reserve of 20 percent. Four transfers of 5 GB need about 48 GB.</li>
+<li><strong>Limit the transfers, not the engine.</strong> Set <em>Maximum concurrent activities</em> on the cloud connection to 2 to 4 (<a href="#ch-connection-limits">Connection limits</a>). The other steps wait in the queue without holding a place, and REST services keep answering. For one Sutra, <em>Runs at once</em> does the same:
+<pre>sutra sutras tune "Upload videos" --project Shop --max-runs 2</pre></li>
+<li><strong>Then look at <em>Steps at once</em>.</strong> It must be clearly higher than the number of transfers. A server with 16 steps at once and 4 transfers has 12 places for everything else. Raise it only when steps wait although processor and memory are free (<a href="#ch-engine-settings">Engine settings explained</a>).</li>
+<li><strong>Leave <em>Node memory</em> at the recommended value.</strong> Streamed files do not need more. Raise it when Sutras read whole files over the 50 MB limit, by 5 to 8 times the size of the largest CSV file.</li>
+<li><strong>Check the time limits</strong> in the table below against your largest file and your slowest line.</li>
+<li><strong>Test with a real file</strong> before production, and stop the network once in the middle. The run continues, and its log shows <em>going on</em>.</li>
+</ol>
+<p class="h">Time limits and size limits</p>
+<table class="t"><thead><tr><th>Limit</th><th>Default</th><th>Where to change it</th></tr></thead><tbody>
+<tr><td>Google Drive, Dropbox and YouTube step, as a whole</td><td>6 hours</td><td><em>Settings</em> tab of the step</td></tr>
+<tr><td>Facebook and LinkedIn step; X step</td><td>3 hours; 2 hours</td><td>The same</td></tr>
+<tr><td>One call to Google Drive or Dropbox</td><td>5 minutes</td><td><em>Wait for each call</em> in the step</td></tr>
+<tr><td>SFTP and FTP: one file</td><td>60 s</td><td><em>Response time limit</em> of the connection. The step itself has 10 minutes</td></tr>
+<tr><td>A whole run</td><td>none</td><td><em>Run time limit</em> in the tuning of the Sutra. If you set one, it must be longer than the longest transfer</td></tr>
+<tr><td>Body of a REST call</td><td>1 MB, 50 MB at most</td><td><em>Max body size (KB)</em> of the REST service, for example 51200 for 50 MB, and the same setting of its security policy (0 = no limit of its own). The smaller one counts</td></tr>
+<tr><td>Files read whole</td><td>50 MB</td><td><em>Maximum size</em> in the step</td></tr>
+<tr><td>Rows under way while a file is streamed</td><td>8 MB</td><td><code>SUTRA_STREAM_BUFFER_MB</code> (<a href="#ch-launcher">Server settings</a>)</td></tr>
+</tbody></table>
+<p class="h">Files that come through the gateway</p>
+<p>The gateway holds the body of a call in memory until the Sutra has it. It is meant for documents and not for videos. If callers send files up to 50 MB, remember the web server in front of it, because it has limits of its own:</p>
+<table class="t"><thead><tr><th>Web server</th><th>Setting</th></tr></thead><tbody>
+<tr><td>nginx</td><td><code>client_max_body_size 50m;</code> (1 MB unless you set it), <code>proxy_read_timeout 300s;</code></td></tr>
+<tr><td>IIS</td><td><code>maxAllowedContentLength</code> under <em>Request filtering</em> (about 28 MB unless you set it)</td></tr>
+<tr><td>Apache</td><td><code>LimitRequestBody</code>, and <code>ProxyTimeout</code></td></tr>
+</tbody></table>
+<p>For larger files, let the caller upload directly into a bucket with a link that [[s3]] makes. The file then never passes your server.</p>
+<p class="h">Several engines</p>
+<ul>
+<li><strong>One folder for all.</strong> Each step of a run can be done by another engine. A file that one step saves must therefore be visible to all of them under the same path: a shared drive, or a volume with ReadWriteMany in Kubernetes (<a href="#ch-containers">Containers and Kubernetes</a>). This is also needed to continue a download on another engine.</li>
+<li><strong>One writer for a file.</strong> With PostgreSQL, the engines agree through the database. A transfer keeps the lock of its file until it is finished. <em>Admin Console &rarr; Engines &rarr; Active file locks</em> shows who writes what, and who waits.</li>
+<li><strong>Different addresses for one storage</strong> need the same <em>Storage name</em> in their connections (<a href="sutraflow-user-guide.html#same-file">When two runs write the same file</a>).</li>
+</ul>
+<p class="h">Restarts and upgrades</p>
+<p>When an engine stops, running steps get some time to finish (<code>SUTRA_DRAIN_MS</code>, 30 seconds). A long transfer does not finish in this time. In a durable Sutra it goes back to the queue and continues after the restart at the point it had reached, with Google Drive, Dropbox and YouTube. Other transfers, such as S3, begin again. Plan upgrades for a time without large transfers, or wait until <em>Active file locks</em> is empty.</p>
+<p class="h">What to watch</p>
+<table class="t"><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
+<tr><td>Free space of the transfer folder becomes smaller each day</td><td>The Sutras do not clean up. Ask for a [[fileMove]] at the end, and delete old files</td></tr>
+<tr><td>Files that end with <code>.part</code> and are days old</td><td>They belong to downloads that were given up. Delete them when no run is working on them</td></tr>
+<tr><td>Steps wait although the machine is not busy</td><td>Transfers hold the places. Limit the connection, then raise <em>Steps at once</em></td></tr>
+<tr><td>The engine pauses because of memory</td><td>A Sutra probably carries the content of files. Look for <em>Save to: step output</em>, <em>Upload from: content</em> and base64 (<a href="#ch-engine-health">Engine health</a>)</td></tr>
+<tr><td>The database grows quickly</td><td>The same cause. Set <em>Step data in history</em> to <em>errors only</em> or <em>none</em> until the Sutra is changed</td></tr>
+<tr><td>A transfer is slow</td><td>Measure the line with one transfer alone. Then try fewer at once, or a larger <em>Part size</em> for Dropbox. Each part is held in memory</td></tr>
+<tr><td><em>The disk is full</em> (<code>ENOSPC</code>)</td><td>The step stops at once and does not try again by itself. Make space, then run it again. It goes on where it stopped</td></tr>
+</tbody></table>
+<p class="h">Recommended starting values</p>
+<table class="t"><thead><tr><th>Server</th><th>Transfers at once, for each connection</th><th>Node memory</th><th>Largest file</th></tr></thead><tbody>
+<tr><td>1 vCPU, 1 GB</td><td>1</td><td>recommended value</td><td>Any size, if it is streamed and fits on the disk</td></tr>
+<tr><td>2 vCPU, 2 to 4 GB</td><td>2</td><td>recommended value</td><td>The same</td></tr>
+<tr><td>4 vCPU, 8 GB</td><td>4</td><td>recommended value</td><td>The same</td></tr>
+</tbody></table>
+<p>These are careful values to begin with, not limits of the product. Measure your own line, and change one value at a time.</p>
+[[tip:Measured|With real accounts on an ordinary internet line, a file of 200 MB went to Dropbox in 45 seconds and to Google Drive in 33 seconds. Six files of 40 MB at once raised the memory of the program by at most 100 MB. A video of 1.8 GB was stopped in the middle on purpose, and continued at the same place. On the same computer, 4,000 files were unpacked from a zip in 25 seconds, and a file of 1.5 GB in 6 seconds.]]`,
   },
   {
     id: 'trigger-retries', title: 'Lost connections: retries, paused triggers and the engine log',

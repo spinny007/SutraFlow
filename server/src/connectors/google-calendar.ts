@@ -20,7 +20,7 @@ import { registerListener } from '../listeners.js';
 import { F, listOf, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
 import { apiCall } from './oauth.js';
 import { conn } from './saas.js';
-import { type Change, ServiceLimit, watchChanges } from './trigger-state.js';
+import { type Change, serviceWait, watchChanges } from './trigger-state.js';
 
 /** Google Calendar (2.2.7), through a Google account connected with OAuth: events, free times, and a trigger for new, changed, cancelled and beginning events. */
 type Json = Record<string, any>;
@@ -32,7 +32,7 @@ async function google(connection: string, o: Call) {
   const { path, ...rest } = o;
   try { return await apiCall(connection, { ...rest, url: `${CAL}/${path}` }); } catch (e: any) {
     const status = Number(/failed \((\d+)\)/.exec(e.message)?.[1]), m = String(e.message);
-    if (status === 429 || (status === 403 && /rate ?limit|usage ?limit|quota/i.test(m))) throw new ServiceLimit(`${m}. Google allows no more calls for now`, Date.now() + 60000, false);
+    if (status === 429 || (status === 403 && /rate ?limit|usage ?limit|quota/i.test(m))) throw serviceWait(`${m}. Google allows no more calls for now`, 60000, false);
     const why = status === 403 && /scope|insufficient/i.test(m) ? 'Add the scope https://www.googleapis.com/auth/calendar.events to the connection and connect the account again' : status === 403 && /has not been used|disabled/i.test(m) ? 'Turn on the Google Calendar API in the Google Cloud project of the client ID' : status === 404 ? 'There is no such calendar or event, or the account may not see it' : '';
     throw Object.assign(new Error(why ? `${m}. ${why}` : m), { status });
   }

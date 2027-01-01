@@ -22,7 +22,7 @@ import { requireResource, type Resource } from '../resources.js';
 import { httpCall } from '../security/outbound.js';
 import { fileField } from './send-files.js';
 import { listenToSlack, openAddress } from './slack-socket.js';
-import { type Change, ServiceLimit, watchChanges } from './trigger-state.js';
+import { type Change, ServiceLimit, serviceWait, watchChanges } from './trigger-state.js';
 import { storedSecret } from './whatsapp.js';
 
 /**
@@ -62,7 +62,7 @@ export function slackClient(r: Resource, secret: Secret, signal?: AbortSignal) {
   if (!bot && !/^https?:\/\//.test(key)) throw new Error('The secret must hold the webhook address (https://hooks.slack.com/services/...)');
   const hide = (s: string) => (key.length > 6 ? s.split(key).join('***') : s), base = String(r.config.apiBase || API).replace(/\/+$/, '');
   const app = crypto.createHash('sha256').update(key).digest('base64url').slice(0, 16), place = (what: string) => `${app} ${what}`;
-  const tooMany = (what: string, until: number) => new ServiceLimit(`Slack ${what}: too many calls. Slack asks to wait ${Math.max(1, Math.ceil((until - Date.now()) / 1000))} s`, until);
+  const tooMany = (what: string, until: number) => serviceWait(`Slack ${what}: too many calls. Slack asks to wait ${Math.max(1, Math.ceil((until - Date.now()) / 1000))} s`, until - Date.now());
   const mayCall = (what: string) => { const until = waits.get(place(what)) || 0; if (until > Date.now()) throw tooMany(what, until); waits.delete(place(what)); };
   let scopes: string[] | undefined;
   const check = (what: string, a: { status: number; body: any; headers: Json; text?: string }) => {
