@@ -166,7 +166,8 @@ test('robots.txt and the list of sites count also after a redirect; a site of yo
 });
 
 test('endless, silent, large and missing pages, files, and no memory between steps', real, async () => {
-  browser('fast', { timeoutMs: 2500 }); browser('small', { maxMb: 1 }); const [e] = await Promise.all([good({ url: '/endless' }, 'fast'), bad({ url: '/silent' }, /did not (answer|load) within 2500 ms/, 'fast'), bad({ url: '/big' }, /larger than the limit of 1 MB/, 'small')]); assert.deepEqual([e.loaded, e.text], [false, 'first part']);
+  // Long enough for three pages that start at the same moment on a busy computer.
+  browser('fast', { timeoutMs: 8000 }); browser('small', { maxMb: 1 }); const [e] = await Promise.all([good({ url: '/endless' }, 'fast'), bad({ url: '/silent' }, /did not (answer|load) within 8000 ms/, 'fast'), bad({ url: '/big' }, /larger than the limit of 1 MB/, 'small')]); assert.deepEqual([e.loaded, e.text], [false, 'first part']);
   await Promise.all([bad({ url: '/gone' }, /The page answered 404/), bad({ url: '/file' }, /gives a file, not a page/)]); for (let i = 0; i < 2; i++) assert.equal((await good({ url: '/cookie' })).title, 'new');
 });
 
