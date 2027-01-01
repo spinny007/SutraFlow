@@ -229,8 +229,8 @@ test('SF-240-13, SF-240-08B: a file that another program has put there meanwhile
 test('SF-240-13: the next try of a step knows which file was meant', async () => {
   for (const other of [true, false]) for (const done of [true, false]) for (const [what, cfg] of [['files/delete_v2', { op: 'delete' }], ['files/move_v2', { op: 'move', to: '/x.csv' }], ['files/upload', { op: 'upload', content: 'new', overwrite: true }]] as const) {
     const say = `${what} ${other} ${done}`; files.clear(); old.clear(); put('/o.csv', Buffer.from('ours')); let saved: any, n = 0; const save = async (x: any) => { saved = x === undefined ? x : JSON.parse(JSON.stringify(x)); };
-    // The engine stops in the middle of the request.
-    const stop = new AbortController(); fault = at => { if (at !== what || ++n > 1) return undefined; setTimeout(() => stop.abort(), 1); return done ? 'late' : [503, {}]; };
+    // The engine stops in the middle of the request: Dropbox has it, and has not answered yet.
+    const stop = new AbortController(); fault = at => { if (at !== what || ++n > 1) return undefined; stop.abort(); return done ? 'late' : [503, {}]; };
     await assert.rejects(run({ path: '/o.csv', ...cfg }, { signal: stop.signal, save })); assert.ok(saved, say); fault = () => undefined;
     if (other) { files.delete('/o.csv'); put('/o.csv', Buffer.from('theirs')); }
     const again = run({ path: '/o.csv', ...cfg }, { saved, save });
