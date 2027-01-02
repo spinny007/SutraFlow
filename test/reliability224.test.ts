@@ -126,7 +126,8 @@ test('a trigger pauses after its last retry, says why at once, stays paused, and
   assert.throws(() => resumeSutra(other), /not paused/);
   fs.mkdirSync(folder);
   resumeSutra(id);
-  await until('works again', () => state(id)?.state === 'ok');
+  // "Listening" comes as soon as the trigger has started; "Watching" after its first look, which counts what is there as old.
+  await until('works again', () => state(id)?.state === 'ok' && /^Watching /.test(state(id)!.message));
   assert.equal(retry.listHolds().length, 0);
   await until('resumed is told', () => hits.find(x => x.body.type === 'trigger.resumed' && x.body.trigger.sutra === 'Orders'));
   fs.writeFileSync(path.join(folder, 'a.txt'), 'hello');
