@@ -1,22 +1,68 @@
-# SutraFlow 2.4.0 release notes
+# SutraFlow 2.4.1 release notes
 
-Prepared 2027-01-01. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
+Prepared 2027-01-02. Copyright (c) 2026-27 Surya Partap Singh, MixAgile.com. AGPL-3.0-only; a commercial licence is available.
 
 | Download | For |
 |---|---|
-| `sutraflow-2.4.0-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
-| `sutraflow-2.4.0-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
-| `sutraflow-2.4.0-linux.tar.gz` | Linux (x64 or arm64); also macOS |
-| `sutraflow-2.4.0-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
-| `sutra-sample-shop-2.4.0.zip` | The website of the chat sample |
+| `sutraflow-2.4.1-windows.zip` | Windows 10, 11 and Windows Server 2019 or later |
+| `sutraflow-2.4.1-windows-x64-offline.zip` | The same with the runtime packages inside, for servers without the npm registry |
+| `sutraflow-2.4.1-linux.tar.gz` | Linux (x64 or arm64); also macOS |
+| `sutraflow-2.4.1-linux-x64-offline.tar.gz` | Linux x64 with the runtime packages inside |
+| `sutra-sample-shop-2.4.1.zip` | The website of the chat sample |
 
-The Docker image is `ghcr.io/spinny007/sutraflow:2.4.0`, for amd64 and arm64, signed with cosign.
+The Docker image is `ghcr.io/spinny007/sutraflow:2.4.1`, for amd64 and arm64, signed with cosign.
 
 Each download comes with a `.sha256` file to check it: `sha256sum -c <archive>.sha256`, or on Windows `Get-FileHash <archive> -Algorithm SHA256`.
 
-SutraFlow 2.4.0 coordinates file writes across engines, uses a shared database clock and preserves scheduled start times across deployments, restarts and leadership changes.
+SutraFlow 2.4.1 lets the owners of accounts connect them on a page of their own, starts Sutras when files change in Dropbox, and makes Wix carts and payments easier and safer.
 
 ## In short
+
+- **Connection links.** An account often belongs to somebody else: a customer, or another department. The administrator makes a page with a password in the Admin Console, and the owners sign in there at the service itself. Nobody passes on a password. One page can hold connections of several projects, each with a name, a description and a link, and it shows who signs in where and what is still open.
+- **Your page, your look.** Logo, organisation, colour, purpose, help contact, privacy and terms links, closing message and a *Continue* link. The key can be made for you or be your own.
+- **Under control.** The list shows each page with its projects, when it was made, and how many accounts are connected and left. Pages can be disabled and enabled, get a new address, and end by themselves. An *Expected account* keeps a wrong account out before anything is saved. Everything is in the audit log, and `sutra connect-link` does the same from the command line.
+- **Dropbox trigger.** Starts a Sutra when a file is added, changed or removed, with sub-folders and name patterns. It keeps its place in the database, so nothing is missed or started twice after a restart.
+- **Wix, abandoned carts.** Link, name, phone number and products directly in the output, and a filter for open or recovered carts.
+- No new npm packages were needed.
+
+## Where the limits are
+
+- **Connection links** work for connections with *Connect account* (OAuth). Services with a key, such as WooCommerce or Telegram, are not part of them yet.
+- **Expected account** needs a provider that tells whose account it is: Google (with a scope that shows it, such as `userinfo.email`), Dropbox, Microsoft, Facebook, LinkedIn, X and Twitch. For other providers the field must stay empty.
+- **The fixed texts of the page** are in English. The title, purpose, descriptions and closing message are yours, in any language.
+- **Dropbox trigger** checks at intervals, 10 seconds or more. A file that changes twice between two checks starts the Sutra once.
+- **Wix, phone number of a cart**: Wix does not give it with the cart. It comes from the contact, and the key needs the permission to read contacts.
+
+## Install and upgrade
+
+Upgrade from 2.1.0 or later: unpack 2.4.1 in a folder of its own and run `bin/sutraflow upgrade` from there. Stop all engines of a cluster first. Two tables are added by themselves. If you come from a version before 2.4.0, read *Upgrading to 2.4.0* in the Administration Guide too.
+
+**Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`.
+
+## Fixes in 2.4.1
+
+| Seen | Cause | Now |
+|---|---|---|
+| Wix, *record payment*: if the database was away just when Wix confirmed a payment, and the engine stopped after that, the next engine did not know the id of the payment (SF-240-32A). No payment was made twice | Saving the id failed without a message, and the step went on | Only the saving is tried again, a limited number of times. If it stays impossible, the step stops and names the confirmed id. The payment is never sent again |
+| Wix, *find abandoned carts*: the link, the name and the products were only inside `data`, and the phone number was nowhere | The output took only a few fields of the cart | They are fields of the output. The phone number comes from the contact |
+| A newly connected account could be replaced by the old one without a message (SF-241-01). It took a renewal of the old sign-in that was on its way just when another account was connected. The steps then went on with the old account | The renewal saved its answer without looking whether the sign-in was still the same | It is saved only in the place of the sign-in it began with. Otherwise the new account counts, and a disconnected one stays disconnected. The same holds for the token of a Facebook Page: when the account changes while the step asks for it, the step stops and sends nothing (SF-241-01A). It also holds for a refresh token from a secret that two engines use for the first time |
+| With engines on several machines, a sign-in could end too early or too late, and a token could be renewed too late, when their clocks differed (SF-241-04) | These times went by the clock of each machine | They go by the time that all engines share, as the rest since 2.4.0 |
+| A session cookie or a token with letters such as é in its signature gave a server error (500). Nobody got in with it | The comparison needs texts of the same size in bytes, and the number of letters was compared | It is refused like every other wrong one (401) |
+
+## 2.4.1 release gate
+
+- Full suite with PostgreSQL and MySQL: 1632 results, 1612 passed, 17 skipped (they need servers of their own), 3 failed. It includes the suites again on PGlite and the tests with a real browser. Each of the three was looked into, and its file passed when it was run again as in the suite: the list of reviewed addresses did not name the five new ones yet, which ask for the Connections permission on every project of a page; the test of the Dropbox trigger did not end its triggers; and one test of the connection limits with a deadline of 0.4 seconds was late while other tests ran on the same computer.
+- **Sign-ins with real accounts:** calls with Google and Dropbox, a renewal, five calls at once during a renewal, and a newer sign-in that stays when an old renewal comes late.
+- **Facebook, with a real Page:** reading posts, and an account that changed just while the step asked for the Page token. The step stopped and sent nothing.
+- **Wix, with a real shop:** an abandoned cart with its name, phone number, products and link. The shop had no recovered cart.
+- **Connection links, with real accounts:** a person opened a page with its password and connected a real Google account and a real Dropbox account, and a Facebook account on a page of its own. All three sign-ins answered at the service afterwards.
+- **Dropbox trigger, with a real account:** new, changed, moved and removed files, sub-folders, names in Hindi and with an emoji, and changes made while the Sutra was not deployed. This showed that Dropbox answers 400, and not 409, to a position it does not know. The folder is now compared again in this case too.
+- **A security review of the connection links** led to the last row of the fixes.
+- **An audit before the release** found four weak points (SF-241-01 to SF-241-04). Two are in the table above. The other two were in the new Dropbox trigger: a wrong *removed* after a break, when a file was removed and came back in one answer, and a file that was taken for known because the first listing was broken off. All are corrected, and each new test was seen to fail with the old code.
+
+## Previous release: 2.4.0
+
+### In short
 
 - **One file, one writer, on every engine.** Steps that write the same file or sheet wait for each other across all engines. New in these steps: *If the file is in use* (wait, wait at most, fail).
 - **Timers** keep their next time in the database. Deployments, restarts and a change of leader no longer move it. New: *Missed start* (run once, skip), and `scheduledFor` in the output.
@@ -30,7 +76,7 @@ SutraFlow 2.4.0 coordinates file writes across engines, uses a shared database c
 - **Guides for large files.** The user guide shows how to send and fetch files of any size, the Administration Guide how to prepare a server for many or large transfers, and the Sutra Design Guide how to design such a Sutra. The three chapters are linked to each other.
 - **Wix does more, and was tried with a real shop.** The step now creates, changes and deletes products, creates, changes and cancels orders, records payments, reads abandoned carts, works with coupons, labels and images, deletes contacts, and calls any other part of the Wix API. Each has all its fields, and *More fields* for the rest. When an answer is lost, the step looks for what it made. If it cannot find it, it sends a product or a coupon again, because Wix refuses a second one. For an order or a payment it stops and tells you.
 
-## Where the limits are
+### Where the limits are
 
 - **Missed start, skip** still makes a start that is up to 60 seconds late. Only after that is a start missed.
 - **Sutras that run in memory** can lose a run. The due time is moved on when the run begins. If the engine stops after that, the run is gone and is not made again. Durable Sutras go on.
@@ -44,7 +90,7 @@ SutraFlow 2.4.0 coordinates file writes across engines, uses a shared database c
 - **Wix, external order number and payment reference**: Wix itself does not refuse a second order or payment with the same one. SutraFlow therefore keeps a receipt in its database for 400 days, and no later run of any engine on that database makes it again. When a run ended unclear, later runs stop too, until you choose *Send again*. What Wix confirmed once is never sent again in this time: when Wix does not show it any more, or another order or payment has the same number, the step stops and names the id. Other programs, other SutraFlow installations, and orders without a number of your own are not covered.
 - **Wix**: the older generation of the shop was tested with stand-ins only, because the real site has the newer one. Data collections need the CMS on the site, and the Wix plan limits how many items they hold. Blog articles were created, changed, planned and published on a real site; every article needs an *Author* there. Money is never taken or paid back: a payment is only recorded.
 
-## Install and upgrade
+### Install and upgrade
 
 Upgrade from 2.1.0 or later: unpack 2.4.0 in a folder of its own and run `bin/sutraflow upgrade` from there. Stop all engines of a cluster first. Four tables and two columns are added by themselves. If you come from 2.3.7 or earlier, read *Upgrading to 2.3.8* in the Administration Guide first, because of Google Drive uploads without a folder. If you come from a version before 2.3.6, also read *Upgrading to 2.3.6*.
 
@@ -54,7 +100,7 @@ Upgrade from 2.1.0 or later: unpack 2.4.0 in a folder of its own and run `bin/su
 
 **Listeners are paused after the upgrade**, as with 2.2.4 and later: start them under *Applications* in the Admin Console, or run `sutra listeners start`. For servers without a person, set *After an upgrade* to *start listeners* (Engines, Tuning).
 
-## Fixes in 2.4.0
+### Fixes in 2.4.0
 
 | Seen | Cause | Now |
 |---|---|---|
@@ -103,7 +149,7 @@ Upgrade from 2.1.0 or later: unpack 2.4.0 in a folder of its own and run `bin/su
 | Wix, *Publish article* reported an article as published that does not exist | Wix answers such a request with yes | The step looks for the article first and fails when it is not there |
 | Wix, *Find products*: a SKU that did not exist returned products all the same, and the right one could be the last | Wix finds every product that has one of the words | The product with exactly this SKU comes first, and the others must have all the words |
 
-## 2.4.0 release gate
+### 2.4.0 release gate
 
 - Full suite in one run, with PostgreSQL and MySQL: 1529 results, 1512 passed, none failed, 17 skipped (they need servers of their own). The run includes the suites again on PGlite and the tests with a real browser.
 - **Two and three engine processes on one PostgreSQL** with clocks 50 seconds apart: one leader, 100 rows into one workbook, the leader killed, and the next one frozen for 14 seconds. Every due time of a 5-second timer was started exactly once. A new version was deployed while the old leader was frozen, and only the new version started.
@@ -115,7 +161,7 @@ Upgrade from 2.1.0 or later: unpack 2.4.0 in a folder of its own and run `bin/su
 - **Large files, with the real Google Drive and Dropbox:** a file of 200 MB and six files of 40 MB at once went up and came back byte for byte, with at most 100 MB more memory. Four uploads to one name made one file. A video of 1.8 GB was stopped after one minute, and continued at 423 MB in Google Drive and at 280 MB in Dropbox. It came back byte for byte from both. So did a zip of 1.8 GB (Google Drive) and a zip of 61 videos (Dropbox).
 - The 24-hour soak is still to come.
 
-## Previous release: 2.3.9
+## Earlier release: 2.3.9
 
 SutraFlow 2.3.9 is a small release. New steps start clean, without example rules or variables that nobody asked for. Checks read only the settings that a step shows. And dates in Joomla work in every usual form.
 

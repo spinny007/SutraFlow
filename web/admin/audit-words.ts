@@ -23,6 +23,7 @@ const ACTIONS: Record<string, string> = {
   'POST /api/projects': 'Created a project', 'PUT /api/projects/:id': 'Changed a project', 'DELETE /api/projects/:id': 'Deleted a project', 'PUT /api/projects/:id/ops': 'Changed a deployment config',
   'POST /api/runs/:id/resubmit': 'Resubmitted a run', 'POST /api/runs/:id/cancel': 'Cancelled a run', 'POST /api/approvals/:id': 'Decided an approval',
   'POST /api/resources': 'Added a connection', 'PUT /api/resources/:id': 'Changed a connection', 'DELETE /api/resources/:id': 'Deleted a connection',
+  'POST /api/connect-links': 'Made a connection link', 'POST /api/connect-links/:id/renew': 'Renewed a connection link', 'POST /api/connect-links/:id/disable': 'Disabled a connection link', 'POST /api/connect-links/:id/enable': 'Enabled a connection link',
   'PUT /api/secrets/:name': 'Stored a secret', 'DELETE /api/secrets/:name': 'Deleted a secret',
   'POST /api/access/users': 'Added an account', 'PUT /api/access/users/:name': 'Changed an account', 'DELETE /api/access/users/:name': 'Deleted an account',
   'POST /api/access/users/:name/password': 'Set a password', 'POST /api/access/users/:name/unlock': 'Unlocked an account', 'POST /api/access/users/:name/sign-out': 'Signed out an account everywhere',

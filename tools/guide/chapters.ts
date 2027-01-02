@@ -183,9 +183,15 @@ const ALL_CHAPTERS: Chapter[] = [
 [[tip:Two things to remember|Keep a copy of the <code>data</code> folder in a safe place, and above all of the file <code>data/master.key</code>. It is the only key to your saved passwords. Without it, nobody can read them again.<br>Port 4800 is for you and your team only. Other programs should always use the gateway, on ports 8080 and 8443. You will meet it in <em>The API gateway</em>.]]`,
   },
   {
-    id: 'whats-new', title: 'What is new in 2.4.0',
+    id: 'whats-new', title: 'What is new in 2.4.1',
     html: `
-<p>This chapter lists what changed in 2.4.0, 2.3.9, 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p>This chapter lists what changed in 2.4.1, 2.4.0, 2.3.9, 2.3.8, 2.3.7, 2.3.6, 2.3.5, 2.3.4, 2.3.3, 2.3.2, 2.3.1, 2.3.0, 2.2.10, 2.2.9, 2.2.8, 2.2.7, 2.2.6, 2.2.5, 2.2.4, 2.2.3, 2.2.2, 2.2.1 and 2.2.0, then in 2.1.14, 2.1.13 and 2.1.12. Upgrade steps for administrators are in the Administration Guide; the release notes list every fix, and earlier versions.</p>
+<p class="h">New in 2.4.1</p>
+<ul>
+<li><strong>Let the owner connect the account.</strong> Does an account belong to somebody else, such as a customer? Your administrator can now send them a page with a password. They sign in there themselves, and nobody has to tell a password. See <a href="#ch-oauth-setup">OAuth connections step by step</a>.</li>
+<li><strong>A file arrives in Dropbox, and your Sutra starts.</strong> [[dropboxTrigger]] watches a folder for new, changed and removed files. It also remembers them over a restart.</li>
+<li><strong>Wix carts that were left behind.</strong> <em>Find abandoned carts</em> in [[wix]] now gives you the name, the phone number, the products and the link to the cart directly, and you can choose only the carts that are still open.</li>
+</ul>
 <p class="h">New in 2.4.0</p>
 <ul>
 <li><strong>One file, one writer, on every engine.</strong> When several runs write the same file or sheet, they wait for each other, also when they run on different engines. No line is lost, and Google Drive gets no second file of the same name. You choose under <em>If the file is in use</em> whether a step waits. See <a href="#same-file">When two runs write the same file</a>.</li>
@@ -1269,7 +1275,7 @@ if {input.amount} &gt;= 100000 then 'Director' else if {input.amount} &gt;= 1000
 <table class="t"><thead><tr><th>You need</th><th>Pattern</th><th>Build with</th></tr></thead><tbody>
 <tr><td>An answer within seconds (an API, a lookup)</td><td><strong>Request and reply</strong>: a short path to the reply step, nothing slow before it</td><td>[[restService]] or [[soapService]], work, [[httpResponse]]</td></tr>
 <tr><td>Accept now, work later (an order, a long job)</td><td><strong>Acknowledge, then work</strong>: reply 202 with an id at once, continue after the reply; the caller checks a status API or gets a callback</td><td>[[httpResponse]] early, then the work; or [[callProcess]] without waiting</td></tr>
-<tr><td>React to something happening</td><td><strong>Event driven</strong>: one Sutra per kind of event</td><td>[[fileTrigger]], [[busSubscribe]], [[googleDriveTrigger]], [[msFilesTrigger]], [[emailTrigger]], [[adfRunTrigger]]</td></tr>
+<tr><td>React to something happening</td><td><strong>Event driven</strong>: one Sutra per kind of event</td><td>[[fileTrigger]], [[busSubscribe]], [[googleDriveTrigger]], [[dropboxTrigger]], [[msFilesTrigger]], [[emailTrigger]], [[adfRunTrigger]]</td></tr>
 <tr><td>Work on a schedule, or many records</td><td><strong>Batch</strong>: a timer, read a page of records, process, mark done, repeat</td><td>[[timer]], [[dbQuery]] with paging, [[forEach]] or a called Sutra per record</td></tr>
 <tr><td>The same logic in several Sutras</td><td><strong>Sub-Sutra</strong>: one Sutra called by others</td><td>[[callProcess]] and [[return]]</td></tr>
 <tr><td>Decouple a fast producer from a slow consumer</td><td><strong>Queue</strong>: publish, and let a subscriber Sutra work at its own pace</td><td>[[busPublish]] and [[busSubscribe]], or channels</td></tr>
@@ -2670,7 +2676,7 @@ ws.onopen = () =&gt; ws.send(JSON.stringify({ type: 'watch', orderId: 'A-1001' }
 <p>A knowledge base keeps documents as passages with vectors, so agents find them by meaning. Store them built-in or in a folder, or in PostgreSQL with pgvector, Qdrant, Chroma or Pinecone. Vectors come from a model (Ollama nomic-embed-text, OpenAI, Gemini) or, offline, from built-in word vectors.</p>
 <ul>
 <li><strong>From a database or an API.</strong> A timer starts the Sutra. [[dbQuery]] or [[httpRequest]] reads the rows that people may see, and each row becomes a text with its details. [[knowledgeAdd]] stores it with a source for each row (<code>products/&lt;id&gt;</code>) and <em>Same text as before: skip</em>. In the end, [[knowledgeRemove]] with <em>keep only these sources</em> removes the rows that are gone. The sample <em>Knowledge feed from a database</em> does this with a product table in MySQL. The <a href="#ch-dg-bp-knowledge">knowledge blueprint</a> in the Sutra Design Guide has the rules and an example for Joomla.</li>
-<li><strong>Fill it</strong> with a feed Sutra: a source ([[msFilesTrigger]], [[googleDriveTrigger]], [[fileTrigger]], [[remoteTrigger]], a list of web pages) &rarr; [[docText]] &rarr; [[knowledgeAdd]]. A removed file goes to [[knowledgeRemove]].</li>
+<li><strong>Fill it</strong> with a feed Sutra: a source ([[msFilesTrigger]], [[googleDriveTrigger]], [[dropboxTrigger]], [[fileTrigger]], [[remoteTrigger]], a list of web pages) &rarr; [[docText]] &rarr; [[knowledgeAdd]]. A removed file goes to [[knowledgeRemove]].</li>
 <li><strong>Use it</strong> with [[knowledgeAsk]] (answers only from the documents, with sources), [[knowledgeSearch]], or an agent with the knowledge base set.</li>
 <li><strong>Who sees what</strong>: store details with each source (for example <code>groups = finance</code>) and filter on them when searching.</li>
 <li><strong>Knowledge bases for the whole server.</strong> Your administrator can share a knowledge base with other projects in the Admin Console (<a href="#ch-knowledge-admin">Knowledge admin</a>). It can be the whole base or only some areas, such as <code>products</code> or <code>hr</code>, and either for searching only or for changing too. It can also be kept up to date from folders, SharePoint, Google Drive, web pages or a database, without a Sutra. If your project has been given access, you see the knowledge base in the <em>Knowledge base</em> list, with its home project and its areas. A step that goes beyond these areas is refused.</li>
@@ -2766,6 +2772,7 @@ sudo -u postgres psql -d sutraflow -c "CREATE EXTENSION IF NOT EXISTS vector;"</
 <p class="h">Other sources for the feed</p>
 <table class="t"><thead><tr><th>Source</th><th>Feed</th></tr></thead><tbody>
 <tr><td>Google Drive or Google Docs</td><td>[[googleDriveTrigger]] watches a folder for files that are added, modified or removed. [[googleDrive]] then exports a Google Doc as text/plain (<em>export</em>), or downloads a PDF or Office file (<em>download</em>), whose text you take out with [[docText]]. [[knowledgeAdd]] stores it with the id or name of the file as its source. For removed files, use [[knowledgeRemove]]. You need a Google OAuth connection.</td></tr>
+<tr><td>Dropbox</td><td>[[dropboxTrigger]] watches a folder for new, changed or removed files. [[dropbox]] downloads the file, [[docText]] takes out its text, and [[knowledgeAdd]] stores it. For removed files, use [[knowledgeRemove]]. You need a Dropbox connection.</td></tr>
 <tr><td>SharePoint or OneDrive</td><td>[[msFilesTrigger]] watches a folder of a library. [[msFiles]] reads the file as document text (<em>read</em>), and [[knowledgeAdd]] stores it. For removed files, use [[knowledgeRemove]]. The sample <em>Knowledge feed from SharePoint</em> shows it. You need a Microsoft OAuth connection.</td></tr>
 <tr><td>SFTP or FTP server</td><td>[[remoteTrigger]] or a timer with the SFTP / FTP steps (list, read as base64) &rarr; [[docText]] &rarr; [[knowledgeAdd]].</td></tr>
 <tr><td>Web pages</td><td>[[docText]] from a web address (HTML or PDF) &rarr; [[knowledgeAdd]] with the address as source. Sample: <em>Knowledge feed from web pages</em>.</td></tr>
@@ -3506,9 +3513,11 @@ If <em>Member of the channel</em> has a cross, write <code>/invite @SutraFlow</c
 <li><strong>Create the connection.</strong> Go to Resources &rarr; <strong>+</strong> &rarr; <em>OAuth connection</em>. Choose the <em>Service</em> (google, microsoft, dropbox, facebook, linkedin, x, twitch, or custom), paste the <em>Client ID</em>, and pick the secret under <em>Client secret</em>. Then set the <em>Scopes</em>. The section of your provider below says which ones you need. Save.</li>
 <li><strong>Register the redirect address.</strong> The connection now shows <em>Register this redirect URI</em> with the address to copy into the provider's app (each provider section says where).</li>
 <li><strong>Sign in.</strong> Click <em>Connect account</em>. A window opens at the provider: sign in with the account the Sutras should use and allow the access asked for. The window closes and the connection says <em>Connected</em>, and <em>Tokens refresh automatically</em> when the provider gave a refresh token.</li>
+<li><strong>Or let the owner sign in.</strong> Can you sign in to the account yourself? Then you are done with the step before. If the account belongs to somebody else, do not ask for the password. Ask your administrator for a <em>connection link</em>: a page with a password, where the owner signs in. It is in the Admin Console under <em>Connection links</em>.</li>
 <li><strong>Check.</strong> <em>Test connection</em> reads the account (the Drive user, the YouTube channel, the Microsoft user, the Dropbox account).</li>
 <li><strong>Use it.</strong> Pick the connection in [[googleDrive]], [[googleSheets]], [[youtube]], [[msFiles]], [[dropbox]], [[facebookPage]], [[twitch]] or [[oauthRequest]] (Connected API call), and in their triggers.</li>
 </ol>
+[[img:connection-link-page|A connection link, as the owner of an account sees it. Meera is done, and the page waits for Ravi.]]
 <p class="h" id="oauth-secret">What has to be secret, and what does not</p>
 <table class="t"><thead><tr><th>Field</th><th>How to keep it</th><th>Why</th></tr></thead><tbody>
 <tr><td><strong>Client secret</strong></td><td>Always in a <strong>Secret</strong> property. The field offers nothing else.</td><td>It proves to the provider that the call comes from your app.</td></tr>

@@ -82,7 +82,7 @@ const server = http.createServer(async (req, res) => {
       return fs.createReadStream(f).pipe(res);
     }
     const given = url.searchParams.get('t') || String(req.headers['x-installer-token'] || '');
-    const good = given.length === token.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
+    const good = Buffer.byteLength(given) === Buffer.byteLength(token) && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(token));
     if (!good) return send(res, 401, { error: 'Open the installer with the address the installer printed (it carries a one-time token)' });
     if (url.pathname === '/' || url.pathname === '/install') {
       const page = path.join(web, 'install.html');

@@ -301,6 +301,10 @@ create table if not exists ai_knowledge(kb_id text not null, id text not null, s
 create index if not exists ai_knowledge_source on ai_knowledge(kb_id, source);
 create table if not exists ai_session_queue(seq integer primary key autoincrement, store_id text not null, session text not null, run_id text not null, at text not null);
 create index if not exists ai_session_queue_s on ai_session_queue(store_id, session, seq);
+create table if not exists connect_links(id text primary key, link_hash text not null unique, name text not null, purpose text not null default '', sections text not null, look text not null default '{}', password_hash text not null, own_key integer not null default 0,
+  ends_at bigint not null, once integer not null default 1, made_by text not null, made_at text not null, disabled_at text, fails integer not null default 0, locked_until bigint not null default 0);
+create table if not exists connect_link_items(link_id text not null, resource_id text not null, project_id text not null, place integer not null, name text not null, person text not null default '', account text not null default '', connected_at text, connected_as text, primary key(link_id, resource_id));
+create index if not exists connect_link_items_project on connect_link_items(project_id);
 create table if not exists git_accounts(id text primary key, username text not null, provider text not null, host text not null, label text not null, login text not null,
   token text not null, author_name text, author_email text, created_at text not null, last_used text);
 create index if not exists git_accounts_user on git_accounts(username);

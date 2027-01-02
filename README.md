@@ -2,14 +2,14 @@
 
 **A visual integration designer and engine.** Drag activities onto a canvas, map data between steps, test and debug, and deploy *Sutras* (integration processes) that run as REST, SOAP and MCP services, on schedules, or on events: files, queues, mail, cloud drives, chat messages and more.
 
-![Version](https://img.shields.io/badge/version-2.4.0-2f6fd8)
+![Version](https://img.shields.io/badge/version-2.4.1-2f6fd8)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Commercial licence available](https://img.shields.io/badge/commercial%20licence-available-orange)](COMMERCIAL-LICENSE.md)
 ![Node.js](https://img.shields.io/badge/node-%E2%89%A5%2022.13-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?logo=typescript&logoColor=white)
 ![Database](https://img.shields.io/badge/database-SQLite%20%7C%20PostgreSQL-4169e1?logo=postgresql&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Docker-555)
-![Tests](https://img.shields.io/badge/tests-1508-success)
+![Tests](https://img.shields.io/badge/tests-1532-success)
 
 ![The SutraFlow designer: the sample chat agent with its eight skills, the palettes and the step inspector](docs/guide-images/designer-ai-chat.jpg)
 
@@ -35,7 +35,7 @@
 
 ## Features
 
-- **Visual designer**: 208 activities in 25 palettes, drag-and-drop data mapping with For-Each, Where, Group by and Sort by, more than 100 formula functions, JSONata, live previews, step-by-step debugging with breakpoints, undo and redo, folders, and a description on every step. A step sees only the steps before it on its path, checked in the designer and at run time; lines take colours where they meet, and *Path* and *Tidy* make large Sutras readable.
+- **Visual designer**: 209 activities in 25 palettes, drag-and-drop data mapping with For-Each, Where, Group by and Sort by, more than 100 formula functions, JSONata, live previews, step-by-step debugging with breakpoints, undo and redo, folders, and a description on every step. A step sees only the steps before it on its path, checked in the designer and at run time; lines take colours where they meet, and *Path* and *Tidy* make large Sutras readable.
 - **Durable engine**: every step is checkpointed in the database; approvals and long waits cost nothing while they wait; runs survive restarts and resume where they stopped; retries with backoff, error branches, an Error handler, loops, Merge, sub-Sutras whose input contract (JSON Schema or XSD) is stated once on their Manual start and checked for every caller, and resubmitting failed runs from the failed step. Every run is a *design* run (tests, drafts) or a *runtime* run, so figures, alerts and traces count real work only. Short request-reply Sutras can run **in memory** instead, saved once when they end, several times faster.
 - **Memory tables**: small reference data (rates, codes, routing, reusable values) in each engine's memory for lookups without a database round trip, loaded from a query or filled by Sutras, with a failsafe copy, indexed fields, hot reload from the Admin Console and limits within each engine's cache memory (25 % of its Node memory by default).
 - **Connection limits**: protect a system behind a connection with Maximum concurrent activities, counted across all engines for Sutra steps (including connections used behind the scenes, such as a knowledge base's database), listener polls and scheduled refreshes; waiting steps keep their place without using retries; per-server values from Project properties; watched in the Admin Console with graphs.
@@ -134,7 +134,7 @@ The guide and the architecture page are built from the code (`npm run guide`, `n
 | MQTT | MQTT trigger, Publish MQTT message, Read MQTT message (versions 3.1.1 and 5) |
 | Email | Send email, Email trigger |
 | Firebase | Firestore (and trigger), Realtime Database (and trigger), Push notification (FCM), Users, Storage (list, read, write, and trigger) |
-| Apps and social | Connected API call, Google Sheets, Google Drive / Docs (and trigger), Google Calendar (and trigger), SharePoint / OneDrive (and trigger), Dropbox, YouTube (and trigger), Facebook Page (and trigger), WhatsApp (and trigger), Twitch (and live trigger), Slack (and trigger), Discord (and trigger), Telegram (and trigger), LinkedIn (and trigger), X (and trigger), WooCommerce (and trigger), Shopify (and trigger), monday.com (with ready reports, and trigger), Wix (and trigger), GitHub (and trigger), WordPress, Joomla, Weather, Read feed, Feed trigger, Push notification (ntfy), Jira Cloud (with ready reports, and trigger), Microsoft Teams card |
+| Apps and social | Connected API call, Google Sheets, Google Drive / Docs (and trigger), Google Calendar (and trigger), SharePoint / OneDrive (and trigger), Dropbox (and trigger), YouTube (and trigger), Facebook Page (and trigger), WhatsApp (and trigger), Twitch (and live trigger), Slack (and trigger), Discord (and trigger), Telegram (and trigger), LinkedIn (and trigger), X (and trigger), WooCommerce (and trigger), Shopify (and trigger), monday.com (with ready reports, and trigger), Wix (and trigger), GitHub (and trigger), WordPress, Joomla, Weather, Read feed, Feed trigger, Push notification (ntfy), Jira Cloud (with ready reports, and trigger), Microsoft Teams card |
 | Payments | Razorpay (and trigger), PayPal (and trigger) |
 | Amazon Web Services | Amazon S3, Read S3 file, Write S3 file, S3 trigger, Amazon Textract |
 | Azure Data Factory & Databricks | Run ADF pipeline, ADF pipeline run, ADF run finished trigger, Run Databricks job or notebook, Databricks code block, Databricks SQL |
@@ -204,7 +204,7 @@ Full pipelines for GitHub Actions, GitLab CI, Azure DevOps and Jenkins are in th
 - **Engine health and back-pressure**: each engine shows Good, Strained or Critical in the Admin Console from its memory, cache, CPU, event loop, database connections, heartbeat and disk, at levels an administrator sets for the server or one engine. An engine short of memory stops taking new work until it recovers; when every engine is paused, request/reply services answer 503 with Retry-After instead of queueing (configurable). In a container the engine warns when Node memory does not fit the limit.
 - **Node memory**: each engine is its own process with its own limit (`STUDIO_MEMORY_MB`, `ENGINE_MEMORY_MB`, or Engines → Tuning → Node memory), applied by Restart from the Admin Console; in a container `NODE_OPTIONS=--max-old-space-size`.
 - **Certificates and keys**: point connections at files on each server or at Certificate and Private key properties, so renewing a certificate is replacing a file or changing one property.
-- **Sign-in on production servers**: secrets per server vault; Azure managed identities or service principals; OAuth accounts connected with `sutra connect` or a refresh token secret.
+- **Sign-in on production servers**: secrets per server vault; Azure managed identities or service principals; OAuth accounts connected by their owners on a *connection link* (a page with a password), with `sutra connect`, or with a refresh token secret.
 
 See the [Administration Guide](docs/sutraflow-admin-guide.html).
 
@@ -285,7 +285,7 @@ $env:SUTRA_TEST_OPENSSL = 'C:/laragon/bin/git/mingw64/bin/openssl.exe'
 npm test
 ``` The pgvector storage path is covered with a protocol-compatible test server; run an additional deployment test against the intended PostgreSQL/pgvector version before relying on it in production.
 
-Tested against stand-in services that answer like the real ones, but not yet against the real services: SQL Server, Oracle, Let's Encrypt, Qdrant, Chroma, Pinecone, and the Google Drive, Sheets and Docs, Microsoft, Dropbox, YouTube, Twitch, Discord, WhatsApp, Facebook, LinkedIn page, Wix, Microsoft Teams, Amazon Textract, Firebase Storage, Azure Data Factory and Databricks APIs. Tested with real accounts or sites: a Gmail mailbox, GitHub, WordPress, Joomla, WooCommerce, Shopify, monday.com, Firebase (Firestore, Realtime Database, users and messages to a phone), X, LinkedIn as a person, Slack, Google Calendar, Jira Cloud, Telegram, Mailchimp, Amazon S3, urlscan.io, and Razorpay and PayPal in test mode. The v2.0.8 gate covers RabbitMQ 4.4 over AMQP 0-9-1 and ActiveMQ Classic 6.3 over AMQP 1.0, including two-way Java OpenWire/JMS interoperability, plus hosted Aiven Kafka with TLS+SASL PLAIN and mutual TLS. The native matrices passed 66 scenario executions, including JSON/XML/text/map/bytes and malformed-payload retry limits. Four REST checks passed, including every generated broker REST sample. External PostgreSQL 17.2 and MariaDB 11.8.9 also passed TLS-verified connector and engine SQL-query checks; these do not replace the pending 24-hour separate-machine soak. See the [messaging certification record](docs/sutraflow-architecture.html#messaging-certification) for tested configurations and limits.
+Tested against stand-in services that answer like the real ones, but not yet against the real services: SQL Server, Oracle, Let's Encrypt, Qdrant, Chroma, Pinecone, and the Microsoft, Twitch, Discord, LinkedIn page, Microsoft Teams, Amazon Textract, Firebase Storage, Azure Data Factory and Databricks APIs. Tested with real accounts or sites: a Gmail mailbox, GitHub, WordPress, Joomla, WooCommerce, Shopify, monday.com, Firebase (Firestore, Realtime Database, users and messages to a phone), X, LinkedIn as a person, Slack, Google Drive, Sheets, Docs and Calendar, Dropbox, Wix, YouTube, a Facebook Page, WhatsApp, Jira Cloud, Telegram, Mailchimp, Amazon S3, urlscan.io, and Razorpay and PayPal in test mode. The v2.0.8 gate covers RabbitMQ 4.4 over AMQP 0-9-1 and ActiveMQ Classic 6.3 over AMQP 1.0, including two-way Java OpenWire/JMS interoperability, plus hosted Aiven Kafka with TLS+SASL PLAIN and mutual TLS. The native matrices passed 66 scenario executions, including JSON/XML/text/map/bytes and malformed-payload retry limits. Four REST checks passed, including every generated broker REST sample. External PostgreSQL 17.2 and MariaDB 11.8.9 also passed TLS-verified connector and engine SQL-query checks; these do not replace the pending 24-hour separate-machine soak. See the [messaging certification record](docs/sutraflow-architecture.html#messaging-certification) for tested configurations and limits.
 
 ## Known limitations
 

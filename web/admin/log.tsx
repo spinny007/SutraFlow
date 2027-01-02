@@ -66,6 +66,8 @@ const qPs = (s: string) => (SAFE.test(s) && !s.startsWith('@') ? s : `'${s.repla
 
 /** A new API token is shown once where it was made, never kept in the log. */
 function hideTokens(out: unknown) {
+  // The address and the password of a connection link are shown once as well.
+  if (out && typeof out === 'object' && typeof (out as any).password === 'string') return { ...(out as any), url: '... (shown once where it was made)', password: '... (shown once where it was made)' };
   return out && typeof out === 'object' && typeof (out as any).token === 'string' ? { ...(out as any), token: 'sut_... (shown once where it was created)' } : out;
 }
 

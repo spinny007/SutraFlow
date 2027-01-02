@@ -86,6 +86,10 @@ Results a step can return:
 
 **Timers (2.4.0).** The next due time is a row in `timers`. Starting moves it on in the transaction that inserts the run, with the old due time as condition, so two engines cannot start the same one.
 
+**Sign-ins (2.4.1).** The tokens of an OAuth connection are one row in `settings`. Each stored sign-in is encrypted with a random value of its own, so its text serves as its revision: a renewal writes only over the text it has read, and a newly connected account is never replaced by the old one. Connection links (`connect-links.ts`) let the owner of an account sign in on a page with a password. Address and password are stored as hashes, the sign-in counts only in the browser that began it, and the account is checked before the token is saved.
+
+**Dropbox trigger (2.4.1).** The cursor of Dropbox is in `trigger_state`, and the version of each file in `file_listener_files`. An answer is worked out per path against these versions, so taking it again after a break starts nothing twice. When Dropbox gives up the cursor, the folder is listed and compared.
+
 **In memory.** A Sutra tuned to run in memory goes to a second engine in the same process, whose runs and tasks live in a private in-memory SQLite database. The run row and its task rows are written to the database in one transaction when the run ends. Steps cost no database writes, but a run open when the process stops is lost, and steps that wait (approvals, Call Sutra with wait) are refused. Tests and debugging always run durable.
 
 **After a run.** *Step data in history* decides what a finished run keeps. All its data goes in one transaction together with the mark on the run, so nothing is left behind when an engine stops in between. A failure is tried again and never holds up the end of the run or the queued runs. Deleting a run also deletes its approval decisions; the audit log stays.

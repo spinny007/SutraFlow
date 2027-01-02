@@ -83,6 +83,17 @@ const HELP = `sutra <command> [options]
             Signs in an OAuth connection (Google, YouTube, Twitch, ...) on a server without the studio:
             prints the sign-in address, and waits until the account is connected. The server's
             /api/oauth/callback address must be a redirect address of the OAuth app. Needs --server.
+  connect-link create "<connection>[=<account>]"... --project <name> --name <name of the page>
+            [--purpose <text>] [--days 7] [--again] [--key-from-env <VAR>]
+            Makes a page where the owner of an account connects it, and prints its address and its
+            password (shown this one time). With =<account>, such as "Google=owner@example.com", only
+            that account is accepted. --again lets a connection be connected more than once.
+            --key-from-env takes an own password from a variable. Needs --server.
+  connect-link create --file <page.json> [--key-from-env <VAR>]
+            The same from a file: several projects, who signs in where, and the look of the page
+            (organisation, logo file, colour, help contact, links). The guide has an example.
+  connect-link list [--project <name>] | renew <id> [--days 7] [--key-from-env <VAR>] | disable <id> | enable <id>
+            The pages and who connected what; a new address and password; closes a page, or opens it again.
   python    [--set <path to python> | --clear]
             Which Python runs Python steps on the server; --set chooses an interpreter.
   secret    set <NAME> (--value <v> | --from-env <VAR>)
@@ -707,6 +718,43 @@ async function main(argv: string[]) {
       }
       out('No sign-in arrived in time. Run the command again.');
       return 1;
+    }
+    case 'connect-link': {
+      if (!call) throw new Usage('connect-link needs --server (the server whose accounts are connected)');
+      const sub = a._[1], days = a.days === undefined ? undefined : Number(a.days), from = str(a, 'key-from-env'), password = from ? process.env[from] : undefined;
+      if (a['key-from-env'] !== undefined && !password) throw new Usage(`--key-from-env needs the name of a variable that holds the key${from ? `; ${from} is empty` : ''}`);
+      const made = (r: any) => {
+        out(`${r.link.name}: ends on ${r.link.endsAt.slice(0, 16).replace('T', ' ')} UTC\n\n  Address:  ${r.url}\n  Password: ${r.password}\n`);
+        out('Both are shown this one time. Send them in two different ways, for example the address by e-mail and the password by phone.');
+        out(`The OAuth app must allow the redirect address ${r.redirectUri}`); return 0;
+      };
+      if (sub === 'create') {
+        const of = async (project: string) => { const pid = await projectId({ ...a, project }, call); return { pid, all: await call('GET', `/api/resources?projectId=${pid}&kind=oauthApp`) as any[] }; };
+        const pick = (all: any[], n: string) => all.find(x => x.name.toLowerCase() === n.trim().toLowerCase()), none = (n: string, p: string) => new Error(`No OAuth connection named "${n}" in the project ${p}`);
+        const file = str(a, 'file');
+        if (file) {
+          let page: any; try { page = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch (e: any) { throw new Error(`${file}: ${e.message}`); }
+          const projects: any[] = [];
+          for (const p of page.projects || []) { const { pid, all } = await of(String(p.project || '')); projects.push({ projectId: pid, name: p.name, description: p.description, link: p.link, connections: (p.connections || []).map((x: any) => { const r = pick(all, String(x.connection || '')); if (!r) throw none(x.connection, p.project); return { id: r.id, name: x.name, person: x.person, account: x.account }; }) }); }
+          const look = { ...page.look };
+          // The logo is named as a file, beside the page's own file.
+          if (look.logo && !String(look.logo).startsWith('data:')) { const f = path.resolve(path.dirname(file), look.logo), kind = ({ '.png': 'png', '.jpg': 'jpeg', '.jpeg': 'jpeg', '.webp': 'webp' } as Record<string, string>)[path.extname(f).toLowerCase()]; if (!kind) throw new Error('The logo must be a PNG, JPEG or WebP picture'); look.logo = `data:image/${kind};base64,${fs.readFileSync(f).toString('base64')}`; }
+          return made(await call('POST', '/api/connect-links', { name: page.name, purpose: page.purpose, days: days ?? page.days, once: a.again ? false : page.once, password, projects, look }));
+        }
+        const wanted = a._.slice(2); if (!wanted.length) throw new Usage('Name at least one connection: sutra connect-link create "Google account" --project <name> --name <name of the page>');
+        const name = need(a, 'name'), project = need(a, 'project'), { pid, all } = await of(project);
+        const connections = wanted.map(w => { const at = w.lastIndexOf('='), whole = pick(all, w), r = whole || (at > 0 ? pick(all, w.slice(0, at)) : undefined); if (!r) throw none(w, project); return { id: r.id, account: whole ? '' : w.slice(at + 1).trim() }; });
+        return made(await call('POST', '/api/connect-links', { name, purpose: str(a, 'purpose') || '', days, once: !a.again, password, projects: [{ projectId: pid, connections }] }));
+      }
+      if (sub === 'list') {
+        const { links } = await call('GET', `/api/connect-links${str(a, 'project') ? `?projectId=${await projectId(a, call)}` : ''}`);
+        if (!links.length) out('No connection links');
+        for (const l of links) { out(`${l.id}  ${l.state}  ${l.name}  (${l.connected} of ${l.connected + l.left} connected, made ${l.madeAt.slice(0, 16).replace('T', ' ')} UTC, ends ${l.endsAt.slice(0, 16).replace('T', ' ')} UTC)`); for (const s of l.projects) for (const x of s.connections) out(`    ${s.project}, ${x.connection || x.name}: ${x.connectedAt ? `connected ${x.connectedAt.slice(0, 16).replace('T', ' ')} UTC${x.connectedAs ? ` as ${x.connectedAs}` : ''}` : `waiting${x.person ? ` for ${x.person}` : ''}`}`); }
+        return 0;
+      }
+      if (sub === 'renew' && a._[2]) return made(await call('POST', `/api/connect-links/${encodeURIComponent(a._[2])}/renew`, { days, password }));
+      if ((sub === 'disable' || sub === 'enable') && a._[2]) { const l = await call('POST', `/api/connect-links/${encodeURIComponent(a._[2])}/${sub}`, {}); out(`${l.name}: ${l.state}${sub === 'disable' ? '. Accounts already connected stay connected.' : ''}`); return 0; }
+      throw new Usage('Use: sutra connect-link create | list | renew <id> | disable <id> | enable <id>');
     }
     case 'python': {
       if (!call) {

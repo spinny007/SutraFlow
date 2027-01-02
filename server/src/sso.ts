@@ -124,7 +124,7 @@ function unsign(t: string | undefined): any {
   const [p, s] = String(t || '').split('.');
   if (!p || !s) return null;
   const e = crypto.createHmac('sha256', key()).update(`sso.${p}`).digest('base64url');
-  if (s.length !== e.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(e))) return null;
+  if (Buffer.byteLength(s) !== Buffer.byteLength(e) || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(e))) return null;
   try { const v = JSON.parse(Buffer.from(p, 'base64url').toString()); return v.exp > Date.now() ? v : null; } catch { return null; }
 }
 /** Only paths on this server: no other site, no //host. */

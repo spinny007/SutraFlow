@@ -425,7 +425,7 @@ function OAuthPanel({ id }: { id: string }) {
         : <div className="warnbox">{st.fromSecret ? 'Not connected yet. The refresh token of the field Refresh token (secret) is used: press Test connection to check it. To sign in here instead, empty that field and save.' : 'Not connected yet.'}</div>}
       <div className="row"><button className="btn go" onClick={connect} disabled={st.fromSecret}>{st.connected ? 'Reconnect account' : 'Connect account'}</button>
         {st.connected && <button className="btn danger" onClick={() => del(`/api/oauth/${id}`).then(load)}>Disconnect</button>}</div>
-      <p className="muted xs" style={{ marginTop: 8 }}>Register this redirect URI in the provider's developer console: <code>{st.redirectUri}</code>. Save the connection before connecting.</p>
+      <p className="muted xs" style={{ marginTop: 8 }}>Register this redirect URI in the provider's developer console: <code>{st.redirectUri}</code>. Save the connection before connecting. Does the account belong to someone else? Make a page for its owner in the Admin Console, under Connection links.</p>
     </>
   );
 }

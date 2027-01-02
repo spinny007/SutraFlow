@@ -212,6 +212,8 @@ export function deleteProject(id: string) {
     q.run('delete from schemas where project_id = ?', id);
     q.run('delete from folders where project_id = ?', id);
     q.run('delete from property_added where project_id = ?', id);
+    q.run('delete from connect_link_items where project_id = ?', id);
+    q.run('delete from connect_links where id not in (select link_id from connect_link_items)');
     q.run('delete from projects where id = ?', id);
   });
   setSetting(`ops:${id}`, emptyOps);

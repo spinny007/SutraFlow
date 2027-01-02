@@ -58,7 +58,7 @@ export function verifySession(token: string | undefined): { u: string; iat: numb
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return null;
   const expect = crypto.createHmac('sha256', serverKey()).update(payload).digest('base64url');
-  if (sig.length !== expect.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+  if (Buffer.byteLength(sig) !== expect.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
   try {
     const p = JSON.parse(Buffer.from(payload, 'base64url').toString());
     return p.exp > Date.now() ? { u: p.u, iat: Number(p.iat) || 0 } : null;

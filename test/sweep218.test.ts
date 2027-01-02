@@ -104,6 +104,11 @@ const REVIEWED: Record<string, string> = {
   'PUT /api/git/accounts/:id': 'the caller\'s own Git accounts',
   'DELETE /api/git/accounts/:id': 'the caller\'s own Git accounts',
   'POST /api/git/accounts/:id/test': 'the caller\'s own Git accounts',
+  'GET /api/connect-links': 'shows only the projects whose connections the caller may manage; of others on the same page only their number',
+  'POST /api/connect-links': 'checks the Connections permission on every project of the page, and that each connection is of its project',
+  'POST /api/connect-links/:id/renew': 'checks the Connections permission on every project of the page',
+  'POST /api/connect-links/:id/disable': 'checks the Connections permission on every project of the page',
+  'POST /api/connect-links/:id/enable': 'checks the Connections permission on every project of the page',
   'POST /api/git/clone': 'needs Design somewhere; clones into a new project of the caller\'s own',
 };
 

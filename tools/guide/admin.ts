@@ -777,6 +777,10 @@ bin/sutraflow samples remove [--folder /opt/sutraflow] [--no-start]</pre>
 <tr><td>APIs and online services at once</td><td>5</td><td>All other triggers that ask a service or keep a connection to it</td></tr>
 </tbody></table>
 <p>A listener that cannot connect uses its own retry settings (<a href="#ch-trigger-retries">Lost connections</a>). After a normal restart, a crash or a reboot, nothing waits for you: the listeners start by themselves and use the same retry settings. A Sutra that is deployed in a new version, for example by the packages in <code>SUTRA_DEPLOY_DIR</code>, starts at once.</p>
+<p class="h">Upgrading to 2.4.1: a small release</p>
+<ul>
+<li>You can upgrade to 2.4.1 directly from 2.1.0 or later. Two small tables are added by themselves: <code>connect_links</code> and <code>connect_link_items</code>. No setting changes. If you come from a version before 2.4.0, read the next part too.</li>
+</ul>
 <p class="h">Upgrading to 2.4.0: several engines work together more safely</p>
 <ul>
 <li>You can upgrade to 2.4.0 directly from 2.1.0 or later. Four small tables and two columns are added by themselves: <code>timers</code>, <code>resource_locks</code>, <code>resource_lock_waits</code>, <code>receipts</code>, <code>leases.generation</code> and <code>engines.clock_offset</code>. Stop all engines of a cluster before the upgrade and start them afterwards, as always. Listeners are paused after the upgrade, as described below.</li>
@@ -1168,7 +1172,7 @@ bin\\sutraflow.cmd upgrade --config upgrade.json</pre>
 <tr><td><code>SUTRA_FILE_LOCKS</code></td><td>auto</td><td>Where engines keep the locks of files that are being written. <code>auto</code>: in the database with PostgreSQL, in memory with SQLite. <code>shared</code>: always in the database, for several engines on one SQLite file. <code>memory</code>: in the memory of each engine, only for a single engine</td></tr>
 <tr><td><code>SUTRA_PG_NOTIFY</code></td><td>1</td><td><code>0</code>: no LISTEN/NOTIFY wake hint (polling only)</td></tr>
 <tr><td><code>SUTRA_DEPLOY_DIR</code></td><td>(none)</td><td>Folder of packages deployed at start</td></tr>
-<tr><td><code>SUTRA_PUBLIC_URL</code></td><td>(none)</td><td>The studio address as people reach it behind a proxy (single sign-on)</td></tr>
+<tr><td><code>SUTRA_PUBLIC_URL</code></td><td>(none)</td><td>The studio address as people reach it behind a proxy (single sign-on, connection links)</td></tr>
 <tr><td><code>SUTRA_KEEPALIVE_MS</code></td><td>65000</td><td>Idle connections kept by the admin and gateway servers; above the idle time of a load balancer in front</td></tr>
 <tr><td><code>SUTRA_ENGINE_LOG</code>, <code>SUTRA_ENGINE_LOG_MB</code>, <code>SUTRA_ENGINE_LOG_FILES</code></td><td>in the data folder, 10, 5</td><td>The engine log: path or <code>off</code>, size of a file, files kept</td></tr>
 <tr><td><code>SUTRA_DB_LOSS_STOP_MIN</code>, <code>SUTRA_OPS_WEBHOOK_URL</code>, <code>SUTRA_OPS_WEBHOOK_SECRET</code></td><td>0, none, none</td><td>When the engine database is away: stop after so many minutes, and whom to tell</td></tr>
@@ -1253,7 +1257,49 @@ sutra token create ci-orders --name github --expires-days 90</pre>
 <tr><td>Owner of the account</td><td>The password and the second factor</td><td>Signs in on the provider's page and allows the access, once</td></tr>
 <tr><td>SutraFlow server</td><td>The tokens that the provider gives after the sign-in</td><td>Keeps them encrypted with its master key, and renews them by itself when the provider allows it</td></tr>
 </tbody></table>
-<p class="h">Way 1: the owner signs in through a link</p>
+<p class="h" id="connection-links">Way 1: a connection link, a page for the owners</p>
+<p>A connection link is a page with a password. It shows the connections that you choose, says who signs in where, and lets each owner connect their own account. The owners need no user account in SutraFlow, and they see nothing else of the project. If you can sign in to the account yourself, you do not need such a page: press <em>Connect account</em> on the connection.</p>
+<ol>
+<li>Check the address of the server. The owners must be able to open it. Set <code>SUTRA_PUBLIC_URL</code> to the address that they use, such as <code>https://sutra.example.com</code>, and restart. Use HTTPS, because the password of the page crosses the network.</li>
+<li>Register the redirect address in the app of each provider. The page <em>Connection links</em> shows it.</li>
+<li>Open <em>Admin Console &rarr; Operate &rarr; Connection links</em>, and press <em>New connection link</em>. You need the Connections permission on every project that you put on the page.</li>
+<li>Enter a title and the purpose. Then choose the connections of the project. You can add further projects to the same page, each with its own name, description and link.</li>
+<li>For each connection, enter <em>Who signs in</em>, such as <em>Meera, Accounts</em>. The page shows it, so that everyone knows whose turn it is. Enter the <em>Expected account</em> as well if only one account is right. Another account is then refused before anything is saved.</li>
+<li>Press <em>Make the page</em>. The address and the password are shown this one time. Send them in two different ways, for example the address by e-mail and the password by phone.</li>
+</ol>
+[[img:connection-link-page|The page as the owners see it, with the logo and the colour of the organisation. Meera has connected Google Drive, and Ravi still has to sign in to Dropbox.]]
+<table class="t"><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Password of the page</td><td>Empty: a strong one is made. An own key needs at least 12 characters</td></tr>
+<tr><td>Open for (days)</td><td>1 to 90 days, 7 unless you change it. After that the page cannot be opened any more</td></tr>
+<tr><td>Each connection one time only</td><td>On: an account that is connected cannot be replaced through the page, and the page is finished when everything is connected. Off: an account can be connected again until the last day</td></tr>
+<tr><td>Look of the page</td><td>The logo (PNG, JPEG or WebP, 200 KB at most), the organisation, the colour of the buttons, a help contact, links to your privacy notice and terms, a closing message, and a <em>Continue</em> link for the end. The look of the last page is filled in for the next one</td></tr>
+</tbody></table>
+<p><strong>Keeping an eye on it.</strong> The list shows every page with its projects, when it was made, when it ends, and how many accounts are connected and how many are left. <em>Disable</em> closes a page at once, also for a person who has it open, and <em>Enable</em> opens it again. <em>New address</em> gives the page another address and password, for example when they reached the wrong person. Accounts that are connected stay connected. The audit log records who made a page, when it was opened, wrong passwords, and which account was connected or refused.</p>
+[[img:connection-links-console|Connection links in the Admin Console: one page waits for one more sign-in, the other one is finished.]]
+<p><strong>How it is protected.</strong> The address is random, and the server keeps only a fingerprint of the address and of the password. After ten wrong passwords the page is locked for 15 minutes. A sign-in counts only in the browser that began it. When the page is disabled or ends during a sign-in, the account is not connected.</p>
+<p><strong>Without opening the studio to the internet.</strong> The owners need only two paths of the server. Let your proxy pass <code>/connect/</code> and <code>/api/oauth/callback</code> to port 4800, and nothing else. In nginx:</p>
+<pre>location /connect/            { proxy_pass http://127.0.0.1:4800; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Forwarded-Proto https; }
+location = /api/oauth/callback { proxy_pass http://127.0.0.1:4800; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Forwarded-Proto https; }
+location /                    { return 404; }</pre>
+<p>List the proxy under <em>Admin Console &rarr; Gateway &rarr; Firewall &rarr; Trusted proxies</em>. Only then does the server see the address of each visitor. Otherwise all of them count as one, and the wrong passwords of one person lock out the others.</p>
+<p><strong>From the command line.</strong> For one project, name the connections. With <code>=account</code>, only this account is accepted:</p>
+<pre>sutra connect-link create "Google account=owner@example.com" "Order files" --project Shop --name "Accounts for the shop" --server https://prod.example.com --token $TOKEN</pre>
+<p>For several projects, or with a look of its own, write the page into a file and run <code>sutra connect-link create --file page.json</code>. The logo is a picture beside this file:</p>
+<pre>{
+  "name": "Accounts for the new shop",
+  "purpose": "We connect these accounts so that orders reach the warehouse.",
+  "days": 14,
+  "projects": [
+    { "project": "Shop", "description": "Orders and invoices", "link": "https://example.com/shop",
+      "connections": [{ "connection": "Google account", "person": "Meera, Accounts", "account": "owner@example.com" }] },
+    { "project": "Bakery", "connections": [{ "connection": "Recipe box", "person": "Ravi, Kitchen" }] }
+  ],
+  "look": { "organisation": "Asha's shop", "logo": "logo.png", "colour": "#7a2e8e", "help": "help@example.com" }
+}</pre>
+<p><code>sutra connect-link list</code> shows the pages, and <code>renew</code>, <code>disable</code> and <code>enable</code> with the ID of a page change it. To use a key of your own, store it in an environment variable and name the variable with <code>--key-from-env</code>.</p>
+<p>Services that work with a key, such as WooCommerce or Telegram, cannot be on such a page. Store their keys as secrets.</p>
+<p class="h">Way 2: one sign-in with a command</p>
+<p>Use this way when the owner is there right now, and it is about one connection only.</p>
 <ol>
 <li>Agree on a time with the owner of the account. The link is valid for 10 minutes.</li>
 <li>Run the command for the production server. The token needs the right to manage the connections of this project:
@@ -1314,7 +1360,7 @@ sutra connect "My service" --project "Shop" --server https://prod.example.com --
 </tbody></table>
 <p>When the sign-in renews itself, the command ends with <em>Connected</em> and <em>(refreshed automatically)</em>. If these words are missing, note the end date and plan the next sign-in. The scopes and the page for the redirect address of each service are in the user guide: <a href="sutraflow-user-guide.html#ch-oauth-setup">OAuth connections step by step</a>.</p>
 <p>WhatsApp, Telegram, Slack, Discord, WordPress, WooCommerce, Joomla, Wix and GitHub do not use this command. They work with a key or a token that you store as a secret on the server: <a href="#ch-prod-connections">Connections on production servers</a>.</p>
-<p class="h">Way 2: a refresh token from your secret store</p>
+<p class="h">Way 3: a refresh token from your secret store</p>
 <p>Use this way when nobody may sign in on production. The owner creates a refresh token once, and puts it directly into the secret store of the organisation. The deployment stores it as a secret on the server, and the connection names it under <em>Refresh token (secret)</em>. How to get the token: <a href="sutraflow-user-guide.html#ch-oauth-setup">OAuth connections step by step</a> in the user guide.</p>
 <p>Treat this token like a password. Together with the client ID and the client secret, it opens everything that the owner has allowed.</p>
 <p class="h">When a sign-in ends</p>
@@ -1780,6 +1826,7 @@ sutra rollback --project "Orders" --server https://prod:4800 --token $SUTRA_TOKE
 <tr><td><code>sutra token create &lt;account&gt; [--expires-days n] | list | revoke</code></td><td>API tokens of a system account (shown once)</td><td>A pipeline or a script needs to call the server; rotate them on a schedule</td></tr>
 <tr><td><code>sutra secret set &lt;NAME&gt; --from-env &lt;VAR&gt;</code></td><td>Saves a secret in the vault, encrypted</td><td>Before deploying a release that needs it; when a password changes</td></tr>
 <tr><td><code>sutra connect &lt;connection&gt; --project &lt;name&gt;</code></td><td>Signs in an OAuth connection (Google, Microsoft, YouTube) on a server without the studio</td><td>Production servers whose OAuth connections must be signed in once</td></tr>
+<tr><td><code>sutra connect-link create | list | renew | disable | enable</code></td><td>Makes and manages pages where the owners of accounts connect them</td><td>The account of an OAuth connection belongs to somebody else</td></tr>
 <tr><td><code>sutra python --set &lt;path&gt; | --clear</code></td><td>Which Python runs Python steps</td><td>After installing Python on the server</td></tr>
 </tbody></table>
 <pre>sutra user add admin --role administrator --password-from-env ADMIN_PASSWORD

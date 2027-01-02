@@ -18,7 +18,7 @@ import type { Activity } from '../engine/types.js';
 import { effectiveResource, requireResource, type Resource } from '../resources.js';
 import { registerListener } from '../listeners.js';
 import { F, when, moreField, moreOf, withMore, must } from '../palettes/common.js';
-import { accessToken, callTimeout, connectionStatus, pageToken, providerUrl, savePageToken } from './oauth.js';
+import { accessToken, callTimeout, connectionStatus, pageToken, providerUrl, savePageToken, signInOf } from './oauth.js';
 import { META_API, META_VERSION, MetaError, metaCall, metaVersion, versionNote } from './meta.js';
 import { fileField } from './send-files.js';
 import { type Change, watchChanges } from './trigger-state.js';
@@ -39,7 +39,9 @@ export function facebookClient(id: string, page: string, o: { signal?: AbortSign
   const token = async () => {
     const kept = pageToken(id, page);
     if (kept) return kept;
-    const person = await accessToken(id);
+    // The sign-in that this token belongs to: it did not change while the token was read.
+    let signIn = signInOf(id), person = await accessToken(id);
+    for (let i = 0; signIn !== signInOf(id) && i < 5; i++) { signIn = signInOf(id); person = await accessToken(id); }
     let got: string | undefined;
     try { got = (await metaCall({ what: 'Facebook Page access', token: person.token, url: at(page), query: { fields: 'access_token' }, signal: o.signal, timeoutMs: callTimeout(r) })).body?.access_token; } catch (e) {
       if (!person.resource.config.longTokenSecret || !(e instanceof MetaError) || e.code === 190) throw e;
@@ -50,7 +52,7 @@ export function facebookClient(id: string, page: string, o: { signal?: AbortSign
       if (String(me) === page) got = person.token;
     }
     if (!got) throw new Error('No page access token: the connected account must manage this Page and grant pages_show_list, pages_read_engagement and pages_manage_posts');
-    savePageToken(id, page, got);
+    if (!savePageToken(id, page, got, signIn)) throw new Error(`${r.name}: the account of this connection was changed while the step asked Facebook for access to the Page. Nothing was sent. Run the step again to use the account that is connected now`);
     return got as string;
   };
   const call = async (what: string, p: string, x: Partial<Parameters<typeof metaCall>[0]> & { video?: boolean } = {}) => {

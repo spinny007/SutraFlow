@@ -30,7 +30,7 @@ export interface StartGroup { id: string; name: string; setting: string; types: 
 export const START_GROUPS: StartGroup[] = [
   { id: 'email', name: 'Email', setting: 'startEmail', types: ['emailTrigger'] },
   { id: 'broker', name: 'Message brokers', setting: 'startBroker', types: ['busSubscribe', 'mqttTrigger'] },
-  { id: 'files', name: 'Files', setting: 'startFiles', types: ['fileTrigger', 'remoteTrigger', 'googleDriveTrigger', 'msFilesTrigger'] },
+  { id: 'files', name: 'Files', setting: 'startFiles', types: ['fileTrigger', 'remoteTrigger', 'googleDriveTrigger', 'dropboxTrigger', 'msFilesTrigger'] },
   { id: 'api', name: 'APIs and online services', setting: 'startApi', types: [] },
 ];
 export const startGroup = (type: string) => START_GROUPS.find(g => g.types.includes(type)) || START_GROUPS[START_GROUPS.length - 1];

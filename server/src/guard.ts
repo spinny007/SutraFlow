@@ -144,6 +144,12 @@ export const RULES: Record<string, Rule> = {
   'POST /api/server/database/migrate': R('server'),
   'PUT /api/scripts/python': R('server'),
 
+  // A page may hold connections of several projects: the handler checks the permission on each of them.
+  'GET /api/connect-links': R('connections'),
+  'POST /api/connect-links': R('connections'),
+  'POST /api/connect-links/:id/renew': R('connections'),
+  'POST /api/connect-links/:id/disable': R('connections'),
+  'POST /api/connect-links/:id/enable': R('connections'),
   'GET /api/oauth/:id': R('view', 'resource'),
   'GET /api/oauth/:id/start': R('connections', 'resource'),
   'DELETE /api/oauth/:id': R('connections', 'resource'),
@@ -365,7 +371,7 @@ export const RULES: Record<string, Rule> = {
 // approvals, secrets, engines, access, audit); no designer API.
 // 2.1.6: config files are applied to engines too (sutra config export | check | apply).
 export const ENGINE_API: RegExp[] = [/^\/api\/packages\//, /^\/api\/config\/(export|check|apply)$/, /^\/api\/projects\/?$/, /^\/api\/projects\/[^/]+\/(packages|rollback)$/, /^\/api\/engine\//, /^\/api\/runs/, /^\/api\/secrets/, /^\/api\/meta$/,
-  /^\/api\/access\//, /^\/api\/audit/, /^\/api\/auth\//, /^\/api\/console\//, /^\/api\/gateway\//, /^\/api\/alerts/, /^\/api\/approvals/, /^\/api\/callbacks/, /^\/api\/flows\/[^/]+\/(versions|deploy)$/, /^\/api\/oauth\//, /^\/api\/scripts\/python$/, /^\/api\/server\/database/, /^\/api\/resources(\?|$)/];
+  /^\/api\/access\//, /^\/api\/audit/, /^\/api\/auth\//, /^\/api\/console\//, /^\/api\/gateway\//, /^\/api\/alerts/, /^\/api\/approvals/, /^\/api\/callbacks/, /^\/api\/flows\/[^/]+\/(versions|deploy)$/, /^\/api\/oauth\//, /^\/api\/connect-links/, /^\/api\/scripts\/python$/, /^\/api\/server\/database/, /^\/api\/resources(\?|$)/];
 
 export const OPEN_ROUTES = new Set(['GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/logout', 'GET /api/oauth/callback', 'GET /api/auth/sso/start', 'GET /api/auth/sso/callback', 'POST /api/auth/sso/callback']);
 
@@ -465,6 +471,7 @@ export function auditSubject(req: any) {
     if (r) { sutraId = r.flow_id || ''; sutraName = r.flow_name || ''; projectId ||= r.project_id || ''; }
   } else if (pattern === '/api/flows' && b.doc?.name) sutraName = String(b.doc.name);
   else if (id && /^\/api\/resources\/:id/.test(pattern)) projectId ||= q.get<any>('select project_id from resources where id = ?', id)?.project_id || '';
+  else if (id && /^\/api\/connect-links\/:id/.test(pattern)) projectId ||= q.get<any>('select project_id from connect_link_items where link_id = ? order by place', id)?.project_id || '';
   else if (id && /^\/api\/schemas\/:id/.test(pattern)) projectId ||= q.get<any>('select project_id from schemas where id = ?', id)?.project_id || '';
   else if (id && /^\/api\/projects\/:id/.test(pattern)) projectId ||= id;
   const projectName = projectId ? q.get<any>('select name from projects where id = ?', projectId)?.name || '' : '';
