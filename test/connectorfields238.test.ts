@@ -236,7 +236,7 @@ test('a Sutra saved before these settings existed sends exactly what it sent wit
     const a = allActivities.find((x: Any) => x.type === type) as Any, keep = ['op', 'title', 'text', 'content', 'message', 'name', 'start', 'timeZone', 'type', 'to', 'pageId', 'path', 'number', 'head', 'tag', 'articleId', 'site'], old = Object.fromEntries(Object.entries(cfg as Any).filter(([k]) => keep.includes(k)));
     const writes = () => calls.filter(x => !['GET', 'HEAD'].includes(x.method) && !/token/.test(x.url.pathname)).map(x => [x.method, x.url.pathname + x.url.search, x.raw.replace(/sutra\d+/g, 'sutra').replace(/"id":"[0-9a-f]{40}",?/, '')]);
     const was = await run(type, old), one = writes(), empty = Object.fromEntries(a.fields.filter((f: Any) => f.group === 'More' && !(f.k in old)).map((f: Any) => [f.k, f.def])), now = await run(type, { ...old, ...empty });
-    assert.deepEqual([now.status, writes()], [was.status, one], `${type} ${old.op || ''}`);
+    assert.deepEqual([now.status, writes()], [was.status, one], `${type} ${old.op || ''}; without the settings: ${was.error || was.status}; with them empty: ${now.error || now.status}`);
   }
 });
 
